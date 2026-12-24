@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Takes screenshots of the demo in a headless browser and compares them.
+"""Takes screenshots of the system in a headless browser and compares them.
 
 Each scene opens the launcher in a new page, so in a new session, and plays
 a few steps: pointer movement, presses, and time passing. The page's clock
@@ -13,8 +13,16 @@ Comparisons, none of which needs images kept in the repository:
 - A scene that crashes the browser's GPU process against one that does
   not, which must draw the same pixels once the display has set its
   renderer up again.
-- With --baseline REV, the same scenes drawn by revision REV, built in a
-  worktree under the output directory, against the working tree.
+- With --baseline REV, the same scenes drawn by revision REV of this
+  repository, built in a worktree under the output directory with the
+  revisions of the apps and of ViewWire that it names, against the working
+  tree.
+- With --against DIR, the same scenes as drawn earlier into DIR, such as
+  the `current` directory of another run.
+
+The system is built with scripts/make-world.sh; with --local, from the
+checkouts of ViewWire and the apps next to this repository, to see what
+changes there do before they are pushed.
 
 Screenshots, and an image of each difference, go to target/screenshots/.
 The exit status is 1 if a comparison fails.
@@ -242,6 +250,14 @@ def main():
     )
     parser.add_argument("--baseline", metavar="REV", help="also draw revision REV and compare")
     parser.add_argument(
+        "--against", metavar="DIR", type=Path, help="also compare with the screenshots in DIR"
+    )
+    parser.add_argument(
+        "--local",
+        action="store_true",
+        help="build ViewWire and the apps from the checkouts next to this repository",
+    )
+    parser.add_argument(
         "--scene", action="append", choices=SCENES, help="draw only this scene (repeatable)"
     )
     parser.add_argument(
@@ -253,7 +269,7 @@ def main():
     failures = []
     current = args.out / "current"
     if not args.no_build:
-        build(ROOT)
+        build(ROOT, args.local)
     shoot(ROOT, current, scenes)
     failures += compare_renderers(current, scenes)
     failures += compare_same_scenes(current, scenes)
@@ -261,10 +277,12 @@ def main():
     if args.baseline:
         source = args.out / "baseline-src"
         checkout(args.baseline, source)
-        build(source)
+        build(source, local=False)
         baseline = args.out / "baseline"
         shoot(source, baseline, scenes)
         failures += compare_revisions(baseline, current, scenes)
+    if args.against:
+        failures += compare_revisions(args.against, current, scenes)
 
     print()
     if failures:
@@ -275,10 +293,10 @@ def main():
     print(f"All comparisons passed. Screenshots are in {args.out}.")
 
 
-def build(tree):
+def build(tree, local):
     print(f"==> building {tree}")
-    subprocess.run(["cargo", "build", "-p", "viewwire-demo-server"], cwd=tree, check=True)
-    subprocess.run(["./scripts/build-web.sh"], cwd=tree, check=True)
+    command = ["./scripts/make-world.sh"] + (["--local"] if local else [])
+    subprocess.run(command, cwd=tree, check=True)
 
 
 def checkout(rev, source):
@@ -305,19 +323,25 @@ def checkout(rev, source):
 
 
 def shoot(tree, out, scenes):
-    """Draws `scenes` with the demo server built in `tree`, into `out`."""
+    """Draws `scenes` with the world built in `tree`, into `out`."""
     if out.exists():
         shutil.rmtree(out)
-    with demo_server(tree) as url:
+    with server(tree) as url:
         asyncio.run(shoot_all(url, out, scenes))
 
 
 @contextlib.contextmanager
-def demo_server(tree):
+def server(tree):
     port = free_port()
-    binary = tree / "target" / "debug" / "viewwire-demo-server"
-    command = [str(binary), "--listen", f"127.0.0.1:{port}", "--web-dir", str(tree / "web")]
-    server = subprocess.Popen(command, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    world = tree / "world"
+    command = [
+        str(world / "bin" / "wireos-server"),
+        "--listen",
+        f"127.0.0.1:{port}",
+        "--web-dir",
+        str(world / "web"),
+    ]
+    process = subprocess.Popen(command, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     url = f"http://127.0.0.1:{port}"
     try:
         wait_until_served(url + "/")
@@ -326,8 +350,8 @@ def demo_server(tree):
         wait_until_served(url + "/images/andromeda.jpg", timeout_s=120)
         yield url
     finally:
-        server.terminate()
-        server.wait()
+        process.terminate()
+        process.wait()
 
 
 def free_port():
@@ -497,7 +521,7 @@ def compare_revisions(baseline, current, scenes):
             largest, count = difference(
                 baseline / renderer / f"{name}.png",
                 current / renderer / f"{name}.png",
-                baseline.parent / "baseline-diff" / renderer / f"{name}.png",
+                current.parent / "baseline-diff" / renderer / f"{name}.png",
             )
             verdict = "ok" if largest <= REVISION_TOLERANCE else "CHANGED"
             print(f"{name} ({renderer}): changed at {count} pixels, by up to {largest}: {verdict}")

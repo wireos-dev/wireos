@@ -1,1 +1,3 @@
 /target
+# Built by scripts/make-world.sh.
+/world
