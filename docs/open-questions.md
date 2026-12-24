@@ -1,0 +1,67 @@
+# WireOS Open Questions
+
+This document lists design questions that have been raised but not decided.
+When a question is settled, record the outcome in the design document it
+belongs to and remove the question from this file.
+
+Each question is numbered and dated with the day it was raised.
+
+## 1. Where is the security boundary around an embedded app?
+
+**Raised:** 2026-12-25
+
+The launcher shows each app inside one of its own layers and passes the
+app's scene graph on to the display
+([Processes and sandboxes](multiprocess-sandbox.md)). The app is a
+separate process, but the launcher and the display must still be
+protected from what it sends:
+
+- An invalid transaction from an app must not make the display reject the
+  launcher's own changes that travel with it.
+- The display's limits, such as 50,000 layers, are for the whole scene
+  graph. How much of each does one app get, and what happens when it asks
+  for more?
+- An app can draw anything in its slot, including a copy of the launcher
+  or of another app. Does the launcher need a part of the screen that no
+  app can draw on?
+- An app's image paths are downloaded by the display from the server's
+  origin, with the user's cookies. Which paths may an app name?
+- An app can send messages as fast as it likes. Who limits their size and
+  rate?
+
+## 2. Which Linux user does each process run as?
+
+**Raised:** 2026-12-25
+
+Today the server, every launcher, and every app run as the same Linux
+user, so the kernel does not keep them apart: any of them can read the
+others' files and memory. Separate users per WireOS user, per app, or
+both would let the kernel do it. Containers (question 3) may make part of
+this unnecessary.
+
+## 3. How are apps put in containers?
+
+**Raised:** 2026-12-25
+
+The long-term preference is a container per app, each from an image of
+its own, so that every app brings the libraries it needs and no two apps
+fight over the version of a shared one. The costs are known and accepted
+in principle: disk space, which is plentiful, and memory, since apps in
+different images cannot share the pages of a library that both load.
+Runtimes such as Node make this more pronounced.
+
+Not decided: which container runtime; whether the launcher starts the
+containers or a separate daemon does; how the Unix domain socket to the
+launcher gets into the container; and what an image is built from, given
+the goal of building everything from source.
+
+## 4. How do several displays share one launcher process?
+
+**Raised:** 2026-12-25
+
+A user who connects from a second device should reach the same launcher
+process and see the same apps, on both devices at once. The displays may
+differ in size and pixel density, and a layout fits only one size. One
+answer is what tmux does: the active display decides the layout, and the
+others show it as well as they can. This needs users to log in first, so
+that the server knows two connections are the same user.

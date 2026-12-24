@@ -1,0 +1,15 @@
+# WireOS documentation
+
+## Main documents
+
+- [Design philosophy](philosophy.md): what WireOS is for and its
+  principles (a draft)
+- [Processes and sandboxes](multiprocess-sandbox.md): how the server, the
+  launcher, and the apps are split into processes, and how they talk
+- [Open questions](open-questions.md), not decided yet
+
+## Elsewhere
+
+- [TODO](../TODO.md): planned work, by section and priority
+- [ViewWire's documentation](https://github.com/wireos-dev/viewwire/blob/main/docs/overview.md):
+  the scene graph, the protocol, the widgets, and the display
