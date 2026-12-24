@@ -6,7 +6,8 @@
   principles (a draft)
 - [Processes and sandboxes](multiprocess-sandbox.md): how the server, the
   launcher, and the apps are split into processes, and how they talk
-- [Open questions](open-questions.md), not decided yet
+- [Design decisions](design-decisions.md), with their rationale, and
+  [open questions](open-questions.md), not decided yet
 
 ## Elsewhere
 

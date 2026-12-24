@@ -5,8 +5,9 @@ them on the user's device through
 [ViewWire](https://github.com/wireos-dev/viewwire). See
 [docs/philosophy.md](docs/philosophy.md) for the principles and
 [docs/multiprocess-sandbox.md](docs/multiprocess-sandbox.md) for the
-processes; read both before making design decisions. Questions that are
-raised but not yet decided go in
+processes; read both before making design decisions. Decisions already
+made are recorded in [docs/design-decisions.md](docs/design-decisions.md);
+add new ones there. Questions that are raised but not yet decided go in
 [docs/open-questions.md](docs/open-questions.md). List every document in
 [docs/overview.md](docs/overview.md). Planned work is tracked in
 [TODO.md](TODO.md), by section, each item marked `[ ]` or `[x]` and ending
@@ -33,14 +34,6 @@ A repository may hold several apps. Only a large app needs one of its own.
   library live in `viewwire`.
 - The demo server lives here, not in `viewwire`. The README stays short
   for now: a link to the demo.
-- The launcher stands between the display and every app. Do not let a
-  display connect to an app directly.
-- One process per user for the launcher, one per user and app for apps.
-  No process uses more than one thread for now, for safety.
-- The registry of apps is compiled into the launcher for now. An entry
-  records a repository and a revision.
-- The core is Rust. Apps are meant to be written in other languages
-  later, Python first. Do not add Node to the system yet.
 - CI for the whole system is here. `viewwire` keeps the CI of its own
   library.
 

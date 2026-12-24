@@ -36,9 +36,10 @@ different parents.
 There is no login yet, so each WebSocket connection counts as a different
 user, and a launcher lives as long as its connection.
 
-Every process has a single thread. Threads share memory, so a bug in one
-can corrupt the others; processes are the only unit of concurrency for
-now.
+No process serves several users with threads. Threads share memory, so
+a bug while serving one user could expose another; users are kept apart
+by processes. Within one user's process, threads for blocking I/O are
+allowed ([design decision 3](design-decisions.md#3-one-process-per-user-and-one-per-user-and-app)).
 
 ## One protocol at every level
 

@@ -65,3 +65,19 @@ differ in size and pixel density, and a layout fits only one size. One
 answer is what tmux does: the active display decides the layout, and the
 others show it as well as they can. This needs users to log in first, so
 that the server knows two connections are the same user.
+
+## 5. How does a process wait for its children and its display?
+
+**Raised:** 2026-12-25
+
+A launcher waits for messages from its display and from each of its apps
+at once. Today ViewWire's `RemoteApp` looks for an app's messages every
+8 ms, with a timer, so what an app draws appears up to 8 ms late, and an
+idle launcher still wakes 125 times a second.
+
+A socket that becomes readable should wake the process instead. Two ways
+are allowed by
+[design decision 3](design-decisions.md#3-one-process-per-user-and-one-per-user-and-app):
+asynchronous I/O on one thread, or a thread per socket doing blocking
+I/O. Either needs a way to tell a ViewWire app that something outside
+changed, which the SDK does not have yet.

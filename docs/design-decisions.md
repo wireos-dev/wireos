@@ -1,0 +1,100 @@
+# WireOS Design Decisions
+
+This document records decisions that have been made, with their rationale.
+Questions not decided yet are in [open-questions.md](open-questions.md).
+
+Each decision is numbered and dated with the day it was made.
+
+## 1. Four repositories, and a repository may hold several apps
+
+**Decided:** 2026-12-25
+
+- `viewwire` is the library: the protocol, the display, the web display,
+  and `viewwire-sdk`, which apps are written with.
+- `wireos` is the system: the server, the launcher, the documents about
+  the whole system, and the main CI. Security and AI features of the
+  system go here.
+- `builtin-apps` holds the apps that come with the system, first the
+  calculator. `demo-apps` holds the apps that show what ViewWire can do:
+  3D cards, controls, and list.
+- All are public, under the MIT license, in the `wireos-dev` organization,
+  so their names need no prefix.
+
+**Rationale.** A library and a system change for different reasons and
+have different readers. A repository per app would be many small
+repositories today; only a large app, developed by its own people, needs
+one.
+
+## 2. The launcher stands between the display and every app
+
+**Decided:** 2026-12-25
+
+A display connects to the system, never to an app. Each app sends its
+scene graph to the launcher, which places it in its own.
+
+**Rationale.** Only something that sees every app's UI can check it and
+put several apps on one screen. AI applications are expected to merge the
+UIs of several apps into one, which a display connected to each app
+separately could not do without application logic on the device. It also
+keeps authentication in one place.
+
+## 3. One process per user, and one per user and app
+
+**Decided:** 2026-12-25
+
+- A launcher process serves one user. It is a child of the server.
+- An app process serves one user. It is a child of that user's launcher,
+  so two users running the same app run two processes with different
+  parents.
+- No process serves several users with threads. Threads share memory, so
+  a bug while serving one user could expose another.
+- Threads within one user's process, for example to do blocking network
+  or IPC I/O, are allowed; so is an event loop on one thread. Which to use
+  is not decided
+  ([open question 5](open-questions.md#5-how-does-a-process-wait-for-its-children-and-its-display)).
+- Without login, each connection counts as a different user.
+
+Details are in [Processes and sandboxes](multiprocess-sandbox.md).
+
+## 4. Processes speak the ViewWire protocol over a socket pair
+
+**Decided:** 2026-12-25
+
+A parent is the display of its children: the server of a launcher, a
+launcher of its apps. Messages travel over a Unix domain socket with a
+length before each. The parent makes a connected pair and starts the child
+with one end as its standard input.
+
+**Rationale and alternatives** are in
+[Processes and sandboxes](multiprocess-sandbox.md#the-stream).
+
+## 5. The registry of apps is compiled into the launcher
+
+**Decided:** 2026-12-25
+
+For now the launcher's list of apps is part of its code. An entry is to
+record the app's repository and revision, since the long-term goal is to
+build the whole system from source. Adding and removing apps while the
+system runs is planned (P2).
+
+## 6. Apps in other languages, Python first
+
+**Decided:** 2026-12-25
+
+Only the core of WireOS is to stay in Rust. New apps should mostly be
+written in languages with the libraries AI applications use. Python is the
+likely first one, because Node is not wanted in the system yet; TypeScript
+on Node is the likely long-term choice, for its tools, including the
+OpenClaw family. Running OpenClaw as an app in a container is a P1 goal.
+
+## 7. Containers are the preferred isolation
+
+**Decided:** 2026-12-25
+
+Every process runs as the same Linux user today. The long-term preference
+is a container per app, each from an image of its own, which also keeps
+apps from fighting over versions of shared libraries. It costs disk
+space, which is plentiful, and memory, since apps in different images
+cannot share a library's pages; runtimes such as Node make that worse.
+This is an accepted trade-off. How to do it is
+[open question 3](open-questions.md#3-how-are-apps-put-in-containers).
