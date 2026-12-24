@@ -5,7 +5,8 @@ them on the user's device through
 [ViewWire](https://github.com/wireos-dev/viewwire). See
 [docs/philosophy.md](docs/philosophy.md) for the principles and
 [docs/multiprocess-sandbox.md](docs/multiprocess-sandbox.md) for the
-processes; read both before making design decisions. Decisions already
+processes, and [docs/security.md](docs/security.md) for what is
+protected; read them before making design decisions. Decisions already
 made are recorded in [docs/design-decisions.md](docs/design-decisions.md);
 add new ones there. Questions that are raised but not yet decided go in
 [docs/open-questions.md](docs/open-questions.md). List every document in
@@ -26,6 +27,37 @@ Their names carry no `viewwire-` or `wireos-` prefix.
 | `demo-apps` | Apps that show what ViewWire can do: 3D cards, controls, list |
 
 A repository may hold several apps. Only a large app needs one of its own.
+
+## Layout
+
+| Path | Contents |
+|---|---|
+| `crates/wireos-server` | The server: serves ViewWire's web display and, for each WebSocket connection at `/ws`, starts a launcher process and passes messages between the two; downloads, scales, and serves the launcher's background photo |
+| `crates/wireos-launcher` | The launcher: one user's home screen, a ViewWire app; its registry of apps; starts each app as a child process, validates what it sends, and shows it |
+| `scripts/make-world.sh` | Builds the server, the launcher, every app in the registry, and the web display into `world/` |
+| `scripts/screenshots.py` | Draws scenes of the whole system in headless Chrome with both renderers and compares them |
+
+## Build and run
+
+```sh
+./scripts/make-world.sh            # or --local, to use ../viewwire and the apps as they are
+world/bin/wireos-server --listen 127.0.0.1:8080 --web-dir world/web
+```
+
+See [docs/running.md](docs/running.md). `./scripts/check.sh` runs rustfmt,
+clippy with warnings as errors, the tests, and `cargo-deny`; it must pass
+before committing, and CI runs it, builds the world, and runs the checks
+of the apps' repositories. Run `./scripts/screenshots.py` after a change
+to what is drawn; it is slow, and its output in `target/screenshots/` is
+never committed.
+
+ViewWire is a git dependency at a revision pinned in `Cargo.toml`, and
+each app is built at the revision its registry entry names, in
+`crates/wireos-launcher/src/launcher/mod.rs`. After a change in one of
+those repositories, push it and update the revision here.
+
+The history of the launcher and the server before 2026-12-25 was taken
+from the `viewwire` repository, where they were its demo server.
 
 ## Decisions not recorded elsewhere
 

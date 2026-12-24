@@ -1,0 +1,46 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Rust
+        run: |
+          rustup toolchain install stable --profile minimal \
+            --component clippy,rustfmt --target wasm32-unknown-unknown
+          rustup default stable
+      # Caches dependencies and build output between runs, keyed on
+      # Cargo.lock and the toolchain.
+      - uses: Swatinem/rust-cache@v2
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-deny
+      - name: Check
+        run: ./scripts/check.sh
+      # The wasm-bindgen CLI must match the wasm-bindgen crate of the
+      # ViewWire revision whose web display is built.
+      - name: Find the wasm-bindgen version
+        id: wasm-bindgen
+        run: |
+          revision=$(sed -n 's/^viewwire-sdk = .*rev = "\([0-9a-f]*\)".*/\1/p' Cargo.toml)
+          test -n "$revision"
+          url="https://raw.githubusercontent.com/wireos-dev/viewwire/$revision/crates/viewwire-web/Cargo.toml"
+          version=$(curl -fsSL "$url" | sed -n 's/^wasm-bindgen = "=\(.*\)"$/\1/p')
+          test -n "$version"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: wasm-bindgen@${{ steps.wasm-bindgen.outputs.version }}
+      - name: Build the whole system from source
+        run: ./scripts/make-world.sh
+      - name: Check the apps
+        run: ./scripts/check-apps.sh

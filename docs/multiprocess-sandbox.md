@@ -1,8 +1,8 @@
 # Processes and sandboxes
 
 This document describes how WireOS is split into processes, how they talk
-to each other, and how apps are to be isolated. The first part is being
-built; the sandbox is planned.
+to each other, and how apps are to be isolated. The processes are in
+place; the sandbox is planned.
 
 ## Goals
 
@@ -105,9 +105,13 @@ Opening an app now includes starting a process, which is to be measured.
 ## The registry of apps
 
 The launcher has a list of the apps it can start, compiled into it. Each
-entry names the app's repository and revision, in keeping with
-[building everything from source](philosophy.md#6-everything-is-built-from-source),
-its name and icon, and the program to run. Changing the list while the
+entry has the app's name and icon, the file name of its program, and the
+repository and revision the program is built from, in keeping with
+[building everything from source](philosophy.md#6-everything-is-built-from-source).
+`wireos-launcher --list-apps` prints the list, and
+`scripts/make-world.sh` builds every app in it at its revision
+([Running WireOS](running.md)). The launcher starts a program from its
+own directory, or from `WIREOS_APPS_DIR`. Changing the list while the
 system runs is planned.
 
 ## What does not isolate yet

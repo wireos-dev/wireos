@@ -5,14 +5,19 @@ Priorities: `(P1)` next, `(P2)` later, `(P3)` only if time allows.
 
 ## Processes
 
-- [ ] Move the launcher and the demo server here from the ViewWire
+- [x] Move the launcher and the demo server here from the ViewWire
   repository, with their history. (P1)
-- [ ] Run each app as a child process of the launcher, speaking the
+- [x] Run each app as a child process of the launcher, speaking the
   ViewWire protocol over a Unix domain socket
   ([Processes and sandboxes](docs/multiprocess-sandbox.md)). (P1)
-- [ ] Run one launcher process per user, started by the server. (P1)
-- [ ] Validate what an app sends before it reaches the display, and limit
-  each app's share of the display's layers. (P1)
+- [x] Run one launcher process per user, started by the server. (P1)
+- [x] Validate what an app sends before it reaches the display. (P1)
+- [ ] Limit each app's share of the display's layers, and what a user
+  and an app may cost in processes, memory, and messages. (P1)
+- [ ] Wake the launcher when an app's message arrives, instead of
+  looking for messages every 8 ms
+  ([open question 5](docs/open-questions.md#5-how-does-a-process-wait-for-its-children-and-its-display)). (P2)
+- [ ] Let an app run by hand, outside the launcher, for development. (P2)
 - [ ] Measure how long an app takes to open and to close, and watch it
   over time; show a placeholder if opening is slow. (P2)
 - [ ] A server daemon of its own, apart from the launcher, that users'
@@ -31,7 +36,7 @@ Priorities: `(P1)` next, `(P2)` later, `(P3)` only if time allows.
   first. (P1)
 - [ ] Add and remove apps while the system runs, instead of a registry
   compiled into the launcher. (P2)
-- [ ] Build every app from source at the revision its registry entry
+- [x] Build every app from source at the revision its registry entry
   names. (P2)
 - [ ] Let apps talk to each other with MCP. (P2)
 
@@ -44,6 +49,7 @@ Priorities: `(P1)` next, `(P2)` later, `(P3)` only if time allows.
 
 ## Quality
 
-- [ ] CI: build and test the launcher with the apps, and compare
-  screenshots of the whole system. This repository holds the main CI;
+- [x] CI: build the whole system and test the launcher and the apps. (P1)
+- [ ] CI: compare screenshots of the whole system
+  (`scripts/screenshots.py`). This repository holds the main CI;
   ViewWire keeps only the checks of its own library. (P1)

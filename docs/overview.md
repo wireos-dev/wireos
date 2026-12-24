@@ -6,6 +6,10 @@
   principles (a draft)
 - [Processes and sandboxes](multiprocess-sandbox.md): how the server, the
   launcher, and the apps are split into processes, and how they talk
+- [Security](security.md): what is protected between the processes on
+  the server, and what is not yet
+- [Running WireOS](running.md): building the whole system from source,
+  running it, and serving it over HTTPS
 - [Design decisions](design-decisions.md), with their rationale, and
   [open questions](open-questions.md), not decided yet
 
