@@ -4,6 +4,35 @@ use viewwire_sdk::widgets::{ImperativeAdapter, ViewAdapter, WidgetRef};
 
 use super::*;
 
+/// What runs in place of an app in these tests, which start no processes:
+/// a key that, once tapped, shows on a readout too, and another key.
+#[derive(Default)]
+pub(super) struct StandIn {
+    readout: &'static str,
+}
+
+impl App for StandIn {
+    type Message = ();
+
+    fn update(&mut self, (): (), _: &mut Commands<()>) {
+        self.readout = "7";
+    }
+
+    fn view(&self) -> impl View<()> + use<> {
+        use viewwire_sdk::widgets::{Button, ButtonStyle, Column};
+        let style = ButtonStyle {
+            background: hex(0x2a3140),
+            pressed_background: hex(0x465066),
+            text: hex(0xe8ecf3),
+        };
+        Column::new().sizing(Sizing::FILL).children((
+            Label::new(self.readout).sizing(Sizing::FILL),
+            Button::new("7", style).on_tap(()).sizing(Sizing::FILL),
+            Label::new("=").sizing(Sizing::FILL),
+        ))
+    }
+}
+
 struct Harness {
     app: ImperativeAdapter<ViewAdapter<Launcher>>,
     ui: SceneProxy,
@@ -410,12 +439,6 @@ fn the_background_is_a_downloaded_galaxy_under_everything() {
         &out[1],
         DrawCommand::Image { url, .. } if &**url == BACKGROUND_IMAGE
     ));
-    // The server serves it.
-    assert!(
-        crate::remote_images::IMAGES
-            .iter()
-            .any(|image| image.path == BACKGROUND_IMAGE)
-    );
 }
 
 #[test]
@@ -840,5 +863,18 @@ fn the_folders_panel_fits_a_narrow_screen() {
         let last = folder_tile_rect(viewport, FOLDER_APPS.len() - 1);
         assert!(last.x + last.width <= panel.x + panel.width);
         assert!(last.y + last.height <= panel.y + panel.height);
+    }
+}
+
+#[test]
+fn every_app_in_the_registry_names_a_program_and_a_revision_to_build_it_from() {
+    for (index, app) in APPS.iter().enumerate() {
+        assert!(!app.program.is_empty() && !app.program.contains('/'));
+        assert!(app.repository.starts_with("https://github.com/wireos-dev/"));
+        // A full commit ID, so that what is built cannot change under it.
+        assert_eq!(app.revision.len(), 40, "{}", app.name);
+        assert!(app.revision.bytes().all(|byte| byte.is_ascii_hexdigit()));
+        let twice = |other: &RegisteredApp| other.program == app.program;
+        assert!(!APPS[..index].iter().any(twice), "{}", app.program);
     }
 }

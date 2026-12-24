@@ -39,13 +39,12 @@ use viewwire_sdk::widgets::{
     ViewExt,
 };
 use viewwire_sdk::{
-    App, BlendMode, Color, CubicBezier, Font, Gradient, HorizontalAlignment, IntoSceneGraphApp,
-    Keyframes, LayerId, PointerPhase, Props, Rect, RemoteApp, SceneGraphApp, SceneProxy,
-    SubtreeEffect, Text, Transform, Transition, brighter, easing, hex, rect, rgba,
+    App, BlendMode, Color, CubicBezier, Font, Gradient, HorizontalAlignment, Keyframes, LayerId,
+    PointerPhase, Props, Rect, RemoteApp, SceneGraphApp, SceneProxy, SubtreeEffect, Text,
+    Transform, Transition, brighter, easing, hex, rect, rgba,
 };
 
 use crate::process::ProcessLink;
-use crate::{calculator, cards, controls, list};
 
 mod glass;
 mod parts;
@@ -56,7 +55,7 @@ use parts::*;
 const BACKGROUND_COLOR: u32 = 0x161a21;
 /// The Andromeda galaxy behind everything, which the display downloads from
 /// the server; until it has, the background color shows.
-const BACKGROUND_IMAGE: &str = crate::remote_images::ANDROMEDA.path;
+pub const BACKGROUND_IMAGE: &str = "/images/andromeda.jpg";
 const PARTICLE_COUNT: usize = 40;
 /// Blue, violet, teal, and amber halos.
 const PARTICLE_COLORS: [Color; 4] = [hex(0x7fb2ff), hex(0x9d7bff), hex(0x5ee0d0), hex(0xffc56b)];
@@ -109,34 +108,87 @@ enum Face {
     Quad([&'static str; 4]),
 }
 
-/// An app the launcher offers.
-struct Entry {
-    name: &'static str,
+/// An app in the registry: what the launcher shows for it and where it
+/// comes from.
+///
+/// The registry is compiled into the launcher for now. An app is known by
+/// its repository and a revision, from which `scripts/make-world.sh` builds
+/// its program; changing the registry while the system runs is planned.
+pub struct RegisteredApp {
+    pub name: &'static str,
     /// What the icon shows.
     face: Face,
     color: u32,
-    /// What the app is called on the command line: `--app` with this name
-    /// runs it as a process of its own.
-    id: &'static str,
-    create: fn() -> Box<dyn SceneGraphApp>,
+    /// The file name of the app's program, in the directory of apps.
+    pub program: &'static str,
+    /// The git repository the program is built from.
+    pub repository: &'static str,
+    /// The revision of the repository to build.
+    pub revision: &'static str,
 }
 
-/// Runs the app called `id` in this process, for a host at the other end
-/// of standard input. Returns `None` if there is no such app.
-pub fn serve(id: &str) -> Option<std::io::Result<()>> {
-    let entry = ENTRIES.iter().find(|entry| entry.id == id)?;
-    Some(viewwire_sdk::serve::serve_on_stdin((entry.create)()))
+const BUILTIN_APPS: &str = "https://github.com/wireos-dev/builtin-apps";
+const BUILTIN_APPS_REVISION: &str = "31d9b18154604f6c19fcc3ba30da8b5ff4f7a053";
+const DEMO_APPS: &str = "https://github.com/wireos-dev/demo-apps";
+const DEMO_APPS_REVISION: &str = "2ecb79f34cfe6fcfe4a08865fa9a391d38f7cedd";
+
+/// The registry of apps.
+pub const APPS: &[RegisteredApp] = &ENTRIES;
+
+const ENTRIES: [RegisteredApp; 4] = [
+    RegisteredApp {
+        name: "Calculator",
+        face: Face::Quad(["+", "\u{2212}", "\u{d7}", "\u{f7}"]),
+        color: 0xff9f0a,
+        program: "calculator",
+        repository: BUILTIN_APPS,
+        revision: BUILTIN_APPS_REVISION,
+    },
+    RegisteredApp {
+        name: "Cards",
+        face: Face::Glyph("3D"),
+        color: 0x3d5a80,
+        program: "cards",
+        repository: DEMO_APPS,
+        revision: DEMO_APPS_REVISION,
+    },
+    RegisteredApp {
+        name: "Controls",
+        face: Face::Glyph("\u{2261}"),
+        color: 0x5e5ce6,
+        program: "controls",
+        repository: DEMO_APPS,
+        revision: DEMO_APPS_REVISION,
+    },
+    RegisteredApp {
+        name: "List",
+        face: Face::Glyph("\u{2195}"),
+        color: 0x30a2c7,
+        program: "list",
+        repository: DEMO_APPS,
+        revision: DEMO_APPS_REVISION,
+    },
+];
+
+/// The directory the apps' programs are in: `WIREOS_APPS_DIR`, or else the
+/// directory of this program.
+fn apps_dir() -> std::io::Result<std::path::PathBuf> {
+    if let Some(dir) = std::env::var_os("WIREOS_APPS_DIR") {
+        return Ok(dir.into());
+    }
+    let program = std::env::current_exe()?;
+    Ok(program.parent().unwrap_or(&program).to_owned())
 }
 
-/// The app at `index` of [`ENTRIES`], running in a process of its own if
-/// `processes`. An app that cannot be started shows nothing.
+/// The app at `index` of [`ENTRIES`], running in a process of its own. An
+/// app that cannot be started shows nothing.
 fn start(index: usize, processes: bool) -> Box<dyn SceneGraphApp> {
     let entry = &ENTRIES[index];
     if !processes {
-        return (entry.create)();
+        return stand_in();
     }
-    let link = std::env::current_exe().and_then(|program| {
-        ProcessLink::spawn(std::process::Command::new(program).args(["--app", entry.id]))
+    let link = apps_dir().and_then(|dir| {
+        ProcessLink::spawn(&mut std::process::Command::new(dir.join(entry.program)))
     });
     match link {
         Ok(link) => Box::new(RemoteApp::new(link)),
@@ -147,43 +199,23 @@ fn start(index: usize, processes: bool) -> Box<dyn SceneGraphApp> {
     }
 }
 
+/// What a launcher that starts no processes runs in place of an app.
+#[cfg(test)]
+fn stand_in() -> Box<dyn SceneGraphApp> {
+    viewwire_sdk::IntoSceneGraphApp::into_scene_graph_app(tests::StandIn::default())
+}
+
+#[cfg(not(test))]
+fn stand_in() -> Box<dyn SceneGraphApp> {
+    Box::new(Nothing)
+}
+
 /// What is shown for an app that could not be started.
 struct Nothing;
 
 impl SceneGraphApp for Nothing {
     fn start(&mut self, _ui: &mut SceneProxy) {}
 }
-
-const ENTRIES: [Entry; 4] = [
-    Entry {
-        name: "Calculator",
-        face: Face::Quad(["+", "\u{2212}", "\u{d7}", "\u{f7}"]),
-        color: 0xff9f0a,
-        id: "calculator",
-        create: || calculator::Calculator::new().into_scene_graph_app(),
-    },
-    Entry {
-        name: "Cards",
-        face: Face::Glyph("3D"),
-        color: 0x3d5a80,
-        id: "cards",
-        create: || cards::Cards::new().into_scene_graph_app(),
-    },
-    Entry {
-        name: "Controls",
-        face: Face::Glyph("\u{2261}"),
-        color: 0x5e5ce6,
-        id: "controls",
-        create: || controls::Controls::new().into_scene_graph_app(),
-    },
-    Entry {
-        name: "List",
-        face: Face::Glyph("\u{2195}"),
-        color: 0x30a2c7,
-        id: "list",
-        create: || list::List::new().into_scene_graph_app(),
-    },
-];
 
 /// What an icon stands for.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -301,7 +333,8 @@ pub struct Launcher {
 }
 
 impl Launcher {
-    /// A launcher that runs its apps inside its own process.
+    /// A launcher that starts no processes: a stand-in runs in place of
+    /// each app.
     #[cfg(test)]
     pub fn new() -> Self {
         Launcher::default()

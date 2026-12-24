@@ -1,26 +1,22 @@
-//! Test server for the ViewWire web display.
+//! The WireOS server.
 //!
-//! Serves the static display files and, on the same port, a WebSocket at
-//! `/ws`. Each WebSocket connection gets a launcher process of its own, a
-//! home screen that opens the example apps, each in a process of its own
-//! too. Images the apps show that are
-//! published elsewhere are downloaded and served by [`remote_images`].
+//! Serves the web display's files and, on the same port, a WebSocket at
+//! `/ws`. Each WebSocket connection gets a launcher process of its own,
+//! which the server only passes messages to and from; see [`relay`]. The
+//! launcher's background photo is published elsewhere, and is downloaded
+//! and served by [`remote_images`].
 
-mod calculator;
-mod cards;
-mod controls;
-mod launcher;
-mod list;
 mod origin;
-mod process;
 mod relay;
 mod remote_images;
 
 use std::net::SocketAddr;
 use std::path::PathBuf;
 use std::process::Command;
+use std::sync::Arc;
 
 use axum::Router;
+use axum::extract::State;
 use axum::extract::ws::WebSocketUpgrade;
 use axum::http::{HeaderMap, HeaderValue, StatusCode, header};
 use axum::response::{IntoResponse, Response};
@@ -32,23 +28,29 @@ use tower_http::set_header::SetResponseHeader;
 use remote_images::{IMAGES, RemoteImages};
 
 const USAGE: &str = "\
-Usage: viewwire-demo-server [--listen ADDRESS] [--web-dir PATH]
+Usage: wireos-server [--listen ADDRESS] [--web-dir PATH] [--launcher PATH]
 
   --listen ADDRESS   Address and port to listen on (default 0.0.0.0:8080)
-  --web-dir PATH     Directory with index.html and pkg/ (default web)
+  --web-dir PATH     Directory with ViewWire's web display: index.html and
+                     pkg/ (default web)
+  --launcher PATH    The launcher's program (default wireos-launcher in
+                     the directory of this program)
 
-Open / for the launcher, which opens the example apps.";
+Open / for the launcher, which opens the apps.";
 
 struct Config {
     listen: SocketAddr,
     web_dir: PathBuf,
+    launcher: PathBuf,
 }
 
 impl Config {
     fn from_args() -> Result<Config, String> {
+        let program = std::env::current_exe().map_err(|e| e.to_string())?;
         let mut config = Config {
             listen: SocketAddr::from(([0, 0, 0, 0], 8080)),
             web_dir: PathBuf::from("web"),
+            launcher: program.with_file_name("wireos-launcher"),
         };
         let mut args = std::env::args().skip(1);
         while let Some(arg) = args.next() {
@@ -61,6 +63,7 @@ impl Config {
                         .map_err(|e| format!("invalid address {value}: {e}"))?;
                 }
                 "--web-dir" => config.web_dir = PathBuf::from(value()?),
+                "--launcher" => config.launcher = PathBuf::from(value()?),
                 "-h" | "--help" => {
                     println!("{USAGE}");
                     std::process::exit(0);
@@ -72,31 +75,8 @@ impl Config {
     }
 }
 
-fn main() {
-    // The server starts this program again as the launcher of each
-    // connection, and a launcher starts it again for each app it opens.
-    let mut args = std::env::args().skip(1);
-    let served = match args.next().as_deref() {
-        Some("--launcher") => {
-            viewwire_sdk::serve::serve_on_stdin(launcher::Launcher::with_processes())
-        }
-        Some("--app") => {
-            let id = args.next().unwrap_or_default();
-            launcher::serve(&id).unwrap_or_else(|| {
-                eprintln!("no app is called {id:?}");
-                std::process::exit(2);
-            })
-        }
-        _ => return serve(),
-    };
-    if let Err(error) = served {
-        eprintln!("{error}");
-        std::process::exit(1);
-    }
-}
-
 #[tokio::main]
-async fn serve() {
+async fn main() {
     let config = match Config::from_args() {
         Ok(config) => config,
         Err(message) => {
@@ -106,7 +86,7 @@ async fn serve() {
     };
     if !config.web_dir.join("pkg").is_dir() {
         eprintln!(
-            "warning: {} has no pkg/ directory; run scripts/build-web.sh first",
+            "warning: {} has no pkg/ directory; build ViewWire's web display first",
             config.web_dir.display()
         );
     }
@@ -122,6 +102,7 @@ async fn serve() {
     remote_images.prefetch(IMAGES);
     let app = Router::new()
         .route("/ws", get(upgrade))
+        .with_state(Arc::new(config.launcher.clone()))
         .merge(remote_images.routes(IMAGES))
         .fallback_service(static_files);
 
@@ -143,17 +124,19 @@ async fn serve() {
     }
 }
 
-async fn upgrade(headers: HeaderMap, socket: WebSocketUpgrade) -> Response {
+async fn upgrade(
+    State(launcher): State<Arc<PathBuf>>,
+    headers: HeaderMap,
+    socket: WebSocketUpgrade,
+) -> Response {
     if !origin::allowed(&headers) {
         return StatusCode::FORBIDDEN.into_response();
     }
-    // This program again, as the launcher of this connection alone.
-    let launcher = std::env::current_exe()
-        .and_then(|program| Process::spawn(Command::new(program).arg("--launcher")));
-    match launcher {
+    // A launcher for this connection alone.
+    match Process::spawn(&mut Command::new(&*launcher)) {
         Ok(launcher) => socket.on_upgrade(|socket| relay::run(socket, launcher)),
         Err(error) => {
-            eprintln!("cannot start a launcher: {error}");
+            eprintln!("cannot start {}: {error}", launcher.display());
             StatusCode::SERVICE_UNAVAILABLE.into_response()
         }
     }

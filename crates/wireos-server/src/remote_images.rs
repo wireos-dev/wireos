@@ -37,12 +37,12 @@ pub struct RemoteImage {
 /// <https://commons.wikimedia.org/wiki/File:Andromeda_galaxy_2023.jpg>.
 /// The original is 9363 by 6162 pixels; 6016 wide covers a 6K screen.
 pub const ANDROMEDA: RemoteImage = RemoteImage {
-    path: "/images/andromeda.jpg",
+    path: wireos_launcher::BACKGROUND_IMAGE,
     source: "https://upload.wikimedia.org/wikipedia/commons/1/10/Andromeda_galaxy_2023.jpg",
     max_width: 6016,
 };
 
-/// Every image the demo apps show.
+/// Every image the server serves: the launcher's background.
 pub const IMAGES: &[&RemoteImage] = &[&ANDROMEDA];
 
 /// Largest download accepted, in bytes.
@@ -55,7 +55,7 @@ const JPEG_QUALITY: u8 = 88;
 const CACHE_SECONDS: u32 = 24 * 60 * 60;
 /// Sent to the servers images come from, which ask automated clients to say
 /// what they are.
-const USER_AGENT: &str = "viewwire-demo-server (+https://github.com/wireos-dev/viewwire)";
+const USER_AGENT: &str = "wireos-server (+https://github.com/wireos-dev/wireos)";
 
 /// How long after a failed download requests get the failure without
 /// downloading again.

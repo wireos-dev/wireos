@@ -1,0 +1,36 @@
+[workspace]
+resolver = "3"
+members = ["crates/*"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+repository = "https://github.com/wireos-dev/wireos"
+
+[workspace.dependencies]
+prost = "0.14.6"
+wireos-launcher = { path = "crates/wireos-launcher" }
+# ViewWire is used at a pinned revision; move all of them together.
+# scripts/make-world.sh builds the web display from the same revision.
+viewwire-sdk = { git = "https://github.com/wireos-dev/viewwire", rev = "6ecdf373fb6da50f9fbab517f87de70e77a19dcf" }
+viewwire-display = { git = "https://github.com/wireos-dev/viewwire", rev = "6ecdf373fb6da50f9fbab517f87de70e77a19dcf" }
+viewwire-protocol = { git = "https://github.com/wireos-dev/viewwire", rev = "6ecdf373fb6da50f9fbab517f87de70e77a19dcf" }
+
+[workspace.lints.rust]
+unsafe_op_in_unsafe_fn = "deny"
+
+[workspace.lints.clippy]
+# Every unsafe block must explain why it is sound.
+undocumented_unsafe_blocks = "warn"
+dbg_macro = "warn"
+todo = "warn"
+unimplemented = "warn"
+
+# The server decodes and resizes large images, which unoptimized image
+# code takes minutes to do.
+[profile.dev.package.image]
+opt-level = 3
+
+[profile.dev.package.zune-jpeg]
+opt-level = 3
