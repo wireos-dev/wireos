@@ -182,7 +182,7 @@ certificate from Let's Encrypt by itself, on Debian or Ubuntu:
    through the proxy alone:
 
    ```sh
-   world/bin/wireos-server --listen 127.0.0.1:8080 --web-dir world/web
+   out/bin/wireos-server --listen 127.0.0.1:8080 --web-dir out/web
    ```
 
 5. Reload Caddy: `sudo systemctl reload caddy`. Its log
