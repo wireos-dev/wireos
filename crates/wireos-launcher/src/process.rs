@@ -251,6 +251,22 @@ mod tests {
         assert!(!link.is_closed());
     }
 
+    /// Needs bubblewrap, like the tests in `sandbox`.
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn messages_travel_to_a_child_in_a_sandbox_and_back() {
+        use crate::sandbox::Sandbox;
+        let mut command = Sandbox::Bubblewrap
+            .command(std::path::Path::new("/bin/sh"))
+            .unwrap();
+        let mut link = ProcessLink::spawn(command.args(["-c", "cat <&0 >&0"])).unwrap();
+        drop(command);
+        let large = message(0.5, 300);
+        link.send(large.clone());
+        assert_eq!(wait(&mut link).unwrap(), large);
+        drop(link);
+    }
+
     #[test]
     fn a_child_that_sends_what_the_display_would_reject_is_stopped() {
         let mut link = echo();

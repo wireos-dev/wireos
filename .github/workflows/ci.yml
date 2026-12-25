@@ -41,6 +41,14 @@ jobs:
       - uses: taiki-e/install-action@v2
         with:
           tool: wasm-bindgen@${{ steps.wasm-bindgen.outputs.version }}
+      # The launcher starts every app in a sandbox made by bubblewrap,
+      # which needs user namespaces; Ubuntu forbids them to ordinary
+      # users unless told otherwise.
+      - name: Install bubblewrap
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y bubblewrap
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
       - name: Build the whole system from source
         run: ./scripts/make-world.sh
       - name: Check every repository

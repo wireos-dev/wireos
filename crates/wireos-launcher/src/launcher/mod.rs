@@ -45,6 +45,7 @@ use viewwire_sdk::{
 };
 
 use crate::process::ProcessLink;
+use crate::sandbox::Sandbox;
 
 mod glass;
 mod parts;
@@ -173,15 +174,18 @@ fn apps_dir() -> std::io::Result<std::path::PathBuf> {
     Ok(program.parent().unwrap_or(&program).to_owned())
 }
 
-/// The app at `index` of [`ENTRIES`], running in a process of its own. An
-/// app that cannot be started shows nothing.
+/// The app at `index` of [`ENTRIES`], running in a process of its own, in
+/// the sandbox that `WIREOS_SANDBOX` names. An app that cannot be started
+/// shows nothing.
 fn start(index: usize, processes: bool) -> Box<dyn SceneGraphApp> {
     let entry = &ENTRIES[index];
     if !processes {
         return stand_in();
     }
     let link = apps_dir().and_then(|dir| {
-        ProcessLink::spawn(&mut std::process::Command::new(dir.join(entry.program)))
+        let sandbox = Sandbox::from_env()?;
+        let mut command = sandbox.command(&dir.join(entry.program))?;
+        ProcessLink::spawn(&mut command).map_err(|error| sandbox.explain(error))
     });
     match link {
         Ok(link) => Box::new(RemoteApp::new(link)),

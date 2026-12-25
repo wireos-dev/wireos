@@ -12,7 +12,9 @@ socket as standard input, as wireos-server does.
                 registry, one app per line, and exit
 
 Apps are started from the directory in WIREOS_APPS_DIR, or the one this
-program is in.";
+program is in. Each is started in a sandbox made by bubblewrap (bwrap),
+which must be installed; WIREOS_SANDBOX=none starts apps without one, and
+is the default where there is no bubblewrap, on systems other than Linux.";
 
 fn main() {
     match std::env::args().nth(1).as_deref() {
