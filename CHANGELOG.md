@@ -13,6 +13,15 @@ one-line summary.
 
 ## [Unreleased]
 
+### Changed
+
+- The calculator is written in TypeScript, with ViewWire's library in
+  TypeScript, and is one executable that holds Bun and the app
+  ([design decision 14](docs/design-decisions.md#14-typescript-apps-run-on-bun-each-built-into-one-executable)).
+  It draws the same pixels as the Rust one, which is removed.
+- The scripts that build and check the system download Bun at the
+  version `tools.lock` names, and verify it by its hash.
+
 ## [0.3.0] - 2026-12-26
 
 The first version of WireOS: every app is a process of its own, in a

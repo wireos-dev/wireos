@@ -60,13 +60,18 @@ and run on Bun, each built into one executable
   standard input, one executable in the sandbox, types and TSX, and
   tests against the display
   ([the experiment](docs/experiments/typescript-apps.md)). (P1)
-- [ ] The first app in TypeScript in the registry, built with Bun into
-  one executable by its repository's `scripts/build.sh`, and started by
-  the launcher in the sandbox. Needs ViewWire's library in TypeScript
-  first, and Bun on the machine that builds. (P1)
-- [ ] Install an app's packages from a lock file with hashes, without
-  install scripts and without the network, and audit them in its
-  `scripts/check.sh`. (P1)
+- [x] The first app in TypeScript in the registry: the calculator,
+  built with Bun into one executable by its repository's
+  `scripts/build.sh`, and started by the launcher in the sandbox, where
+  it draws the same pixels as the Rust one did. (P1)
+- [x] Install the packages that check an app from a lock file with
+  hashes and without install scripts, and audit them in its
+  `scripts/check.sh`. An app runs with no package but ViewWire's
+  library. (P1)
+- [ ] Install packages without the network: keep the archives that
+  `bun.lock` names where the build finds them. (P2)
+- [ ] Let an app's repository be checked by itself. Its scripts need
+  `VIEWWIRE_DIR` and Bun, which only the scripts here give them. (P2)
 - [ ] Measure memory inside the sandbox, and with an AI provider's SDK
   that is called, not only loaded. (P2)
 - [ ] Move apps to Bun's ahead-of-time compiler, `--aot`, once Bun no
