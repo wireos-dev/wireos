@@ -161,6 +161,22 @@ Options for carrying them:
    it shows. Keeps one channel, but puts something of WireOS's into a
    protocol that has nothing special to it.
 
+The split also crosses what is drawn, which the messages do not
+settle. Today one scene graph holds all of it, in this order: the
+particles, the home screen, the folder, the copy of the icon that grows
+with the app, the app, and the bar; and when an app opens, the
+particles move above it and fly off. With the home screen in a slot of
+its own, either:
+
+- the launcher app is one slot below the app, and the particles'
+  burst is seen only around the growing app, not over it, while the
+  service draws the copy of the icon from the rectangle and the color
+  it was told; or
+- the launcher app has a second layer above the app's slot, which only
+  it among apps is given, and keeps drawing the burst and the copy
+  itself. Closer to what is seen today, but an app that draws over
+  another is what the split is meant to rule out.
+
 Whatever carries them, the service must take requests from the launcher
 app only, and treat them as untrusted: an index outside the registry
 or a rectangle outside the screen is refused.
