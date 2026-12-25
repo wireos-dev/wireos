@@ -13,7 +13,7 @@ set -eu
 
 cd "$(dirname "$0")/.."
 
-if [ -n "$(git status --porcelain)" ]; then
+if [ -n "$(git status --porcelain --untracked-files=no)" ]; then
     echo "this repository has changes that are not committed" >&2
     exit 1
 fi
