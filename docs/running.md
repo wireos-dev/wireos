@@ -18,7 +18,13 @@ Then open `http://localhost:8080/`.
 
 With `--local`, the script builds ViewWire and the apps from the checkouts
 next to this repository (`../viewwire`, `../builtin-apps`, `../demo-apps`)
-as they are, to try changes before they are pushed.
+as they are, to try changes before they are pushed. The server, the
+launcher, and the apps are then compiled with `../viewwire` as well,
+whatever revision of ViewWire each of them pins.
+
+The script can run while a server started from `world/` is running: it
+replaces the programs, and connections made afterwards get the new
+launcher and apps. Restart the server to get the new server itself.
 
 | Program | Started by | Finds what it starts |
 |---|---|---|
