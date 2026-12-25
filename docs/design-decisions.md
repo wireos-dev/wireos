@@ -215,8 +215,8 @@ two talk most.
   ([ViewWire's design decision 16](https://github.com/wireos-dev/viewwire/blob/main/docs/design-decisions.md#16-apps-describe-their-widgets-as-views-reconciled-with-the-widget-tree)).
   TSX is a way to write views. React itself is not used.
 - **The library does not depend on one JavaScript runtime.** Which
-  runtime apps run on is
-  [open question 7](open-questions.md#7-which-javascript-runtime-do-apps-run-on).
+  runtime the system's apps run on is
+  [decision 14](#14-typescript-apps-run-on-bun-each-built-into-one-executable).
 
 **Why the protocol.** The Rust widgets are shaped by Rust: views are
 generic types, and widgets send messages instead of calling closures
@@ -277,9 +277,14 @@ boundary are one.
   widgets are tested against it today.
 - Checks and builds need a second toolchain.
 
-**Not measured yet.** Nothing above was measured. The experiments in
-[TODO](../TODO.md#typescript-apps) come first, and their results may
-change this decision.
+**Measured since.** This was decided before anything was measured. An
+[experiment](experiments/typescript-apps.md) has since built a small library and
+two apps: a message costs about 0.2 ms on a screen of 1,000 widgets,
+which is not slower than the Rust widgets, and the apps run in the
+sandbox unchanged. The cost is memory, 8 MiB for each process on Bun
+against less than 1 MiB in Rust. One reason above proved weaker than
+written: TSX loses the type of an app's messages unless the view names
+it, so the library must make the checked way the easy one.
 
 | Alternative | Why not |
 |---|---|
@@ -392,3 +397,56 @@ tagged.
 | A version only here, and none in the others | A reader of ViewWire or of an app could not tell which system a commit belongs to |
 | A new version with every move of the lock | Too many to mean anything |
 | A date as the version | Says nothing about whether a change breaks apps, which will matter once others write them |
+
+## 14. TypeScript apps run on Bun, each built into one executable
+
+**Decided:** 2026-12-26
+
+[Decision 11](#11-widgets-and-everything-above-them-are-written-in-typescript)
+left open which JavaScript runtime the system builds and starts its
+apps with. An [experiment](experiments/typescript-apps.md) measured Node and
+Bun.
+
+- **An app in TypeScript is built with Bun into a single executable**
+  (`bun build --compile`), which its `scripts/build.sh` puts in `bin`
+  like any other app's program.
+- **Apps move to Bun's ahead-of-time compiler, `--aot`, once it is
+  mature.** Bun 1.5 calls it experimental.
+- **The widget library stays free of any one runtime**, but for a small
+  file that reads and writes the socket, so this choice can be changed.
+
+**Rationale.** There is a process for every user and app
+([decision 3](#3-one-process-per-user-and-one-per-user-and-app)), so
+what one process costs decides how many users a machine serves.
+
+| With 100 processes | Memory of each | Time to start, in the sandbox |
+|---|---|---|
+| Node, single executable | 17.0 MiB | 55 ms |
+| Bun, single executable | 7.8 MiB | 37 ms |
+| Bun, `--aot` | 4.0 MiB | 15 ms |
+
+- Bun needs less than half of Node's memory, and with an AI provider's
+  SDK loaded still little more than half.
+- One file is what the launcher starts and what the sandbox lets an
+  app see, so nothing else has to change
+  ([open question 6](open-questions.md#6-what-does-an-app-that-is-not-one-file-put-in-the-system)).
+- Handling a message takes the same time on both.
+- `--aot` would halve the memory again, and has no slow first
+  messages, but an experimental compiler under every app is a risk not
+  worth taking for it yet.
+
+**Costs.**
+
+- One company, Anthropic, decides Bun's future, where Node has a
+  foundation and releases with long-term support. The library not
+  depending on Bun is the answer to that.
+- An executable is about 160 MB, since each carries the runtime.
+- No runtime limits what an app may reach; the sandbox does
+  ([decision 12](#12-each-apps-process-starts-in-a-sandbox-made-by-bubblewrap)).
+
+| Alternative | Why not |
+|---|---|
+| Node | Twice the memory for each process, and a slower start |
+| Bun with `--aot` now | Experimental; it warns about a module that an AI provider's SDK uses |
+| Bun or Node running the source | More memory and a slower start than one executable, and files for the app to find at run time |
+| Deno | Its team joined Cloudflare in October 2026, and the runtime gets only fixes for a year |

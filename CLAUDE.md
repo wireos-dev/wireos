@@ -9,7 +9,9 @@ processes, and [docs/security.md](docs/security.md) for what is
 protected; read them before making design decisions. Decisions already
 made are recorded in [docs/design-decisions.md](docs/design-decisions.md);
 add new ones there. Questions that are raised but not yet decided go in
-[docs/open-questions.md](docs/open-questions.md). List every document in
+[docs/open-questions.md](docs/open-questions.md). What was measured for a
+decision goes in [docs/experiments/](docs/experiments), one document for
+each experiment. List every document in
 [docs/overview.md](docs/overview.md). Planned work is tracked in
 [TODO.md](TODO.md), by section, each item marked `[ ]` or `[x]` and ending
 with its priority, `(P1)`, `(P2)`, or `(P3)`.

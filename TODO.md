@@ -48,35 +48,31 @@ Priorities: `(P1)` next, `(P2)` later, `(P3)` only if time allows.
 
 ## TypeScript apps
 
-Experiments to do before
-[design decision 11](docs/design-decisions.md#11-widgets-and-everything-above-them-are-written-in-typescript)
-is acted on. Each is done on Node and on Bun
-([open question 7](docs/open-questions.md#7-which-javascript-runtime-do-apps-run-on)),
-and compared with the same app in Rust.
+Widgets and apps are to be written in TypeScript
+([design decision 11](docs/design-decisions.md#11-widgets-and-everything-above-them-are-written-in-typescript))
+and run on Bun, each built into one executable
+([design decision 14](docs/design-decisions.md#14-typescript-apps-run-on-bun-each-built-into-one-executable)).
 
-- [ ] A first app: the session, `Stack`, `Label`, `Button`, and a
-  counter in TypeScript, started by the launcher as it is. Shows whether
-  the runtime can read and write the socket it is given as standard
-  input. (P1)
-- [ ] Memory of that app's process when idle, for 1, 10, and 100 of
-  them, counting shared pages once (PSS), and after an AI provider's
-  SDK is loaded. (P1)
-- [ ] Time from starting the process to its first transaction, as
-  source, and built into one file. (P1)
-- [ ] Time to handle one message, with `update`, `view`, reconciling,
-  and layout, on a screen of about 1,000 widgets and on a long list,
-  while a pointer is dragged. (P1)
-- [ ] Generate the protocol's types from the `.proto` files, and count
-  the packages and the bytes that it adds. (P1)
-- [ ] Test the TypeScript widgets against the display's scene, with
-  `viewwire-display` compiled to WebAssembly. (P1)
-- [ ] Build the app into one program in `bin` from `scripts/build.sh`,
-  from a lock file with hashes, without install scripts and without the
-  network; add an audit of the packages to `scripts/check.sh`. (P1)
-- [ ] Write the calculator's views in TSX with a JSX factory of the
-  library's own, and see whether a missing case of a message fails to
-  compile. Have a language model write a small app against the library
-  from its documents alone. (P2)
+- [x] Measure a small library and two apps on Node and on Bun, beside
+  Rust: memory, time to start, time for a message, the socket as
+  standard input, one executable in the sandbox, types and TSX, and
+  tests against the display
+  ([the experiment](docs/experiments/typescript-apps.md)). (P1)
+- [ ] The first app in TypeScript in the registry, built with Bun into
+  one executable by its repository's `scripts/build.sh`, and started by
+  the launcher in the sandbox. Needs ViewWire's library in TypeScript
+  first, and Bun on the machine that builds. (P1)
+- [ ] Install an app's packages from a lock file with hashes, without
+  install scripts and without the network, and audit them in its
+  `scripts/check.sh`. (P1)
+- [ ] Measure memory inside the sandbox, and with an AI provider's SDK
+  that is called, not only loaded. (P2)
+- [ ] Move apps to Bun's ahead-of-time compiler, `--aot`, once Bun no
+  longer calls it experimental: half the memory, and a start in 15 ms. (P2)
+- [ ] Have a language model write a small app against the library from
+  its documents alone. (P2)
+- [ ] Keep each app's executable small: about 160 MB each carries the
+  runtime. (P3)
 
 ## Isolation
 

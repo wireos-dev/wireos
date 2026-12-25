@@ -105,29 +105,9 @@ or no files at all but a container image, which
 [open question 3](#3-how-are-apps-put-in-containers) is about. To be
 decided with the first app that needs it, not before.
 
-## 7. Which JavaScript runtime do apps run on?
-
-**Raised:** 2026-12-26
-
-Apps are to be written in TypeScript
-([design decision 11](design-decisions.md#11-widgets-and-everything-above-them-are-written-in-typescript)),
-and the widget library is to run on any runtime. The system still has to
-choose one to build and start its own apps with. As of December 2026:
-
-| Runtime | For | Against |
-|---|---|---|
-| Node | Everything runs on it, OpenClaw included; releases with long-term support, from a foundation with several companies behind it | The most memory for each process and the slowest start; several files at run time, unless built as a single executable |
-| Bun | Less memory and a faster start, to be measured; builds an app into one file, which fits `scripts/build.sh`; follows Node's API closely | One company, Anthropic, decides its future; nothing limits what a program may reach |
-| Deno | Flags that limit which files and hosts a program may reach | Its team joined Cloudflare in October 2026, and the runtime gets only fixes for a year, then none. Not a choice any more |
-
-No runtime left limits what an app may reach in a way meant to hold
-against the app's own code: Node's `--permission` is documented as not
-doing so. That has to come from outside the process
-([question 3](#3-how-are-apps-put-in-containers)).
-
-The experiments in [TODO](../TODO.md#typescript-apps) measure Node and
-Bun. This also answers most of
-[question 6](#6-what-does-an-app-that-is-not-one-file-put-in-the-system).
+An app in TypeScript is built into one executable
+([design decision 14](design-decisions.md#14-typescript-apps-run-on-bun-each-built-into-one-executable)),
+so it needs none of this. The question stays for apps that cannot be.
 
 ## 8. What is the launcher's home screen written in?
 

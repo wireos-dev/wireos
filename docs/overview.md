@@ -14,6 +14,15 @@
 - [Design decisions](design-decisions.md), with their rationale, and
   [open questions](open-questions.md), not decided yet
 
+## Experiments
+
+What was measured before or after a decision, one document for each
+experiment, in [`experiments/`](experiments):
+
+- [Apps and widgets in TypeScript](experiments/typescript-apps.md):
+  memory, time to start, and time for a message on Node and on Bun,
+  beside Rust
+
 ## Elsewhere
 
 - [TODO](../TODO.md): planned work, by section and priority
