@@ -9,7 +9,7 @@
 #   scripts/release-world.sh 0.3.0 --yes   # does not ask before pushing
 #
 # It sets the version in every repository under world/ and commits it,
-# checks all repositories, and then, after asking, pushes them, moves
+# checks and builds all repositories, and then, after asking, pushes them, moves
 # world.lock to those commits, sets the version here, tags all four, and
 # pushes this repository and the tags.
 #
@@ -102,6 +102,9 @@ for dir in $dirs; do
     [ "$dir" = "$root" ] || set_version "$dir"
 done
 ./scripts/check-world.sh
+# Building says what checking does not: whether every program was built
+# with the ViewWire in world/viewwire.
+./scripts/make-world.sh --local
 
 if [ -z "$yes" ]; then
     confirm "Push all four repositories and tag them $tag?" || exit 1
@@ -112,6 +115,15 @@ for dir in $dirs; do
 done
 # The lock follows what was just pushed, and is checked and committed.
 ./scripts/bump-world.sh
+# The lock took the newest commits on GitHub, which are the ones here
+# unless somebody pushed meanwhile. A tag must be on what the lock names.
+locked > "$root/out/release-lock"
+while read -r repository revision; do
+    dir=$(checkout_of "$repository")
+    [ "$(git -C "$dir" rev-parse HEAD)" = "$revision" ] ||
+        fail "world.lock does not name the commit $(basename "$dir") is at"
+done < "$root/out/release-lock"
+rm "$root/out/release-lock"
 set_version "$root"
 
 for dir in $dirs; do
