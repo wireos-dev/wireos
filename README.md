@@ -1,7 +1,18 @@
 # WireOS
 
-WireOS runs apps in the cloud, each in a process of its own, and shows
-them on any device through [ViewWire](https://github.com/wireos-dev/viewwire).
+WireOS is a window system for the network, as the X Window System was:
+apps run on a server, and a display on the user's device draws them and
+sends input back. It is built from what has been learned since:
+
+| | X Window System | WireOS |
+|---|---|---|
+| What travels | Drawing requests | A scene graph of layers, through [ViewWire](https://github.com/wireos-dev/viewwire); a change is a few bytes |
+| Drawing | By the display's CPU, at first | Composited on the GPU, with WebGPU: 3D transforms, blur, glass, HDR |
+| Animation | The app sends every frame | The app declares it once, and the display plays it on its own clock, smooth on any network |
+| Language | C | Rust for the core. TypeScript for widgets and apps is decided and not built yet; today they are in Rust too |
+| How an app is written | Callbacks that change widgets | As in Elm: `update` changes the state, `view` describes the widgets for it |
+| Apps and each other | Any app can read another's windows and input | Each app is a process in a sandbox, and the system checks every message it sends |
+| The display | An X server, installed on the device | A web page, about 145 KB, the same for every app |
 
 Demo: <https://demo.wireos.dev>
 
