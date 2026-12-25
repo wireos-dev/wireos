@@ -39,7 +39,9 @@ A repository may hold several apps. Only a large app needs one of its own.
 | `out/` | Not part of this repository: everything generated, Cargo's output (`out/target`) included |
 | `scripts/make-world.sh` | Builds the server, the launcher, every app in the registry, and the web display into `out/` |
 | `scripts/bump-world.sh` | Moves `world.lock` forward to the newest commits on GitHub, checks, and commits |
+| `scripts/check-world.sh` | Runs the checks of all four repositories, with the ViewWire in `world/viewwire` |
 | `scripts/make-clean.sh`, `scripts/make-distclean.sh` | Remove `out/`; remove `out/` and `world/` |
+| `scripts/viewwire.sh` | Makes this repository's scripts use the ViewWire in `VIEWWIRE_DIR`; the apps' repositories have the same file |
 | `scripts/screenshots.py` | Draws scenes of the whole system in headless Chrome with both renderers and compares them |
 
 ## Build and run
@@ -49,10 +51,20 @@ A repository may hold several apps. Only a large app needs one of its own.
 out/bin/wireos-server --listen 127.0.0.1:8080 --web-dir out/web
 ```
 
-See [docs/building-and-running.md](docs/building-and-running.md). `./scripts/check.sh` runs rustfmt,
-clippy with warnings as errors, the tests, and `cargo-deny`; it must pass
-before committing, and CI runs it, builds the world, and runs the checks
-of the apps' repositories. Run `./scripts/screenshots.py` after a change
+See [docs/building-and-running.md](docs/building-and-running.md).
+`./scripts/check.sh` runs rustfmt, clippy with warnings as errors, the
+tests, and `cargo-deny`; it must pass before committing.
+`./scripts/check-world.sh` runs it and the checks of the three
+repositories under `world/`, all with the ViewWire in `world/viewwire`:
+run it before pushing a change to ViewWire. CI builds the world and runs
+`check-world.sh`.
+
+The scripts here call each repository's `scripts/build.sh DIR`,
+`scripts/check.sh`, and `scripts/clean.sh`, and know nothing else about
+how it is built
+([design decision 10](docs/design-decisions.md#10-every-repository-is-built-and-checked-through-three-scripts)).
+Keep it so: nothing about Cargo or another build tool of an app belongs
+in `make-world.sh`. Run `./scripts/screenshots.py` after a change
 to what is drawn; it is slow, and its output in `out/screenshots/` is
 never committed.
 

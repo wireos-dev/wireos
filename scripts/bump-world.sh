@@ -18,6 +18,13 @@ if [ -n "$(git status --porcelain)" ]; then
     exit 1
 fi
 
+# Applies the sed expression $1 to file $2. GNU and BSD sed disagree on
+# how to change a file in place.
+replace() {
+    sed "$1" "$2" > "$2.new"
+    mv "$2.new" "$2"
+}
+
 viewwire_repository=https://github.com/wireos-dev/viewwire
 summary=
 while read -r repository old; do
@@ -35,10 +42,10 @@ while read -r repository old; do
         continue
     fi
     echo "$name: $(echo "$old" | cut -c1-7) -> $(echo "$new" | cut -c1-7)"
-    sed -i "s|^$repository $old\$|$repository $new|" world.lock
+    replace "s|^$repository $old\$|$repository $new|" world.lock
     summary="$summary $name"
     if [ "$repository" = "$viewwire_repository" ]; then
-        sed -i "s|\(git = \"$repository\", rev = \"\)$old\"|\1$new\"|" Cargo.toml
+        replace "s|\(git = \"$repository\", rev = \"\)$old\"|\1$new\"|" Cargo.toml
         # Brings Cargo.lock up to date with Cargo.toml.
         cargo fetch --quiet
     fi

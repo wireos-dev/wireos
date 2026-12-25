@@ -3,9 +3,10 @@
 # every app in the launcher's registry, and ViewWire's web display.
 #
 # The other repositories are checked out under world/, and are cloned
-# there if they are missing. They are ordinary checkouts, to work in. All
-# of the system is built with world/viewwire, whatever revision of
-# ViewWire a repository asks for.
+# there if they are missing. They are ordinary checkouts, to work in. Each
+# is built with its own scripts/build.sh, which this script does not look
+# into. All of the system is built with world/viewwire, whatever revision
+# of ViewWire a repository asks for.
 #
 #   scripts/make-world.sh           build what world.lock names: every
 #                                   checkout must be at the commit the
@@ -54,7 +55,7 @@ problem_of() {
     head=$(git -C "$dir" rev-parse HEAD)
     short=$(git -C "$dir" rev-parse --short "$2")
     if is_dirty "$dir"; then
-        count=$(git -C "$dir" status --porcelain --untracked-files=no | wc -l)
+        count=$(git -C "$dir" status --porcelain --untracked-files=no | wc -l | tr -d ' ')
         echo "$name: $count file(s) with changes that are not committed"
     elif [ "$head" = "$2" ]; then
         :
@@ -119,52 +120,58 @@ $(locked | while read -r repository revision; do
 done)"
 echo "$built" | sed 1d
 
-use_world_viewwire
+# Every repository builds with the same ViewWire, this one included; see
+# scripts/viewwire.sh here and in the apps' repositories.
+export VIEWWIRE_DIR="$root/world/viewwire"
+. scripts/viewwire.sh
 
-# Everything is built before any of it is put in out/, so that a build
-# that fails leaves the last one whole.
-echo "==> server and launcher"
-cargo build --config "$viewwire_config" -p wireos-server -p wireos-launcher
-programs="wireos-server wireos-launcher"
-apps=$(out/target/debug/wireos-launcher --list-apps)
-for program in $(echo "$apps" | cut -d' ' -f1); do
-    repository=$(echo "$apps" | sed -n "s|^$program ||p")
+# Everything is built into a directory of its own before any of it is put
+# in out/bin and out/web, so that a build that fails leaves the last one
+# whole. Each of the other repositories has a scripts/build.sh that adds
+# what it provides: programs in bin, the web display in web.
+stage="$root/out/stage"
+rm -rf "$stage"
+mkdir -p "$stage/bin"
+
+echo "==> wireos"
+cargo build -p wireos-server -p wireos-launcher
+cp out/target/debug/wireos-server out/target/debug/wireos-launcher "$stage/bin/"
+locked | while read -r repository revision; do
     dir=$(checkout_of "$repository")
-    if [ ! -d "$dir" ]; then
-        echo "world.lock does not name $repository, which $program is built from" >&2
+    echo "==> $(basename "$dir")"
+    "$dir/scripts/build.sh" "$stage"
+done
+
+for program in $("$stage/bin/wireos-launcher" --list-apps | cut -d' ' -f1); do
+    if [ ! -x "$stage/bin/$program" ]; then
+        echo "no repository built $program, which the launcher's registry names" >&2
         exit 1
     fi
-    echo "==> $program"
-    (cd "$dir" && cargo build -p "$program")
-    programs="$programs $program"
 done
-echo "==> web display"
-world/viewwire/scripts/build-web.sh
-
+if [ ! -f "$stage/web/index.html" ]; then
+    echo "no repository built the web display" >&2
+    exit 1
+fi
 # A program names the source files it was compiled from. None may come
 # from the copy of ViewWire that Cargo fetches for itself.
-for program in $programs; do
-    if grep -aq 'git/checkouts/viewwire-' "out/target/debug/$program"; then
-        echo "$program was not built with world/viewwire" >&2
+for program in "$stage"/bin/*; do
+    if grep -aq 'git/checkouts/viewwire-' "$program"; then
+        echo "$(basename "$program") was not built with world/viewwire" >&2
         exit 1
     fi
 done
 
 # Replaces out/bin and out/web as wholes: nothing of an earlier build
 # stays, and a server that is running keeps the programs it has open.
-rm -rf out/bin.new out/web.new out/bin.old out/web.old
-mkdir out/bin.new
-for program in $programs; do
-    cp "out/target/debug/$program" out/bin.new/
-done
-cp -R world/viewwire/web out/web.new
 for part in bin web; do
+    rm -rf "out/$part.old"
     if [ -e "out/$part" ]; then
         mv "out/$part" "out/$part.old"
     fi
-    mv "out/$part.new" "out/$part"
+    mv "$stage/$part" "out/$part"
     rm -rf "out/$part.old"
 done
+rmdir "$stage"
 echo "$built" > out/built.txt
 
 echo "The system is in $root/out. Run it with:"

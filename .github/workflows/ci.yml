@@ -27,8 +27,6 @@ jobs:
       - uses: taiki-e/install-action@v2
         with:
           tool: cargo-deny
-      - name: Check
-        run: ./scripts/check.sh
       # The wasm-bindgen CLI must match the wasm-bindgen crate of the
       # ViewWire revision whose web display is built.
       - name: Find the wasm-bindgen version
@@ -45,5 +43,5 @@ jobs:
           tool: wasm-bindgen@${{ steps.wasm-bindgen.outputs.version }}
       - name: Build the whole system from source
         run: ./scripts/make-world.sh
-      - name: Check the apps
-        run: ./scripts/check-apps.sh
+      - name: Check every repository
+        run: ./scripts/check-world.sh

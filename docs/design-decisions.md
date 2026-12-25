@@ -162,3 +162,25 @@ included, is in `out/`, so that removing `out/` loses nothing and
 - `world/` and `out/` are not part of this repository. Cargo is told
   that `world/` is not part of this workspace, since it would otherwise
   take ViewWire's crates there for members of it.
+
+## 10. Every repository is built and checked through three scripts
+
+**Decided:** 2026-12-25
+
+The script that builds the system used to build each app with Cargo
+itself: it named the package, replaced ViewWire through Cargo's
+configuration, restored `Cargo.lock`, and took the program from Cargo's
+output directory. None of that holds for an app in another language,
+and apps in other languages are planned
+([decision 6](#6-apps-in-other-languages-python-first)).
+
+Now every repository has `scripts/build.sh DIR`, `scripts/check.sh`, and
+`scripts/clean.sh`, and the scripts here call only those
+([Building and running WireOS](building-and-running.md#what-every-repository-provides)).
+The one thing passed down is `VIEWWIRE_DIR`, the ViewWire to build and
+check with; what a repository does with it is its own business.
+
+- **Cost:** the few lines that make Cargo use `VIEWWIRE_DIR` are
+  repeated in each repository in Rust, as `scripts/viewwire.sh`.
+- **Not decided:** what an app that is not one file puts in the system
+  ([open question 6](open-questions.md#6-what-does-an-app-that-is-not-one-file-put-in-the-system)).

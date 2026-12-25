@@ -23,11 +23,11 @@ esac
 # Prints what only the checkout in directory $1 holds, one line each.
 only_in() {
     name=$(basename "$1")
-    count=$(git -C "$1" status --porcelain | wc -l)
+    count=$(git -C "$1" status --porcelain | wc -l | tr -d ' ')
     if [ "$count" != 0 ]; then
         echo "$name: $count file(s) changed or not tracked"
     fi
-    count=$(git -C "$1" stash list | wc -l)
+    count=$(git -C "$1" stash list | wc -l | tr -d ' ')
     if [ "$count" != 0 ]; then
         echo "$name: $count stash(es)"
     fi
@@ -37,7 +37,6 @@ only_in() {
     fi
 }
 
-restore_viewwire
 found=$(for dir in world/viewwire world/apps/*/; do
     if [ -e "$dir/.git" ]; then
         only_in "$dir"

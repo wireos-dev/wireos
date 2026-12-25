@@ -46,6 +46,11 @@ In every case the server, the launcher, and all apps are compiled with
 the ViewWire in `world/viewwire`, whatever revision a repository asks
 for, and the script fails if a program was built with another.
 
+`scripts/check-world.sh` runs the checks of all four repositories, each
+with its `scripts/check.sh`, as the checkouts are and with that same
+ViewWire. Run it before pushing a change to ViewWire, to see what the
+change does to the launcher and to every app.
+
 Nothing is put in `out/bin` or `out/web` until everything is built, and
 then both are replaced as wholes. A build that fails leaves the last one
 in place, nothing of an earlier build stays, and `out/built.txt` says
@@ -53,11 +58,35 @@ what the system there was built from. The script can run while a server
 started from `out/` is running: connections made afterwards get the new
 launcher and apps. Restart the server to get the new server itself.
 
-`scripts/make-clean.sh` removes `out/`; the next build starts from
-nothing. `scripts/make-distclean.sh` removes `world/` as well, and stops
+`scripts/make-clean.sh` removes `out/` and what each checkout generated
+in itself; the next build starts from nothing. `scripts/make-distclean.sh` removes `world/` as well, and stops
 if a checkout there holds something that is nowhere else: changes that
 are not committed, files git does not track, stashes, or commits that
 are not pushed. With `--force` it lists them, asks, and removes them.
+
+## What every repository provides
+
+The scripts here do not know how another repository is built or checked:
+which language it is in, or which tools it needs. They call three
+scripts that every repository under `world/` has:
+
+| Script | What it does |
+|---|---|
+| `scripts/build.sh DIR` | Builds what the repository provides and adds it to `DIR`: an app's program in `DIR/bin`, under the name the launcher's registry has for it; ViewWire's web display in `DIR/web` |
+| `scripts/check.sh` | Runs all of the repository's checks |
+| `scripts/clean.sh` | Removes what building and checking generated inside the repository |
+
+When the environment variable `VIEWWIRE_DIR` is set, `build.sh` and
+`check.sh` use the ViewWire in that directory, not the one the
+repository would get for itself. How is the repository's business: the
+ones in Rust tell Cargo to replace the dependency
+(`scripts/viewwire.sh`). This repository's own `scripts/check.sh`
+follows the same rule.
+
+What a program in `DIR/bin` is has only been settled for apps that
+compile to one file. An app that needs more at run time, such as one in
+Node with its packages, will need this extended
+([open question 6](open-questions.md#6-what-does-an-app-that-is-not-one-file-put-in-the-system)).
 
 ## Revisions
 

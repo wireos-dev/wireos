@@ -81,3 +81,18 @@ are allowed by
 asynchronous I/O on one thread, or a thread per socket doing blocking
 I/O. Either needs a way to tell a ViewWire app that something outside
 changed, which the SDK does not have yet.
+
+## 6. What does an app that is not one file put in the system?
+
+**Raised:** 2026-12-25
+
+An app's `scripts/build.sh` puts one program in `bin`, and the launcher
+starts that file
+([design decision 10](design-decisions.md#10-every-repository-is-built-and-checked-through-three-scripts)).
+That fits an app compiled to one file. An app in Node needs its packages
+at run time, and one in Python its modules and an interpreter of the
+right version. Options: a directory for each app with a program in it to
+start; a small program in `bin` that starts the real one from elsewhere;
+or no files at all but a container image, which
+[open question 3](#3-how-are-apps-put-in-containers) is about. To be
+decided with the first app that needs it, not before.
