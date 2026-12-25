@@ -1,3 +1,5 @@
-/target
-# Built by scripts/make-world.sh.
+# Everything generated: Cargo's output, and the system built by
+# scripts/make-world.sh.
+/out
+# The other repositories, checked out by scripts/make-world.sh.
 /world

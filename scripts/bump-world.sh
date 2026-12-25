@@ -4,7 +4,7 @@
 # follow for ViewWire. The result is checked with scripts/check.sh and
 # committed; nothing is pushed.
 #
-#   scripts/bump.sh
+#   scripts/bump-world.sh
 #
 # To move one repository only, or to a commit that is not the newest, edit
 # world.lock by hand; for ViewWire, change the revision in Cargo.toml too,

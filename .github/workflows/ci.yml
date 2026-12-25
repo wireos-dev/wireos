@@ -21,6 +21,9 @@ jobs:
       # Caches dependencies and build output between runs, keyed on
       # Cargo.lock and the toolchain.
       - uses: Swatinem/rust-cache@v2
+        with:
+          # Cargo's output is in out/target; see .cargo/config.toml.
+          workspaces: ". -> out/target"
       - uses: taiki-e/install-action@v2
         with:
           tool: cargo-deny

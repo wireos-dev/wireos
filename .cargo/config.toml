@@ -1,0 +1,6 @@
+# Everything that is generated goes under out/, Cargo's output included.
+# Cargo also reads this file for the repositories checked out under
+# world/, so that all of them share one output directory and what they
+# have in common, ViewWire above all, is compiled once.
+[build]
+target-dir = "out/target"

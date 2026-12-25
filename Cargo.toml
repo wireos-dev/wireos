@@ -1,6 +1,10 @@
 [workspace]
 resolver = "3"
 members = ["crates/*"]
+# The other repositories are checked out under world/. Without this, Cargo
+# takes a crate there that this workspace is built with for a member of
+# this workspace, and reads its version and lints from here.
+exclude = ["world", "out"]
 
 [workspace.package]
 version = "0.1.0"

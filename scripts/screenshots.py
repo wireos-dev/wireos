@@ -21,10 +21,10 @@ Comparisons, none of which needs images kept in the repository:
   the `current` directory of another run.
 
 The system is built with scripts/make-world.sh; with --local, from the
-checkouts of ViewWire and the apps next to this repository, to see what
-changes there do before they are pushed.
+checkouts of ViewWire and the apps under world/ as they are, to see what
+changes there do before they are committed.
 
-Screenshots, and an image of each difference, go to target/screenshots/.
+Screenshots, and an image of each difference, go to out/screenshots/.
 The exit status is 1 if a comparison fails.
 
 Requires Python 3.10 or later, and Playwright and Pillow:
@@ -246,7 +246,7 @@ def main():
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
     parser.add_argument(
-        "--out", type=Path, default=ROOT / "target" / "screenshots", help="output directory"
+        "--out", type=Path, default=ROOT / "out" / "screenshots", help="output directory"
     )
     parser.add_argument("--baseline", metavar="REV", help="also draw revision REV and compare")
     parser.add_argument(
@@ -255,7 +255,7 @@ def main():
     parser.add_argument(
         "--local",
         action="store_true",
-        help="build ViewWire and the apps from the checkouts next to this repository",
+        help="build ViewWire and the apps from the checkouts under world/ as they are",
     )
     parser.add_argument(
         "--scene", action="append", choices=SCENES, help="draw only this scene (repeatable)"
@@ -333,13 +333,14 @@ def shoot(tree, out, scenes):
 @contextlib.contextmanager
 def server(tree):
     port = free_port()
-    world = tree / "world"
+    # Revisions before world.lock chose the checkouts built into world/.
+    built = tree / "out" if (tree / "out" / "bin").exists() else tree / "world"
     command = [
-        str(world / "bin" / "wireos-server"),
+        str(built / "bin" / "wireos-server"),
         "--listen",
         f"127.0.0.1:{port}",
         "--web-dir",
-        str(world / "web"),
+        str(built / "web"),
     ]
     process = subprocess.Popen(command, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     url = f"http://127.0.0.1:{port}"

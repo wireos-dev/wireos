@@ -1,14 +1,18 @@
 #!/bin/sh
-# Runs the checks of every repository that scripts/make-world.sh fetched an
-# app from, at the revision it was built at and with the revision of
-# ViewWire it was built with. Run make-world.sh first, without --local.
+# Runs the checks of every repository of apps under world/, as it is
+# there, with the ViewWire in world/viewwire. Run scripts/make-world.sh
+# first, which checks the repositories out.
 set -eu
 
 cd "$(dirname "$0")/.."
-export CARGO_TARGET_DIR="$PWD/target"
+. scripts/world.sh
 
-cut -d' ' -f2 world/apps.txt | sort -u | while read -r repository; do
-    dir="world/src/apps/$(basename "$repository" .git)"
-    echo "==> $repository"
+use_world_viewwire
+locked | while read -r repository revision; do
+    if [ "$repository" = "$viewwire_repository" ]; then
+        continue
+    fi
+    dir=$(checkout_of "$repository")
+    echo "==> $(basename "$dir") at $(describe "$dir")"
     "$dir/scripts/check.sh"
 done

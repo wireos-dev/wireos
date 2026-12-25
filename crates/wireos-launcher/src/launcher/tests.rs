@@ -900,6 +900,6 @@ fn the_workspace_pins_the_revision_of_viewwire_that_the_lock_names() {
         .collect();
     assert!(!uses.is_empty());
     for line in uses {
-        assert!(line.contains(&pinned), "run scripts/bump.sh: {line}");
+        assert!(line.contains(&pinned), "run scripts/bump-world.sh: {line}");
     }
 }
