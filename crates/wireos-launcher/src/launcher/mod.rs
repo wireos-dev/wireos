@@ -128,9 +128,9 @@ pub struct RegisteredApp {
 }
 
 const BUILTIN_APPS: &str = "https://github.com/wireos-dev/builtin-apps";
-const BUILTIN_APPS_REVISION: &str = "31d9b18154604f6c19fcc3ba30da8b5ff4f7a053";
+const BUILTIN_APPS_REVISION: &str = "082f55c94fc65f52b7dbb3667f7f320fedbf1fa3";
 const DEMO_APPS: &str = "https://github.com/wireos-dev/demo-apps";
-const DEMO_APPS_REVISION: &str = "2ecb79f34cfe6fcfe4a08865fa9a391d38f7cedd";
+const DEMO_APPS_REVISION: &str = "6970d4f3c46894991a19c498bfcf5f3699e28c2f";
 
 /// The registry of apps.
 pub const APPS: &[RegisteredApp] = &ENTRIES;
