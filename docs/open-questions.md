@@ -96,3 +96,48 @@ start; a small program in `bin` that starts the real one from elsewhere;
 or no files at all but a container image, which
 [open question 3](#3-how-are-apps-put-in-containers) is about. To be
 decided with the first app that needs it, not before.
+
+## 7. Which JavaScript runtime do apps run on?
+
+**Raised:** 2026-12-26
+
+Apps are to be written in TypeScript
+([design decision 11](design-decisions.md#11-widgets-and-everything-above-them-are-written-in-typescript)),
+and the widget library is to run on any runtime. The system still has to
+choose one to build and start its own apps with. As of December 2026:
+
+| Runtime | For | Against |
+|---|---|---|
+| Node | Everything runs on it, OpenClaw included; releases with long-term support, from a foundation with several companies behind it | The most memory for each process and the slowest start; several files at run time, unless built as a single executable |
+| Bun | Less memory and a faster start, to be measured; builds an app into one file, which fits `scripts/build.sh`; follows Node's API closely | One company, Anthropic, decides its future; nothing limits what a program may reach |
+| Deno | Flags that limit which files and hosts a program may reach | Its team joined Cloudflare in October 2026, and the runtime gets only fixes for a year, then none. Not a choice any more |
+
+No runtime left limits what an app may reach in a way meant to hold
+against the app's own code: Node's `--permission` is documented as not
+doing so. That has to come from outside the process
+([question 3](#3-how-are-apps-put-in-containers)).
+
+The experiments in [TODO](../TODO.md#typescript-apps) measure Node and
+Bun. This also answers most of
+[question 6](#6-what-does-an-app-that-is-not-one-file-put-in-the-system).
+
+## 8. What is the launcher's home screen written in?
+
+**Raised:** 2026-12-26
+
+The launcher draws its home screen with the Rust widgets, which are to
+be removed
+([design decision 11](design-decisions.md#11-widgets-and-everything-above-them-are-written-in-typescript)).
+
+1. **Split the launcher.** What starts apps, validates what they send,
+   and composes it stays in Rust, written with layers. The home screen
+   becomes an app in TypeScript. The trusted part gets smaller, but the
+   home screen still decides which app starts and could show a false
+   screen, so it must use no packages from others, and what it may ask of
+   the Rust part must be narrow: start an app from the registry, and no
+   more.
+2. **Keep it in Rust, written with layers.** Nothing trusted runs
+   JavaScript, but the home screen is written without widgets, or keeps a
+   few of its own.
+3. **Keep the Rust widgets for the launcher only.** Two widget sets,
+   which decision 11 set out to avoid.

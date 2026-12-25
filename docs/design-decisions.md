@@ -83,6 +83,11 @@ Adding and removing apps while the system runs is planned (P2).
 
 **Decided:** 2026-12-25
 
+The choice of language here is replaced by
+[decision 11](#11-widgets-and-everything-above-them-are-written-in-typescript):
+TypeScript, and no Python library. That only the core stays in Rust
+still holds.
+
 Only the core of WireOS is to stay in Rust. New apps should mostly be
 written in languages with the libraries AI applications use. Python is the
 likely first one, because Node is not wanted in the system yet; TypeScript
@@ -184,3 +189,101 @@ check with; what a repository does with it is its own business.
   repeated in each repository in Rust, as `scripts/viewwire.sh`.
 - **Not decided:** what an app that is not one file puts in the system
   ([open question 6](open-questions.md#6-what-does-an-app-that-is-not-one-file-put-in-the-system)).
+
+## 11. Widgets and everything above them are written in TypeScript
+
+**Decided:** 2026-12-26
+
+[Decision 6](#6-apps-in-other-languages-python-first) left open where
+Rust ends and which language comes first. Widgets in Rust under apps in
+another language would put the boundary between two languages where the
+two talk most.
+
+- **The boundary between languages is the protocol.** The protocol, the
+  scene graph, the display, the server, and the part of the launcher that
+  starts apps, validates what they send, and composes it stay in Rust.
+  Widgets, layout, views, and apps are written in TypeScript.
+- **One widget library, not one per language.** There is no Python
+  library. An app that needs Python's libraries runs them in a process of
+  its own and uses it through a protocol the system can see
+  ([principle 4](philosophy.md#4-apps-talk-to-each-other-through-explicit-protocols)).
+- **The Rust widgets are not bound to other languages.** They are removed
+  once the TypeScript ones replace them, and `viewwire-sdk` in Rust then
+  ends at `SceneGraphApp`, the level of layers.
+- **The design of the widgets stays**: `update` and `view`, messages as
+  values, and views reconciled with a tree of widgets
+  ([ViewWire's design decision 16](https://github.com/wireos-dev/viewwire/blob/main/docs/design-decisions.md#16-apps-describe-their-widgets-as-views-reconciled-with-the-widget-tree)).
+  TSX is a way to write views. React itself is not used.
+- **The library does not depend on one JavaScript runtime.** Which
+  runtime apps run on is
+  [open question 7](open-questions.md#7-which-javascript-runtime-do-apps-run-on).
+
+**Why the protocol.** The Rust widgets are shaped by Rust: views are
+generic types, and widgets send messages instead of calling closures
+because of the borrow checker. Bound to another language, every message
+would cross between the two many times, since the view is made anew after
+each, and a widget written in the app's language would be called back for
+every `measure` and `place`. The protocol is already Protocol Buffers,
+already the boundary between processes, and already where the launcher
+checks an app, so the boundary between languages and the security
+boundary are one.
+
+**Why TypeScript and not Python.**
+
+- The widget library runs layout and reconciles views after every
+  message. A JIT compiler is fast enough for that; CPython is about ten
+  times slower, and dragging and long lists would show it first.
+- The design ports almost line by line: an enum of messages becomes a
+  union of types that the compiler checks for missing cases.
+- TSX is the way of writing a UI that language models know best, and AI
+  applications are expected to make and combine UIs.
+- Agents, MCP, and the SDKs of AI providers are at home in TypeScript,
+  and OpenClaw is written in it. Python's lead is in libraries for
+  machine learning, which fit a process of their own.
+- The widgets are about 6,400 lines without their tests, small enough to
+  write again.
+
+**Security.**
+
+- What the system protects does not change. An app is trusted by nobody
+  ([Security](security.md#trust-model)), whatever it is written in, and
+  what checks it is in Rust on the other end of its socket.
+- Dependencies are the step back. `cargo-deny` checks everything today;
+  packages from npm come in deep trees, may run scripts when installed,
+  and have been taken over more than once. So the widget library depends
+  on nothing but the runtime of Protocol Buffers; packages are installed
+  from a lock file with hashes, without their scripts and without the
+  network; and each repository's `scripts/check.sh` audits them.
+- TypeScript's types are gone at run time. What a display sends is
+  untrusted, and the library validates it in one place, for every app.
+- Isolation becomes urgent. One compromised package in an app can read
+  the files and memory of every other process today. An app with
+  packages from others should not run before apps are kept apart; how
+  much of [open question 3](open-questions.md#3-how-are-apps-put-in-containers)
+  that needs is part of that question.
+
+**Consequences.**
+
+- The launcher's home screen is written with the Rust widgets, which go
+  ([open question 8](open-questions.md#8-what-is-the-launchers-home-screen-written-in)).
+- A JavaScript runtime costs tens of megabytes for each process, and
+  there is a process for every user and app
+  ([decision 3](#3-one-process-per-user-and-one-per-user-and-app)). This
+  is the largest risk, and is to be measured.
+- The app library and the display no longer share code
+  ([ViewWire's principle 8](https://github.com/wireos-dev/viewwire/blob/main/docs/philosophy.md#8-rust-first-portable-by-design)).
+  The types come from the `.proto` files, and the library is tested
+  against the display's scene compiled to WebAssembly, as the Rust
+  widgets are tested against it today.
+- Checks and builds need a second toolchain.
+
+**Not measured yet.** Nothing above was measured. The experiments in
+[TODO](../TODO.md#typescript-apps) come first, and their results may
+change this decision.
+
+| Alternative | Why not |
+|---|---|
+| Bind the Rust widgets to Python or TypeScript | The boundary would be where the two languages talk most; see above |
+| The Rust widgets compiled to WebAssembly, called from TypeScript | The same boundary, with copying added |
+| Python | Too slow for the library itself, no common way to write a UI as a tree, and types that are added on |
+| A library in each language | Two widget sets that drift apart, and twice the work for every widget |

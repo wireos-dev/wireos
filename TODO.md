@@ -28,17 +28,55 @@ Priorities: `(P1)` next, `(P2)` later, `(P3)` only if time allows.
 ## Apps
 
 - [ ] Run OpenClaw as an app in a container. (P1)
-- [ ] Apps in languages other than Rust. Python is the likely first one;
-  TypeScript on Node is the likely long-term choice, for its tools and its
-  fit with AI applications, but Node is not wanted in the system yet. New
-  apps should mostly be written in such languages, and only the core of
-  WireOS in Rust. This needs ViewWire's app library in those languages
+- [ ] Apps in TypeScript, on ViewWire's widgets written again in
+  TypeScript; only the core of WireOS stays in Rust
+  ([design decision 11](docs/design-decisions.md#11-widgets-and-everything-above-them-are-written-in-typescript)).
+  The experiments under [TypeScript apps](#typescript-apps) come
   first. (P1)
 - [ ] Add and remove apps while the system runs, instead of a registry
   compiled into the launcher. (P2)
 - [x] Build every app from source at a locked revision of its
   repository. (P2)
 - [ ] Let apps talk to each other with MCP. (P2)
+
+## Launcher
+
+- [ ] Grow an app out of its rounded icon with clipping, instead of over
+  a copy of the icon. (P2)
+- [ ] Decide what the home screen is written in once the Rust widgets go
+  ([open question 8](docs/open-questions.md#8-what-is-the-launchers-home-screen-written-in)). (P2)
+
+## TypeScript apps
+
+Experiments to do before
+[design decision 11](docs/design-decisions.md#11-widgets-and-everything-above-them-are-written-in-typescript)
+is acted on. Each is done on Node and on Bun
+([open question 7](docs/open-questions.md#7-which-javascript-runtime-do-apps-run-on)),
+and compared with the same app in Rust.
+
+- [ ] A first app: the session, `Stack`, `Label`, `Button`, and a
+  counter in TypeScript, started by the launcher as it is. Shows whether
+  the runtime can read and write the socket it is given as standard
+  input. (P1)
+- [ ] Memory of that app's process when idle, for 1, 10, and 100 of
+  them, counting shared pages once (PSS), and after an AI provider's
+  SDK is loaded. (P1)
+- [ ] Time from starting the process to its first transaction, as
+  source, and built into one file. (P1)
+- [ ] Time to handle one message, with `update`, `view`, reconciling,
+  and layout, on a screen of about 1,000 widgets and on a long list,
+  while a pointer is dragged. (P1)
+- [ ] Generate the protocol's types from the `.proto` files, and count
+  the packages and the bytes that it adds. (P1)
+- [ ] Test the TypeScript widgets against the display's scene, with
+  `viewwire-display` compiled to WebAssembly. (P1)
+- [ ] Build the app into one program in `bin` from `scripts/build.sh`,
+  from a lock file with hashes, without install scripts and without the
+  network; add an audit of the packages to `scripts/check.sh`. (P1)
+- [ ] Write the calculator's views in TSX with a JSX factory of the
+  library's own, and see whether a missing case of a message fails to
+  compile. Have a language model write a small app against the library
+  from its documents alone. (P2)
 
 ## Isolation
 
