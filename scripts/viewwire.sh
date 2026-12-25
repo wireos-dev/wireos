@@ -25,4 +25,8 @@ if [ -n "${VIEWWIRE_DIR:-}" ]; then
     cargo() {
         command cargo --config "$viewwire_tmp/config.toml" "$@"
     }
+    # Cargo.lock names the ViewWire that was current when it was written.
+    # Cargo keeps to it, and leaves the one in VIEWWIRE_DIR unused, if
+    # that one has another version; so the lock is made to follow first.
+    cargo update --quiet viewwire-sdk viewwire-display viewwire-protocol
 fi
