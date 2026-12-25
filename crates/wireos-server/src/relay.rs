@@ -140,8 +140,15 @@ mod tests {
         Process::spawn(Command::new("sh").args(["-c", "cat <&0 >&0"])).unwrap()
     }
 
+    /// Whether process `pid` exists, on any Unix: `kill -0` sends no
+    /// signal and only says whether the process is there.
     fn exists(pid: u32) -> bool {
-        std::path::Path::new(&format!("/proc/{pid}")).exists()
+        std::process::Command::new("kill")
+            .args(["-0", &pid.to_string()])
+            .stderr(std::process::Stdio::null())
+            .status()
+            .unwrap()
+            .success()
     }
 
     #[tokio::test]

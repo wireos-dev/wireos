@@ -284,7 +284,13 @@ mod tests {
         let pid = link.child.id();
         drop(link);
         // The child was collected, so its process is gone.
-        assert!(!std::path::Path::new(&format!("/proc/{pid}")).exists());
+        let exists = Command::new("kill")
+            .args(["-0", &pid.to_string()])
+            .stderr(Stdio::null())
+            .status()
+            .unwrap()
+            .success();
+        assert!(!exists);
     }
 
     #[test]
