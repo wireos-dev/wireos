@@ -43,8 +43,10 @@ Priorities: `(P1)` next, `(P2)` later, `(P3)` only if time allows.
 
 - [ ] Grow an app out of its rounded icon with clipping, instead of over
   a copy of the icon. (P2)
-- [ ] Decide what the home screen is written in once the Rust widgets go
-  ([open question 8](docs/open-questions.md#8-what-is-the-launchers-home-screen-written-in)). (P2)
+- [ ] Split the launcher into the launcher service, in Rust and
+  written with layers, and the launcher app, the home screen in
+  TypeScript. First decide how the two talk
+  ([open question 8](docs/open-questions.md#8-how-do-the-launcher-service-and-the-launcher-app-talk)). (P1)
 
 ## TypeScript apps
 

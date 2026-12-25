@@ -264,8 +264,10 @@ boundary are one.
 
 **Consequences.**
 
-- The launcher's home screen is written with the Rust widgets, which go
-  ([open question 8](open-questions.md#8-what-is-the-launchers-home-screen-written-in)).
+- The launcher's home screen is written with the Rust widgets, which
+  go. The launcher is split: a launcher service in Rust, written with
+  layers, and a launcher app in TypeScript, the home screen
+  ([open question 8](open-questions.md#8-how-do-the-launcher-service-and-the-launcher-app-talk)).
 - A JavaScript runtime costs tens of megabytes for each process, and
   there is a process for every user and app
   ([decision 3](#3-one-process-per-user-and-one-per-user-and-app)). This

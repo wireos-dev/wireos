@@ -109,23 +109,59 @@ An app in TypeScript is built into one executable
 ([design decision 14](design-decisions.md#14-typescript-apps-run-on-bun-each-built-into-one-executable)),
 so it needs none of this. The question stays for apps that cannot be.
 
-## 8. What is the launcher's home screen written in?
+## 8. How do the launcher service and the launcher app talk?
 
 **Raised:** 2026-12-26
 
-The launcher draws its home screen with the Rust widgets, which are to
-be removed
-([design decision 11](design-decisions.md#11-widgets-and-everything-above-them-are-written-in-typescript)).
+The launcher is to be split in two, since the Rust widgets it is
+written with go
+([design decision 11](design-decisions.md#11-widgets-and-everything-above-them-are-written-in-typescript)):
 
-1. **Split the launcher.** What starts apps, validates what they send,
-   and composes it stays in Rust, written with layers. The home screen
-   becomes an app in TypeScript. The trusted part gets smaller, but the
-   home screen still decides which app starts and could show a false
-   screen, so it must use no packages from others, and what it may ask of
-   the Rust part must be narrow: start an app from the registry, and no
-   more.
-2. **Keep it in Rust, written with layers.** Nothing trusted runs
-   JavaScript, but the home screen is written without widgets, or keeps a
-   few of its own.
-3. **Keep the Rust widgets for the launcher only.** Two widget sets,
-   which decision 11 set out to avoid.
+- The **launcher service**, in Rust, written with layers: it starts
+  apps in their sandboxes, validates what they send, gives each a slot,
+  and draws the bar with the Home button, a part of the screen that no
+  app can draw on.
+- The **launcher app**, in TypeScript: the home screen, with its icons,
+  its folder, and its particles. It is an app like any other, in a slot
+  of its own, but the one the service starts first and never closes.
+
+That the launcher is split this way is decided. The split costs the
+trusted part its widgets and gains a home screen that cannot touch
+other apps. The home screen still chooses which app starts, so it uses
+no packages from others.
+
+Not decided is how the two talk. Opening an app is one movement on
+both sides: the app grows out of its icon, which the app knows the
+place of, while the home screen zooms and its particles burst, and all
+of it runs backward when the app closes. So messages go both ways:
+
+| From | Message |
+|---|---|
+| Launcher app | Open app `n` of the registry, out of this rectangle of this color |
+| Launcher service | The registry: each app's name and icon |
+| Launcher service | App `n` is closing, into its icon; app `n` has closed, or ended by itself |
+
+Options for carrying them:
+
+1. **A second socket**, passed to the launcher app as descriptor 3,
+   with a few messages of its own in Protocol Buffers. Clear, and
+   nothing else can reach it. Rust's `Command` passes no descriptor but
+   the standard three without code between `fork` and `exec`, though
+   bubblewrap could be told to.
+2. **Standard output and a second process argument.** The launcher app
+   writes its requests as lines on its standard output, which is free;
+   the registry comes as an argument when it starts. Needs nothing new
+   to start it, but the service cannot tell the app that an app closed,
+   so closing would have to be animated by the service alone.
+3. **MCP**, which apps are meant to talk to each other with
+   ([principle 4](philosophy.md#4-apps-talk-to-each-other-through-explicit-protocols)).
+   The right shape in the long run, when the system can see and limit
+   such calls; nothing of it exists yet.
+4. **Messages in the ViewWire protocol**, meant for a host and the app
+   it shows. Keeps one channel, but puts something of WireOS's into a
+   protocol that has nothing special to it.
+
+Whatever carries them, the service must take requests from the launcher
+app only, and treat them as untrusted: an index outside the registry
+or a rectangle outside the screen is refused.
+
