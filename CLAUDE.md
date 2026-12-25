@@ -35,29 +35,32 @@ A repository may hold several apps. Only a large app needs one of its own.
 | `crates/wireos-server` | The server: serves ViewWire's web display and, for each WebSocket connection at `/ws`, starts a launcher process and passes messages between the two; downloads, scales, and serves the launcher's background photo |
 | `crates/wireos-launcher` | The launcher: one user's home screen, a ViewWire app; its registry of apps; starts each app as a child process, validates what it sends, and shows it |
 | `world.lock` | The revision of ViewWire and of each repository of apps that the system is built from |
-| `scripts/bump.sh` | Moves `world.lock` forward to the newest commits on GitHub, checks, and commits |
-| `scripts/make-world.sh` | Builds the server, the launcher, every app in the registry, and the web display into `world/` |
+| `world/` | Not part of this repository: the checkouts of `viewwire`, `builtin-apps`, and `demo-apps`, to work in |
+| `out/` | Not part of this repository: everything generated, Cargo's output (`out/target`) included |
+| `scripts/make-world.sh` | Builds the server, the launcher, every app in the registry, and the web display into `out/` |
+| `scripts/bump-world.sh` | Moves `world.lock` forward to the newest commits on GitHub, checks, and commits |
+| `scripts/make-clean.sh`, `scripts/make-distclean.sh` | Remove `out/`; remove `out/` and `world/` |
 | `scripts/screenshots.py` | Draws scenes of the whole system in headless Chrome with both renderers and compares them |
 
 ## Build and run
 
 ```sh
-./scripts/make-world.sh            # or --local, to use ../viewwire and the apps as they are
-world/bin/wireos-server --listen 127.0.0.1:8080 --web-dir world/web
+./scripts/make-world.sh            # or --local, to build the checkouts under world/ as they are
+out/bin/wireos-server --listen 127.0.0.1:8080 --web-dir out/web
 ```
 
-See [docs/running.md](docs/running.md). `./scripts/check.sh` runs rustfmt,
+See [docs/building-and-running.md](docs/building-and-running.md). `./scripts/check.sh` runs rustfmt,
 clippy with warnings as errors, the tests, and `cargo-deny`; it must pass
 before committing, and CI runs it, builds the world, and runs the checks
 of the apps' repositories. Run `./scripts/screenshots.py` after a change
-to what is drawn; it is slow, and its output in `target/screenshots/` is
+to what is drawn; it is slow, and its output in `out/screenshots/` is
 never committed.
 
 `world.lock` names the revision of ViewWire and of each repository of
 apps that the system is built from; no other repository pins anything
 ([design decision 8](docs/design-decisions.md#8-one-file-names-the-revision-of-every-other-repository)).
 After a change in one of those repositories, push it and run
-`./scripts/bump.sh` here, which moves the lock to the newest commits,
+`./scripts/bump-world.sh` here, which moves the lock to the newest commits,
 checks, and commits. `Cargo.toml` must pin the revision of ViewWire that
 the lock names, which the script sees to and a test verifies.
 

@@ -1,48 +1,87 @@
-# Running WireOS
+# Building and running WireOS
+
+## The directories
+
+| Path | Contents |
+|---|---|
+| `world/` | The other repositories, each an ordinary git checkout to work in: `world/viewwire`, `world/apps/builtin-apps`, `world/apps/demo-apps`. `scripts/make-world.sh` clones the ones that are missing |
+| `world.lock` | The commit of each of those repositories that the system is built from |
+| `out/` | Everything generated: the built system in `out/bin` and `out/web`, what it was built from in `out/built.txt`, and Cargo's output for all four repositories in `out/target` |
+
+Neither `world/` nor `out/` is part of this repository. `out/` can be
+removed at any time; `world/` holds work.
 
 ## Building and running
 
-`scripts/make-world.sh` builds the whole system from source into `world/`:
+`scripts/make-world.sh` builds the whole system from source into `out/`:
 the server, the launcher, every app in the launcher's registry, and
-ViewWire's web display, each at the revision `world.lock` names. It needs Rust with the `wasm32-unknown-unknown` target
-and the `wasm-bindgen` CLI that ViewWire's web display asks for; see
-[ViewWire's README](https://github.com/wireos-dev/viewwire#readme).
+ViewWire's web display. It needs Rust with the `wasm32-unknown-unknown`
+target and the `wasm-bindgen` CLI that ViewWire's web display asks for;
+see [ViewWire's README](https://github.com/wireos-dev/viewwire#readme).
 
 ```sh
 ./scripts/make-world.sh
-world/bin/wireos-server --listen 127.0.0.1:8080 --web-dir world/web
+out/bin/wireos-server --listen 127.0.0.1:8080 --web-dir out/web
 ```
 
 Then open `http://localhost:8080/`.
 
-With `--local`, the script builds ViewWire and the apps from the checkouts
-next to this repository (`../viewwire`, `../builtin-apps`, `../demo-apps`)
-as they are, to try changes before they are pushed. The server, the
-launcher, and the apps are then compiled with `../viewwire` as well,
-whatever revision of ViewWire each of them pins.
+The script first prints the commit each repository is at. What it builds
+depends on how it is called:
 
-The script can run while a server started from `world/` is running: it
-replaces the programs, and connections made afterwards get the new
+- **Without an option**, it builds what `world.lock` names, and so
+  requires every checkout under `world/` to be at the lock's commit with
+  no changes that are not committed. Otherwise it stops and says what
+  differs. One case it settles by itself: a checkout that is only behind
+  the lock is fast-forwarded.
+- **`--local`** builds the checkouts as they are, with their changes. A
+  commit with such changes is printed as `1a2b3c4+dirty`.
+- **`--force`** puts every checkout at the lock's commit and then builds.
+  It lists what differs and asks before it changes anything. Changes
+  that are not committed are lost; commits stay on their branch, which
+  the checkout leaves (`git switch main` returns to it); files git does
+  not track stay.
+
+In every case the server, the launcher, and all apps are compiled with
+the ViewWire in `world/viewwire`, whatever revision a repository asks
+for, and the script fails if a program was built with another.
+
+Nothing is put in `out/bin` or `out/web` until everything is built, and
+then both are replaced as wholes. A build that fails leaves the last one
+in place, nothing of an earlier build stays, and `out/built.txt` says
+what the system there was built from. The script can run while a server
+started from `out/` is running: connections made afterwards get the new
 launcher and apps. Restart the server to get the new server itself.
+
+`scripts/make-clean.sh` removes `out/`; the next build starts from
+nothing. `scripts/make-distclean.sh` removes `world/` as well, and stops
+if a checkout there holds something that is nowhere else: changes that
+are not committed, files git does not track, stashes, or commits that
+are not pushed. With `--force` it lists them, asks, and removes them.
 
 ## Revisions
 
 `world.lock` names one commit of ViewWire and one of each repository of
-apps. That is what `scripts/make-world.sh` builds, and it is the only
-place where a revision of another repository is chosen:
+apps. It is the only place where a revision of another repository is
+chosen:
 
-- Every app is built with the lock's revision of ViewWire, whatever its
-  own repository asks for. The apps' repositories follow ViewWire's main
-  branch and pin nothing.
-- The server and the launcher are built with it too. Their `Cargo.toml`
-  repeats the revision, so that `cargo build` works here without the
+- The apps' repositories follow ViewWire's main branch and pin nothing.
+  When the system is built, every app is compiled with `world/viewwire`.
+- This repository's `Cargo.toml` repeats the lock's revision of ViewWire,
+  so that `cargo build` and `scripts/check.sh` work here without the
   script; a test fails if the two differ.
 
-After pushing a change to ViewWire or to an app, run `scripts/bump.sh`
-here. It moves the lock to the newest commit of each repository's main
-branch on GitHub, updates `Cargo.toml` and `Cargo.lock` for ViewWire,
-runs `scripts/check.sh`, and commits. It pushes nothing. To move one
-repository only, or to an older commit, edit `world.lock` by hand.
+After pushing a change to ViewWire or to an app, run
+`scripts/bump-world.sh` here. It moves the lock to the newest commit of
+each repository's main branch on GitHub, updates `Cargo.toml` and
+`Cargo.lock` for ViewWire, runs `scripts/check.sh`, and commits. It
+pushes nothing. To move one repository only, or to an older commit, edit
+`world.lock` by hand.
+
+The usual round is therefore: change and try with `--local`; commit and
+push in the checkouts under `world/`; run `scripts/bump-world.sh`; push
+this repository. `scripts/make-world.sh` without an option then builds
+what was pushed.
 
 ## Programs
 

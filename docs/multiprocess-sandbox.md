@@ -110,7 +110,7 @@ repository the program is built from, in keeping with
 [building everything from source](philosophy.md#6-everything-is-built-from-source).
 `wireos-launcher --list-apps` prints the list, and
 `scripts/make-world.sh` builds every app in it at the revision of its
-repository that `world.lock` names ([Running WireOS](running.md#revisions)). The launcher starts a program from its
+repository that `world.lock` names ([Building and running WireOS](building-and-running.md#revisions)). The launcher starts a program from its
 own directory, or from `WIREOS_APPS_DIR`. Changing the list while the
 system runs is planned.
 

@@ -63,7 +63,7 @@ principle behind both is
 - **An app can name any image path** on the server's origin, which the
   display then downloads with the user's cookies.
 - **The server speaks plain HTTP.** It must be put behind a reverse proxy
-  that terminates TLS; see [Running WireOS](running.md#serving-it-over-https).
+  that terminates TLS; see [Building and running WireOS](building-and-running.md#serving-it-over-https).
 
 Most of these are
 [open question 1](open-questions.md#1-where-is-the-security-boundary-around-an-embedded-app)

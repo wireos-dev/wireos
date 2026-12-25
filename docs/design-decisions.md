@@ -116,8 +116,8 @@ Now `world.lock` in this repository names one commit of ViewWire and one
 of each repository of apps, and nothing else chooses a revision. The
 apps' repositories follow ViewWire's main branch; when the system is
 built, every app is compiled with the lock's ViewWire. Moving forward is
-one commit here, made by `scripts/bump.sh`
-([Running WireOS](running.md#revisions)).
+one commit here, made by `scripts/bump-world.sh`
+([Building and running WireOS](building-and-running.md#revisions)).
 
 - **Not git submodules.** They can say that WireOS contains the other
   three, but not that the apps depend on ViewWire, so the apps would
@@ -137,3 +137,28 @@ different ViewWire. While the protocol may still change incompatibly
 they have to agree anyway. An app that is not built from this lock, such
 as one in a container image, brings its own SDK and has to agree with
 the launcher on the protocol only.
+
+## 9. The other repositories are checked out inside this one, once
+
+**Decided:** 2026-12-25
+
+Building from `world.lock` first used clones that the build script kept
+for itself, next to the checkouts that changes are made in, with an
+option to build from those instead. Two copies of each repository, and
+the question of which one a build had used, were more than the task
+needs.
+
+Now there is one checkout of each repository, under `world/`, and it is
+both: the place to work in and what is built. The build script requires
+it to be what the lock names, or is told to build it as it is
+(`--local`), or to make it what the lock names (`--force`, which asks
+first). Everything generated, Cargo's output for all four repositories
+included, is in `out/`, so that removing `out/` loses nothing and
+`world/` holds nothing that can be regenerated
+([Building and running WireOS](building-and-running.md)).
+
+- The script never changes a checkout unasked, except to fast-forward
+  one that is clean and only behind the lock.
+- `world/` and `out/` are not part of this repository. Cargo is told
+  that `world/` is not part of this workspace, since it would otherwise
+  take ViewWire's crates there for members of it.
