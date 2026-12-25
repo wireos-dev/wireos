@@ -1,0 +1,46 @@
+# Changelog
+
+Notable changes to the system: the server, the launcher, and the apps
+that come with it. Changes to the library that apps are written with are
+in [ViewWire's changelog](https://github.com/wireos-dev/viewwire/blob/main/CHANGELOG.md).
+
+A version is a version of the whole system, the same in all four
+repositories
+([design decision 13](docs/design-decisions.md#13-all-repositories-carry-the-version-of-the-system)),
+and follows [Semantic Versioning](https://semver.org/). Before 1.0, a
+minor version may contain breaking changes. Each version opens with a
+one-line summary.
+
+## [Unreleased]
+
+## [0.3.0] - 2026-12-26
+
+The first version of WireOS: every app is a process of its own, in a
+sandbox.
+
+### Added
+
+- The server and the launcher, which were ViewWire's demo server, in a
+  repository of their own. The server starts a launcher process for
+  each connection, and the launcher starts each app the user opens as a
+  process, speaking the ViewWire protocol over a Unix domain socket.
+- The launcher validates what an app sends before the display sees it,
+  and stops an app that sends what the display would reject or that
+  does not read its messages.
+- Each app starts in a sandbox made by bubblewrap: a read-only file
+  system with its own program and the system's libraries, no other
+  process, no network, and an empty environment. Linux now needs
+  bubblewrap; `WIREOS_SANDBOX=none` starts apps without a sandbox, for
+  development.
+- The whole system is built from source by `scripts/make-world.sh`, at
+  the commits of ViewWire and of the apps that `world.lock` names.
+  `scripts/bump-world.sh` moves the lock, `scripts/check-world.sh` runs
+  the checks of all four repositories, and `scripts/status-world.sh`
+  shows where each stands.
+- One version for all four repositories, set and tagged by
+  `scripts/release-world.sh`.
+- The calculator, in `builtin-apps`, and the 3D cards, the controls,
+  and the list, in `demo-apps`, each a program of its own.
+
+[Unreleased]: https://github.com/wireos-dev/wireos/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/wireos-dev/wireos/releases/tag/v0.3.0

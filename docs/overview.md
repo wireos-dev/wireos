@@ -17,5 +17,7 @@
 ## Elsewhere
 
 - [TODO](../TODO.md): planned work, by section and priority
+- [Changelog](../CHANGELOG.md): what changed in each version of the
+  system
 - [ViewWire's documentation](https://github.com/wireos-dev/viewwire/blob/main/docs/overview.md):
   the scene graph, the protocol, the widgets, and the display

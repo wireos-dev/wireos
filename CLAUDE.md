@@ -89,15 +89,20 @@ Moving the lock is not a release. To release, when asked to:
 
 1. Choose the version by [Semantic Versioning](https://semver.org/);
    before 1.0, a change that breaks apps raises the second number.
-2. In `world/viewwire`, give what `CHANGELOG.md` has under `Unreleased`
-   the heading `## [VERSION] - DATE` and a one-line summary, add its
-   link at the end of the file, commit, and push. The other repositories
-   have no changelog.
+2. Here and in `world/viewwire`, give what `CHANGELOG.md` has under
+   `Unreleased` the heading `## [VERSION] - DATE` and a one-line
+   summary, add its link at the end of the file, commit, and push. The
+   apps' repositories have no changelog: what changes in them is
+   recorded here.
 3. See with `./scripts/status-world.sh --fetch` that every repository is
    on main, committed, and pushed.
 4. Run `./scripts/release-world.sh VERSION`. It sets the version in
-   every repository, checks them all, asks, pushes, moves the lock, and
-   tags all four. If it stops half way, run it again.
+   every repository, checks and builds them all, asks, pushes, moves
+   the lock itself, so `bump-world.sh` need not be run first, and tags
+   all four. If it stops half way, run it again.
+
+Record notable changes to the system, and to the apps, under
+`Unreleased` in [CHANGELOG.md](CHANGELOG.md) as they are made.
 
 Never change a version in a `Cargo.toml` or make or move a tag by hand,
 in any of the repositories, and never push tags with `--tags`.

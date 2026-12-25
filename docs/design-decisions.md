@@ -367,9 +367,11 @@ tagged.
   three of
   [decision 10](#10-every-repository-is-built-and-checked-through-three-scripts):
   where a version is written depends on the language.
-- **A changelog stays with what it describes.** A repository that has a
-  `CHANGELOG.md` keeps it, under the system's versions, and a release is
-  refused until the changelog describes it.
+- **A changelog stays with what it describes.** ViewWire's is about the
+  library, for those who write apps. This repository's is about the
+  system, the apps that come with it included, whose repositories have
+  none. Both are under the system's versions, and a release is refused
+  until every changelog describes it.
 
 **Rationale.**
 

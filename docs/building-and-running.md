@@ -146,13 +146,15 @@ scripts/release-world.sh 0.3.0
 
 Before it, every repository must be on its main branch, with everything
 committed and pushed, and a repository with a `CHANGELOG.md`, which
-ViewWire has, must describe the version there. The script then:
+this one and ViewWire have, must describe the version there. The script
+then:
 
 1. sets the version in each repository under `world/`, with its
    `scripts/set-version.sh`, and commits that as `Release 0.3.0`;
-2. runs `scripts/check-world.sh`;
+2. runs `scripts/check-world.sh`, and builds the system;
 3. asks, unless called with `--yes`, and pushes those repositories;
-4. runs `scripts/bump-world.sh`, so that the lock names those commits;
+4. runs `scripts/bump-world.sh`, so that the lock names those commits,
+   and stops if it names any other;
 5. sets the version here and commits it;
 6. tags all four repositories, and pushes this one and the tags.
 
