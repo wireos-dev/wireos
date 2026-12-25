@@ -50,6 +50,13 @@ In every case the server, the launcher, and all apps are compiled with
 the ViewWire in `world/viewwire`, whatever revision a repository asks
 for, and the script fails if a program was built with another.
 
+`scripts/status-world.sh` shows where all four repositories stand, a
+line for each: its branch, its commit, how many commits are still to
+push or behind, and whether it is at what `world.lock` names, followed
+by the files that are changed or not tracked. With `--fetch` it asks
+GitHub first. It changes nothing; its exit status is 1 when
+`make-world.sh` without an option would stop.
+
 `scripts/check-world.sh` runs the checks of all four repositories, each
 with its `scripts/check.sh`, as the checkouts are and with that same
 ViewWire. Run it before pushing a change to ViewWire, to see what the

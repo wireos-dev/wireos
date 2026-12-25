@@ -121,6 +121,7 @@ That is fine for development, and not for serving other people.
 | `./scripts/make-world.sh` | Builds the system that `world.lock` names into `out/`. Stops if a checkout under `world/` differs from the lock |
 | `./scripts/make-world.sh --local` | Builds the checkouts under `world/` as they are, with your changes |
 | `./scripts/make-world.sh --force` | Puts the checkouts back at what the lock names, after asking, and builds |
+| `./scripts/status-world.sh` | Shows where all four repositories stand: branch, commit, whether it is what the lock names, and changed files. `--fetch` asks GitHub first |
 | `./scripts/check-world.sh` | Runs the checks of all four repositories. Needs `cargo install --locked cargo-deny` |
 | `./scripts/bump-world.sh` | Moves `world.lock` to the newest commits on GitHub, checks, and commits |
 | `./scripts/make-clean.sh` | Removes `out/`, everything that was generated, unless a server is running from it |

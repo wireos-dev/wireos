@@ -39,6 +39,7 @@ A repository may hold several apps. Only a large app needs one of its own.
 | `out/` | Not part of this repository: everything generated, Cargo's output (`out/target`) included |
 | `scripts/make-world.sh` | Builds the server, the launcher, every app in the registry, and the web display into `out/` |
 | `scripts/bump-world.sh` | Moves `world.lock` forward to the newest commits on GitHub, checks, and commits |
+| `scripts/status-world.sh` | Shows the branch, the commit, and the changed files of all four repositories, and whether each is at what `world.lock` names |
 | `scripts/check-world.sh` | Runs the checks of all four repositories, with the ViewWire in `world/viewwire` |
 | `scripts/make-clean.sh`, `scripts/make-distclean.sh` | Remove `out/`; remove `out/` and `world/` |
 | `scripts/viewwire.sh` | Makes this repository's scripts use the ViewWire in `VIEWWIRE_DIR`; the apps' repositories have the same file |
