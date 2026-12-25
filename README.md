@@ -46,9 +46,18 @@ and open <http://localhost:8080/>.
 
 ### macOS
 
-Not tried yet. It should need the Xcode command line tools
-(`xcode-select --install`) in place of the `apt` packages, and otherwise
-the same commands.
+Install the Xcode command line tools, which bring git and a C compiler,
+in place of the `apt` packages:
+
+```sh
+xcode-select --install
+```
+
+The other commands are the same as on Linux: install Rust, its
+WebAssembly target, and the `wasm-bindgen` CLI, then build and run.
+Install Rust with rustup, as there, and not with `brew install rust`:
+Homebrew's Rust comes without rustup, so it cannot add the WebAssembly
+target, and the web display does not build.
 
 ### Commands
 
