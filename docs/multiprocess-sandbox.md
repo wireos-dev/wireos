@@ -106,11 +106,11 @@ Opening an app now includes starting a process, which is to be measured.
 
 The launcher has a list of the apps it can start, compiled into it. Each
 entry has the app's name and icon, the file name of its program, and the
-repository and revision the program is built from, in keeping with
+repository the program is built from, in keeping with
 [building everything from source](philosophy.md#6-everything-is-built-from-source).
 `wireos-launcher --list-apps` prints the list, and
-`scripts/make-world.sh` builds every app in it at its revision
-([Running WireOS](running.md)). The launcher starts a program from its
+`scripts/make-world.sh` builds every app in it at the revision of its
+repository that `world.lock` names ([Running WireOS](running.md#revisions)). The launcher starts a program from its
 own directory, or from `WIREOS_APPS_DIR`. Changing the list while the
 system runs is planned.
 

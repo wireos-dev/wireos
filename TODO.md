@@ -36,8 +36,8 @@ Priorities: `(P1)` next, `(P2)` later, `(P3)` only if time allows.
   first. (P1)
 - [ ] Add and remove apps while the system runs, instead of a registry
   compiled into the launcher. (P2)
-- [x] Build every app from source at the revision its registry entry
-  names. (P2)
+- [x] Build every app from source at a locked revision of its
+  repository. (P2)
 - [ ] Let apps talk to each other with MCP. (P2)
 
 ## Isolation

@@ -3,9 +3,8 @@
 ## Building and running
 
 `scripts/make-world.sh` builds the whole system from source into `world/`:
-the server, the launcher, every app in the launcher's registry at the
-revision the registry names, and ViewWire's web display at the revision
-`Cargo.toml` pins. It needs Rust with the `wasm32-unknown-unknown` target
+the server, the launcher, every app in the launcher's registry, and
+ViewWire's web display, each at the revision `world.lock` names. It needs Rust with the `wasm32-unknown-unknown` target
 and the `wasm-bindgen` CLI that ViewWire's web display asks for; see
 [ViewWire's README](https://github.com/wireos-dev/viewwire#readme).
 
@@ -26,16 +25,24 @@ The script can run while a server started from `world/` is running: it
 replaces the programs, and connections made afterwards get the new
 launcher and apps. Restart the server to get the new server itself.
 
-## Pinned revisions
+## Revisions
 
-Every repository names the others at exact revisions: the apps and this
-repository pin ViewWire in their `Cargo.toml`, and the launcher's registry
-pins each app's repository. `scripts/bump.sh` moves all of these forward
-at once, with the four repositories checked out side by side: it takes
-the newest revision of ViewWire on GitHub, commits it to the apps'
-repositories, then commits it and the apps' new commits here, checking
-each repository first. It pushes nothing, and ends by naming what to
-push; push the apps first, since the registry names their commits.
+`world.lock` names one commit of ViewWire and one of each repository of
+apps. That is what `scripts/make-world.sh` builds, and it is the only
+place where a revision of another repository is chosen:
+
+- Every app is built with the lock's revision of ViewWire, whatever its
+  own repository asks for. The apps' repositories follow ViewWire's main
+  branch and pin nothing.
+- The server and the launcher are built with it too. Their `Cargo.toml`
+  repeats the revision, so that `cargo build` works here without the
+  script; a test fails if the two differ.
+
+After pushing a change to ViewWire or to an app, run `scripts/bump.sh`
+here. It moves the lock to the newest commit of each repository's main
+branch on GitHub, updates `Cargo.toml` and `Cargo.lock` for ViewWire,
+runs `scripts/check.sh`, and commits. It pushes nothing. To move one
+repository only, or to an older commit, edit `world.lock` by hand.
 
 ## Programs
 

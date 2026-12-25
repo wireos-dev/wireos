@@ -34,7 +34,8 @@ A repository may hold several apps. Only a large app needs one of its own.
 |---|---|
 | `crates/wireos-server` | The server: serves ViewWire's web display and, for each WebSocket connection at `/ws`, starts a launcher process and passes messages between the two; downloads, scales, and serves the launcher's background photo |
 | `crates/wireos-launcher` | The launcher: one user's home screen, a ViewWire app; its registry of apps; starts each app as a child process, validates what it sends, and shows it |
-| `scripts/bump.sh` | Moves the pinned revisions of ViewWire and of the apps forward, in this repository and in the apps' |
+| `world.lock` | The revision of ViewWire and of each repository of apps that the system is built from |
+| `scripts/bump.sh` | Moves `world.lock` forward to the newest commits on GitHub, checks, and commits |
 | `scripts/make-world.sh` | Builds the server, the launcher, every app in the registry, and the web display into `world/` |
 | `scripts/screenshots.py` | Draws scenes of the whole system in headless Chrome with both renderers and compares them |
 
@@ -52,14 +53,13 @@ of the apps' repositories. Run `./scripts/screenshots.py` after a change
 to what is drawn; it is slow, and its output in `target/screenshots/` is
 never committed.
 
-ViewWire is a git dependency at a revision pinned in `Cargo.toml`, and
-each app is built at the revision its registry entry names, in
-`crates/wireos-launcher/src/launcher/mod.rs`. After a change in one of
-those repositories, push it and run `./scripts/bump.sh`, which updates
-every pin in the checkouts next to this one (ViewWire's revision in the
-apps and here, the apps' revisions in the registry), checks each
-repository, and commits. It does not push: push the apps before this
-repository, since the registry names their commits.
+`world.lock` names the revision of ViewWire and of each repository of
+apps that the system is built from; no other repository pins anything
+([design decision 8](docs/design-decisions.md#8-one-file-names-the-revision-of-every-other-repository)).
+After a change in one of those repositories, push it and run
+`./scripts/bump.sh` here, which moves the lock to the newest commits,
+checks, and commits. `Cargo.toml` must pin the revision of ViewWire that
+the lock names, which the script sees to and a test verifies.
 
 The history of the launcher and the server before 2026-12-25 was taken
 from the `viewwire` repository, where they were its demo server.

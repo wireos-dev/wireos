@@ -72,10 +72,12 @@ with one end as its standard input.
 
 **Decided:** 2026-12-25
 
-For now the launcher's list of apps is part of its code. An entry is to
-record the app's repository and revision, since the long-term goal is to
-build the whole system from source. Adding and removing apps while the
-system runs is planned (P2).
+For now the launcher's list of apps is part of its code. An entry
+records the app's repository, since the long-term goal is to build the
+whole system from source. The revision to build was part of the entry at
+first and is now in `world.lock`
+([decision 8](#8-one-file-names-the-revision-of-every-other-repository)).
+Adding and removing apps while the system runs is planned (P2).
 
 ## 6. Apps in other languages, Python first
 
@@ -98,3 +100,40 @@ space, which is plentiful, and memory, since apps in different images
 cannot share a library's pages; runtimes such as Node make that worse.
 This is an accepted trade-off. How to do it is
 [open question 3](open-questions.md#3-how-are-apps-put-in-containers).
+
+## 8. One file names the revision of every other repository
+
+**Decided:** 2026-12-25
+
+The four repositories depend on each other as a graph, not a tree: the
+apps and WireOS use ViewWire, and WireOS uses the apps. At first each
+edge was pinned where it starts: ViewWire's revision in three
+`Cargo.toml` files and the apps' revisions in the launcher's registry.
+Moving to a newer ViewWire then took a commit and a push in three
+repositories, in order.
+
+Now `world.lock` in this repository names one commit of ViewWire and one
+of each repository of apps, and nothing else chooses a revision. The
+apps' repositories follow ViewWire's main branch; when the system is
+built, every app is compiled with the lock's ViewWire. Moving forward is
+one commit here, made by `scripts/bump.sh`
+([Running WireOS](running.md#revisions)).
+
+- **Not git submodules.** They can say that WireOS contains the other
+  three, but not that the apps depend on ViewWire, so the apps would
+  still pin it themselves and the two could disagree. They also do not
+  fit apps that will come as container images.
+- **Not one repository**, which would need no pins at all and is the
+  simplest while one person develops everything and the protocol still
+  changes. The reasons for separate repositories
+  ([decision 1](#1-four-repositories-and-a-repository-may-hold-several-apps))
+  still hold.
+- **Not always the newest commits**, without a lock: what a running
+  system was built from could not be told, and a push to another
+  repository could break this one's CI with no commit here to point at.
+
+**Consequence:** the apps that come with the system cannot each use a
+different ViewWire. While the protocol may still change incompatibly
+they have to agree anyway. An app that is not built from this lock, such
+as one in a container image, brings its own SDK and has to agree with
+the launcher on the protocol only.
