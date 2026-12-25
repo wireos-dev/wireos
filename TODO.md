@@ -64,6 +64,9 @@ and run on Bun, each built into one executable
   built with Bun into one executable by its repository's
   `scripts/build.sh`, and started by the launcher in the sandbox, where
   it draws the same pixels as the Rust one did. (P1)
+- [x] The demo apps in TypeScript: cards, controls, and list. (P1)
+- [ ] Remove the Rust widgets from `viewwire-sdk`, once the launcher no
+  longer uses them. (P1)
 - [x] Install the packages that check an app from a lock file with
   hashes and without install scripts, and audit them in its
   `scripts/check.sh`. An app runs with no package but ViewWire's

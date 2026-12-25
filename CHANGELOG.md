@@ -15,10 +15,12 @@ one-line summary.
 
 ### Changed
 
-- The calculator is written in TypeScript, with ViewWire's library in
+- Every app is written in TypeScript, with ViewWire's library in
   TypeScript, and is one executable that holds Bun and the app
-  ([design decision 14](docs/design-decisions.md#14-typescript-apps-run-on-bun-each-built-into-one-executable)).
-  It draws the same pixels as the Rust one, which is removed.
+  ([design decision 14](docs/design-decisions.md#14-typescript-apps-run-on-bun-each-built-into-one-executable)):
+  the calculator, and the demos with cards, controls, and a list. Each
+  draws the same pixels as the Rust one, which is removed. Only the
+  launcher is still written with the Rust widgets.
 - The scripts that build and check the system download Bun at the
   version `tools.lock` names, and verify it by its hash.
 
