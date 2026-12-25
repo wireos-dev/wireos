@@ -26,6 +26,19 @@ The script can run while a server started from `world/` is running: it
 replaces the programs, and connections made afterwards get the new
 launcher and apps. Restart the server to get the new server itself.
 
+## Pinned revisions
+
+Every repository names the others at exact revisions: the apps and this
+repository pin ViewWire in their `Cargo.toml`, and the launcher's registry
+pins each app's repository. `scripts/bump.sh` moves all of these forward
+at once, with the four repositories checked out side by side: it takes
+the newest revision of ViewWire on GitHub, commits it to the apps'
+repositories, then commits it and the apps' new commits here, checking
+each repository first. It pushes nothing, and ends by naming what to
+push; push the apps first, since the registry names their commits.
+
+## Programs
+
 | Program | Started by | Finds what it starts |
 |---|---|---|
 | `wireos-server` | You | `wireos-launcher` in its own directory, or `--launcher PATH` |
