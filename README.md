@@ -124,6 +124,7 @@ That is fine for development, and not for serving other people.
 | `./scripts/status-world.sh` | Shows where all four repositories stand: branch, commit, whether it is what the lock names, and changed files. `--fetch` asks GitHub first |
 | `./scripts/check-world.sh` | Runs the checks of all four repositories. Needs `cargo install --locked cargo-deny` |
 | `./scripts/bump-world.sh` | Moves `world.lock` to the newest commits on GitHub, checks, and commits |
+| `./scripts/release-world.sh 0.3.0` | Gives all four repositories that version and the tag `v0.3.0`, after checking them, and pushes |
 | `./scripts/make-clean.sh` | Removes `out/`, everything that was generated, unless a server is running from it |
 | `./scripts/make-distclean.sh` | Removes `world/` too, unless work there would be lost |
 

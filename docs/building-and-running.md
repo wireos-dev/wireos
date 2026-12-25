@@ -87,7 +87,7 @@ With `--force` either script lists what it found, asks, and goes on.
 ## What every repository provides
 
 The scripts here do not know how another repository is built or checked:
-which language it is in, or which tools it needs. They call three
+which language it is in, or which tools it needs. They call four
 scripts that every repository under `world/` has:
 
 | Script | What it does |
@@ -95,6 +95,7 @@ scripts that every repository under `world/` has:
 | `scripts/build.sh DIR` | Builds what the repository provides and adds it to `DIR`: an app's program in `DIR/bin`, under the name the launcher's registry has for it; ViewWire's web display in `DIR/web` |
 | `scripts/check.sh` | Runs all of the repository's checks |
 | `scripts/clean.sh` | Removes what building and checking generated inside the repository |
+| `scripts/set-version.sh VERSION` | Sets the version of everything in the repository, without committing ([Releases](#releases)) |
 
 When the environment variable `VIEWWIRE_DIR` is set, `build.sh` and
 `check.sh` use the ViewWire in that directory, not the one the
@@ -131,6 +132,34 @@ The usual round is therefore: change and try with `--local`; commit and
 push in the checkouts under `world/`; run `scripts/bump-world.sh`; push
 this repository. `scripts/make-world.sh` without an option then builds
 what was pushed.
+
+## Releases
+
+All four repositories carry one version, that of the system
+([design decision 13](design-decisions.md#13-all-repositories-carry-the-version-of-the-system)).
+The tag `v0.3.0` in this repository is a commit whose `world.lock` names
+the commits tagged `v0.3.0` in the others.
+
+```sh
+scripts/release-world.sh 0.3.0
+```
+
+Before it, every repository must be on its main branch, with everything
+committed and pushed, and a repository with a `CHANGELOG.md`, which
+ViewWire has, must describe the version there. The script then:
+
+1. sets the version in each repository under `world/`, with its
+   `scripts/set-version.sh`, and commits that as `Release 0.3.0`;
+2. runs `scripts/check-world.sh`;
+3. asks, unless called with `--yes`, and pushes those repositories;
+4. runs `scripts/bump-world.sh`, so that the lock names those commits;
+5. sets the version here and commits it;
+6. tags all four repositories, and pushes this one and the tags.
+
+A release that stopped half way is run again with the same version.
+Choose the version as [Semantic Versioning](https://semver.org/) says;
+before 1.0, a change that breaks apps raises the second number. Never
+set a version or make a tag by hand.
 
 ## Programs
 

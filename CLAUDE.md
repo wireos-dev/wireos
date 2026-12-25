@@ -41,6 +41,8 @@ A repository may hold several apps. Only a large app needs one of its own.
 | `scripts/bump-world.sh` | Moves `world.lock` forward to the newest commits on GitHub, checks, and commits |
 | `scripts/status-world.sh` | Shows the branch, the commit, and the changed files of all four repositories, and whether each is at what `world.lock` names |
 | `scripts/check-world.sh` | Runs the checks of all four repositories, with the ViewWire in `world/viewwire` |
+| `scripts/release-world.sh` | Gives all four repositories one version and its tag, on the commits the lock names |
+| `scripts/set-version.sh` | Sets this repository's version; every repository has one, and `release-world.sh` calls them |
 | `scripts/make-clean.sh`, `scripts/make-distclean.sh` | Remove `out/`; remove `out/` and `world/` |
 | `scripts/viewwire.sh` | Makes this repository's scripts use the ViewWire in `VIEWWIRE_DIR`; the apps' repositories have the same file |
 | `scripts/screenshots.py` | Draws scenes of the whole system in headless Chrome with both renderers and compares them |
@@ -61,7 +63,8 @@ run it before pushing a change to ViewWire. CI builds the world and runs
 `check-world.sh`.
 
 The scripts here call each repository's `scripts/build.sh DIR`,
-`scripts/check.sh`, and `scripts/clean.sh`, and know nothing else about
+`scripts/check.sh`, `scripts/clean.sh`, and `scripts/set-version.sh
+VERSION`, and know nothing else about
 how it is built
 ([design decision 10](docs/design-decisions.md#10-every-repository-is-built-and-checked-through-three-scripts)).
 Keep it so: nothing about Cargo or another build tool of an app belongs
@@ -76,6 +79,28 @@ After a change in one of those repositories, push it and run
 `./scripts/bump-world.sh` here, which moves the lock to the newest commits,
 checks, and commits. `Cargo.toml` must pin the revision of ViewWire that
 the lock names, which the script sees to and a test verifies.
+
+## Versions and releases
+
+All four repositories carry one version, that of the system, and the
+same tag in each
+([design decision 13](docs/design-decisions.md#13-all-repositories-carry-the-version-of-the-system)).
+Moving the lock is not a release. To release, when asked to:
+
+1. Choose the version by [Semantic Versioning](https://semver.org/);
+   before 1.0, a change that breaks apps raises the second number.
+2. In `world/viewwire`, give what `CHANGELOG.md` has under `Unreleased`
+   the heading `## [VERSION] - DATE` and a one-line summary, add its
+   link at the end of the file, commit, and push. The other repositories
+   have no changelog.
+3. See with `./scripts/status-world.sh --fetch` that every repository is
+   on main, committed, and pushed.
+4. Run `./scripts/release-world.sh VERSION`. It sets the version in
+   every repository, checks them all, asks, pushes, moves the lock, and
+   tags all four. If it stops half way, run it again.
+
+Never change a version in a `Cargo.toml` or make or move a tag by hand,
+in any of the repositories, and never push tags with `--tags`.
 
 The history of the launcher and the server before 2026-12-25 was taken
 from the `viewwire` repository, where they were its demo server.

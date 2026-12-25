@@ -336,3 +336,57 @@ read the files and the memory of other processes.
 **Consequences.** Running the system and its tests on Linux needs
 bubblewrap, and a kernel that lets the user make user namespaces. An app
 that needs the network, or to keep files, cannot run in the sandbox yet.
+
+## 13. All repositories carry the version of the system
+
+**Decided:** 2026-12-26
+
+ViewWire had versions of its own, up to 0.2.3. The other three
+repositories had none: their `Cargo.toml` said 0.1.0 and nothing was
+tagged.
+
+- **A version is a version of the whole system**: this repository at
+  one commit, and the commits of the other repositories that its
+  `world.lock` names. Every repository gets that version in its own
+  files and the tag `vVERSION`, so the same tag in all of them is a
+  system that was built and checked together.
+- **A release is an act of its own**, `scripts/release-world.sh VERSION`
+  ([Building and running WireOS](building-and-running.md#releases)).
+  Moving the lock with `scripts/bump-world.sh` releases nothing.
+- **A repository that did not change gets the new version too.**
+- **The first such version is 0.3.0**, the next after ViewWire's 0.2.3.
+- **This holds for the repositories in `world.lock`.** An app that is
+  not built from the lock, such as one that comes as a container image,
+  has versions of its own, and has to agree with the system on the
+  protocol only
+  ([decision 8](#8-one-file-names-the-revision-of-every-other-repository)).
+  How two ends agree on the protocol is another matter, left until
+  somebody runs such an app.
+- **Each repository sets its own version**, with a fourth script that
+  every repository has, `scripts/set-version.sh VERSION`, next to the
+  three of
+  [decision 10](#10-every-repository-is-built-and-checked-through-three-scripts):
+  where a version is written depends on the language.
+- **A changelog stays with what it describes.** A repository that has a
+  `CHANGELOG.md` keeps it, under the system's versions, and a release is
+  refused until the changelog describes it.
+
+**Rationale.**
+
+- The protocol still changes incompatibly, so everything built from one
+  lock must agree anyway (decision 8). Versions for each repository
+  would say nothing that the lock does not, and somebody would have to
+  keep a table of which went with which.
+- The lock already says what one system is made of. A version is a name
+  for that, which a commit hash is not: it can be said, compared, and
+  written in a changelog.
+- The lock moves several times a day. Were each move a version, a
+  version would mean nothing.
+- One person develops all four repositories.
+
+| Alternative | Why not |
+|---|---|
+| A version for each repository, by its own changes | Four numbers and a table of which fit together, while only one combination is ever built |
+| A version only here, and none in the others | A reader of ViewWire or of an app could not tell which system a commit belongs to |
+| A new version with every move of the lock | Too many to mean anything |
+| A date as the version | Says nothing about whether a change breaks apps, which will matter once others write them |
