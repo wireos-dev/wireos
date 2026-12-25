@@ -17,31 +17,37 @@ before the display sees it.
 
 ```mermaid
 flowchart LR
-    display["display<br/>on the user's device"]
+    display("Display<br/>on the user's device")
 
-    subgraph machine["server (one machine)"]
-        server["wireos-server"]
-        launcher["launcher<br/>one for each user"]
+    subgraph machine["Server (one machine)"]
+        direction LR
+        server("wireos-server")
+        launcher("Launcher<br/>one for each user")
 
-        subgraph sandbox1["sandbox"]
-            app1["app"]
+        subgraph sandbox1["Sandbox"]
+            app1("App")
         end
-        subgraph sandbox2["sandbox"]
-            app2["app"]
+        subgraph sandbox2["Sandbox"]
+            app2("App")
         end
 
-        planned["To be added:<br/>limits on memory and processes,<br/>an image for each app,<br/>rules for the network,<br/>a filter for system calls,<br/>login"]
+        planned("To be added<br/>limits on memory and processes<br/>an image for each app<br/>rules for the network<br/>a filter for system calls<br/>login")
     end
 
-    display <-->|"WebSocket"| server
-    server <-->|"socket"| launcher
-    launcher <-->|"socket, every message checked"| app1
-    launcher <-->|"socket, every message checked"| app2
+    display <-- "WebSocket" --> server
+    server <-- "socket" --> launcher
+    launcher <-- "socket,<br/>every message checked" --> app1
+    launcher <-- "socket,<br/>every message checked" --> app2
 
-    classDef box stroke-dasharray: 6 4
-    class sandbox1,sandbox2 box
-    classDef later stroke-dasharray: 2 4,fill:none
-    class planned later
+    style machine fill:#f8fafc,stroke:#94a3b8,stroke-width:2px,color:#111827
+    style display fill:#fee2e2,stroke:#dc2626,stroke-width:3px,color:#111827
+    style server fill:#dbeafe,stroke:#2563eb,stroke-width:3px,color:#111827
+    style launcher fill:#d1fae5,stroke:#059669,stroke-width:3px,color:#111827
+    style sandbox1 fill:#fef3c7,stroke:#d97706,stroke-width:3px,color:#111827
+    style sandbox2 fill:#fef3c7,stroke:#d97706,stroke-width:3px,color:#111827
+    style app1 fill:#cffafe,stroke:#0891b2,stroke-width:3px,color:#111827
+    style app2 fill:#cffafe,stroke:#0891b2,stroke-width:3px,color:#111827
+    style planned fill:#f3e8ff,stroke:#9333ea,stroke-width:3px,stroke-dasharray:6 4,color:#111827
 ```
 
 In its sandbox an app sees its own program and the system's libraries,
