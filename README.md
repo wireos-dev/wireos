@@ -31,13 +31,16 @@ flowchart LR
             app2("App")
         end
 
-        planned("To be added<br/>limits on memory and processes<br/>an image for each app<br/>rules for the network<br/>a filter for system calls<br/>login")
     end
+
+    planned("To be added:<br/>limits on memory,<br/>an image for each app,<br/>rules for the network,<br/>a filter for system calls,<br/>login")
 
     display <-- "WebSocket" --> server
     server <-- "socket" --> launcher
     launcher <-- "socket,<br/>every message checked" --> app1
     launcher <-- "socket,<br/>every message checked" --> app2
+    sandbox1 -.- planned
+    sandbox2 -.- planned
 
     style machine fill:#f8fafc,stroke:#94a3b8,stroke-width:2px,color:#111827
     style display fill:#fee2e2,stroke:#dc2626,stroke-width:3px,color:#111827
