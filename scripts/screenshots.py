@@ -27,10 +27,13 @@ changes there do before they are committed.
 Screenshots, and an image of each difference, go to out/screenshots/.
 The exit status is 1 if a comparison fails.
 
-Requires Python 3.10 or later, and Playwright and Pillow:
+Requires Python 3.10 or later, Playwright and Pillow, and fonts on the
+machine. With uv, which fetches the two packages for the run:
 
-    pip install playwright pillow
-    playwright install --with-deps chromium
+    uv run --with playwright --with pillow playwright install chromium
+    uv run --with playwright --with pillow scripts/screenshots.py
+
+See "Development environment" in CLAUDE.md for the system's packages.
 """
 
 import argparse

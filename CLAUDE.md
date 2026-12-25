@@ -79,6 +79,44 @@ the lock names, which the script sees to and a test verifies.
 The history of the launcher and the server before 2026-12-25 was taken
 from the `viewwire` repository, where they were its demo server.
 
+## Development environment
+
+What a machine needs beyond the build, on Debian or Ubuntu. None of it
+is part of the system.
+
+```sh
+sudo apt install bubblewrap chromium fonts-noto-core fonts-noto-color-emoji
+```
+
+- **bubblewrap** is what the launcher starts apps in; the tests need it.
+- **Chromium and fonts** are for headless drawing. A server has no fonts
+  of its own, and without them text is drawn as boxes.
+- **Python tools run with [uv](https://docs.astral.sh/uv/)**, which
+  fetches what a script needs for that run. Do not make a virtual
+  environment, and do not use `pip`.
+
+Screenshots of the whole system, with Playwright's own Chromium, which
+is downloaded once:
+
+```sh
+uv run --with playwright --with pillow playwright install chromium
+uv run --with playwright --with pillow scripts/screenshots.py            # every scene
+uv run --with playwright --with pillow scripts/screenshots.py --scene home --scene calculator
+```
+
+A Mermaid diagram, such as the one in the README, drawn to a picture to
+look at before pushing. It needs Node, which for now is the one under
+`out/tools/node`, where the experiments with TypeScript put it; removing
+`out/` removes it:
+
+```sh
+PATH=$PWD/out/tools/node/bin:$PATH PUPPETEER_EXECUTABLE_PATH=/usr/bin/chromium \
+    npx -y @mermaid-js/mermaid-cli -i diagram.mmd -o out/diagrams/diagram.png -s 2 -b white
+```
+
+Look at the picture after changing a diagram: Mermaid lays boxes out by
+itself, and where they land cannot be told from the source.
+
 ## Decisions not recorded elsewhere
 
 - Documents about the launcher, the whole system, or its environment live
