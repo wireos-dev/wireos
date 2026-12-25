@@ -7,6 +7,7 @@ set -eu
 
 cd "$(dirname "$0")/.."
 . scripts/world.sh
+. scripts/tools.sh
 
 clone_missing
 export VIEWWIRE_DIR="$root/world/viewwire"

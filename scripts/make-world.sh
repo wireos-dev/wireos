@@ -31,6 +31,7 @@ set -eu
 
 cd "$(dirname "$0")/.."
 . scripts/world.sh
+. scripts/tools.sh
 
 mode=locked
 case "${1:-}" in

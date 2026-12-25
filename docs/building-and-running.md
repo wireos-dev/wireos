@@ -84,6 +84,17 @@ files it serves and the programs it starts, so that pages, new
 connections, and newly opened apps fail while the port still answers.
 With `--force` either script lists what it found, asks, and goes on.
 
+## Tools
+
+Apps written in TypeScript are built with [Bun](https://bun.sh)
+([design decision 14](design-decisions.md#14-typescript-apps-run-on-bun-each-built-into-one-executable)).
+`tools.lock` names its version and the SHA-256 of its archive for each
+kind of machine. `scripts/make-world.sh` and `scripts/check-world.sh`
+download that version into `out/tools`, once, refuse an archive with
+another hash, and put it first on `PATH` for the scripts they call. So a
+repository's own scripts call `bun` and need not know where it is from.
+The packages Bun installs are kept in `out/tools/cache`.
+
 ## What every repository provides
 
 The scripts here do not know how another repository is built or checked:
