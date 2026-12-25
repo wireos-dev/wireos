@@ -1,20 +1,28 @@
 # WireOS
 
-WireOS is a window system for the network, as the X Window System was:
-apps run on a server, and a display on the user's device draws them and
-sends input back. It is built from what has been learned since:
+**Try the demo: <https://demo.wireos.dev>**
 
-| | X Window System | WireOS |
+WireOS is a window system for the network. Apps run on a server; a
+display on your device draws them and sends your input back. X11 got
+this right in 1987. WireOS is that idea again, rebuilt with what has
+been learned in the 40 years since.
+
+| | X11 (1987) | WireOS |
 |---|---|---|
-| What travels | Drawing requests | A scene graph of layers, through [ViewWire](https://github.com/wireos-dev/viewwire); a change is a few bytes |
-| Drawing | By the display's CPU, at first | Composited on the GPU, with WebGPU: 3D transforms, blur, glass, HDR |
-| Animation | The app sends every frame | The app declares it once, and the display plays it on its own clock, smooth on any network |
-| Language | C | Rust for the core. TypeScript for widgets and apps is decided and not built yet; today they are in Rust too |
-| How an app is written | Callbacks that change widgets | As in Elm: `update` changes the state, `view` describes the widgets for it |
-| Apps and each other | Any app can read another's windows and input | Each app is a process in a sandbox, and the system checks every message it sends |
-| The display | An X server, installed on the device | A web page, about 145 KB, the same for every app |
+| On the wire | Drawing commands | A scene graph of layers, carried by [ViewWire](https://github.com/wireos-dev/viewwire). A change costs a few bytes |
+| Rendering | Drawn by the X server, mostly in software | Composited on the GPU with WebGPU: 3D transforms, blur, glass, HDR |
+| Animation | The app draws every frame | The app declares an animation once. The display plays it on its own clock, so it stays smooth on a slow network |
+| Language | C | Rust for the core. Widgets and apps are in Rust today and will move to TypeScript |
+| Writing an app | Callbacks that change widgets | As in Elm and React: `update` changes the state, and `view` describes the widgets for that state. Each new description is reconciled with the widgets on screen, so only the layers that changed are sent |
+| Isolation | Any app can read another app's windows and input | Each app runs as its own process in a sandbox, and the system checks every message it sends |
+| The display | An X server installed on the device | A web page of about 145 KB, the same for every app |
 
-Demo: <https://demo.wireos.dev>
+It is not remote desktop. VNC and RDP capture the screen of an existing
+desktop and send it as compressed images or video, so text blurs on a
+poor connection and every animation costs bandwidth. WireOS sends layers,
+not pixels: your device draws them at its own resolution, and nothing is
+blurred. The price is that apps are written for it; it does not show
+existing desktop software.
 
 WireOS is at an early stage. See the [documentation](docs/overview.md) for
 what it is meant to become.
