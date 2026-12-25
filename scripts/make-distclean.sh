@@ -3,11 +3,13 @@
 # scripts/make-clean.sh does, and world/, the checkouts of the other
 # repositories. Those are worked in, so the script stops if one of them
 # holds something that is nowhere else: changes that are not committed,
-# files git does not track, stashes, or commits that are not pushed.
+# files git does not track, stashes, or commits that are not pushed. It
+# also stops if a program from out/ is running, as make-clean.sh does.
 #
-#   scripts/make-distclean.sh           stop if anything would be lost
-#   scripts/make-distclean.sh --force   list what would be lost, ask, and
-#                                       remove it all the same
+#   scripts/make-distclean.sh           stop if anything would be lost or
+#                                       is running
+#   scripts/make-distclean.sh --force   list those, ask, and remove it all
+#                                       the same
 set -eu
 
 cd "$(dirname "$0")/.."
@@ -42,13 +44,22 @@ found=$(for dir in world/viewwire world/apps/*/; do
         only_in "$dir"
     fi
 done)
+running=$(running_from_out)
 if [ -n "$found" ]; then
+    echo "Only in world/:"
     echo "$found"
+fi
+if [ -n "$running" ]; then
+    echo "Running from out/:"
+    echo "$running"
+fi
+if [ -n "$found$running" ]; then
     if ! $force; then
-        echo "Removing world/ would lose these. Push or commit them, or use --force." >&2
+        echo "Push or commit what is only in world/ and stop what runs from out/," >&2
+        echo "or use --force." >&2
         exit 1
     fi
-    confirm "Remove world/ and lose these?" || exit 1
+    confirm "Remove out/ and world/ all the same?" || exit 1
 fi
 rm -rf out world
 echo "Removed $root/out and $root/world."

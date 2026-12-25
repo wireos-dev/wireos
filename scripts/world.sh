@@ -62,3 +62,33 @@ clone_missing() {
         fi
     done
 }
+
+# Prints the process ID and the program of every process that runs a
+# program under out/, such as a server started from out/bin with its
+# launchers and apps. Removing out/ would leave those running without the
+# files they serve and the programs they start.
+running_from_out() {
+    out=$(pwd -P)/out
+    if [ -d /proc/self ]; then
+        # Linux: what each process runs, whatever name it was started by.
+        # Processes of other users cannot be read and are passed over.
+        for exe in /proc/[0-9]*/exe; do
+            program=$(readlink "$exe" 2>/dev/null) || continue
+            case "$program" in
+                "$out"/*)
+                    pid=${exe#/proc/}
+                    echo "${pid%/exe} ${program% (deleted)}"
+                    ;;
+            esac
+        done
+    else
+        # Elsewhere: the name each process was started by, which may be
+        # relative to a directory this cannot see, so a server of another
+        # checkout that was started as out/bin/... is listed too.
+        ps -axo pid=,comm= | while read -r pid program; do
+            case "$program" in
+                "$out"/* | out/bin/* | ./out/bin/*) echo "$pid $program" ;;
+            esac
+        done
+    fi
+}

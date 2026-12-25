@@ -59,7 +59,7 @@ the same commands.
 | `./scripts/make-world.sh --force` | Puts the checkouts back at what the lock names, after asking, and builds |
 | `./scripts/check-world.sh` | Runs the checks of all four repositories. Needs `cargo install --locked cargo-deny` |
 | `./scripts/bump-world.sh` | Moves `world.lock` to the newest commits on GitHub, checks, and commits |
-| `./scripts/make-clean.sh` | Removes `out/`, everything that was generated |
+| `./scripts/make-clean.sh` | Removes `out/`, everything that was generated, unless a server is running from it |
 | `./scripts/make-distclean.sh` | Removes `world/` too, unless work there would be lost |
 
 To change ViewWire or an app, work in its checkout under `world/`, try

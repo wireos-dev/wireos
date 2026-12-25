@@ -58,11 +58,20 @@ what the system there was built from. The script can run while a server
 started from `out/` is running: connections made afterwards get the new
 launcher and apps. Restart the server to get the new server itself.
 
+To stop a server, send it the usual signal: Ctrl-C where it runs in the
+foreground, or `kill` with its process ID. Its launchers end when their
+connection to it closes, and each launcher's apps with it, so nothing is
+left running.
+
 `scripts/make-clean.sh` removes `out/` and what each checkout generated
 in itself; the next build starts from nothing. `scripts/make-distclean.sh` removes `world/` as well, and stops
 if a checkout there holds something that is nowhere else: changes that
 are not committed, files git does not track, stashes, or commits that
-are not pushed. With `--force` it lists them, asks, and removes them.
+are not pushed. Both scripts also stop if a program from `out/` is
+running: a server started there would go on running, but without the
+files it serves and the programs it starts, so that pages, new
+connections, and newly opened apps fail while the port still answers.
+With `--force` either script lists what it found, asks, and goes on.
 
 ## What every repository provides
 
