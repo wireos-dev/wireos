@@ -55,6 +55,14 @@ containers or a separate daemon does; how the Unix domain socket to the
 launcher gets into the container; and what an image is built from, given
 the goal of building everything from source.
 
+Apps are kept apart without images already: each starts in namespaces
+of its own, made by bubblewrap, and sees the machine's `/usr`
+([design decision 12](design-decisions.md#12-each-apps-process-starts-in-a-sandbox-made-by-bubblewrap)).
+An image would replace that `/usr`. Bubblewrap can start a program in
+any directory as its root, so an image may need no other runtime, only
+something that builds it and unpacks it. The steps after this one are in
+[Security](security.md#the-sandbox-step-by-step).
+
 ## 4. How do several displays share one launcher process?
 
 **Raised:** 2026-12-25

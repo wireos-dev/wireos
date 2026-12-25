@@ -18,6 +18,10 @@ the server, the launcher, every app in the launcher's registry, and
 ViewWire's web display. It needs Rust with the `wasm32-unknown-unknown`
 target and the `wasm-bindgen` CLI that ViewWire's web display asks for;
 see [ViewWire's README](https://github.com/wireos-dev/viewwire#readme).
+On Linux, running the system and its tests also needs
+[bubblewrap](https://github.com/containers/bubblewrap)
+(`sudo apt install bubblewrap`), which the launcher starts every app in
+([Programs](#programs)).
 
 ```sh
 ./scripts/make-world.sh
@@ -131,6 +135,21 @@ what was pushed.
 
 The server prints what the launchers and the apps write to their standard
 error, such as why an app was stopped.
+
+On Linux the launcher starts each app in a sandbox, with `bwrap`
+([Processes and sandboxes](multiprocess-sandbox.md#the-sandbox)). If an
+app does not open, look at what the server printed:
+
+- `bwrap was not found`: install bubblewrap.
+- `bwrap: setting up uid map: Permission denied`, or the like: the
+  kernel does not let this user make user namespaces. Ubuntu 24.04 and
+  later forbid it unless
+  `sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0` is
+  set, and so does a container that was not given the right.
+
+`WIREOS_SANDBOX=none`, in the server's environment, starts apps without
+a sandbox. It is the default on other systems, such as macOS, and is for
+development only: the apps can then reach everything the server can.
 
 ## Serving it over HTTPS
 

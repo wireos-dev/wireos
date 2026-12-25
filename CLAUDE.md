@@ -33,7 +33,7 @@ A repository may hold several apps. Only a large app needs one of its own.
 | Path | Contents |
 |---|---|
 | `crates/wireos-server` | The server: serves ViewWire's web display and, for each WebSocket connection at `/ws`, starts a launcher process and passes messages between the two; downloads, scales, and serves the launcher's background photo |
-| `crates/wireos-launcher` | The launcher: one user's home screen, a ViewWire app; its registry of apps; starts each app as a child process, validates what it sends, and shows it |
+| `crates/wireos-launcher` | The launcher: one user's home screen, a ViewWire app; its registry of apps; starts each app as a child process in a sandbox, validates what it sends, and shows it |
 | `world.lock` | The revision of ViewWire and of each repository of apps that the system is built from |
 | `world/` | Not part of this repository: the checkouts of `viewwire`, `builtin-apps`, and `demo-apps`, to work in |
 | `out/` | Not part of this repository: everything generated, Cargo's output (`out/target`) included |

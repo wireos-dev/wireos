@@ -287,3 +287,52 @@ change this decision.
 | The Rust widgets compiled to WebAssembly, called from TypeScript | The same boundary, with copying added |
 | Python | Too slow for the library itself, no common way to write a UI as a tree, and types that are added on |
 | A library in each language | Two widget sets that drift apart, and twice the work for every widget |
+
+## 12. Each app's process starts in a sandbox made by bubblewrap
+
+**Decided:** 2026-12-26
+
+A container for each app, from an image of its own
+([decision 7](#7-containers-are-the-preferred-isolation)), is weeks of
+work: building images from source, storing them, and a registry that
+names them. Apps with packages from others
+([decision 11](#11-widgets-and-everything-above-them-are-written-in-typescript))
+cannot wait for it, and what they need first is less: that an app cannot
+read the files and the memory of other processes.
+
+- The launcher starts each app with
+  [bubblewrap](https://github.com/containers/bubblewrap), in namespaces
+  of its own for users, processes, the network, and IPC. The app sees a
+  read-only file system with its own program and the machine's
+  libraries, no other process, no network, and an empty environment
+  ([Processes and sandboxes](multiprocess-sandbox.md#the-sandbox)).
+- On Linux this is the default, and an app does not start without
+  bubblewrap. `WIREOS_SANDBOX=none` turns it off, for development, and
+  is the default elsewhere.
+- Images, limits, and rules for the network come later, as steps of
+  their own ([Security](security.md#the-sandbox-step-by-step)).
+
+**Rationale.**
+
+- Bubblewrap starts the program itself, with the descriptors it was
+  given, so the app's standard input is still the socket
+  ([decision 4](#4-processes-speak-the-viewwire-protocol-over-a-socket-pair)).
+  Nothing changes in the apps or in the stream, which is what
+  [Processes and sandboxes](multiprocess-sandbox.md#goals) asks of every
+  step toward isolation.
+- It needs no daemon and no root: it is one small program that the
+  launcher starts as it started the app, and that Flatpak relies on.
+- It adds about 5 ms to starting an app.
+- An app that does not start without its sandbox cannot run unprotected
+  by accident. Turning the sandbox off takes a variable that says so.
+
+| Alternative | Why not |
+|---|---|
+| Podman or Docker now | They pass standard input on through a program of their own, so the socket would have to be a path mounted into the container, which the stream avoids; and they need the images this step does without |
+| Making the namespaces in the launcher | Code between `fork` and `exec`, which is unsafe in Rust, to do what bubblewrap does and has been reviewed for |
+| Landlock and seccomp only | They limit files and system calls but leave the app able to see and signal other processes; seccomp is a later step on top |
+| A Linux user for each app | Needs root to make users and to change to them, and leaves the network and the list of processes shared |
+
+**Consequences.** Running the system and its tests on Linux needs
+bubblewrap, and a kernel that lets the user make user namespaces. An app
+that needs the network, or to keep files, cannot run in the sandbox yet.

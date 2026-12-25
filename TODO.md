@@ -81,7 +81,18 @@ and compared with the same app in Rust.
 ## Isolation
 
 - [ ] Log in users. (P1)
-- [ ] Run each app in a container, from an image of its own. (P2)
+- [x] Step 1: start each app in namespaces of its own, with bubblewrap:
+  no files but its own program and the system's libraries, no other
+  process, no network
+  ([design decision 12](docs/design-decisions.md#12-each-apps-process-starts-in-a-sandbox-made-by-bubblewrap)). (P1)
+- [ ] Step 2: limit the memory, the processes, and the processor time
+  of each app and each user, with cgroups
+  ([Security](docs/security.md#the-sandbox-step-by-step)). (P1)
+- [ ] Step 3: run each app from an image of its own, built from
+  source. (P2)
+- [ ] Step 4: let an app reach the hosts its entry in the registry
+  names, and no others, and give it storage for each user. (P2)
+- [ ] Step 5: filter the system calls an app may make, with seccomp. (P2)
 - [ ] Decide which Linux user each process runs as
   ([open question 2](docs/open-questions.md#2-which-linux-user-does-each-process-run-as)). (P2)
 

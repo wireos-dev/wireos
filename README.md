@@ -8,6 +8,49 @@ Demo: <https://demo.wireos.dev>
 WireOS is at an early stage. See the [documentation](docs/overview.md) for
 what it is meant to become.
 
+## How apps are kept apart
+
+A display connects to the server, never to an app. Each user has a
+launcher process, and each app the user opens is a process of its own,
+which the launcher starts in a sandbox and whose every message it checks
+before the display sees it.
+
+```mermaid
+flowchart LR
+    display["display<br/>on the user's device"]
+
+    subgraph machine["server (one machine)"]
+        server["wireos-server"]
+        launcher["launcher<br/>one for each user"]
+
+        subgraph sandbox1["sandbox"]
+            app1["app"]
+        end
+        subgraph sandbox2["sandbox"]
+            app2["app"]
+        end
+
+        planned["To be added:<br/>limits on memory and processes,<br/>an image for each app,<br/>rules for the network,<br/>a filter for system calls,<br/>login"]
+    end
+
+    display <-->|"WebSocket"| server
+    server <-->|"socket"| launcher
+    launcher <-->|"socket, every message checked"| app1
+    launcher <-->|"socket, every message checked"| app2
+
+    classDef box stroke-dasharray: 6 4
+    class sandbox1,sandbox2 box
+    classDef later stroke-dasharray: 2 4,fill:none
+    class planned later
+```
+
+In its sandbox an app sees its own program and the system's libraries,
+read-only, and nothing else: no files of other apps or users, no other
+process, and no network. More is to be added around it, and some things
+are not protected yet; [Security](docs/security.md) says what is in
+place, what is not, and
+[what comes next](docs/security.md#the-sandbox-step-by-step).
+
 ## Building and running
 
 The system is four repositories. This one holds the server and the
@@ -16,11 +59,11 @@ into `world/` and build everything into `out/`.
 
 ### Linux
 
-On Debian or Ubuntu, install git, a C compiler, and Rust with its
-WebAssembly target:
+On Debian or Ubuntu, install git, a C compiler, bubblewrap, which apps
+are started in, and Rust with its WebAssembly target:
 
 ```sh
-sudo apt install git curl build-essential
+sudo apt install git curl build-essential bubblewrap
 curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh
 rustup target add wasm32-unknown-unknown
 ```
@@ -58,6 +101,9 @@ WebAssembly target, and the `wasm-bindgen` CLI, then build and run.
 Install Rust with rustup, as there, and not with `brew install rust`:
 Homebrew's Rust comes without rustup, so it cannot add the WebAssembly
 target, and the web display does not build.
+
+There is no bubblewrap for macOS, so apps run there without a sandbox.
+That is fine for development, and not for serving other people.
 
 ### Commands
 

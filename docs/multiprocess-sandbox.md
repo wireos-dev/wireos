@@ -1,8 +1,8 @@
 # Processes and sandboxes
 
 This document describes how WireOS is split into processes, how they talk
-to each other, and how apps are to be isolated. The processes are in
-place; the sandbox is planned.
+to each other, and how apps are isolated. The processes are in place,
+and so is the first step of the sandbox.
 
 ## Goals
 
@@ -114,17 +114,36 @@ repository that `world.lock` names ([Building and running WireOS](building-and-r
 own directory, or from `WIREOS_APPS_DIR`. Changing the list while the
 system runs is planned.
 
-## What does not isolate yet
+## The sandbox
 
 Separate processes protect apps from each other's crashes, not from each
-other's intent. Every process runs as the same Linux user, in the same
-file system and network, so an app that means harm can read the others'
-files and memory. The plan, in order of likelihood:
+other's intent. So the launcher does not start an app's program itself:
+it starts [bubblewrap](https://github.com/containers/bubblewrap), which
+makes namespaces and starts the program in them
+([design decision 12](design-decisions.md#12-each-apps-process-starts-in-a-sandbox-made-by-bubblewrap)).
 
-1. A container per app, from an image of its own.
-2. Separate Linux users, if containers leave a need for them.
+| The app | In the sandbox |
+|---|---|
+| Files | A read-only root that holds the program, as `/app/NAME`, the machine's `/usr`, `/lib`, `/lib64`, `/bin`, `/sbin`, and `/etc/ld.so.cache`, `/proc`, and a `/dev` with the usual devices. No home directory, no `/tmp`, nothing of other apps or users. Nothing can be written |
+| Processes | Its own and its children's. It cannot see, signal, or trace another |
+| Network | None: a loopback interface that is down |
+| Environment | Empty |
+| Users and capabilities | The launcher's user, with no capabilities, and no way to make another user namespace |
+| The stream | Unchanged: bubblewrap passes its standard input on, so the app reads and writes the same socket |
+| Lifetime | Stopping bubblewrap stops everything in the sandbox, and so does the end of the launcher |
 
-See the [open questions](open-questions.md).
+Starting an app this way takes about 5 ms longer than starting its
+program directly.
+
+`WIREOS_SANDBOX=none` starts apps without a sandbox, which is also what
+happens on systems other than Linux, where there is no bubblewrap. That
+is for development: such an app can read the files and the memory of
+every other process.
+
+What the sandbox does not do yet, such as limits on memory and an image
+for each app, is listed in [Security](security.md#the-sandbox-step-by-step),
+in the order it is planned. See also the
+[open questions](open-questions.md).
 
 ## Alternatives
 
