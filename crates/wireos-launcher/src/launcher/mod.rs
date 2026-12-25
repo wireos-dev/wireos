@@ -112,8 +112,9 @@ enum Face {
 /// comes from.
 ///
 /// The registry is compiled into the launcher for now. An app is known by
-/// its repository and a revision, from which `scripts/make-world.sh` builds
-/// its program; changing the registry while the system runs is planned.
+/// its repository, from which `scripts/make-world.sh` builds its program
+/// at the revision `world.lock` names; changing the registry while the
+/// system runs is planned.
 pub struct RegisteredApp {
     pub name: &'static str,
     /// What the icon shows.
@@ -123,14 +124,10 @@ pub struct RegisteredApp {
     pub program: &'static str,
     /// The git repository the program is built from.
     pub repository: &'static str,
-    /// The revision of the repository to build.
-    pub revision: &'static str,
 }
 
 const BUILTIN_APPS: &str = "https://github.com/wireos-dev/builtin-apps";
-const BUILTIN_APPS_REVISION: &str = "61e5c3068d5f9cfe3f333e7f9110b620149e5f60";
 const DEMO_APPS: &str = "https://github.com/wireos-dev/demo-apps";
-const DEMO_APPS_REVISION: &str = "b6c4531162d651b486aff9d532170d83acb722b4";
 
 /// The registry of apps.
 pub const APPS: &[RegisteredApp] = &ENTRIES;
@@ -142,7 +139,6 @@ const ENTRIES: [RegisteredApp; 4] = [
         color: 0xff9f0a,
         program: "calculator",
         repository: BUILTIN_APPS,
-        revision: BUILTIN_APPS_REVISION,
     },
     RegisteredApp {
         name: "Cards",
@@ -150,7 +146,6 @@ const ENTRIES: [RegisteredApp; 4] = [
         color: 0x3d5a80,
         program: "cards",
         repository: DEMO_APPS,
-        revision: DEMO_APPS_REVISION,
     },
     RegisteredApp {
         name: "Controls",
@@ -158,7 +153,6 @@ const ENTRIES: [RegisteredApp; 4] = [
         color: 0x5e5ce6,
         program: "controls",
         repository: DEMO_APPS,
-        revision: DEMO_APPS_REVISION,
     },
     RegisteredApp {
         name: "List",
@@ -166,7 +160,6 @@ const ENTRIES: [RegisteredApp; 4] = [
         color: 0x30a2c7,
         program: "list",
         repository: DEMO_APPS,
-        revision: DEMO_APPS_REVISION,
     },
 ];
 

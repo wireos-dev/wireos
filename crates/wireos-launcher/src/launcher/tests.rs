@@ -866,15 +866,40 @@ fn the_folders_panel_fits_a_narrow_screen() {
     }
 }
 
+/// The revision `world.lock` names for `repository`.
+fn locked(repository: &str) -> Option<&'static str> {
+    let lock = include_str!("../../../../world.lock");
+    let mut lines = lock.lines().filter(|line| !line.starts_with('#'));
+    let line = lines.find(|line| line.split(' ').next() == Some(repository))?;
+    line.split(' ').nth(1)
+}
+
 #[test]
-fn every_app_in_the_registry_names_a_program_and_a_revision_to_build_it_from() {
+fn every_app_in_the_registry_names_a_program_and_a_repository_with_a_locked_revision() {
     for (index, app) in APPS.iter().enumerate() {
         assert!(!app.program.is_empty() && !app.program.contains('/'));
         assert!(app.repository.starts_with("https://github.com/wireos-dev/"));
         // A full commit ID, so that what is built cannot change under it.
-        assert_eq!(app.revision.len(), 40, "{}", app.name);
-        assert!(app.revision.bytes().all(|byte| byte.is_ascii_hexdigit()));
+        let revision = locked(app.repository).expect(app.repository);
+        assert_eq!(revision.len(), 40, "{}", app.name);
+        assert!(revision.bytes().all(|byte| byte.is_ascii_hexdigit()));
         let twice = |other: &RegisteredApp| other.program == app.program;
         assert!(!APPS[..index].iter().any(twice), "{}", app.program);
+    }
+}
+
+#[test]
+fn the_workspace_pins_the_revision_of_viewwire_that_the_lock_names() {
+    let repository = "https://github.com/wireos-dev/viewwire";
+    let revision = locked(repository).expect("ViewWire is in world.lock");
+    let pinned = format!("git = \"{repository}\", rev = \"{revision}\"");
+    let manifest = include_str!("../../../../Cargo.toml");
+    let uses: Vec<&str> = manifest
+        .lines()
+        .filter(|line| line.contains(repository))
+        .collect();
+    assert!(!uses.is_empty());
+    for line in uses {
+        assert!(line.contains(&pinned), "run scripts/bump.sh: {line}");
     }
 }

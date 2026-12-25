@@ -8,8 +8,8 @@ Usage: wireos-launcher [--list-apps]
 Without arguments, runs the launcher for the host that passed a Unix domain
 socket as standard input, as wireos-server does.
 
-  --list-apps   Print the program, repository, and revision of each app in
-                the registry, one app per line, and exit
+  --list-apps   Print the program and the repository of each app in the
+                registry, one app per line, and exit
 
 Apps are started from the directory in WIREOS_APPS_DIR, or the one this
 program is in.";
@@ -19,7 +19,7 @@ fn main() {
         None => {}
         Some("--list-apps") => {
             for app in APPS {
-                println!("{} {} {}", app.program, app.repository, app.revision);
+                println!("{} {}", app.program, app.repository);
             }
             return;
         }
