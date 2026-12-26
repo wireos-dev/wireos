@@ -67,7 +67,8 @@ one-line summary.
   1, and 2, with a system channel 3, and no other. One that the server
   or the launcher service was itself started with, as by a service
   manager, used to pass to every app, also into the sandbox. Starting
-  an app now needs Linux 5.11.
+  an app now needs Linux 5.11: on an older kernel the server, and the
+  launcher service, says so as it starts and exits, before it listens.
 
 - `apps.open` for the app that is open already is answered as done,
   not refused. A user who pressed an icon and the service's copy of it

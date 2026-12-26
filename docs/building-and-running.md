@@ -21,7 +21,8 @@ see [ViewWire's README](https://github.com/wireos-dev/viewwire#readme).
 On Linux, running the system and its tests also needs
 [bubblewrap](https://github.com/containers/bubblewrap)
 (`sudo apt install bubblewrap`), which the launcher service starts every
-app in
+app in, and Linux 5.11 or newer: on an older kernel
+the server prints why and exits
 ([Programs](#programs)).
 
 ```sh
@@ -218,10 +219,20 @@ app does not open, look at what the server printed:
   later forbid it unless
   `sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0` is
   set, and so does a container that was not given the right.
-- `Invalid argument (os error 22)` where a launcher or an app is
-  started: the kernel is older than Linux 5.11, which is needed to
-  start a program without the descriptors it must not get
-  ([Security](security.md#what-is-in-place)).
+
+The server does not start on a kernel older than Linux 5.11, which is
+needed to start a program without the descriptors it must not get
+([Security](security.md#what-is-in-place)). It prints one message and
+exits with status 1, before it listens:
+
+```
+wireos-server: this kernel cannot start a program with only its own descriptors: its close_range does not know CLOSE_RANGE_CLOEXEC. Linux 5.11 or newer is needed; this is Linux 5.10.0-8-amd64.
+```
+
+Before Linux 5.9 it says instead that the kernel has no `close_range`
+system call. The launcher service, started by something other than the
+server, checks the same and exits with the same message under its own
+name.
 
 `WIREOS_SANDBOX=none`, in the server's environment, starts apps without
 a sandbox. It is the default on other systems, such as macOS, and is for
