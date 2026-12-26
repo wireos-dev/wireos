@@ -1,11 +1,17 @@
 //! What the service's tests look at the screen with: a display's scene,
 //! as the display itself keeps it.
 
+use std::io::{self, Read};
+use std::os::unix::net::UnixStream;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
 use viewwire_display::{DrawCommand, Scene};
 use viewwire_sdk::{LayerId, PointerEvent, Props, Rect, SceneGraphApp, SceneProxy, hex, rect};
+
+use super::start::{Start, Started};
+use crate::registry::RegisteredApp;
+use crate::system_channel::SystemLink;
 
 /// A display that shows what a [`SceneProxy`] collected.
 pub struct Display {
@@ -148,5 +154,80 @@ impl SceneGraphApp for StandIn {
 
     fn finished(&self) -> bool {
         self.ended.load(Ordering::Relaxed)
+    }
+}
+
+/// The app's end of a stand-in's system channel: what the launcher app
+/// would hold as its descriptor 3.
+pub struct Channel {
+    /// Held so that the channel stays open.
+    _stream: UnixStream,
+    /// The app's end of what stands in for its ViewWire socket.
+    viewwire: UnixStream,
+}
+
+impl Channel {
+    /// Whether the service stopped the app: it shut the app's ViewWire
+    /// socket down.
+    pub fn is_stopped(&mut self) -> bool {
+        self.viewwire.set_nonblocking(true).unwrap();
+        matches!(self.viewwire.read(&mut [0; 1]), Ok(0))
+    }
+}
+
+/// Starts a [`StandIn`] in place of each app, with a system channel for
+/// one whose entry has a permission. Its clones share what was started,
+/// so a test keeps one to ask.
+#[derive(Clone, Default)]
+pub struct StandIns {
+    /// The program of each app started, and its stand-in.
+    started: Arc<Mutex<Vec<(&'static str, StandIn)>>>,
+    /// The app's end of each system channel, in the order they were made.
+    channels: Arc<Mutex<Vec<Channel>>>,
+    /// Whether starting fails.
+    pub failing: Arc<AtomicBool>,
+}
+
+impl StandIns {
+    /// The stand-ins started for `program`, in order.
+    pub fn of(&self, program: &str) -> Vec<StandIn> {
+        let started = self.started.lock().unwrap();
+        let of = started.iter().filter(|(name, _)| *name == program);
+        of.map(|(_, app)| app.clone()).collect()
+    }
+
+    /// Takes the app's end of the system channel made last.
+    pub fn channel(&self) -> Channel {
+        self.channels.lock().unwrap().pop().expect("a channel")
+    }
+}
+
+impl Start for StandIns {
+    fn start(&mut self, entry: &RegisteredApp) -> io::Result<Started> {
+        if self.failing.load(Ordering::Relaxed) {
+            return Err(io::Error::other("no such program"));
+        }
+        // Not the color of the app's icon, so that the two can be told
+        // apart on the screen.
+        let app = StandIn::new(!entry.color & 0xff_ffff);
+        self.started
+            .lock()
+            .unwrap()
+            .push((entry.program, app.clone()));
+        let system = if entry.permissions.is_empty() {
+            None
+        } else {
+            let (ours, theirs) = UnixStream::pair()?;
+            let (viewwire_ours, viewwire_theirs) = UnixStream::pair()?;
+            self.channels.lock().unwrap().push(Channel {
+                _stream: theirs,
+                viewwire: viewwire_theirs,
+            });
+            Some(SystemLink::new(ours, viewwire_ours)?)
+        };
+        Ok(Started {
+            app: Box::new(app),
+            system,
+        })
     }
 }

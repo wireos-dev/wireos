@@ -141,3 +141,129 @@ impl Home {
         self.message = Some(message);
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use std::sync::atomic::Ordering;
+
+    use viewwire_sdk::rect;
+
+    use super::*;
+    use crate::registry::LAUNCHER_APP;
+    use crate::service::testing::{Display, StandIns};
+
+    const FRAME: Rect = Rect {
+        x: 0.0,
+        y: 0.0,
+        width: 800.0,
+        height: 600.0,
+    };
+
+    struct Screen {
+        display: Display,
+        ui: SceneProxy,
+        home: Home,
+        start: StandIns,
+    }
+
+    impl Screen {
+        fn new() -> Screen {
+            let mut ui = SceneProxy::new();
+            let home = Home::new(&mut ui, FRAME);
+            ui.set_root(home.layer());
+            let (display, start) = (Display::new(), StandIns::default());
+            let mut screen = Screen {
+                display,
+                ui,
+                home,
+                start,
+            };
+            screen.keep_running();
+            screen
+        }
+
+        fn keep_running(&mut self) {
+            self.home
+                .keep_running(&mut self.ui, &mut self.start, &LAUNCHER_APP);
+            self.display.apply(&mut self.ui);
+        }
+
+        /// How many times the launcher app was started.
+        fn starts(&self) -> usize {
+            self.start.of("launcher").len()
+        }
+    }
+
+    #[test]
+    fn the_launcher_app_runs_in_the_whole_viewport_with_a_system_channel() {
+        let mut screen = Screen::new();
+        let app = screen.start.of("launcher").remove(0);
+        assert_eq!(app.log(), ["viewport 800 600"]);
+        assert!(screen.home.system().is_some());
+        screen
+            .home
+            .set_frame(&mut screen.ui, rect(0.0, 0.0, 1000.0, 700.0));
+        assert_eq!(app.log()[1], "viewport 1000 700");
+        // Nothing happens to one that runs.
+        screen.keep_running();
+        assert_eq!(screen.starts(), 1);
+    }
+
+    #[test]
+    fn a_launcher_app_that_ends_or_closes_its_channel_is_started_again() {
+        let mut screen = Screen::new();
+        let layers = screen.ui.layer_count();
+        screen.start.of("launcher")[0].end();
+        screen.keep_running();
+        assert_eq!(screen.starts(), 2);
+        assert_eq!(screen.display.scene.layer_count(), layers, "one app's");
+
+        // The new one closes its end of the channel.
+        drop(screen.start.channel());
+        assert_eq!(screen.home.system().unwrap().receive(), None);
+        screen.keep_running();
+        assert_eq!(screen.starts(), 3);
+        // The service closes the channel: the app is stopped, and not
+        // left running beside the next.
+        let mut channel = screen.start.channel();
+        let too_long = vec![b'x'; crate::system_channel::MAX_MESSAGE_LENGTH + 1];
+        screen.home.system().unwrap().send(&too_long);
+        assert!(channel.is_stopped());
+        screen.keep_running();
+        assert_eq!(screen.starts(), 4);
+        assert_eq!(screen.display.scene.layer_count(), layers);
+    }
+
+    #[test]
+    fn a_launcher_app_that_keeps_ending_is_given_up_on() {
+        let mut screen = Screen::new();
+        for _ in 0..MAX_RESTARTS {
+            screen.start.of("launcher").last().unwrap().end();
+            screen.keep_running();
+        }
+        assert_eq!(screen.starts(), 1 + MAX_RESTARTS);
+        assert!(screen.display.find_text(GIVEN_UP).is_empty());
+        screen.start.of("launcher").last().unwrap().end();
+        screen.keep_running();
+        assert_eq!(screen.starts(), 1 + MAX_RESTARTS, "not started again");
+        assert_eq!(screen.display.find_text(GIVEN_UP), [(400.0, 300.0)]);
+        assert!(screen.home.app().is_none() && screen.home.system().is_none());
+        // The message follows the viewport, and stays.
+        screen
+            .home
+            .set_frame(&mut screen.ui, rect(0.0, 0.0, 1000.0, 700.0));
+        screen.keep_running();
+        assert_eq!(screen.display.find_text(GIVEN_UP), [(500.0, 350.0)]);
+    }
+
+    #[test]
+    fn a_launcher_app_that_cannot_be_started_is_given_up_on() {
+        let mut ui = SceneProxy::new();
+        let mut home = Home::new(&mut ui, FRAME);
+        let mut start = StandIns::default();
+        start.failing.store(true, Ordering::Relaxed);
+        home.keep_running(&mut ui, &mut start, &LAUNCHER_APP);
+        assert!(home.message.is_some() && home.app().is_none());
+        assert_eq!(home.starts.len(), 1 + MAX_RESTARTS);
+    }
+}
