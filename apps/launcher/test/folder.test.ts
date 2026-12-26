@@ -3,6 +3,7 @@
 
 import { expect, test } from "bun:test";
 import { folderIconRect } from "../src/items.ts";
+import { CLOSE_MS, FOLDER_MS } from "../src/launcher.ts";
 import { folderPanel, folderTileRect } from "../src/layout.ts";
 import { ITEMS } from "./apps.ts";
 import { Harness } from "./harness.ts";
@@ -92,4 +93,36 @@ test("apps can be opened one after another", async () => {
   system.emit("closed", "controls");
   expect(launcher.running).toBe("list");
   expect(bench.display.layerCount).toBe(layers);
+});
+
+test("a refused app's folder returns as the home screen does, as when an app closes", async () => {
+  const harness = await Harness.listed();
+  const { bench, launcher, system } = harness;
+  harness.openFolder();
+  system.hold = true;
+  const [cards = [0, 0]] = harness.findText("Cards");
+  bench.pointer("down", ...cards);
+  bench.pointer("up", ...cards);
+  // Both have begun to fly and to fade when the system refuses.
+  bench.now += 200;
+  const refused = bench.now;
+  await system.answerOpen(true);
+  expect(launcher.running).toBeUndefined();
+  expect(launcher.folder).toBe("Demo");
+  // How opaque a name on the home screen and one in the folder are.
+  const opacity = (text: string, time: number) =>
+    harness.draw(time).find((one) => one.text === text)?.color?.[3] ?? NaN;
+  for (const after of [0, 100, 200, 340]) {
+    const home = opacity("Calculator", refused + after);
+    expect(home).toBeLessThan(1);
+    expect(opacity("Cards", refused + after)).toBeCloseTo(home, 6);
+  }
+  expect(opacity("Calculator", refused + CLOSE_MS)).toBe(1);
+  expect(opacity("Cards", refused + CLOSE_MS)).toBe(1);
+  // The folder closes in its own time afterwards.
+  harness.rest();
+  const closed = bench.now;
+  harness.tapText("Calculator");
+  expect(launcher.folder).toBeUndefined();
+  expect(harness.findText("Cards", closed + FOLDER_MS)).toEqual([]);
 });

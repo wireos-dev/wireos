@@ -113,7 +113,8 @@ screen. Each is a number: `x` and `y` at most 100,000 from zero, and
 
 The service draws the app, the bar above it with the Home button, and
 the copy of the icon that grows with the app, from the rectangle it was
-given. The launcher app draws only its own slot, which is below all of
+given: the copy's glyphs and corners have the size of the rectangle's
+shorter side. The launcher app draws only its own slot, which is below all of
 them ([design decision 15](design-decisions.md#15-the-launcher-is-a-service-and-an-app)).
 
 The service sends its responses and events in the order things happen,

@@ -66,6 +66,20 @@ impl Display {
         self.drawn().iter().filter_map(fill).collect()
     }
 
+    /// The radius of the corners of each fill drawn in `color` now.
+    pub fn corner_radii(&self, color: u32) -> Vec<f32> {
+        let color = hex(color);
+        let radius = |command: &DrawCommand| match command {
+            DrawCommand::Fill { quad, color: c, .. }
+                if (c.red, c.green, c.blue) == (color.red, color.green, color.blue) =>
+            {
+                Some(quad.corner_radius)
+            }
+            _ => None,
+        };
+        self.drawn().iter().filter_map(radius).collect()
+    }
+
     /// The centers on the screen of the drawn text with `content`.
     pub fn find_text(&self, content: &str) -> Vec<(f32, f32)> {
         let text = |command: &DrawCommand| match command {

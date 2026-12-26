@@ -7,8 +7,9 @@
 //! while the system runs is planned.
 
 /// The Andromeda galaxy behind the home screen, which the display
-/// downloads from the server. The launcher app names it; the server
-/// serves it.
+/// downloads from the server. The launcher app names it, in
+/// `apps/launcher/src/launcher.ts`; the server serves it under the name
+/// here. A test sees that the two agree.
 pub const BACKGROUND_IMAGE: &str = "/images/andromeda.jpg";
 
 /// What an icon shows on its tile.
@@ -175,6 +176,15 @@ mod tests {
         // It is built from this repository, which no lock names.
         assert_eq!(LAUNCHER_APP.repository, env!("CARGO_PKG_REPOSITORY"));
         assert_eq!(locked(LAUNCHER_APP.repository), None);
+    }
+
+    /// The launcher app names the picture, and the server, which takes
+    /// the name from here, serves it.
+    #[test]
+    fn the_launcher_app_names_the_background_image_that_the_server_serves() {
+        let launcher_app = include_str!("../../../apps/launcher/src/launcher.ts");
+        let named = format!("export const BACKGROUND_IMAGE = \"{BACKGROUND_IMAGE}\";");
+        assert!(launcher_app.contains(&named), "{named}");
     }
 
     #[test]

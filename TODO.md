@@ -65,7 +65,7 @@ Priorities: `(P1)` next, `(P2)` later, `(P3)` only if time allows.
 - [ ] Draw the screenshots of an app that opens and of one that closes,
   halfway, in `scripts/screenshots.py`: no scene shows the launcher
   service's own animations. (P2)
-- [ ] Take the size of the copy of an icon's glyphs and corners from the
+- [x] Take the size of the copy of an icon's glyphs and corners from the
   rectangle the launcher app sends, instead of a tile of 88 pixels. (P3)
 
 ## TypeScript apps

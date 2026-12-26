@@ -110,6 +110,10 @@ export class Launcher implements App<Msg> {
   /** The requests to open an app that are not answered yet, and whether
    * the system has said since that the app opened. */
   private readonly asked = new Set<{ readonly id: string; opened: boolean }>();
+  /** Whether the last message undid an opening that the system
+   * refused: what had begun to fly returns as it does when an app
+   * closes. */
+  private undone = false;
   /** What the system said became of an app before the list was
    * answered; `undefined` once it is. */
   private early: AppsEvent[] | undefined = [];
@@ -191,6 +195,7 @@ export class Launcher implements App<Msg> {
   }
 
   update(message: Msg): void {
+    this.undone = false;
     switch (message.kind) {
       case "listed":
         this.items = homeItems(message.apps);
@@ -208,6 +213,7 @@ export class Launcher implements App<Msg> {
       case "refused":
         if (this.running === message.id) {
           this.slot = undefined;
+          this.undone = true;
         }
         break;
       case "event":
@@ -315,7 +321,8 @@ export class Launcher implements App<Msg> {
       opacity: open && !running ? 1 : 0,
       transform: open ? this.zoomed() : undefined,
     };
-    const duration = running ? OPEN_MS : this.slot ? CLOSE_MS : FOLDER_MS;
+    const returning = this.slot !== undefined || this.undone;
+    const duration = running ? OPEN_MS : returning ? CLOSE_MS : FOLDER_MS;
     const closed = fit(
       folderPanel(this.viewport, apps.length),
       folderIconRect(this.viewport, this.items, name),

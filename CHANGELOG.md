@@ -94,6 +94,12 @@ one-line summary.
   has the area's permission. It sent every event of `apps` on the
   launcher app's channel, whatever that entry's permissions were.
 
+- The copy of an icon that the launcher service draws has its glyphs
+  and its corners in the size of the rectangle the launcher app sent,
+  not of a tile of 88 pixels.
+- When the system refuses to open an app from a folder, the folder
+  returns in the time the home screen does, 360 ms, not in 320.
+
 ## [0.3.0] - 2026-12-26
 
 The first version of WireOS: every app is a process of its own, in a
