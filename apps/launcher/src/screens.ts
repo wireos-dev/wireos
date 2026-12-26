@@ -95,7 +95,7 @@ export class FolderScreen implements WidgetView<CloseFolder> {
     const panel = folderPanel([width, height], this.count);
     const [title, body] = cx.children;
     if (title !== undefined && body !== undefined) {
-      cx.place(title, 0, panel.y - FOLDER_TITLE_HEIGHT);
+      cx.place(title, 0, Math.fround(panel.y - FOLDER_TITLE_HEIGHT));
       cx.place(body, panel.x, panel.y);
     }
   }
@@ -143,7 +143,13 @@ export class FolderPanel implements WidgetView<never> {
     const panel = folderPanel(viewport, icons.length);
     for (const [position, icon] of icons.entries()) {
       const tile = folderTileRect(viewport, icons.length, position);
-      cx.place(icon, tile.x - panel.x, tile.y - panel.y);
+      // Rounded as the protocol carries it, as the launcher in Rust
+      // computed it; see `layout.ts`.
+      cx.place(
+        icon,
+        Math.fround(tile.x - panel.x),
+        Math.fround(tile.y - panel.y),
+      );
     }
   }
 

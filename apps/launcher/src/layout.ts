@@ -7,26 +7,45 @@
 
 import { type Rect, type Transform, type ViewportSize, rect } from "viewwire";
 
+/**
+ * Rounds to the nearest 32-bit float, which is what the protocol
+ * carries. Every step of the arithmetic here is rounded so, as the
+ * launcher in Rust computed it: a label whose middle falls between two
+ * device pixels is drawn on one or the other by the last bit of where
+ * its icon is, and a place worked out in 64 bits and rounded once is
+ * not always the same.
+ */
+const f = Math.fround;
+
+/** The share `share` of the size of a tile. */
+function ofTile(share: number): number {
+  return f(f(share) * TILE_SIZE);
+}
+
 export const TILE_SIZE = 88;
-export const LABEL_HEIGHT = 0.32 * TILE_SIZE;
+export const LABEL_HEIGHT = ofTile(0.32);
 /** About the proportion of a tablet's app icons. */
-export const TILE_CORNER_RADIUS = 0.225 * TILE_SIZE;
+export const TILE_CORNER_RADIUS = ofTile(0.225);
 /** Space left of the grid and above the first row. */
-export const MARGIN = 0.7 * TILE_SIZE;
-export const COLUMN_GAP = 0.65 * TILE_SIZE;
+export const MARGIN = ofTile(0.7);
+export const COLUMN_GAP = ofTile(0.65);
 /** Space between the bottom of a label and the icon below. */
-export const ROW_GAP = 0.4 * TILE_SIZE;
+export const ROW_GAP = ofTile(0.4);
 /** Space between the edge of a folder's panel and its icons. */
-export const FOLDER_PADDING = 0.42 * TILE_SIZE;
+export const FOLDER_PADDING = ofTile(0.42);
 /** At most this many icons in a row of a folder's panel. */
 export const FOLDER_COLUMNS = 3;
 /** The height of a folder's name above its panel. */
-export const FOLDER_TITLE_HEIGHT = 0.7 * TILE_SIZE;
+export const FOLDER_TITLE_HEIGHT = ofTile(0.7);
+
+/** From one column to the next, and from one row to the next. */
+const COLUMN_PITCH = f(TILE_SIZE + COLUMN_GAP);
+const ROW_PITCH = f(f(TILE_SIZE + LABEL_HEIGHT) + ROW_GAP);
 
 /** How many columns of icons fit in `available` logical pixels. */
 function columnsIn(available: number): number {
   const space = Math.max(available, 0);
-  return Math.floor((space + COLUMN_GAP) / (TILE_SIZE + COLUMN_GAP));
+  return Math.floor(f(f(space + COLUMN_GAP) / COLUMN_PITCH));
 }
 
 /** The top-left corners of `count` icons on a screen `width` wide. As on
@@ -37,13 +56,13 @@ export function gridPositions(
   width: number,
   count: number,
 ): [x: number, y: number][] {
-  const columns = Math.max(columnsIn(width - 2 * MARGIN), 1);
+  const columns = Math.max(columnsIn(f(width - f(2 * MARGIN))), 1);
   return Array.from({ length: count }, (_, index) => {
     const row = Math.floor(index / columns);
     const column = index % columns;
     return [
-      MARGIN + column * (TILE_SIZE + COLUMN_GAP),
-      MARGIN + row * (TILE_SIZE + LABEL_HEIGHT + ROW_GAP),
+      f(MARGIN + f(column * COLUMN_PITCH)),
+      f(MARGIN + f(row * ROW_PITCH)),
     ];
   });
 }
@@ -64,7 +83,8 @@ export function homeTileRect(
  * screen. */
 export function folderColumns(width: number, count: number): number {
   const most = Math.max(Math.min(FOLDER_COLUMNS, count), 1);
-  return Math.min(Math.max(columnsIn(width - 2 * FOLDER_PADDING), 1), most);
+  const fit = columnsIn(f(width - f(2 * FOLDER_PADDING)));
+  return Math.min(Math.max(fit, 1), most);
 }
 
 /** The panel of a folder of `count` apps, in the middle of the
@@ -75,15 +95,17 @@ export function folderPanel(
 ): Rect {
   const columns = folderColumns(width, count);
   const rows = Math.max(Math.ceil(count / columns), 1);
-  const panelWidth =
-    2 * FOLDER_PADDING + columns * TILE_SIZE + (columns - 1) * COLUMN_GAP;
-  const panelHeight =
-    2 * FOLDER_PADDING +
-    rows * (TILE_SIZE + LABEL_HEIGHT) +
-    (rows - 1) * ROW_GAP;
+  const padding = f(2 * FOLDER_PADDING);
+  const panelWidth = f(
+    f(padding + f(columns * TILE_SIZE)) + f((columns - 1) * COLUMN_GAP),
+  );
+  const panelHeight = f(
+    f(padding + f(rows * f(TILE_SIZE + LABEL_HEIGHT))) +
+      f((rows - 1) * ROW_GAP),
+  );
   return rect(
-    Math.max((width - panelWidth) / 2, 0),
-    Math.max((height - panelHeight) / 2, FOLDER_TITLE_HEIGHT),
+    Math.max(f(f(width - panelWidth) / 2), 0),
+    Math.max(f(f(height - panelHeight) / 2), FOLDER_TITLE_HEIGHT),
     panelWidth,
     panelHeight,
   );
@@ -101,8 +123,8 @@ export function folderTileRect(
   const row = Math.floor(position / columns);
   const column = position % columns;
   return rect(
-    panel.x + FOLDER_PADDING + column * (TILE_SIZE + COLUMN_GAP),
-    panel.y + FOLDER_PADDING + row * (TILE_SIZE + LABEL_HEIGHT + ROW_GAP),
+    f(f(panel.x + FOLDER_PADDING) + f(column * COLUMN_PITCH)),
+    f(f(panel.y + FOLDER_PADDING) + f(row * ROW_PITCH)),
     TILE_SIZE,
     TILE_SIZE,
   );
@@ -115,10 +137,10 @@ export function fit(from: Rect, to: Rect): Transform {
   const width = Math.max(from.width, 1);
   const height = Math.max(from.height, 1);
   return {
-    scale: [to.width / width, to.height / height],
+    scale: [f(to.width / width), f(to.height / height)],
     translate: [
-      to.x + to.width / 2 - (from.x + width / 2),
-      to.y + to.height / 2 - (from.y + height / 2),
+      f(f(to.x + f(to.width / 2)) - f(from.x + f(width / 2))),
+      f(f(to.y + f(to.height / 2)) - f(from.y + f(height / 2))),
       0,
     ],
   };
@@ -134,8 +156,8 @@ export function homeTransform(
   return {
     scale: [scale, scale],
     anchor: [
-      (tile.x + tile.width / 2) / Math.max(width, 1),
-      (tile.y + tile.height / 2) / Math.max(height, 1),
+      f(f(tile.x + f(tile.width / 2)) / Math.max(width, 1)),
+      f(f(tile.y + f(tile.height / 2)) / Math.max(height, 1)),
     ],
   };
 }

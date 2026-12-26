@@ -76,3 +76,32 @@ test("fit shrinks one rectangle onto another", () => {
   expect(hit(to.x - 1, to.y + 1)).toBe(false);
   expect(hit(to.x + to.width + 1, to.y + to.height - 1)).toBe(false);
 });
+
+test("places are worked out in 32-bit floats, step by step", () => {
+  // What the launcher in Rust computed for the same viewport, with
+  // 32-bit arithmetic. Rounding once at the end gives a tile that is
+  // 0.00001 higher or lower, which moves a label by a device pixel
+  // where its middle falls between two.
+  const viewport: [number, number] = [700, 525];
+  const panel = folderPanel(viewport, 3);
+  expect(panel).toEqual(
+    rect(
+      123.84001159667969,
+      167.45999145507812,
+      452.3199768066406,
+      190.0800018310547,
+    ),
+  );
+  const tiles = [0, 1, 2].map((at) => folderTileRect(viewport, 3, at));
+  expect(tiles.map((tile) => tile.x)).toEqual([
+    160.80001831054688, 306, 451.20001220703125,
+  ]);
+  expect(tiles.map((tile) => tile.y)).toEqual(
+    Array(3).fill(204.41998291015625),
+  );
+  // Every place is a number the protocol carries as it is.
+  const places = [...gridPositions(1234.5, 9).flat(), LABEL_HEIGHT, MARGIN];
+  for (const place of places) {
+    expect(Math.fround(place)).toBe(place);
+  }
+});
