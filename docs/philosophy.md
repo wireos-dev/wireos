@@ -145,8 +145,8 @@ the same computing services from anywhere on campus.
 ### 1. Everything an app does happens in the cloud
 
 All of an app's logic, data, and credentials stay on the server. The
-device only draws and forwards input, so a compromised device exposes what
-its user could already see and do, nothing more. This is ViewWire's
+device only renders and forwards input, so a compromised device exposes
+what its user could already see and do, nothing more. This is ViewWire's
 [security through placement](https://github.com/wireos-dev/viewwire/blob/main/docs/philosophy.md#6-security-through-placement),
 applied to a whole system of apps instead of one.
 
@@ -157,7 +157,7 @@ and each other.
 
 One user running one app is one process. Two users running the same app
 are two processes. An app that crashes, hangs, or is compromised takes
-nothing else with it.
+nothing else down.
 
 The long-term goal is a sandbox around each app, most likely a
 container from an image of the app's own, so that an app can access
@@ -200,11 +200,11 @@ Java would be the ones if Android apps are brought over
 ### 5. A user's session outlives a connection
 
 A user's apps belong to the user, not to the connection of one device.
-The goal is that the same user can connect again, or from several devices
-at once, and find the same running apps, shown on every connected display.
-Displays differ in size and pixel density, so one of them, the active one,
-decides the layout, as in `tmux`.
+The goal is that the same user can reconnect, or connect from several
+devices at once, and find the same running apps, shown on every
+connected display. Displays differ in size and pixel density, so one of
+them, the active one, decides the layout, as in `tmux`.
 
-This needs users to log in, which WireOS does not have yet. Until then
+This needs authentication, which WireOS does not have yet. Until then
 each connection is treated as a different user
 ([open question 4](open-questions.md#4-how-do-several-displays-share-one-launcher-process)).
