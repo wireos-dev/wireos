@@ -1,0 +1,202 @@
+# WireOS
+
+[English](../../../README.md) · [简体中文](../zh-CN/README.md)
+
+> 本文譯自英文版 README（commit `e0452f5`）。內容以英文版為準，譯文可能落後於英文版。
+
+**試試 demo：<https://demo.wireos.dev>**
+
+WireOS 是一套為網路而生的視窗系統。App 在伺服器上執行；你裝置上的顯示端（display）
+負責把它們畫出來，再把你的輸入送回去。X11 在 1987 年就把這件事做對了。WireOS
+是同一個想法，用其後 40 年學到的東西重新打造。
+
+| | X11（1987） | WireOS |
+|---|---|---|
+| 線路上傳的內容 | 繪圖指令 | 由圖層（layer）組成的場景圖（scene graph），以 [ViewWire](https://github.com/wireos-dev/viewwire) 傳送。一次變更只花幾個位元組 |
+| 算繪 | 由 X server 繪製，大多靠軟體 | 用 WebGPU 在 GPU 上合成：3D 變換、模糊、玻璃效果、HDR |
+| 動畫 | App 自己畫每一個影格 | App 只宣告一次動畫。顯示端依自己的時鐘播放，所以網路慢的時候依然流暢 |
+| 語言 | C | 核心用 Rust。Widget（介面元件）和 app 用 TypeScript |
+| 寫一個 app | 用 callback 去改 widget | 和 Elm、React 一樣：`update` 改變狀態，`view` 描述該狀態下的 widget。每次新的描述都會和螢幕上的 widget 調和（reconcile），所以只送出有變動的圖層 |
+| 隔離 | 任何 app 都能讀取其他 app 的視窗和輸入 | 每個 app 各自是一個行程（process），在沙箱裡執行，它送出的每一則訊息都由系統檢查 |
+| 顯示端 | 安裝在裝置上的 X server | 一個約 145 KB 的網頁，所有 app 共用同一個 |
+
+它不是遠端桌面。VNC 和 RDP 擷取既有桌面的螢幕畫面，再以壓縮過的影像或影片送出，
+所以連線品質差時文字會糊掉，每個動畫也都要耗頻寬。WireOS 送的是圖層，不是像素：
+你的裝置用自己的解析度把圖層畫出來，什麼都不會糊。代價是 app 必須專門為它而寫；
+它無法顯示既有的桌面軟體。
+
+WireOS 還在早期階段。它打算成為什麼樣子，請看[文件](../../overview.md)。
+
+## 為什麼要做這件事？
+
+語言模型的能力不斷提升，很多人都在問，該怎麼把語言模型做進作業系統裡。目前還沒有人
+有答案。要找到答案得靠實驗，而今天的桌面和行動系統很難拿來做實驗：幾千萬行程式碼、
+累積幾十年的設計規範，還有必須維持的相容性。就算手上有 Windows、iOS 或 Android
+的完整原始碼，光是讓它能建置、能跑起來就是一項工程，要做深層的修改更是令人卻步。
+
+WireOS 是一個小系統，為了能快速嘗試各種做法而做。它押注在一種主流早已離開的運算
+方式上：每個 app 和它所有的資料都在雲端執行，裝置只負責繪製和接收輸入。這就是
+X11 那個年代的大型主機和它的終端機，只是背後換成了今天的微服務：每個 app 一個
+行程、一個沙箱。
+
+**安全。** 把助理塞進一個龐大的 JavaScript 程式裡是最快的做法，但這樣一來，各部分
+之間除了「小心」之外什麼屏障也沒有。瀏覽器把它無法信任的網頁放在沙箱化的行程裡，
+並檢查它們送出的每一則訊息；內含 AI 的系統至少也需要做到這樣，而且接著還有一個
+更難的問題：跨越這些邊界的是給模型讀的文字，而提示注入（prompt injection）可以
+穿過任何行程邊界。把 app 搬到雲端並不能解決這個問題，但讓它變得有辦法著手：
+
+- 系統和每個 app 都在同一個地方一次更新完畢，而不是在幾十億台裝置上各自更新，
+  其中還有許多裝置永遠不會再更新。
+- 登入資訊和憑證可以在實體上和其他一切分開存放。
+- App 和模型做了什麼，可以在事情發生的地方就地監控，提示注入也包括在內，不必依賴
+  裝置回傳的記錄檔。
+- 可以嘗試細粒度的權限，而且沒有歷史包袱要顧：讓助理讀我文獻庫裡的論文，但不能讀
+  我的筆記本。
+
+**跨 app 的 AI。** 如果每個 app 都要把自己的功能提供給助理使用，那麼在手機上，
+每個 app 不是得在雲端有自己的伺服器，就是得先安裝好才能被呼叫。在 WireOS 裡，
+app 本來就並排跑在伺服器上，模型可以直接接觸到它們。而且，以資料來描述的 UI，
+也正是模型能夠產生的 UI。
+
+**到處都是同一個工作階段。** 我平常在一台雲端機器的終端機裡工作，換到手機、平板或
+筆電都能接續同一個工作階段。WireOS 想讓不是整天待在終端機裡的人也能這樣。這也是
+Project Athena（X 的發源地）當年想為一座校園做到的事：不論坐在哪個位子，用到的
+都是同一套運算環境。
+
+我不知道這條路對不對。但試一試的成本很低：一份 AI 訂閱，加上一台小小的雲端機器。
+更完整的論述在[設計理念](../../philosophy.md#why-do-this)裡。
+
+## App 之間如何隔開
+
+顯示端連上的是伺服器，從來不是 app。每位使用者有一個 launcher service（啟動器
+服務），它是這位使用者名下唯一受信任的行程。主畫面本身是一個 app，也就是 launcher
+app；使用者開啟的每個 app 也各自是一個行程。launcher service 把它們全都啟動在沙箱
+裡，並且在顯示端看到之前，先檢查它們送出的每一則訊息。App 要向系統要求什麼，得透過
+第二條連線，也就是 system channel（系統通道），而且只能要求它的權限所列出的事項：
+launcher app 可以要求開啟某個 app，其他 app 則根本沒有這條連線。
+
+```mermaid
+flowchart LR
+    display("顯示端<br/>在使用者的裝置上")
+
+    subgraph machine["伺服器（一台機器）"]
+        direction LR
+        server("wireos-server")
+        service("Launcher service<br/>每位使用者一個")
+
+        subgraph sandbox0["沙箱"]
+            home("Launcher app<br/>主畫面")
+        end
+        subgraph sandbox1["沙箱"]
+            app1("App")
+        end
+        subgraph sandbox2["沙箱"]
+            app2("App")
+        end
+
+    end
+
+    planned("尚待加入：<br/>記憶體上限、<br/>每個 app 各自的映像檔、<br/>網路規則、<br/>系統呼叫過濾器、<br/>登入")
+
+    display <-- "WebSocket" --> server
+    server <-- "socket" --> service
+    service <-- "ViewWire 串流，<br/>每則訊息都經檢查" --> home
+    service <-. "system channel，<br/>受權限限制" .-> home
+    service <-- "ViewWire 串流，<br/>每則訊息都經檢查" --> app1
+    service <-- "ViewWire 串流，<br/>每則訊息都經檢查" --> app2
+    sandbox0 -.- planned
+    sandbox1 -.- planned
+    sandbox2 -.- planned
+
+    linkStyle 3 stroke:#db2777,stroke-width:3px,stroke-dasharray:3 5
+    style machine fill:#f8fafc,stroke:#94a3b8,stroke-width:2px,color:#111827
+    style display fill:#fee2e2,stroke:#dc2626,stroke-width:3px,color:#111827
+    style server fill:#dbeafe,stroke:#2563eb,stroke-width:3px,color:#111827
+    style service fill:#d1fae5,stroke:#059669,stroke-width:3px,color:#111827
+    style sandbox0 fill:#fef3c7,stroke:#d97706,stroke-width:3px,color:#111827
+    style sandbox1 fill:#fef3c7,stroke:#d97706,stroke-width:3px,color:#111827
+    style sandbox2 fill:#fef3c7,stroke:#d97706,stroke-width:3px,color:#111827
+    style home fill:#fce7f3,stroke:#db2777,stroke-width:3px,color:#111827
+    style app1 fill:#cffafe,stroke:#0891b2,stroke-width:3px,color:#111827
+    style app2 fill:#cffafe,stroke:#0891b2,stroke-width:3px,color:#111827
+    style planned fill:#f3e8ff,stroke:#9333ea,stroke-width:3px,stroke-dasharray:6 4,color:#111827
+```
+
+在沙箱裡，app 只看得到自己的程式和系統的函式庫，而且都是唯讀的，除此之外什麼都
+看不到：沒有其他 app 或其他使用者的檔案，沒有其他行程，也沒有網路。沙箱外圍還會
+再加上更多防護，也有些東西目前尚未受到保護；[安全性](../../security.md)說明了
+哪些已經就位、哪些還沒有，以及[接下來要做什麼](../../security.md#the-sandbox-step-by-step)。
+
+## 建置與執行
+
+整個系統分成四個 repository。這一個放的是伺服器和 launcher（啟動器），它的 script
+會把另外三個，也就是 ViewWire 和各個 app，抓到 `world/` 底下，再把所有東西建置到
+`out/` 裡。
+
+### Linux
+
+在 Debian 或 Ubuntu 上，請安裝 git、C 編譯器、bubblewrap（app 就是在它裡面啟動的），
+以及 Rust 和它的 WebAssembly target：
+
+```sh
+sudo apt install git curl build-essential bubblewrap
+curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh
+rustup target add wasm32-unknown-unknown
+```
+
+ViewWire 的網頁顯示端還需要 `wasm-bindgen` CLI，而且版本必須和它開發時所用的完全
+一致。如果下面這個版本已經不是那一版，建置會停下來，並印出帶有正確版本的指令：
+
+```sh
+cargo install --locked wasm-bindgen-cli --version 0.2.130
+```
+
+接著建置並執行：
+
+```sh
+git clone https://github.com/wireos-dev/wireos
+cd wireos
+./scripts/make-world.sh
+out/bin/wireos-server --listen 127.0.0.1:8080 --web-dir out/web
+```
+
+然後開啟 <http://localhost:8080/>。
+
+### macOS
+
+安裝 Xcode command line tools 來取代那些 `apt` 套件，它會帶來 git 和 C 編譯器：
+
+```sh
+xcode-select --install
+```
+
+其餘指令和 Linux 上相同：安裝 Rust、它的 WebAssembly target 和 `wasm-bindgen`
+CLI，然後建置並執行。Rust 請和 Linux 上一樣用 rustup 安裝，不要用
+`brew install rust`：Homebrew 的 Rust 不含 rustup，所以無法加入 WebAssembly
+target，網頁顯示端也就建置不出來。
+
+macOS 上沒有 bubblewrap，所以 app 在那裡執行時沒有沙箱。拿來開發沒問題，但不適合
+用來對其他人提供服務。
+
+### 指令
+
+| 指令 | 作用 |
+|---|---|
+| `./scripts/make-world.sh` | 把 `world.lock` 所指定的系統建置到 `out/`。如果 `world/` 底下有 checkout 和 lock 不一致，就會停下來 |
+| `./scripts/make-world.sh --local` | 照 `world/` 底下各個 checkout 目前的樣子建置，包含你的修改 |
+| `./scripts/make-world.sh --force` | 先詢問，再把各個 checkout 還原成 lock 所指定的版本，然後建置 |
+| `./scripts/status-world.sh` | 顯示四個 repository 各自的狀況：分支、commit、是否就是 lock 所指定的版本，以及有變更的檔案。加上 `--fetch` 會先向 GitHub 查詢 |
+| `./scripts/check-world.sh` | 執行四個 repository 的所有檢查。需要先 `cargo install --locked cargo-deny` |
+| `./scripts/bump-world.sh` | 把 `world.lock` 移到 GitHub 上最新的 commit，執行檢查，然後 commit |
+| `./scripts/release-world.sh 0.3.0` | 檢查過後，給四個 repository 都標上該版本和 `v0.3.0` 這個 tag，然後 push |
+| `./scripts/make-clean.sh` | 移除 `out/`，也就是所有產生出來的東西；如果有伺服器正從那裡執行，則不移除 |
+| `./scripts/make-distclean.sh` | 連 `world/` 也一併移除；如果那裡有工作成果會因此遺失，則不移除 |
+
+要修改 ViewWire 或某個 app，請在 `world/` 底下它的 checkout 裡動手，用
+`make-world.sh --local` 試試修改的結果，再從那裡 push。
+[建置與執行 WireOS](../../building-and-running.md) 有更詳細的說明，也說明了如何透過
+HTTPS 提供這套系統。
+
+## 授權
+
+[MIT](../../../LICENSE)
