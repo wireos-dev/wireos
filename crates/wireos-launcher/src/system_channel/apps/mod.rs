@@ -80,6 +80,7 @@ impl Apps {
         match action {
             "list" => Ok(Outcome::of(json!({"apps": self.list()}))),
             "open" => self.open(params),
+            "setIcon" => self.set_icon(params),
             _ => Err(Failure::new(METHOD_NOT_FOUND, super::NO_SUCH_METHOD)),
         }
     }
@@ -123,6 +124,17 @@ impl Apps {
             result: json!({}),
             action: Some(Action::Open { index, icon }),
             events,
+        })
+    }
+
+    fn set_icon(&mut self, params: &Map<String, Value>) -> Result<Outcome, Failure> {
+        let (index, icon) = self.app_and_icon(params)?;
+        if self.slot.map(|(open, _)| open) != Some(index) {
+            return Err(Failure::new(REFUSED, "apps.setIcon: the app is not open"));
+        }
+        Ok(Outcome {
+            action: Some(Action::SetIcon { index, icon }),
+            ..Outcome::of(json!({}))
         })
     }
 

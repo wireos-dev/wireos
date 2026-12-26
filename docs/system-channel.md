@@ -74,7 +74,7 @@ permission.
 |---|---|---|
 | `apps.list` | None | `apps`: the apps a user can open, in the registry's order |
 | `apps.open` | `id`, and `icon`: where the app's icon is on the screen | Nothing. Error -32000 if an app is open already. An app that is still closing is not in the way: it is gone at once, with its `apps.closed` |
-| `apps.setIcon` | `id`, and `icon` | Nothing. Says where the icon is now, as after the screen changed size, for an app that is open |
+| `apps.setIcon` | `id`, and `icon` | Nothing. Says where the icon is now, as after the screen changed size, for the app that is open or closing. Error -32000 for another app |
 
 An app in the list has an `id`, the name of its program; a `name` to
 show; a `color`, such as `"#ff9f0a"`; a `face`, one or four short texts

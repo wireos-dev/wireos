@@ -124,6 +124,28 @@ fn an_app_that_is_closing_gives_way_or_opens_again() {
 }
 
 #[test]
+fn the_icon_of_the_app_in_the_slot_can_be_moved() {
+    let mut apps = Apps::new(APPS);
+    let moved = json!({"id": "list", "icon": {"x": -5, "y": 0, "width": 1, "height": 100000}});
+    assert_eq!(code(&mut apps, "apps.setIcon", moved.clone()), -32000);
+    open(&mut apps, "list");
+    let answer = ask(&mut apps, "apps.setIcon", moved.clone());
+    assert_eq!(decoded(&answer.response)["result"], json!({}));
+    let icon = rect(-5.0, 0.0, 1.0, 100_000.0);
+    assert_eq!(answer.action, Some(Action::SetIcon { index: 3, icon }));
+    assert!(answer.events.is_empty());
+    // Another app's icon is not this one's, but a closing app's is.
+    let other = json!({"id": "cards", "icon": icon_of(&moved)});
+    assert_eq!(code(&mut apps, "apps.setIcon", other), -32000);
+    apps.closing().unwrap();
+    assert!(ask(&mut apps, "apps.setIcon", moved).action.is_some());
+}
+
+fn icon_of(params: &Value) -> Value {
+    params["icon"].clone()
+}
+
+#[test]
 fn parameters_of_the_wrong_type_or_out_of_range_are_refused() {
     let mut apps = Apps::new(APPS);
     for id in [
@@ -139,7 +161,8 @@ fn parameters_of_the_wrong_type_or_out_of_range_are_refused() {
         json!("x".repeat(10_000)),
     ] {
         let params = json!({"id": id, "icon": icon()});
-        assert_eq!(code(&mut apps, "apps.open", params), -32602);
+        assert_eq!(code(&mut apps, "apps.open", params.clone()), -32602);
+        assert_eq!(code(&mut apps, "apps.setIcon", params), -32602);
     }
     for icon in [
         json!(null),
@@ -161,7 +184,8 @@ fn parameters_of_the_wrong_type_or_out_of_range_are_refused() {
         json!({"x": true, "y": 62, "width": 88, "height": 88}),
     ] {
         let params = json!({"id": "calculator", "icon": icon});
-        assert_eq!(code(&mut apps, "apps.open", params), -32602);
+        assert_eq!(code(&mut apps, "apps.open", params.clone()), -32602);
+        assert_eq!(code(&mut apps, "apps.setIcon", params), -32602);
     }
     assert_eq!(code(&mut apps, "apps.open", json!({})), -32602);
     assert_eq!(
