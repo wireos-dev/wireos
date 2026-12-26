@@ -57,8 +57,6 @@ this. It makes it approachable:
 
 - The system and every app are updated at once, in one place, instead
   of on billions of devices, many of which will never be updated again.
-- Logins and credentials can be kept physically apart from everything
-  else.
 - What apps and models do can be monitored where it happens, prompt
   injection included, without relying on logs from a device.
 - Fine-grained permissions can be tried with no history to honor: let
@@ -76,8 +74,7 @@ laptop. WireOS wants that for people who do not live in a terminal. It
 is what Project Athena, where X came from, wanted for a campus: the same
 computing from any seat.
 
-I do not know whether this is the right path. Trying it is cheap: an AI
-subscription and a small cloud machine. The longer argument is in
+The longer argument is in
 [the philosophy](docs/philosophy.md#why-do-this).
 
 ## How apps are kept apart
