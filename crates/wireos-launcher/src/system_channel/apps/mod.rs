@@ -6,10 +6,16 @@
 //! Nothing here starts a process or draws.
 
 use serde_json::{Map, Value, json};
-use viewwire_sdk::Rect;
+use viewwire_sdk::{Rect, rect};
 
-use super::{Failure, METHOD_NOT_FOUND};
+use super::{Failure, INVALID_PARAMS, METHOD_NOT_FOUND, REFUSED, event};
 use crate::launcher::{Face, RegisteredApp};
+
+/// How far from zero an icon's `x` and `y` may be, and how large its
+/// `width` and `height`, in logical pixels.
+pub const MAX_ICON_EXTENT: f64 = 100_000.0;
+/// The smallest `width` and `height` of an icon.
+pub const MIN_ICON_SIZE: f64 = 1.0;
 
 /// What the service is to do for a request that was answered with a
 /// result.
@@ -69,10 +75,11 @@ impl Apps {
     pub fn handle(
         &mut self,
         action: &str,
-        _params: &Map<String, Value>,
+        params: &Map<String, Value>,
     ) -> Result<Outcome, Failure> {
         match action {
             "list" => Ok(Outcome::of(json!({"apps": self.list()}))),
+            "open" => self.open(params),
             _ => Err(Failure::new(METHOD_NOT_FOUND, super::NO_SUCH_METHOD)),
         }
     }
@@ -97,6 +104,92 @@ impl Apps {
                 listed
             })
             .collect()
+    }
+
+    fn open(&mut self, params: &Map<String, Value>) -> Result<Outcome, Failure> {
+        let (index, icon) = self.app_and_icon(params)?;
+        let mut events = Vec::new();
+        match self.slot {
+            Some((_, false)) => {
+                return Err(Failure::new(REFUSED, "apps.open: an app is open already"));
+            }
+            // The slot holds one app: one that is still closing goes.
+            Some((closing, true)) => events.push(self.event("apps.closed", closing)),
+            None => {}
+        }
+        self.slot = Some((index, false));
+        events.push(self.event("apps.opened", index));
+        Ok(Outcome {
+            result: json!({}),
+            action: Some(Action::Open { index, icon }),
+            events,
+        })
+    }
+
+    /// The parameters `id`, as an index of the registry, and `icon`.
+    fn app_and_icon(&self, params: &Map<String, Value>) -> Result<(usize, Rect), Failure> {
+        let Some(Value::String(id)) = params.get("id") else {
+            return Err(Failure::params("id is not a string"));
+        };
+        let index = self
+            .registry
+            .iter()
+            .position(|app| app.program == id)
+            .ok_or_else(|| Failure::new(INVALID_PARAMS, "id names no app"))?;
+        let Some(Value::Object(icon)) = params.get("icon") else {
+            return Err(Failure::params("icon is not a rectangle"));
+        };
+        let side = |name: &str, least: f64| {
+            let value = icon.get(name).and_then(Value::as_f64);
+            // A JSON number is finite, and so is its `f32`, being small.
+            value
+                .filter(|value| (least..=MAX_ICON_EXTENT).contains(value))
+                .map(|value| value as f32)
+                .ok_or_else(|| Failure::params(format!("icon.{name} is not a number in range")))
+        };
+        let icon = rect(
+            side("x", -MAX_ICON_EXTENT)?,
+            side("y", -MAX_ICON_EXTENT)?,
+            side("width", MIN_ICON_SIZE)?,
+            side("height", MIN_ICON_SIZE)?,
+        );
+        Ok((index, icon))
+    }
+
+    fn event(&self, method: &str, index: usize) -> Vec<u8> {
+        event(method, json!({"id": self.registry[index].program}))
+    }
+
+    /// The open app has started to shrink back into its icon, because
+    /// the user pressed Home or the app ended by itself. Returns the
+    /// event to send, unless no app is open.
+    pub fn closing(&mut self) -> Option<Vec<u8>> {
+        let (index, false) = self.slot? else {
+            return None;
+        };
+        self.slot = Some((index, true));
+        Some(self.event("apps.closing", index))
+    }
+
+    /// The closing app grows out of its icon again, because the user
+    /// pressed the copy of the icon that still lay over it. Returns the
+    /// event to send, unless no app is closing.
+    pub fn reopened(&mut self) -> Option<Vec<u8>> {
+        let (index, true) = self.slot? else {
+            return None;
+        };
+        self.slot = Some((index, false));
+        Some(self.event("apps.opened", index))
+    }
+
+    /// The closing app is gone. Returns the event to send, unless no app
+    /// is closing.
+    pub fn closed(&mut self) -> Option<Vec<u8>> {
+        let (index, true) = self.slot? else {
+            return None;
+        };
+        self.slot = None;
+        Some(self.event("apps.closed", index))
     }
 }
 

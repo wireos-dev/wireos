@@ -12,8 +12,37 @@ fn ask(apps: &mut Apps, method: &str, params: Value) -> Answer {
     answer(&[Permission::Apps], apps, request.to_string().as_bytes())
 }
 
+/// The code of the error that `method` with `params` is answered with.
+fn code(apps: &mut Apps, method: &str, params: Value) -> i64 {
+    let before = apps.slot();
+    let answer = ask(apps, method, params.clone());
+    assert_eq!(answer.action, None, "{params}");
+    assert!(answer.events.is_empty(), "{params}");
+    assert_eq!(apps.slot(), before, "{params}");
+    decoded(&answer.response)["error"]["code"]
+        .as_i64()
+        .unwrap_or_else(|| panic!("{method} {params} was not refused"))
+}
+
 fn icon() -> Value {
     json!({"x": 62, "y": 61.5, "width": 88, "height": 88})
+}
+
+fn open(apps: &mut Apps, id: &str) -> Answer {
+    ask(apps, "apps.open", json!({"id": id, "icon": icon()}))
+}
+
+fn events(events: &[Vec<u8>]) -> Vec<(String, String)> {
+    let named = |event: &Vec<u8>| {
+        let event = decoded(event);
+        let text = |value: &Value| value.as_str().unwrap().to_owned();
+        (text(&event["method"]), text(&event["params"]["id"]))
+    };
+    events.iter().map(named).collect()
+}
+
+fn one(method: &str, id: &str) -> Vec<(String, String)> {
+    vec![(method.to_owned(), id.to_owned())]
 }
 
 #[test]
@@ -38,6 +67,110 @@ fn the_list_has_the_registrys_apps_in_order() {
              "folder": "Demo"},
         ])
     );
+}
+
+#[test]
+fn an_app_opens_closes_and_is_gone() {
+    let mut apps = Apps::new(APPS);
+    let answer = open(&mut apps, "cards");
+    assert_eq!(decoded(&answer.response)["result"], json!({}));
+    let at = rect(62.0, 61.5, 88.0, 88.0);
+    assert_eq!(answer.action, Some(Action::Open { index: 1, icon: at }));
+    assert_eq!(events(&answer.events), one("apps.opened", "cards"));
+    assert_eq!(apps.slot(), Some((1, false)));
+
+    // Only one app is open at a time.
+    assert_eq!(
+        code(
+            &mut apps,
+            "apps.open",
+            json!({"id": "list", "icon": icon()})
+        ),
+        -32000
+    );
+    // Nothing is gone before it has closed.
+    assert_eq!(apps.closed(), None);
+    assert_eq!(apps.reopened(), None);
+
+    let closing = apps.closing().unwrap();
+    assert_eq!(events(&[closing]), one("apps.closing", "cards"));
+    assert_eq!(apps.closing(), None, "it closes once");
+    let closed = apps.closed().unwrap();
+    assert_eq!(events(&[closed]), one("apps.closed", "cards"));
+    assert_eq!(apps.slot(), None);
+    assert_eq!((apps.closing(), apps.closed()), (None, None));
+}
+
+#[test]
+fn an_app_that_is_closing_gives_way_or_opens_again() {
+    let mut apps = Apps::new(APPS);
+    open(&mut apps, "cards");
+    apps.closing().unwrap();
+    let reopened = apps.reopened().unwrap();
+    assert_eq!(events(&[reopened]), one("apps.opened", "cards"));
+    assert_eq!(apps.slot(), Some((1, false)));
+
+    apps.closing().unwrap();
+    let answer = open(&mut apps, "calculator");
+    assert_eq!(
+        events(&answer.events),
+        [
+            one("apps.closed", "cards"),
+            one("apps.opened", "calculator")
+        ]
+        .concat()
+    );
+    assert_eq!(apps.slot(), Some((0, false)));
+}
+
+#[test]
+fn parameters_of_the_wrong_type_or_out_of_range_are_refused() {
+    let mut apps = Apps::new(APPS);
+    for id in [
+        json!(null),
+        json!(0),
+        json!(["calculator"]),
+        json!({"id": "calculator"}),
+        json!(""),
+        json!("Calculator"),
+        json!("calculator "),
+        json!("launcher"),
+        json!("../calculator"),
+        json!("x".repeat(10_000)),
+    ] {
+        let params = json!({"id": id, "icon": icon()});
+        assert_eq!(code(&mut apps, "apps.open", params), -32602);
+    }
+    for icon in [
+        json!(null),
+        json!("62,62,88,88"),
+        json!([62, 62, 88, 88]),
+        json!({}),
+        json!({"x": 62, "y": 62, "width": 88}),
+        json!({"x": "62", "y": 62, "width": 88, "height": 88}),
+        json!({"x": "NaN", "y": 62, "width": 88, "height": 88}),
+        json!({"x": null, "y": 62, "width": 88, "height": 88}),
+        json!({"x": 62, "y": [62], "width": 88, "height": 88}),
+        json!({"x": 62, "y": 62, "width": 0, "height": 88}),
+        json!({"x": 62, "y": 62, "width": 88, "height": -88}),
+        json!({"x": 62, "y": 62, "width": 0.5, "height": 88}),
+        json!({"x": 100000.5, "y": 62, "width": 88, "height": 88}),
+        json!({"x": 62, "y": -1e30, "width": 88, "height": 88}),
+        json!({"x": 62, "y": 62, "width": 1e308, "height": 88}),
+        json!({"x": 62, "y": 62, "width": 88, "height": u64::MAX}),
+        json!({"x": true, "y": 62, "width": 88, "height": 88}),
+    ] {
+        let params = json!({"id": "calculator", "icon": icon});
+        assert_eq!(code(&mut apps, "apps.open", params), -32602);
+    }
+    assert_eq!(code(&mut apps, "apps.open", json!({})), -32602);
+    assert_eq!(
+        code(&mut apps, "apps.open", json!({"icon": icon()})),
+        -32602
+    );
+    // Parameters the method does not have are ignored.
+    let extra = json!({"id": "calculator", "icon": icon(), "again": true});
+    assert!(ask(&mut apps, "apps.open", extra).action.is_some());
 }
 
 #[test]

@@ -73,7 +73,7 @@ permission.
 | Method | Parameters | Result |
 |---|---|---|
 | `apps.list` | None | `apps`: the apps a user can open, in the registry's order |
-| `apps.open` | `id`, and `icon`: where the app's icon is on the screen | Nothing. Error -32000 if an app is open already |
+| `apps.open` | `id`, and `icon`: where the app's icon is on the screen | Nothing. Error -32000 if an app is open already. An app that is still closing is not in the way: it is gone at once, with its `apps.closed` |
 | `apps.setIcon` | `id`, and `icon` | Nothing. Says where the icon is now, as after the screen changed size, for an app that is open |
 
 An app in the list has an `id`, the name of its program; a `name` to
@@ -81,11 +81,12 @@ show; a `color`, such as `"#ff9f0a"`; a `face`, one or four short texts
 for its icon; and, if it is kept in a folder, the `folder`'s name. An
 `icon` is a rectangle, `x`, `y`, `width`, and `height`, in the
 coordinates of the launcher app's own viewport, which is the whole
-screen.
+screen. Each is a number: `x` and `y` at most 100,000 from zero, and
+`width` and `height` from 1 to 100,000.
 
 | Event | Parameters | When |
 |---|---|---|
-| `apps.opened` | `id` | An app has started to grow out of its icon |
+| `apps.opened` | `id` | An app has started to grow out of its icon: after the response to `apps.open`, or when the user pressed the icon of an app that was still closing |
 | `apps.closing` | `id` | The app has started to shrink back into its icon: the user pressed Home, or the app ended by itself |
 | `apps.closed` | `id` | The app is gone |
 
