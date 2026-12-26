@@ -22,9 +22,10 @@ TypeScript.
 ### Added
 
 - The system channel, a second connection between an app and the
-  launcher service, on the app's descriptor 3, that carries JSON-RPC 2.0
+  launcher service, on the app's file descriptor 3, that carries
+  JSON-RPC 2.0
   ([design decision 16](docs/design-decisions.md#16-an-app-asks-the-system-through-a-system-channel)):
-  the service starts an app whose entry in the registry has a
+  the service starts an app whose registry entry has a
   permission with one, parses and answers its requests by those
   permissions, and has the area `apps`, which lists the apps and opens
   one. The launcher app uses it.
@@ -52,54 +53,55 @@ TypeScript.
   calculator rounds an exact tie at the ninth digit away from zero, as
   a pocket calculator does, where the one in Rust rounded to even:
   1 ÷ 512 shows 0.00195313.
-- The launcher is two programs
+- The launcher is two binaries
   ([design decision 15](docs/design-decisions.md#15-the-launcher-is-a-service-and-an-app)).
   `wireos-launcher` is the launcher service, written with layers: it
-  starts the launcher app in a sandbox as it starts, shows it below
+  starts the launcher app in a sandbox at startup, shows it below
   everything else, and draws only the bar with the Home button, the
   open app's slot, and the copy of the icon that grows into the app.
   The home screen in Rust, written with widgets, is removed. Every
   scene of `scripts/screenshots.py` is drawn with the same pixels as
   before; while an app opens, the particles now burst behind it, not
   over it.
-- A launcher app that ends, or whose system channel closes, is started
-  again, and after three times in ten seconds a message is shown in its
-  place. An app that is open keeps running.
+- A launcher app that exits, or whose system channel closes, is
+  restarted, and after three restarts in ten seconds a message is shown
+  in its place. An app that is open keeps running.
 - An icon pressed while its app is still closing starts the app anew, as
-  before, and the launcher app is told with `apps.opened`.
+  before, and the launcher app is notified with `apps.opened`.
 - The scripts that build and check the system download Bun at the
-  version `tools.lock` names, and verify it by its hash.
+  version `tools.lock` pins, and verify its hash.
 
 ### Fixed
 
-- An app, and the launcher service, is started with the descriptors 0,
-  1, and 2, with a system channel 3, and no other. One that the server
-  or the launcher service was itself started with, as by a service
-  manager, used to pass to every app, also into the sandbox. Starting
-  an app now needs Linux 5.11: on an older kernel the server, and the
-  launcher service, says so as it starts and exits, before it listens.
+- An app, and the launcher service, is started with file descriptors
+  0, 1, and 2, with a system channel 3, and no other. One that the
+  server or the launcher service itself inherited, for example from a
+  service manager, used to leak to every app, also into the sandbox.
+  Starting an app now needs Linux 5.11: on an older kernel the server,
+  and the launcher service, says so at startup and exits, before it
+  listens.
 
-- `apps.open` for the app that is open already is answered as done,
-  not refused. A user who pressed an icon and the service's copy of it
-  while the app closed could leave the app open with the home screen
+- `apps.open` for the app that is open already succeeds, and is no
+  longer rejected. A user who pressed an icon and the service's copy of
+  it while the app closed could leave the app open with the home screen
   shown as if nothing ran. The launcher app also keeps an app that it
-  heard was opened when its own request is refused.
+  was notified was opened when its own request is rejected.
 
-- A launcher app that is started again while an app is open is told
+- A launcher app that is restarted while an app is open is notified
   of that app, by `open` in the result of `apps.list`: its home screen
   is hidden behind the app, as it was, with the app's folder open, and
   the app shrinks into its icon. It used to show the home screen under
   the app, with its particles running, and to miss the app's closing.
 
 - The launcher service answers at most 32 requests of an app each
-  time it looks, and takes at most 64 of an app's ViewWire messages at
-  a time: an app that kept sending kept the service from every other
-  app and from input. An app that sends more than 1,000 requests within
-  one second is stopped, and `apps.open` is refused, with error -32001,
-  once 30 apps were opened within ten seconds.
+  time it polls, and reads at most 64 of an app's ViewWire messages at
+  a time: an app that flooded the service starved every other app and
+  input. An app that sends more than 1,000 requests within one second
+  is stopped, and `apps.open` is rejected, with error -32001, once 30
+  apps were opened within ten seconds.
 
-- The `wireos` package drops an event whose method is a name every
-  JavaScript object answers to, such as `constructor`, which used to
+- The `wireos` package drops an event whose method is a property every
+  JavaScript object inherits, such as `constructor`, which used to
   reach an app's handler as an event of the area `apps`. An event
   handler that throws is reported, and no longer closes the channel.
 
@@ -110,7 +112,7 @@ TypeScript.
 - The copy of an icon that the launcher service draws has its glyphs
   and its corners in the size of the rectangle the launcher app sent,
   not of a tile of 88 pixels.
-- When the system refuses to open an app from a folder, the folder
+- When the system rejects opening an app from a folder, the folder
   returns in the time the home screen does, 360 ms, not in 320.
 
 ## [0.3.0] - 2026-12-26
@@ -127,20 +129,20 @@ sandbox.
 - The launcher validates what an app sends before the display sees it,
   and stops an app that sends what the display would reject or that
   does not read its messages.
-- Each app starts in a sandbox made by bubblewrap: a read-only file
-  system with its own program and the system's libraries, no other
+- Each app starts in a sandbox created by bubblewrap: a read-only
+  filesystem with its own binary and the system libraries, no other
   process, no network, and an empty environment. Linux now needs
   bubblewrap; `WIREOS_SANDBOX=none` starts apps without a sandbox, for
   development.
 - The whole system is built from source by `scripts/make-world.sh`, at
-  the commits of ViewWire and of the apps that `world.lock` names.
-  `scripts/bump-world.sh` moves the lock, `scripts/check-world.sh` runs
-  the checks of all four repositories, and `scripts/status-world.sh`
-  shows where each stands.
+  the commits of ViewWire and of the apps that `world.lock` pins.
+  `scripts/bump-world.sh` updates the lock, `scripts/check-world.sh`
+  runs the checks of all four repositories, and
+  `scripts/status-world.sh` shows the status of each.
 - One version for all four repositories, set and tagged by
   `scripts/release-world.sh`.
 - The calculator, in `builtin-apps`, and the 3D cards, the controls,
-  and the list, in `demo-apps`, each a program of its own.
+  and the list, in `demo-apps`, each a binary of its own.
 
 [Unreleased]: https://github.com/wireos-dev/wireos/compare/v0.4.0...HEAD
 [0.4.0]: https://github.com/wireos-dev/wireos/compare/v0.3.0...v0.4.0
