@@ -15,7 +15,10 @@ service, which started it:
 What an app with a system channel writes to its standard output goes
 where its standard error does: the service hands the channel over in
 place of standard output, and a shell moves it to descriptor 3 as it
-starts the program.
+starts the program. The shell is started with the descriptors 0, 1, and
+2 alone, so the app has those and descriptor 3, and an app without a
+system channel has the three
+([Security](security.md#what-is-in-place)).
 
 Nothing here is ViewWire's: the library that apps are written with
 knows nothing of the system channel.

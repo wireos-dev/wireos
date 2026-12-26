@@ -58,6 +58,14 @@ one-line summary.
 - The scripts that build and check the system download Bun at the
   version `tools.lock` names, and verify it by its hash.
 
+### Fixed
+
+- An app, and the launcher service, is started with the descriptors 0,
+  1, and 2, with a system channel 3, and no other. One that the server
+  or the launcher service was itself started with, as by a service
+  manager, used to pass to every app, also into the sandbox. Starting
+  an app now needs Linux 5.11.
+
 ## [0.3.0] - 2026-12-26
 
 The first version of WireOS: every app is a process of its own, in a

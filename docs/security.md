@@ -54,9 +54,18 @@ principle behind both is
   app's.
 - **An app that does not read is stopped**, once 4 MiB of messages wait
   for it.
-- **A process gets only its own sockets.** A child's stream is one end
-  of a socket pair, passed as its standard input; the other sockets are
-  closed when the child starts.
+- **A process gets only its own descriptors.** A child's stream is one
+  end of a socket pair, passed as its standard input, and an app with a
+  permission has its system channel as descriptor 3. A child has the
+  descriptors 0, 1, and 2, with a system channel 3, and no other: not
+  its siblings' sockets, and nothing the server or the launcher service
+  was itself started with, as by a shell or a service manager that
+  leaves a file open. The server does this for the launcher service,
+  and the launcher service for every app, in the sandbox and without
+  it: the new process marks every descriptor from 3 up, with
+  `close_range`, to close as it becomes the program. That needs Linux
+  5.11; on an older kernel nothing is started. On other systems, which
+  have no sandbox either, only what Rust itself opened is closed.
 - **An app asks the system only for what its permissions name.** What an
   app may ask, over [the system channel](system-channel.md), is in its
   entry in the registry. An app without a permission, which is every

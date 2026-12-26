@@ -9,12 +9,14 @@
 //! bar that no app can draw on. It answers what an app asks of the system
 //! over the app's system channel.
 
+mod descriptors;
 mod process;
 mod registry;
 mod sandbox;
 pub mod service;
 pub mod system_channel;
 
+pub use descriptors::only_standard_descriptors;
 pub use process::ProcessLink;
 pub use registry::{APPS, BACKGROUND_IMAGE, Face, LAUNCHER_APP, Permission, RegisteredApp};
 pub use sandbox::{SANDBOX_VARIABLE, Sandbox};

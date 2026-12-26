@@ -25,6 +25,7 @@ use viewwire_protocol::v1::{AppToDisplay, app_to_display};
 use viewwire_sdk::stream::{Frames, frame};
 use viewwire_sdk::{Link, RemoteError};
 
+use crate::descriptors::only_standard_descriptors;
 use crate::system_channel::SystemLink;
 
 /// How many bytes may wait for a child that is not reading before it is
@@ -70,13 +71,15 @@ impl Checker {
 }
 
 impl ProcessLink {
-    /// Starts `command` with a socket as its standard input.
+    /// Starts `command` with a socket as its standard input. The child
+    /// has the descriptors 0, 1, and 2 and no other: not its siblings'
+    /// sockets, and nothing this process was itself started with.
     pub fn spawn(command: &mut Command) -> io::Result<ProcessLink> {
-        // Both ends are closed on exec, so a child gets only its own
-        // socket, as its standard input, and none of its siblings'.
         let (ours, theirs) = UnixStream::pair()?;
         ours.set_nonblocking(true)?;
-        let child = command.stdin(Stdio::from(OwnedFd::from(theirs))).spawn()?;
+        let child = only_standard_descriptors(command)
+            .stdin(Stdio::from(OwnedFd::from(theirs)))
+            .spawn()?;
         Ok(ProcessLink {
             child,
             stream: ours,
@@ -90,7 +93,7 @@ impl ProcessLink {
     /// Starts `command` like [`ProcessLink::spawn`], with a second socket
     /// as the child's descriptor 3: its system channel, whose other end
     /// is returned too. The child's standard output goes where its
-    /// standard error does.
+    /// standard error does. It has the descriptors 0 to 3 and no other.
     ///
     /// A child started with [`ProcessLink::spawn`] has no descriptor 3.
     pub fn spawn_with_system_channel(command: &Command) -> io::Result<(ProcessLink, SystemLink)> {
@@ -102,11 +105,12 @@ impl ProcessLink {
         // and 2 only. So the socket is handed over as standard output,
         // and a shell makes it descriptor 3 and puts standard output
         // back on standard error before it becomes the program, with
-        // `exec`: no process is added, and no code runs between `fork`
-        // and `exec`, which would be unsafe. The program and its
-        // arguments are passed as arguments, not as part of the script.
+        // `exec`: no process is added. The shell itself is started with
+        // the three and no other, so the program has those and the one
+        // the shell made. The program and its arguments are passed as
+        // arguments, not as part of the script.
         let mut shell = Command::new("/bin/sh");
-        shell
+        only_standard_descriptors(&mut shell)
             .args(["-c", r#"exec "$@" 3<&1 1>&2"#, "sh"])
             .arg(command.get_program())
             .args(command.get_args())
@@ -442,26 +446,51 @@ mod system_channel_tests {
         assert!(!link.is_closed() && !system.is_closed());
     }
 
-    /// Whether a child started without a system channel has a descriptor
-    /// 3: it waits if it has, and ends at once if it has not.
-    fn has_no_descriptor_3(sandbox: Sandbox) {
+    /// Sees that a child has exactly the descriptors `expected`, each
+    /// after a space: it sends a message on the last of them if it has,
+    /// and waits if it has not.
+    #[cfg(target_os = "linux")]
+    fn has_only(sandbox: Sandbox, expected: &str) {
+        use crate::descriptors::testing::LIST;
+        let with_channel = expected.ends_with('3');
+        let (to, message) = if with_channel {
+            (3, r"\001\000\000\000y")
+        } else {
+            // An empty message on the ViewWire stream.
+            (0, r"\000\000\000\000")
+        };
+        let script = format!(
+            r#"{LIST}; [ "$open" = "{expected}" ] || {{ echo "it has$open" >&2; exec sleep 60; }}
+            printf '{message}' >&{to}; exec sleep 60"#
+        );
         let mut command = sandbox.command(Path::new("/bin/sh")).unwrap();
-        command.args(["-c", "if [ -e /proc/self/fd/3 ]; then exec sleep 60; fi"]);
-        let mut link = ProcessLink::spawn(&mut command).unwrap();
-        drop(command);
-        wait_stopped(&mut link);
+        command.args(["-c", &script]);
+        if with_channel {
+            let (_link, mut system) = ProcessLink::spawn_with_system_channel(&command).unwrap();
+            assert_eq!(wait(&mut system), b"y", "{sandbox:?}");
+        } else {
+            let mut link = ProcessLink::spawn(&mut command).unwrap();
+            drop(command);
+            wait_until(|| link.receive().is_some());
+        }
     }
 
+    /// The test process is started once more with descriptors 3, 4, 9,
+    /// and 200 open, as a service manager or a build tool may leave
+    /// them for the launcher service.
     #[cfg(target_os = "linux")]
     #[test]
-    fn a_child_without_a_system_channel_has_no_descriptor_3() {
-        has_no_descriptor_3(Sandbox::None);
-        has_no_descriptor_3(Sandbox::Bubblewrap);
-        // With one, it has: the same script waits, and is stopped here.
-        let script =
-            r"if [ -e /proc/self/fd/3 ]; then printf '\001\000\000\000y' >&3; exec sleep 60; fi";
-        let (_link, mut system) = start(Sandbox::Bubblewrap, script);
-        assert_eq!(wait(&mut system), b"y");
+    fn a_child_has_its_stream_and_its_system_channel_and_no_other_descriptor() {
+        use crate::descriptors::testing::with_inherited_descriptors;
+        let name = "process::system_channel_tests::\
+            a_child_has_its_stream_and_its_system_channel_and_no_other_descriptor";
+        if !with_inherited_descriptors(name) {
+            return;
+        }
+        for sandbox in [Sandbox::None, Sandbox::Bubblewrap] {
+            has_only(sandbox, " 0 1 2");
+            has_only(sandbox, " 0 1 2 3");
+        }
     }
 
     #[test]

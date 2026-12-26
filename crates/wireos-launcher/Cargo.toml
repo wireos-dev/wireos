@@ -10,6 +10,7 @@ repository.workspace = true
 workspace = true
 
 [dependencies]
+libc.workspace = true
 prost.workspace = true
 serde_json.workspace = true
 viewwire-display.workspace = true

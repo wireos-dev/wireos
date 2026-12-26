@@ -33,13 +33,16 @@ pub struct Process {
 }
 
 impl Process {
-    /// Starts `command` with a socket as its standard input. Call it
-    /// inside the Tokio runtime.
+    /// Starts `command` with a socket as its standard input. The child
+    /// has the descriptors 0, 1, and 2 and no other, whatever the server
+    /// holds or was started with. Call it inside the Tokio runtime.
     pub fn spawn(command: &mut Command) -> io::Result<Process> {
         let (ours, theirs) = std::os::unix::net::UnixStream::pair()?;
         ours.set_nonblocking(true)?;
         let stream = UnixStream::from_std(ours)?;
-        let child = command.stdin(Stdio::from(OwnedFd::from(theirs))).spawn()?;
+        let child = wireos_launcher::only_standard_descriptors(command)
+            .stdin(Stdio::from(OwnedFd::from(theirs)))
+            .spawn()?;
         Ok(Process {
             child,
             stream,
@@ -192,5 +195,37 @@ mod tests {
         let pid = process.child.id();
         process.stop().await;
         assert!(!exists(pid));
+    }
+
+    /// The test process is started once more by a shell that leaves
+    /// descriptors 3, 4, and 9 open, as a service manager may for the
+    /// server. The child answers only if it has none of them.
+    #[cfg(target_os = "linux")]
+    #[tokio::test]
+    async fn a_child_gets_no_descriptor_the_server_was_started_with() {
+        const VARIABLE: &str = "WIREOS_TEST_INHERITED";
+        if std::env::var_os(VARIABLE).is_none() {
+            let name = "relay::tests::a_child_gets_no_descriptor_the_server_was_started_with";
+            let status = Command::new("sh")
+                .args(["-c", r#"exec "$@" 3</dev/null 4</dev/null 9</dev/null"#])
+                .arg("sh")
+                .arg(std::env::current_exe().unwrap())
+                .args(["--exact", name, "--nocapture"])
+                .env(VARIABLE, "1")
+                .status()
+                .unwrap();
+            assert!(status.success(), "it failed with descriptors open");
+            return;
+        }
+        assert!(std::path::Path::new("/proc/self/fd/9").exists());
+        // Finding the names opens the directory, which is closed again
+        // by the time each is looked for.
+        let script = r#"open=; for fd in /proc/self/fd/*; do
+            [ -e "$fd" ] && open="$open ${fd##*/}"; done
+            [ "$open" = " 0 1 2" ] || { echo "it has$open" >&2; exit 1; }
+            printf '\002\000\000\000ok' >&0; exec cat"#;
+        let mut process = Process::spawn(Command::new("sh").args(["-c", script])).unwrap();
+        assert_eq!(process.receive().await.unwrap().unwrap(), b"ok");
+        process.stop().await;
     }
 }

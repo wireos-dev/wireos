@@ -13,6 +13,7 @@ license = "MIT"
 repository = "https://github.com/wireos-dev/wireos"
 
 [workspace.dependencies]
+libc = "0.2.192"
 prost = "0.14.6"
 serde_json = "1.0.157"
 wireos-launcher = { path = "crates/wireos-launcher" }

@@ -179,7 +179,7 @@ makes namespaces and starts the program in them
 | Environment | Empty |
 | Users and capabilities | The launcher service's user, with no capabilities, and no way to make another user namespace |
 | The stream | Unchanged: bubblewrap passes its standard input on, so the app reads and writes the same socket |
-| The system channel | Descriptor 3, passed on the same way, for an app with a permission. No descriptor 3 for an app without |
+| The system channel | Descriptor 3, passed on the same way, for an app with a permission. No descriptor 3 for an app without, and no other descriptor for either: what the launcher service holds or was started with is closed before bubblewrap starts |
 | Lifetime | Stopping bubblewrap stops everything in the sandbox, and so does the end of the launcher service |
 
 Starting an app this way takes about 5 ms longer than starting its
