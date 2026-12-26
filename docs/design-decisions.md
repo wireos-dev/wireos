@@ -264,20 +264,9 @@ boundary are one.
 
 **Consequences.**
 
-- The launcher's home screen is written with the Rust widgets, which
-  go. The launcher is split: a launcher service in Rust, written with
-  layers, and a launcher app in TypeScript, the home screen
-  ([open question 8](open-questions.md#8-how-do-the-launcher-service-and-the-launcher-app-talk)).
-- A JavaScript runtime costs tens of megabytes for each process, and
-  there is a process for every user and app
-  ([decision 3](#3-one-process-per-user-and-one-per-user-and-app)). This
-  is the largest risk, and is to be measured.
-- The app library and the display no longer share code
-  ([ViewWire's principle 8](https://github.com/wireos-dev/viewwire/blob/main/docs/philosophy.md#8-rust-first-portable-by-design)).
-  The types come from the `.proto` files, and the library is tested
-  against the display's scene compiled to WebAssembly, as the Rust
-  widgets are tested against it today.
-- Checks and builds need a second toolchain.
+- The launcher's home screen was written with the Rust widgets, which
+  go. The launcher is split
+  ([decision 15](#15-the-launcher-is-a-service-and-an-app)).
 
 **Measured since.** This was decided before anything was measured. An
 [experiment](experiments/typescript-apps.md) has since built a small library and
@@ -452,3 +441,91 @@ what one process costs decides how many users a machine serves.
 | Bun with `--aot` now | Experimental; it warns about a module that an AI provider's SDK uses |
 | Bun or Node running the source | More memory and a slower start than one executable, and files for the app to find at run time |
 | Deno | Its team joined Cloudflare in October 2026, and the runtime gets only fixes for a year |
+
+## 15. The launcher is a service and an app
+
+**Decided:** 2026-12-26
+
+The launcher is two programs:
+
+- The **launcher service**, in Rust and written with layers. It is the
+  one process for each user that is trusted: it starts every app in its
+  sandbox, validates what each sends, gives each a slot, and draws what
+  no app may draw on, the bar with the Home button.
+- The **launcher app**, in TypeScript and written with widgets: the
+  home screen, with its icons, its folder, and its particles. The
+  service starts it first, in a sandbox like any app, and never closes
+  it. Its slot is the whole screen, below every other app's.
+
+**Why.**
+
+- Widgets are written in TypeScript
+  ([decision 11](#11-widgets-and-everything-above-them-are-written-in-typescript)),
+  and the home screen is made of widgets. What starts and checks apps
+  must stay small and in Rust.
+- The home screen is the largest part of the launcher and the one that
+  changes most. In a sandbox, a mistake in it cannot reach a file, the
+  network, or another app's layers.
+- The launcher app draws below the other apps only. Nothing an app
+  draws may cover another app, and the home screen is not an exception.
+
+**Costs.**
+
+- What crossed no boundary now does: opening an app is one movement of
+  the home screen, drawn by the launcher app, and of the app and the
+  copy of its icon, drawn by the service. The two are told of each
+  other over [the system channel](system-channel.md).
+- The particles no longer fly over an opening app. They burst behind
+  it.
+- The home screen chooses which app starts, so the launcher app still
+  has to be trusted not to open what the user did not ask for. It uses
+  no packages but ViewWire's library and WireOS's own.
+
+| Alternative | Why not |
+|---|---|
+| The whole launcher in Rust, with widgets kept in Rust for it alone | Two widget libraries to keep alike, which decision 11 ruled out |
+| The whole launcher in TypeScript | The process that starts and validates every app would run on a large runtime |
+| The launcher app outside a sandbox, since it is ours | One way to start an app is simpler than two, and the sandbox costs nothing here |
+| A layer above the apps for the launcher app, to keep the particles' burst | An app that draws over another |
+
+## 16. An app asks the system through a system channel
+
+**Decided:** 2026-12-26
+
+An app that may ask the system for something has a second connection
+to the launcher service, the **system channel**, beside the ViewWire
+stream. It carries JSON-RPC 2.0. What an app may ask is in its entry in
+the registry, as **permissions**, and an app without any has no system
+channel. [The system channel](system-channel.md) has the messages.
+
+The launcher app is the first to use it, to list the apps and to open
+one. It is not made for the launcher app: storage, the network, and
+calling another app are to come the same way.
+
+**Why.**
+
+- The ViewWire protocol is for drawing and input between an app and
+  whatever shows it. Opening an app is neither, and is WireOS's, not
+  ViewWire's.
+- One place where every request of every app arrives is one place to
+  check permissions, and later to show a user what an app asks for.
+- Apps are to talk to each other through explicit protocols, with MCP
+  first
+  ([principle 4](philosophy.md#4-apps-talk-to-each-other-through-explicit-protocols)).
+  MCP's messages are JSON-RPC 2.0, so the channel can become MCP
+  without changing what carries it.
+
+**Costs.**
+
+- The launcher service parses JSON from apps, so a JSON parser is part
+  of what is trusted.
+- A second descriptor to pass to a process, and a second stream to keep
+  from filling.
+
+| Alternative | Why not |
+|---|---|
+| Messages in the ViewWire protocol | Puts WireOS's requests into a protocol that has nothing of one system in it |
+| The app's standard output, and arguments | One direction only: the service could not tell the app that an app closed |
+| Protocol Buffers, as on the ViewWire stream | Typed, and needs no parser, but would be replaced or doubled when MCP comes |
+| MCP in full now | A handshake, tools, and schemas for two methods |
+

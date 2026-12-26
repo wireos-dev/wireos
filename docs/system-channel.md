@@ -1,0 +1,98 @@
+# The system channel
+
+How an app asks the system for something, such as the launcher app
+asking for an app to be opened. The reasons are in
+[design decision 16](design-decisions.md#16-an-app-asks-the-system-through-a-system-channel).
+
+An app's process has up to two connections, both to the launcher
+service, which started it:
+
+| Connection | Carries | Who has it |
+|---|---|---|
+| The ViewWire stream, its standard input | What the app draws, and input | Every app |
+| The **system channel**, its descriptor 3 | Requests to the system, and events from it | An app whose entry in the registry has a permission |
+
+Nothing here is ViewWire's: the library that apps are written with
+knows nothing of the system channel.
+
+## Messages
+
+The system channel carries [JSON-RPC 2.0](https://www.jsonrpc.org/specification)
+messages, which is also what the Model Context Protocol is made of, so
+that the channel can grow into it
+([principle 4](philosophy.md#4-apps-talk-to-each-other-through-explicit-protocols)).
+It is not MCP yet: there is no handshake and no list of tools.
+
+- Each message is one JSON object in UTF-8, preceded by its length in
+  bytes as a 32-bit little-endian integer, as on
+  [the ViewWire stream](multiprocess-sandbox.md#the-stream). A message
+  is at most 64 KiB.
+- An app sends **requests**, each with an `id` that is a whole number.
+  The service answers each with one **response**, with the same `id` and
+  either a `result` or an `error`.
+- The service sends **events**, which are notifications: messages with a
+  `method` and no `id`. An app sends no notifications, and no batches.
+
+```json
+{"jsonrpc": "2.0", "id": 1, "method": "apps.open", "params": {"id": "calculator", "icon": {"x": 62, "y": 62, "width": 88, "height": 88}}}
+{"jsonrpc": "2.0", "id": 1, "result": {}}
+{"jsonrpc": "2.0", "method": "apps.closing", "params": {"id": "calculator"}}
+```
+
+A method's name is an area and an action, such as `apps.open`.
+
+## Permissions
+
+An app's entry in the registry lists its **permissions**, each the name
+of an area, such as `apps`. An app may call the methods of the areas it
+has, and gets the events of those areas. An app without permissions has
+no system channel at all: its descriptor 3 is closed.
+
+Everything an app sends is untrusted, as on the ViewWire stream. The
+service checks, for every request, that the app has the permission and
+that every parameter is of the right type and within its range.
+
+| Failure | What the service does |
+|---|---|
+| Not JSON, or not a request | Answers with error -32700 or -32600 |
+| A method that does not exist, or that the app has no permission for | Answers with error -32601. The two are not told apart, so an app cannot learn what exists |
+| Parameters of the wrong type or out of range | Answers with error -32602 |
+| A request the service refuses for another reason | Answers with an error from -32000 down, named with the method |
+| A message that is too long, or an app that does not read its channel | Stops the app, as on the ViewWire stream |
+
+## The area `apps`
+
+For the launcher app, the home screen: it shows the apps of the
+registry, and asks for one to be opened. No other app has this
+permission.
+
+| Method | Parameters | Result |
+|---|---|---|
+| `apps.list` | None | `apps`: the apps a user can open, in the registry's order |
+| `apps.open` | `id`, and `icon`: where the app's icon is on the screen | Nothing. Error -32000 if an app is open already |
+| `apps.setIcon` | `id`, and `icon` | Nothing. Says where the icon is now, as after the screen changed size, for an app that is open |
+
+An app in the list has an `id`, the name of its program; a `name` to
+show; a `color`, such as `"#ff9f0a"`; a `face`, one or four short texts
+for its icon; and, if it is kept in a folder, the `folder`'s name. An
+`icon` is a rectangle, `x`, `y`, `width`, and `height`, in the
+coordinates of the launcher app's own viewport, which is the whole
+screen.
+
+| Event | Parameters | When |
+|---|---|---|
+| `apps.opened` | `id` | An app has started to grow out of its icon |
+| `apps.closing` | `id` | The app has started to shrink back into its icon: the user pressed Home, or the app ended by itself |
+| `apps.closed` | `id` | The app is gone |
+
+The service draws the app, the bar above it with the Home button, and
+the copy of the icon that grows with the app, from the rectangle it was
+given. The launcher app draws only its own slot, which is below all of
+them ([design decision 15](design-decisions.md#15-the-launcher-is-a-service-and-an-app)).
+
+## Later
+
+Areas that are planned, none of them built: storage for each user and
+reaching the hosts an app's entry names
+([the sandbox, step 4](security.md#the-sandbox-step-by-step)), and
+calling another app, which is where MCP comes in.

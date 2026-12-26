@@ -45,8 +45,10 @@ Priorities: `(P1)` next, `(P2)` later, `(P3)` only if time allows.
   a copy of the icon. (P2)
 - [ ] Split the launcher into the launcher service, in Rust and
   written with layers, and the launcher app, the home screen in
-  TypeScript. First decide how the two talk
-  ([open question 8](docs/open-questions.md#8-how-do-the-launcher-service-and-the-launcher-app-talk)). (P1)
+  TypeScript
+  ([design decision 15](docs/design-decisions.md#15-the-launcher-is-a-service-and-an-app)),
+  which talk over the system channel
+  ([design decision 16](docs/design-decisions.md#16-an-app-asks-the-system-through-a-system-channel)). (P1)
 
 ## TypeScript apps
 
