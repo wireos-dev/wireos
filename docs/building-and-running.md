@@ -115,10 +115,12 @@ ones in Rust tell Cargo to replace the dependency
 (`scripts/viewwire.sh`). This repository's own `scripts/check.sh`
 follows the same rule.
 
-This repository has packages in TypeScript too, such as `ts/`, the
-library an app talks to the system with. They pin no ViewWire, as the
-apps' repositories do not, and reach its library through a link,
-`node_modules/viewwire`, that `scripts/typescript.sh` makes. So
+This repository has packages in TypeScript too: `ts/`, the library an
+app talks to the system with, and `apps/launcher`, the launcher app,
+which uses that library through a link as well, `node_modules/wireos`.
+They pin no ViewWire, as the apps' repositories do not, and reach its
+library through a link, `node_modules/viewwire`, that
+`scripts/typescript.sh` makes. So
 `scripts/check.sh` here checks them with the ViewWire in `VIEWWIRE_DIR`,
 or else with the one in `world/viewwire`, which has to be there, and
 downloads Bun as the [tools](#tools) say.

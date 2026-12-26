@@ -3,12 +3,13 @@
 #
 # A package uses no packages but ViewWire's library, which it reaches
 # through a link, node_modules/viewwire, to the ts directory of the
-# ViewWire in VIEWWIRE_DIR, or else of the checkout in world/viewwire.
+# ViewWire in VIEWWIRE_DIR, or else of the checkout in world/viewwire,
+# and, if it is an app, the package in ts, through node_modules/wireos.
 # Whatever calls the functions here has sourced scripts/tools.sh, which
 # brings Bun.
 
 # The packages in TypeScript: each a directory with a package.json.
-typescript_packages="ts"
+typescript_packages="ts apps/launcher"
 
 # Makes ViewWire's library ready and links every package to it. With
 # --testing, what the packages' tests need of it is built too.
@@ -23,6 +24,9 @@ link_viewwire() {
     for package in $typescript_packages; do
         mkdir -p "$package/node_modules"
         ln -sfn "$viewwire_ts" "$package/node_modules/viewwire"
+        if [ "$package" != ts ]; then
+            ln -sfn "$PWD/ts" "$package/node_modules/wireos"
+        fi
     done
 }
 

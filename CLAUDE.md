@@ -37,6 +37,7 @@ A repository may hold several apps. Only a large app needs one of its own.
 | `crates/wireos-server` | The server: serves ViewWire's web display and, for each WebSocket connection at `/ws`, starts a launcher process and passes messages between the two; downloads, scales, and serves the launcher's background photo |
 | `crates/wireos-launcher` | The launcher: one user's home screen, a ViewWire app; its registry of apps; starts each app as a child process in a sandbox, validates what it sends, and shows it |
 | `ts/` | The TypeScript package `wireos`: what an app uses to talk to the system, a client of [the system channel](docs/system-channel.md) |
+| `apps/launcher` | The launcher app, in TypeScript: the home screen as an app made of views, which asks the system for the apps and to open one over the system channel. Not started by anything yet |
 | `world.lock` | The revision of ViewWire and of each repository of apps that the system is built from |
 | `tools.lock` | The version of Bun that apps in TypeScript are built with, and the hashes of its archives; `scripts/tools.sh` downloads it into `out/tools` and puts it on `PATH` for the scripts here |
 | `world/` | Not part of this repository: the checkouts of `viewwire`, `builtin-apps`, and `demo-apps`, to work in |
