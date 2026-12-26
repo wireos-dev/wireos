@@ -12,7 +12,7 @@ been learned in the 40 years since.
 | On the wire | Drawing commands | A scene graph of layers, carried by [ViewWire](https://github.com/wireos-dev/viewwire). A change costs a few bytes |
 | Rendering | Drawn by the X server, mostly in software | Composited on the GPU with WebGPU: 3D transforms, blur, glass, HDR |
 | Animation | The app draws every frame | The app declares an animation once. The display plays it on its own clock, so it stays smooth on a slow network |
-| Language | C | Rust for the core. Widgets and apps are in Rust today and will move to TypeScript |
+| Language | C | Rust for the core. Widgets and apps are in TypeScript |
 | Writing an app | Callbacks that change widgets | As in Elm and React: `update` changes the state, and `view` describes the widgets for that state. Each new description is reconciled with the widgets on screen, so only the layers that changed are sent |
 | Isolation | Any app can read another app's windows and input | Each app runs as its own process in a sandbox, and the system checks every message it sends |
 | The display | An X server installed on the device | A web page of about 145 KB, the same for every app |
@@ -26,6 +26,57 @@ existing desktop software.
 
 WireOS is at an early stage. See the [documentation](docs/overview.md) for
 what it is meant to become.
+
+## Why do this?
+
+Language models keep getting more capable, and many people are asking
+how one should be built into an operating system. Nobody has the answer
+yet. Finding it takes experiments, and today's desktop and mobile
+systems are hard to experiment on: tens of millions of lines of code,
+decades of design rules, and compatibility to keep. Even with the full
+source of Windows, iOS, or Android in hand, getting it to build and run
+is a project, and a deep change is a daunting one.
+
+WireOS is a small system made to try things quickly. It bets on a kind
+of computing that the mainstream moved away from: every app and all of
+its data run in the cloud, and the device only draws and takes input.
+That is a mainframe and its terminals, as in the days of X11, with
+today's microservices behind it: one process and one sandbox for each
+app.
+
+**Security.** Putting an assistant inside one large JavaScript program
+would be the quick way, and would leave nothing between its parts but
+care. A browser keeps the pages it cannot trust in sandboxed processes
+and checks every message they send; a system with AI in it needs at
+least that, and then has a harder problem, because what crosses those
+boundaries is text that a model reads, and a prompt injection passes
+through any process boundary. Moving apps to the cloud does not solve
+this. It makes it approachable:
+
+- The system and every app are updated at once, in one place, instead
+  of on billions of devices, many of which will never be updated again.
+- Logins and credentials can be kept physically apart from everything
+  else.
+- What apps and models do can be monitored where it happens, prompt
+  injection included, without relying on logs from a device.
+- Fine-grained permissions can be tried with no history to honor: let
+  an assistant read the papers in my library, but not my notebook.
+
+**AI across apps.** If every app is to offer its functions to an
+assistant, on a phone each app needs a server of its own in the cloud,
+or must be installed before it can be called. In WireOS the apps
+already run side by side on the server, where a model can reach them.
+And a UI that is described as data is one a model can generate.
+
+**The same session everywhere.** I work in a terminal on a cloud
+machine, and pick up the same session from a phone, a tablet, or a
+laptop. WireOS wants that for people who do not live in a terminal. It
+is what Project Athena, where X came from, wanted for a campus: the same
+computing from any seat.
+
+I do not know whether this is the right path. Trying it is cheap: an AI
+subscription and a small cloud machine. The longer argument is in
+[the philosophy](docs/philosophy.md#why-do-this).
 
 ## How apps are kept apart
 
