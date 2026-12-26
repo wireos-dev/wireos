@@ -21,9 +21,12 @@ protected from what it sends:
 - The display's limits, such as 50,000 layers, are for the whole scene
   graph. How much of each does one app get, and what happens when it asks
   for more?
-- An app can draw anything in its slot, including a copy of the launcher
-  or of another app. Does the launcher need a part of the screen that no
-  app can draw on?
+- An app can draw anything in its slot, including a copy of the home
+  screen or of another app. The bar above an open app is a part of the
+  screen that no app can draw on
+  ([design decision 15](design-decisions.md#15-the-launcher-is-a-service-and-an-app));
+  nothing on it yet says which app is below it in a way an app could not
+  copy in its own slot.
 - An app's image paths are downloaded by the display from the server's
   origin, with the user's cookies. Which paths may an app name?
 - An app can send messages as fast as it likes. Who limits their size and
@@ -154,5 +157,22 @@ smoothly in the page is what needs a video codec.
 | Capturing the tab's picture in the browser, with the user's consent | A video again, and a question to the user each time |
 | Turning a page's elements into layers | A browser written again |
 
-Not needed for anything planned; raised to know what it would take.
+Two uses are wanted, and they do not need the same thing:
+
+| | Automation | A page the user works in, with AI beside it |
+|---|---|---|
+| Example | An agent, such as OpenClaw, that operates sites for the user | The Zotero website, with an assistant that reads what the user reads and helps |
+| Who operates the page | The app | The user |
+| Where the page runs | On the server, in a headless Chromium | On the device, in a web view of a native display |
+| What the user sees | A picture now and then, of what the agent is doing | The page itself, drawn by the device, as fast as any page |
+| What it needs | A way to show a picture an app made, and the network in the sandbox | A native display, a web view over the scene graph, and a permission to read the page |
+| Display | The web display as it is | Native only |
+
+Streaming a page from the server to a user who scrolls and types in it
+is the one way that would serve both, and the one to avoid: it needs a
+video codec to feel right, and still would not feel like the page.
+
+Automation likely comes first: it works with the web display, and
+needs no stream, only pictures. The page a user works in waits for a
+native display.
 

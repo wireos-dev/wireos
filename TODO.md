@@ -38,9 +38,14 @@ Priorities: `(P1)` next, `(P2)` later, `(P3)` only if time allows.
 - [x] Build every app from source at a locked revision of its
   repository. (P2)
 - [ ] Let apps talk to each other with MCP. (P2)
-- [ ] A web browser as an app: decide how an app sends pixels to a
-  layer, and what Chromium needs of the sandbox
-  ([open question 7](docs/open-questions.md#7-how-does-an-app-show-a-web-browser)). (P3)
+- [ ] A web browser for automation: an app operates sites in a
+  headless Chromium on the server, and shows the user a picture now and
+  then. Needs a way to show a picture an app made, and the network in
+  the sandbox
+  ([open question 7](docs/open-questions.md#7-how-does-an-app-show-a-web-browser)). (P2)
+- [ ] A web page the user works in, with AI beside it: a web view in a
+  native display, which can read the page. Needs a native display
+  first. (P3)
 
 ## Launcher
 
