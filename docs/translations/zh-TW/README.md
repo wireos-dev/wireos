@@ -2,7 +2,7 @@
 
 [English](../../../README.md) · [简体中文](../zh-CN/README.md)
 
-> 本文譯自英文版 README（commit `e0452f5`）。內容以英文版為準，譯文可能落後於英文版。
+> 本文譯自英文版 README。內容以英文版為準，譯文可能落後於英文版。
 
 **試試 demo：<https://demo.wireos.dev>**
 
@@ -129,7 +129,7 @@ flowchart LR
 
 ## 建置與執行
 
-整個系統分成四個 repository。這一個放的是伺服器和 launcher（啟動器），它的 script
+整個系統分成四個 repository。這一個放的是伺服器、launcher service 和 launcher app，它的 script
 會把另外三個，也就是 ViewWire 和各個 app，抓到 `world/` 底下，再把所有東西建置到
 `out/` 裡。
 
@@ -145,7 +145,7 @@ rustup target add wasm32-unknown-unknown
 ```
 
 ViewWire 的網頁顯示端還需要 `wasm-bindgen` CLI，而且版本必須和它開發時所用的完全
-一致。如果下面這個版本已經不是那一版，建置會停下來，並印出帶有正確版本的指令：
+一致。如果裝的是別的版本，建置會停下來，並印出安裝正確版本的指令。目前是：
 
 ```sh
 cargo install --locked wasm-bindgen-cli --version 0.2.130

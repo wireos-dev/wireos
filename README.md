@@ -148,8 +148,8 @@ place, what is not, and
 
 ## Building and running
 
-The system is four repositories. This one holds the server and the
-launcher, and its scripts fetch the other three, ViewWire and the apps,
+The system is four repositories. This one holds the server, the
+launcher service, and the launcher app, and its scripts fetch the other three, ViewWire and the apps,
 into `world/` and build everything into `out/`.
 
 ### Linux
@@ -164,8 +164,8 @@ rustup target add wasm32-unknown-unknown
 ```
 
 ViewWire's web display also needs the `wasm-bindgen` CLI, in exactly the
-version it was written for. If this one is no longer it, the build stops
-and prints the command with the right version:
+version it was written for. The build stops if another version is installed, and prints the
+command that installs the right one. Today that is:
 
 ```sh
 cargo install --locked wasm-bindgen-cli --version 0.2.130
