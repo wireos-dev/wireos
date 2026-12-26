@@ -93,8 +93,9 @@ Running an AI assistant there means granting access to files and to the
 screen through settings that even experts cannot fully follow.
 
 ChromeOS shows the other way. It verifies what it boots and keeps its
-system read-only, so there is next to nothing for malware to change that
-would survive a restart; for someone who knows nothing about computers
+system read-only: replacing the system takes physical tampering with
+the device, and there is next to nothing for malware to change that
+would survive a restart. For someone who knows nothing about computers
 it is about as safe as a computer gets. Security was not what people
 chose computers by, so this was never valued as it deserved. Its price
 is that it has few apps of its own: it is mostly a terminal for the
