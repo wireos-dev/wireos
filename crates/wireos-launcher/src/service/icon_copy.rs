@@ -6,8 +6,8 @@
 //! app said the icon's tile has.
 
 use viewwire_sdk::{
-    Font, HorizontalAlignment, LayerId, Props, Rect, SceneProxy, Text, Transition, easing, hex,
-    rect,
+    Font, HorizontalAlignment, LayerId, PointerEvent, PointerPhase, Props, Rect, SceneProxy, Text,
+    Transition, easing, hex, rect,
 };
 
 use super::{CLOSE_MS, ICON_OPACITY, OPEN_MS, ZOOM_EASING};
@@ -82,6 +82,8 @@ pub struct IconCopy {
     glyphs: LayerId,
     /// The glyphs' layers.
     faces: Vec<LayerId>,
+    /// The pointer that is pressing the copy.
+    pressed: Option<u32>,
 }
 
 impl IconCopy {
@@ -94,6 +96,7 @@ impl IconCopy {
             copy,
             glyphs,
             faces: Vec::new(),
+            pressed: None,
         }
     }
 
@@ -158,6 +161,28 @@ impl IconCopy {
         let zoom = Transition::new(CLOSE_MS, ZOOM_EASING);
         ui.animate(self.glyphs, middle(icon), zoom);
         ui.animate(self.copy, Props::new().frame(icon), zoom);
+    }
+
+    /// Follows a pointer event that is the copy's: one on it, or of a
+    /// pointer that went down on it. Returns whether the copy was
+    /// tapped: pressed, and released over it. The copy of a closing
+    /// app's icon lies over the icon, so a tap there is meant for the
+    /// icon.
+    pub fn pointer(&mut self, ui: &SceneProxy, event: &PointerEvent) -> bool {
+        let over = event
+            .layer
+            .is_some_and(|layer| ui.is_within(layer, self.copy));
+        match event.phase {
+            PointerPhase::Down if self.pressed.is_none() && over => {
+                self.pressed = Some(event.pointer_id);
+                false
+            }
+            PointerPhase::Up | PointerPhase::Cancel if self.pressed == Some(event.pointer_id) => {
+                self.pressed = None;
+                event.phase == PointerPhase::Up && over
+            }
+            _ => false,
+        }
     }
 
     /// Hides the copy, when its app is gone.

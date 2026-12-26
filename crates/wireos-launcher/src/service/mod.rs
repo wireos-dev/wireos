@@ -15,14 +15,19 @@
 
 use std::time::{Duration, Instant};
 
-use viewwire_sdk::{CubicBezier, LayerId, Props, Rect, SceneGraphApp, SceneProxy, Transform, rect};
+use viewwire_sdk::{
+    CubicBezier, GestureEvent, LayerId, PointerEvent, PointerPhase, Props, Rect, SceneGraphApp,
+    SceneProxy, Transform, rect,
+};
 
 use crate::registry::{APPS, LAUNCHER_APP, RegisteredApp};
 use crate::system_channel::{Action, Apps, answer};
+use pointers::{Pointers, Target};
 
 mod bar;
 mod home;
 mod icon_copy;
+mod pointers;
 mod slot;
 mod start;
 #[cfg(test)]
@@ -91,6 +96,8 @@ struct Open {
     /// Where its icon is, as the launcher app said.
     icon: Rect,
     slot: AppSlot,
+    /// How many apps had been opened when it opened, counting it.
+    opening: u64,
     /// When it is removed, if it is shrinking back into its icon. The
     /// display does not report finished animations, so this is the
     /// service's own estimate.
@@ -111,6 +118,9 @@ pub struct Service {
     /// The layers, once started.
     screen: Option<Screen>,
     open: Option<Open>,
+    /// How many apps have been opened.
+    openings: u64,
+    pointers: Pointers,
 }
 
 impl Service {
@@ -134,6 +144,8 @@ impl Service {
             apps: Apps::new(registry),
             screen: None,
             open: None,
+            openings: 0,
+            pointers: Pointers::default(),
         }
     }
 
@@ -190,10 +202,12 @@ impl Service {
         let screen = self.screen();
         screen.copy.grow(ui, entry, icon, frame);
         screen.bar.show(ui, entry.name);
+        self.openings += 1;
         self.open = Some(Open {
             index,
             icon,
             slot,
+            opening: self.openings,
             closes_at: None,
         });
         self.arrange(ui);
@@ -215,6 +229,19 @@ impl Service {
         screen.copy.shrink(ui, &entry[open.index], open.icon, frame);
         screen.bar.hide(ui);
         self.send(&event);
+    }
+
+    /// Opens the closing app again, out of its icon, and tells the
+    /// launcher app: the user pressed the copy of the icon, which lies
+    /// over the icon until the app is removed.
+    fn reopen(&mut self, ui: &mut SceneProxy) {
+        let Some(event) = self.apps.reopened() else {
+            return;
+        };
+        self.send(&event);
+        if let Some((index, icon)) = self.open.as_ref().map(|open| (open.index, open.icon)) {
+            self.open(ui, index, icon);
+        }
     }
 
     /// Removes the closing app, which has shrunk back into its icon, and
@@ -242,6 +269,49 @@ impl Service {
         if open.closes_at.is_some() {
             open.slot.shrink_to(ui, frame, icon);
             screen.copy.shrink_to(ui, icon);
+        }
+    }
+
+    /// The part of the screen that `layer`, which the display found
+    /// under a pointer, belongs to. What is not the service's own or the
+    /// open app's is the launcher app's.
+    fn target(&self, ui: &SceneProxy, layer: Option<LayerId>) -> Target {
+        let (Some(layer), Some(screen)) = (layer, &self.screen) else {
+            return Target::Home;
+        };
+        let within = |part: LayerId| ui.is_within(layer, part);
+        match &self.open {
+            _ if within(screen.bar.layer()) => Target::Bar,
+            _ if within(screen.copy.layer()) => Target::Copy,
+            Some(open) if within(open.slot.layer()) => Target::App(open.opening),
+            _ => Target::Home,
+        }
+    }
+
+    /// Passes `event` to the part `target`.
+    fn deliver(&mut self, ui: &mut SceneProxy, target: Target, event: &PointerEvent) {
+        let screen = self.screen.as_mut().expect("started");
+        match target {
+            Target::Bar => {
+                if screen.bar.pointer(ui, event) {
+                    self.close(ui);
+                }
+            }
+            Target::Copy => {
+                if screen.copy.pointer(ui, event) {
+                    self.reopen(ui);
+                }
+            }
+            Target::App(opening) => {
+                if let Some(open) = self.open.as_mut().filter(|open| open.opening == opening) {
+                    open.slot.app().pointer(ui, event);
+                }
+            }
+            Target::Home => {
+                if let Some(app) = screen.home.app() {
+                    app.pointer(ui, event);
+                }
+            }
         }
     }
 
@@ -321,6 +391,34 @@ impl SceneGraphApp for Service {
                 // It shrinks from where the slot is now.
                 open.slot.shrink_to(ui, frame, open.icon);
             }
+        }
+        self.settle(ui);
+    }
+
+    fn pointer(&mut self, ui: &mut SceneProxy, event: &PointerEvent) {
+        let hit = self.target(ui, event.layer);
+        let (target, left) = self.pointers.route(event, hit);
+        if let Some(left) = left {
+            // An app is told when a pointer that hovered over it is
+            // gone, as it is when one leaves the screen.
+            let leave = PointerEvent {
+                phase: PointerPhase::Leave,
+                layer: None,
+                ..*event
+            };
+            self.deliver(ui, left, &leave);
+        }
+        self.deliver(ui, target, event);
+        self.settle(ui);
+    }
+
+    fn gesture(&mut self, ui: &mut SceneProxy, event: &GestureEvent) {
+        let taken = self
+            .open
+            .as_mut()
+            .is_some_and(|open| open.slot.app().gesture(ui, event));
+        if !taken && let Some(app) = self.screen().home.app() {
+            app.gesture(ui, event);
         }
         self.settle(ui);
     }
