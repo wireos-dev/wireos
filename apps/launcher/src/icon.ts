@@ -1,26 +1,43 @@
 // The icon of an app or of a folder: a glass tile with the app's glyphs,
 // or small tiles for the apps in the folder, and its name below.
+//
+// An icon that the pointer enters swells by a tenth and wobbles back
+// like jelly, a timeline of keyframes that the display plays. Only a
+// pointer over an icon lights its glass, a hovering mouse or a dragging
+// finger, since the protocol reports both as movement: the light comes
+// in from the pointer's side of the icon's center, at an angle that
+// grows with the pointer's distance from it, and the dome's highlight
+// moves to where a dome would reflect it. The display reports the
+// pointer's movement and the app answers, so this lags by a round trip;
+// the highlight glides toward each new place to hide the steps.
 
 import {
   type EventCx,
   HorizontalAlignment,
+  Keyframes,
   type LayerId,
   Press,
   type Props,
   type Response,
   type SceneProxy,
   type Size,
+  type Transition,
   type WidgetPointer,
   type WidgetView,
+  easing,
   hex,
   rect,
   size,
 } from "viewwire";
 import {
+  DOME_LIGHT,
   type GlassTile,
   ICON_OPACITY,
   SHINE_STAGGER_MS,
+  causticGradient,
+  domeGradient,
   glassTile,
+  reflection,
 } from "./glass.ts";
 import { type Item, itemColor, itemName } from "./items.ts";
 import { LABEL_HEIGHT, TILE_SIZE } from "./layout.ts";
@@ -39,6 +56,23 @@ const SMALL_TILE_SIZE = 0.26 * TILE_SIZE;
 const SMALL_TILE_GAP = 0.08 * TILE_SIZE;
 /** Opacity of a pressed icon, as a fraction of its usual opacity. */
 export const PRESSED_OPACITY = 0.6;
+/** How long the highlight takes to glide to the pointer's latest
+ * position: about the time between two reports, so that it keeps moving
+ * between them. */
+export const HOVER_FOLLOW_MS = 120;
+/** How long the highlight takes to settle back when the pointer goes. */
+const HOVER_RELEASE_MS = 400;
+/** How long an icon wobbles when the mouse enters it, and the scales it
+ * passes through on the way back to its size: twice back and forth,
+ * less each time. */
+export const JELLY_MS = 700;
+export const JELLY_KEYFRAMES: readonly (readonly [number, number])[] = [
+  [0.18, 1.1],
+  [0.42, 0.95],
+  [0.66, 1.05],
+  [0.85, 0.98],
+];
+
 /** What an icon sends when it is tapped. */
 export type IconMsg =
   | { readonly kind: "open"; readonly id: string }
@@ -100,11 +134,13 @@ function smallTiles(ui: SceneProxy, colors: readonly number[]): LayerId[] {
 }
 
 /** The icon of an app or of a folder. It sends `open` or `openFolder`
- * when tapped. */
+ * when tapped, and lights up and wobbles under the pointer. */
 export class Icon implements WidgetView<IconMsg> {
   /** Made when the icon is mounted. */
   private layers: GlassTile | undefined;
   private readonly press = new Press();
+  /** Whether the pointer is over the tile, lighting it. */
+  private hovered = false;
 
   /**
    * The icon of `item`. `order` is its place among the icons shown with
@@ -143,6 +179,11 @@ export class Icon implements WidgetView<IconMsg> {
   }
 
   pointer(cx: EventCx<IconMsg>, event: WidgetPointer): Response {
+    if (event.phase === "move") {
+      // A hovering mouse or a dragging finger lights the glass.
+      this.hoverAt(cx.ui, event.x, event.y);
+      return "handled";
+    }
     const change = this.press.pointer(event);
     if (change?.kind === "pressed") {
       this.showPressed(cx.ui, true);
@@ -163,6 +204,12 @@ export class Icon implements WidgetView<IconMsg> {
     return "ignored";
   }
 
+  hover(cx: EventCx<IconMsg>, inside: boolean): void {
+    if (!inside) {
+      this.unhover(cx.ui);
+    }
+  }
+
   makeWidget(): Icon {
     return new Icon(this.item, this.order);
   }
@@ -181,5 +228,67 @@ export class Icon implements WidgetView<IconMsg> {
   private showPressed(ui: SceneProxy, pressed: boolean): void {
     const opacity = pressed ? PRESSED_OPACITY * ICON_OPACITY : ICON_OPACITY;
     ui.set(this.glass.tile, { opacity });
+  }
+
+  /** Lights the tile from a pointer at (`x`, `y`) in the icon's
+   * coordinates if it is over the tile, swelling it as the pointer
+   * enters; otherwise lets it settle. */
+  private hoverAt(ui: SceneProxy, x: number, y: number): void {
+    const within = (at: number) => at >= 0 && at < TILE_SIZE;
+    if (!within(x) || !within(y)) {
+      this.unhover(ui);
+      return;
+    }
+    if (!this.hovered) {
+      this.wobble(ui);
+    }
+    const follow = { durationMs: HOVER_FOLLOW_MS, easing: easing.EASE_OUT };
+    this.light(ui, reflection(x / TILE_SIZE, y / TILE_SIZE), true, follow);
+    this.hovered = true;
+  }
+
+  /** Swells the tile and lets it wobble back to its size. */
+  private wobble(ui: SceneProxy): void {
+    const scale = (s: number): Props => ({ transform: { scale: [s, s] } });
+    const keyframes = JELLY_KEYFRAMES.reduce(
+      (frames, [offset, s]) => frames.at(offset, scale(s)),
+      new Keyframes(),
+    ).easeEach(easing.EASE_IN_OUT);
+    ui.animateThrough(this.glass.tile, {}, keyframes, scale(1), {
+      durationMs: JELLY_MS,
+      easing: easing.LINEAR,
+    });
+  }
+
+  /** Lets the tile settle back, if the pointer lit it. */
+  private unhover(ui: SceneProxy): void {
+    if (this.hovered) {
+      this.hovered = false;
+      const release = { durationMs: HOVER_RELEASE_MS, easing: easing.EASE_OUT };
+      this.light(ui, DOME_LIGHT, false, release);
+    }
+  }
+
+  /** Moves the glass's lighting to a highlight at `highlight`, in
+   * fractions of the icon's size, under the pointer's stronger light if
+   * `lit`. */
+  private light(
+    ui: SceneProxy,
+    highlight: readonly [number, number],
+    lit: boolean,
+    transition: Transition,
+  ): void {
+    const color = hex(itemColor(this.item));
+    const { dome, caustic } = this.glass;
+    ui.animate(
+      dome,
+      { backgroundGradient: domeGradient(highlight, lit) },
+      transition,
+    );
+    ui.animate(
+      caustic,
+      { backgroundGradient: causticGradient(highlight, color, lit) },
+      transition,
+    );
   }
 }

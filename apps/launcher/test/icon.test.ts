@@ -1,6 +1,14 @@
 // An icon: its face, and what it does under a pointer.
 
 import { expect, test } from "bun:test";
+import { DOME_LIGHT, ICON_OPACITY, reflection } from "../src/glass.ts";
+import {
+  HOVER_FOLLOW_MS,
+  JELLY_KEYFRAMES,
+  JELLY_MS,
+  PRESSED_OPACITY,
+} from "../src/icon.ts";
+import { TILE_SIZE } from "../src/layout.ts";
 import { Icons } from "./icons.ts";
 
 test("the calculator's icon shows the four operators", () => {
@@ -35,4 +43,118 @@ test("a tapped icon asks for its app, or for its folder", () => {
   bench.pointer("down", ...icons.at(0, 0.5, 0.5));
   bench.pointer("up", 1, 1);
   expect(sent.length).toBe(2);
+});
+
+test("each finger presses its own icon", () => {
+  const icons = new Icons();
+  const { bench, sent } = icons;
+  const calculator = icons.at(0, 0.5, 0.5);
+  bench.pointer("down", ...calculator, 1);
+  bench.pointer("down", ...icons.at(1, 0.5, 0.5), 2);
+  // The second finger is lifted away from its icon, so it opens nothing;
+  // the first is lifted on its own and opens the calculator.
+  bench.pointer("up", ...calculator, 2);
+  expect(sent).toEqual([]);
+  bench.pointer("up", ...calculator, 1);
+  expect(sent).toEqual([{ kind: "open", id: "calculator" }]);
+  // No icon is left pressed.
+  expect(icons.opacities()).toEqual([ICON_OPACITY, ICON_OPACITY]);
+});
+
+test("icons let the background show through", () => {
+  const icons = new Icons();
+  const { bench } = icons;
+  const usual = [ICON_OPACITY, ICON_OPACITY];
+  expect(icons.opacities()).toEqual(usual);
+  // A pressed icon is dimmer still, and comes back when the press is
+  // taken away, which opens nothing.
+  const corner = icons.at(0, 0.1, 0.1);
+  bench.pointer("down", ...corner);
+  expect(icons.opacities()[0]).toBeCloseTo(PRESSED_OPACITY * ICON_OPACITY, 6);
+  bench.pointer("cancel", ...corner);
+  expect(icons.opacities()).toEqual(usual);
+  expect(icons.sent).toEqual([]);
+});
+
+/** Whether two points are the same, as the display keeps them. */
+function same(a: readonly number[], b: readonly number[]): boolean {
+  return (
+    a.length === b.length &&
+    a.every((value, index) => Math.abs(value - (b[index] ?? NaN)) < 1e-6)
+  );
+}
+
+test("the pointer lights the icon under it more strongly", () => {
+  const icons = new Icons();
+  const { bench } = icons;
+  // Where the first icon's dome is brightest, and how bright and opaque
+  // it is there.
+  const highlight = (time = bench.now) => {
+    const dome = bench.display
+      .draw(time)
+      .find((one) => one.shape?.radius?.[0] === 0.95);
+    return [dome?.shape?.center ?? [NaN, NaN], dome?.color ?? []] as const;
+  };
+  const rest = () => {
+    bench.now += 1000;
+  };
+  const [atRest, restColor] = highlight();
+  expect(same(atRest, DOME_LIGHT)).toBe(true);
+
+  // With the pointer right of the center, the light comes from the
+  // right and is stronger.
+  bench.pointer("move", ...icons.at(0, 0.9, 0.5));
+  const [gliding] = highlight(bench.now + HOVER_FOLLOW_MS / 2);
+  rest();
+  const [lit, color] = highlight();
+  expect(same(lit, reflection(0.9, 0.5))).toBe(true);
+  expect(lit[0]).toBeGreaterThan(0.5);
+  expect(lit[1]).toBeCloseTo(0.5, 3);
+  // It glides there.
+  expect(gliding[0]).toBeGreaterThan(DOME_LIGHT[0]);
+  expect(gliding[0]).toBeLessThan(lit[0] ?? NaN);
+  expect(color[0]).toBeGreaterThan(restColor[0] ?? NaN);
+  expect(color[3]).toBeGreaterThan(restColor[3] ?? NaN);
+  // The light the dome focuses gathers on the other side.
+  const caustic = bench.display
+    .draw(bench.now)
+    .find((one) => one.shape?.radius?.[0] === 0.45);
+  expect(caustic?.shape?.center?.[0]).toBeLessThan(0.5);
+  expect(caustic?.shape?.center?.[1]).toBeCloseTo(0.5, 3);
+
+  // It settles when the pointer moves off the tile or leaves.
+  bench.pointer("move", ...icons.at(0, 0.5, 1.1));
+  rest();
+  expect(same(highlight()[0], DOME_LIGHT)).toBe(true);
+  bench.pointer("move", ...icons.at(0, 0.1, 0.9));
+  rest();
+  const [fromBottomLeft] = highlight();
+  expect(fromBottomLeft[0]).toBeLessThan(0.5);
+  expect(fromBottomLeft[1]).toBeGreaterThan(0.5);
+  bench.pointer("leave", ...icons.at(0, 0.1, 0.9));
+  rest();
+  expect(same(highlight()[0], DOME_LIGHT)).toBe(true);
+});
+
+test("an icon wobbles like jelly when the mouse enters", () => {
+  const icons = new Icons();
+  const { bench } = icons;
+  // The width of the first icon's face on screen at a time, in tiles.
+  const width = (time: number) =>
+    (bench.display
+      .draw(time)
+      .find((one) => one.kind === "fill" && one.color?.[0] === 1)?.rect?.[2] ??
+      NaN) / TILE_SIZE;
+  bench.pointer("move", ...icons.at(0, 0.5, 0.5));
+  const start = bench.now;
+  // It passes through each keyframe's scale and ends at its size.
+  for (const [offset, scale] of JELLY_KEYFRAMES) {
+    expect(width(start + offset * JELLY_MS)).toBeCloseTo(scale, 3);
+  }
+  expect(width(start + JELLY_MS)).toBeCloseTo(1, 3);
+  // Moving within the icon does not start it again.
+  bench.now = start + 0.5 * JELLY_MS;
+  bench.pointer("move", ...icons.at(0, 0.6, 0.6));
+  const [offset, scale] = JELLY_KEYFRAMES[2] ?? [NaN, NaN];
+  expect(width(start + offset * JELLY_MS)).toBeCloseTo(scale, 3);
 });

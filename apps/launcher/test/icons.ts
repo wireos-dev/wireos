@@ -29,4 +29,10 @@ export class Icons implements App<IconMsg> {
     const tile = homeTileRect(800, ITEMS.length, place);
     return [tile.x + u * tile.width, tile.y + v * tile.height];
   }
+
+  /** The opacity each icon's face is drawn with, glass included. */
+  opacities(): number[] {
+    const { display, now } = this.bench;
+    return display.offscreens(now).map((one) => one.opacity ?? NaN);
+  }
 }
