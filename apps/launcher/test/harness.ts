@@ -15,10 +15,17 @@ export class Harness {
   readonly bench: Bench;
 
   constructor(
-    private readonly width = 800,
-    private readonly height = 600,
+    private width = 800,
+    private height = 600,
   ) {
     this.bench = new Bench(this.launcher, width, height);
+  }
+
+  /** Gives the display a viewport of another size. */
+  resize(width: number, height: number): void {
+    this.width = width;
+    this.height = height;
+    this.bench.resize(width, height);
   }
 
   /** A harness whose launcher app has its list, with animations over. */

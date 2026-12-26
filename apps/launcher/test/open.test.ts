@@ -107,3 +107,63 @@ test("a press released elsewhere opens nothing", async () => {
   expect(harness.launcher.running).toBeUndefined();
   expect(harness.system.opened).toEqual([]);
 });
+
+test("an app that is closing gives way to another, or opens again", async () => {
+  const harness = await Harness.listed();
+  const { launcher, system } = harness;
+  harness.tapText("Calculator");
+  system.emit("closing", "calculator");
+  harness.rest();
+  // The service lets the app grow again when the copy of its icon, which
+  // the service draws over the icon, is pressed.
+  system.emit("opened", "calculator");
+  expect(launcher.running).toBe("calculator");
+  // The first closing has nothing to end any more.
+  system.emit("closed", "calculator");
+  expect(launcher.running).toBe("calculator");
+
+  system.emit("closing", "calculator");
+  harness.rest();
+  // Its own icon asks for it again while it is still closing.
+  harness.tapText("Calculator");
+  expect(system.opened.length).toBe(2);
+  expect(launcher.running).toBe("calculator");
+  // The service removes the closing one at once, and says so first.
+  system.emit("closed", "calculator");
+  system.emit("opened", "calculator");
+  expect(launcher.running).toBe("calculator");
+});
+
+test("the pointer can move over a closing app", async () => {
+  const harness = await Harness.listed();
+  const { bench, launcher, system } = harness;
+  harness.tapText("Calculator");
+  system.emit("closing", "calculator");
+  harness.rest();
+  const tile = harness.tile("calculator");
+  const center = [tile.x + tile.width / 2, tile.y + tile.height / 2] as const;
+  bench.pointer("move", ...center);
+  bench.pointer("leave", ...center);
+  system.emit("closed", "calculator");
+  expect(launcher.closing).toBe(false);
+  expect(harness.findText("Demo").length).toBe(1);
+});
+
+test("the system is told where the open app's icon is when the viewport changes", async () => {
+  const harness = await Harness.listed();
+  const { system } = harness;
+  harness.resize(700, 500);
+  expect(system.moved).toEqual([]);
+  harness.tapText("Calculator");
+  harness.resize(1000, 700);
+  expect(system.moved).toEqual([["calculator", harness.tile("calculator")]]);
+  // Also while it closes, since the copy of its icon shrinks onto it.
+  system.emit("closing", "calculator");
+  harness.resize(900, 700);
+  expect(system.moved.length).toBe(2);
+  system.emit("closed", "calculator");
+  harness.resize(800, 600);
+  harness.rest();
+  expect(system.moved.length).toBe(2);
+  expect(harness.findText("Calculator").length).toBe(1);
+});

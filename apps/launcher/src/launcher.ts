@@ -95,6 +95,13 @@ export class Launcher implements App<Msg> {
 
   viewportChanged(viewport: ViewportSize): void {
     this.viewport = viewport;
+    // The service draws the open app's icon where it was told.
+    const icon = this.slot && this.tile(this.slot.id);
+    if (this.slot && icon) {
+      this.area.setIcon(this.slot.id, icon).catch(() => {
+        // The app has closed since: there is no icon to move.
+      });
+    }
   }
 
   update(message: Msg): void {
