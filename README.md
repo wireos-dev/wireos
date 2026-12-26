@@ -77,7 +77,7 @@ And a UI that is described as data is one a model can generate.
 machine, and pick up the same session from a phone, a tablet, or a
 laptop. WireOS wants that for people who do not live in a terminal. It
 is what Project Athena, where X came from, wanted for a campus: the same
-computing environment from any workstation.
+computing environment from any seat.
 
 The longer argument is in
 [the philosophy](docs/philosophy.md#why-do-this).
