@@ -8,6 +8,7 @@
 mod launcher;
 mod process;
 mod sandbox;
+pub mod system_channel;
 
 pub use launcher::{APPS, BACKGROUND_IMAGE, Launcher, RegisteredApp};
 pub use sandbox::{SANDBOX_VARIABLE, Sandbox};

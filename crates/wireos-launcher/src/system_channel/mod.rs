@@ -1,0 +1,130 @@
+//! The system channel: how an app asks the system for something, as
+//! `docs/system-channel.md` describes it.
+//!
+//! The channel carries JSON-RPC 2.0. An app sends requests, the service
+//! answers each with one response, and the service sends events, which
+//! are notifications. Here are the messages: a request is parsed and
+//! checked, and responses and events are built. Nothing here reads or
+//! writes.
+//!
+//! Everything an app sends is untrusted. A message that is not a request
+//! is answered with an error and changes nothing.
+
+use serde_json::{Map, Value, json};
+
+/// The longest message the channel carries, in bytes. An app that sends a
+/// longer one is stopped.
+pub const MAX_MESSAGE_LENGTH: usize = 64 * 1024;
+
+/// The message is not JSON.
+pub const PARSE_ERROR: i32 = -32700;
+/// The message is JSON, but not a request.
+pub const INVALID_REQUEST: i32 = -32600;
+/// There is no such method, or the app has no permission for it. The two
+/// are not told apart, so an app cannot learn what exists.
+pub const METHOD_NOT_FOUND: i32 = -32601;
+/// A parameter is missing, of the wrong type, or out of range.
+pub const INVALID_PARAMS: i32 = -32602;
+/// The first of the codes for a request the service refuses for a reason
+/// of the method's own.
+pub const REFUSED: i32 = -32000;
+
+/// The largest whole number that every JSON implementation keeps exact,
+/// 2^53 - 1: an `id` is at most this far from zero.
+const MAX_ID: i64 = (1 << 53) - 1;
+
+/// A request from an app, checked for its form only: whether the method
+/// exists and what its parameters must be is the method's area's to say.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Request {
+    pub id: i64,
+    pub method: String,
+    /// The parameters by name; empty if the request had none.
+    pub params: Map<String, Value>,
+}
+
+/// Why a request is not answered with a result.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Failure {
+    pub code: i32,
+    pub message: String,
+}
+
+impl Failure {
+    pub fn new(code: i32, message: impl Into<String>) -> Failure {
+        Failure {
+            code,
+            message: message.into(),
+        }
+    }
+
+    /// The failure of a parameter, which `what` describes.
+    pub fn params(what: impl Into<String>) -> Failure {
+        Failure::new(INVALID_PARAMS, what)
+    }
+}
+
+/// The `id` of a message, if it has one that a request may have.
+fn id_of(message: &Map<String, Value>) -> Option<i64> {
+    let id = message.get("id")?.as_i64()?;
+    (-MAX_ID..=MAX_ID).contains(&id).then_some(id)
+}
+
+/// Parses one message from an app. An `Err` holds the `id` to answer
+/// with, if the message had a usable one, and the failure.
+pub fn parse(message: &[u8]) -> Result<Request, (Option<i64>, Failure)> {
+    // Also fails for text that is not UTF-8, for numbers no JSON number
+    // can be, and for arrays and objects nested too deeply.
+    let value: Value = serde_json::from_slice(message)
+        .map_err(|_| (None, Failure::new(PARSE_ERROR, "not JSON")))?;
+    // A batch is an array, and is not taken.
+    let Value::Object(mut message) = value else {
+        return Err((None, Failure::new(INVALID_REQUEST, "not a request")));
+    };
+    let id = id_of(&message);
+    let invalid = |what: &str| (id, Failure::new(INVALID_REQUEST, what));
+    if message.get("jsonrpc").and_then(Value::as_str) != Some("2.0") {
+        return Err(invalid("not JSON-RPC 2.0"));
+    }
+    let Some(Value::String(method)) = message.remove("method") else {
+        return Err(invalid("not a request"));
+    };
+    // A message without an `id` is a notification, which an app does not
+    // send.
+    let id = id.ok_or_else(|| invalid("the id is not a whole number"))?;
+    let params = match message.remove("params") {
+        None => Map::new(),
+        Some(Value::Object(params)) => params,
+        // Parameters by position are not taken.
+        Some(_) => return Err((Some(id), Failure::params("params is not an object"))),
+    };
+    Ok(Request { id, method, params })
+}
+
+fn encode(message: Value) -> Vec<u8> {
+    // A `Value` is always written: its keys are strings.
+    serde_json::to_vec(&message).expect("a JSON value")
+}
+
+/// The response to request `id` that carries `result`.
+pub fn result(id: i64, result: Value) -> Vec<u8> {
+    encode(json!({"jsonrpc": "2.0", "id": id, "result": result}))
+}
+
+/// The response that carries `failure`, to request `id`, or to a message
+/// whose `id` could not be read.
+pub fn error(id: Option<i64>, failure: &Failure) -> Vec<u8> {
+    encode(json!({
+        "jsonrpc": "2.0",
+        "id": id,
+        "error": {"code": failure.code, "message": failure.message},
+    }))
+}
+
+/// The event `method` with `params`.
+pub fn event(method: &str, params: Value) -> Vec<u8> {
+    encode(json!({"jsonrpc": "2.0", "method": method, "params": params}))
+}
+
+#[cfg(test)]
+mod tests;

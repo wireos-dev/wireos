@@ -27,9 +27,13 @@ It is not MCP yet: there is no handshake and no list of tools.
   bytes as a 32-bit little-endian integer, as on
   [the ViewWire stream](multiprocess-sandbox.md#the-stream). A message
   is at most 64 KiB.
-- An app sends **requests**, each with an `id` that is a whole number.
-  The service answers each with one **response**, with the same `id` and
-  either a `result` or an `error`.
+- An app sends **requests**, each with an `id` that is a whole number:
+  written without a fraction or an exponent, and at most 2^53 - 1 from
+  zero, so that every JSON implementation keeps it exact. Parameters are
+  given by name, as an object, or left out.
+- The service answers each request with one **response**, with the same
+  `id` and either a `result` or an `error`. The response to a message
+  whose `id` could not be read has the `id` `null`.
 - The service sends **events**, which are notifications: messages with a
   `method` and no `id`. An app sends no notifications, and no batches.
 

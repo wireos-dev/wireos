@@ -2174,6 +2174,7 @@ name = "wireos-launcher"
 version = "0.3.0"
 dependencies = [
  "prost",
+ "serde_json",
  "viewwire-display",
  "viewwire-protocol",
  "viewwire-sdk",
