@@ -77,7 +77,7 @@ pub const LAUNCHER_APP: RegisteredApp = RegisteredApp {
 
 /// The orchestrator's entry in the registry: the home screen that is
 /// started unless [`HOME_VARIABLE`] names another. It is an experiment
-/// in UX whose cards show made-up data: it opens no app, so it has no
+/// in UX whose cards show fake data: it opens no app, so it has no
 /// permission and no system channel.
 pub const ORCHESTRATOR_APP: RegisteredApp = RegisteredApp {
     name: "Orchestrator",

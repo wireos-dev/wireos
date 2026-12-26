@@ -1,4 +1,4 @@
-// What the cards show. All of it is made up: the orchestrator is a demo
+// What the cards show. All of it is fake: the orchestrator is a demo
 // of a UI design, and nothing here is read from a document, an inbox,
 // or a calendar, or stands for a real person or organization.
 

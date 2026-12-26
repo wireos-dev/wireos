@@ -1,6 +1,6 @@
 {
   "name": "orchestrator",
-  "description": "The orchestrator: a home screen of cards, an experiment in UX with made-up data.",
+  "description": "The orchestrator: a home screen of cards, an experiment in UX with fake data.",
   "version": "0.4.0",
   "private": true,
   "type": "module",

@@ -7,12 +7,12 @@
 // Project Looking Glass. Tapping a minimized card maximizes it, and the
 // card that was maximized takes its slot in the column.
 //
-// It is a demo of a UI design. The cards show made-up data, the input
+// It is a demo of a UI design. The cards show fake data, the input
 // field below each is a placeholder that takes no input, and the
 // orchestrator opens no app: it has no system channel.
 //
 // The cards are keyed and are the same widgets wherever they are, so a
-// card that changes places changes its transform and the opacity of its
+// card that is swapped changes its transform and the opacity of its
 // two faces, each with its own corners and shadow, and the display
 // animates all of it: the orchestrator sends the new values once, and nothing while the
 // animation plays.
@@ -55,7 +55,7 @@ export const BACKGROUND_COLOR = 0x0d1017;
  * it shows on the screen. */
 export const STAGE_RADIUS = 20;
 export const MINIMIZED_RADIUS = 12;
-/** How long a card takes to change places. It starts at once and
+/** How long a card takes to swap. It starts at once and
  * settles gently. */
 export const MOVE: Transition = {
   durationMs: 560,
@@ -166,7 +166,7 @@ export class Orchestrator implements App<Msg> {
     this.resized = false;
     switch (message.kind) {
       case "maximize": {
-        // The two cards change places.
+        // The two cards swap.
         const slot = this.column.indexOf(message.id);
         if (slot >= 0) {
           this.column = this.column.with(slot, this.stage);

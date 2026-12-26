@@ -37,7 +37,7 @@ test("the title of every card is drawn once, whichever is maximized", () => {
   }
 });
 
-test("tapping a minimized card maximizes it, and the two change places", () => {
+test("tapping a minimized card maximizes it, and the two swap", () => {
   const harness = new Harness();
   const { app } = harness;
   harness.tapSlot(1);
@@ -60,7 +60,7 @@ test("tapping a minimized card maximizes it, and the two change places", () => {
   expect(app.minimized).toEqual(["calendar", "email", "travel", "notes"]);
 });
 
-test("the cards are the same layers before and after they change places", () => {
+test("the cards are the same layers before and after they swap", () => {
   const harness = new Harness();
   const { bench } = harness;
   const layers = bench.display.layerCount;
@@ -235,7 +235,7 @@ test("a new viewport is fitted at once, without an animation", () => {
   expect(isAt(harness.surface("research"), stage)).toBe(true);
   expect(stage.x + stage.width).toBeLessThan(1280);
   expect(minimized.width).toBeGreaterThan(150);
-  // The cards still change places, with an animation.
+  // The cards still swap, with an animation.
   bench.tap(...harness.slot(3));
   expect(bench.display.isAnimating(bench.now)).toBe(true);
   harness.rest();

@@ -18,7 +18,7 @@ opens.
                 exit
 
 The home app is the one WIREOS_HOME names: orchestrator, the default,
-whose cards show made-up data and open no app, or launcher, the grid of
+whose cards show fake data and open no app, or launcher, the grid of
 icons that opens the apps.
 
 Apps are started from the directory in WIREOS_APPS_DIR, or the one this

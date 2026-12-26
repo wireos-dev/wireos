@@ -13,7 +13,7 @@ function section(count: number): Section {
   return { title: "Section", items };
 }
 
-test("every card has made-up content of the same shape", () => {
+test("every card has fake content of the same shape", () => {
   expect(CARDS.map((card) => card.id)).toEqual([
     "research",
     "calendar",
