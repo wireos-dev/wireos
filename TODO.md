@@ -38,7 +38,6 @@ Priorities: `(P1)` next, `(P2)` later, `(P3)` only if time allows.
 - [x] Build every app from source at a locked revision of its
   repository. (P2)
 - [ ] Let apps talk to each other with MCP. (P2)
-
 - [ ] A web browser as an app: decide how an app sends pixels to a
   layer, and what Chromium needs of the sandbox
   ([open question 7](docs/open-questions.md#7-how-does-an-app-show-a-web-browser)). (P3)
