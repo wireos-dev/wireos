@@ -13,13 +13,15 @@
 //! The launcher app asks for an app over the system channel, and says
 //! where the app's icon is; see `docs/system-channel.md`.
 
-use viewwire_sdk::{Rect, Transform, rect};
+use viewwire_sdk::{CubicBezier, Rect, Transform, rect};
 
 mod bar;
+mod icon_copy;
 #[cfg(test)]
 mod testing;
 
 pub use bar::Bar;
+pub use icon_copy::IconCopy;
 
 /// The height of the bar above an open app.
 pub const BAR_HEIGHT: f32 = 48.0;
@@ -27,6 +29,16 @@ pub const BAR_HEIGHT: f32 = 48.0;
 /// into it. The launcher app moves the home screen in the same time.
 pub const OPEN_MS: u32 = 420;
 pub const CLOSE_MS: u32 = 360;
+/// Fast at first and settling gently, like something thrown into place.
+const ZOOM_EASING: CubicBezier = CubicBezier {
+    x1: 0.2,
+    y1: 0.9,
+    x2: 0.3,
+    y2: 1.0,
+};
+/// Opacity of an icon on the home screen, which the copy of one has when
+/// it lies over it.
+const ICON_OPACITY: f32 = 0.8;
 /// Opacity of a pressed button, as a fraction of its usual opacity.
 const PRESSED_OPACITY: f32 = 0.6;
 
