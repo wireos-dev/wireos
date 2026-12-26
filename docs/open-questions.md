@@ -10,8 +10,8 @@ Each question is numbered and dated with the day it was raised.
 
 **Raised:** 2026-12-25
 
-The launcher shows each app inside one of its own layers and passes the
-app's scene graph on to the display
+The launcher embeds each app in one of its own layers and forwards the
+app's scene graph to the display
 ([Processes and sandboxes](multiprocess-sandbox.md)). The app is a
 separate process, but the launcher and the display must still be
 protected from what it sends:
@@ -19,25 +19,25 @@ protected from what it sends:
 - An invalid transaction from an app must not make the display reject the
   launcher's own changes that travel with it.
 - The display's limits, such as 50,000 layers, are for the whole scene
-  graph. How much of each does one app get, and what happens when it asks
-  for more?
-- An app can draw anything in its slot, including a copy of the home
-  screen or of another app. The bar above an open app is a part of the
+  graph. What quota of each does one app get, and what happens when it
+  exceeds it?
+- An app can draw anything in its slot, and so spoof the home screen or
+  another app. The bar above an open app is a part of the
   screen that no app can draw on
   ([design decision 15](design-decisions.md#15-the-launcher-is-a-service-and-an-app));
-  nothing on it yet says which app is below it in a way an app could not
-  copy in its own slot.
-- An app's image paths are downloaded by the display from the server's
+  nothing on it yet identifies the app below it in a way an app could
+  not spoof in its own slot.
+- An app's image paths are fetched by the display from the server's
   origin, with the user's cookies. Which paths may an app name?
-- An app can send messages as fast as it likes. Who limits their size and
-  rate?
+- An app can send messages as fast as it likes. Who enforces a size
+  limit and a rate limit?
 
 ## 2. Which Linux user does each process run as?
 
 **Raised:** 2026-12-25
 
 Today the server, every launcher, and every app run as the same Linux
-user, so the kernel does not keep them apart: any of them can read the
+user, so the kernel does not isolate them: any of them can read the
 others' files and memory. Separate users per WireOS user, per app, or
 both would let the kernel do it. Containers (question 3) may make part of
 this unnecessary.
@@ -48,7 +48,7 @@ this unnecessary.
 
 The long-term preference is a container per app, each from an image of
 its own, so that every app brings the libraries it needs and no two apps
-fight over the version of a shared one. The costs are known and accepted
+conflict over the version of a shared one. The costs are known and accepted
 in principle: disk space, which is plentiful, and memory, since apps in
 different images cannot share the pages of a library that both load.
 Runtimes such as Node make this more pronounced.
@@ -58,11 +58,11 @@ containers or a separate daemon does; how the Unix domain socket to the
 launcher gets into the container; and what an image is built from, given
 the goal of building everything from source.
 
-Apps are kept apart without images already: each starts in namespaces
-of its own, made by bubblewrap, and sees the machine's `/usr`
+Apps are isolated without images already: each starts in its own
+namespaces, created by bubblewrap, and sees the host's `/usr`
 ([design decision 12](design-decisions.md#12-each-apps-process-starts-in-a-sandbox-made-by-bubblewrap)).
-An image would replace that `/usr`. Bubblewrap can start a program in
-any directory as its root, so an image may need no other runtime, only
+An image would replace that `/usr`. Bubblewrap can start a program with
+any directory as its rootfs, so an image may need no other runtime, only
 something that builds it and unpacks it. The steps after this one are in
 [Security](security.md#the-sandbox-step-by-step).
 
@@ -74,7 +74,7 @@ A user who connects from a second device should reach the same launcher
 process and see the same apps, on both devices at once. The displays may
 differ in size and pixel density, and a layout fits only one size. One
 answer is what tmux does: the active display decides the layout, and the
-others show it as well as they can. This needs users to log in first, so
+others show it as well as they can. This needs authentication first, so
 that the server knows two connections are the same user.
 
 ## 5. How does a process wait for its children and its display?
@@ -82,28 +82,28 @@ that the server knows two connections are the same user.
 **Raised:** 2026-12-25
 
 A launcher waits for messages from its display and from each of its apps
-at once. Today ViewWire's `RemoteApp` looks for an app's messages every
+at once. Today ViewWire's `RemoteApp` polls for an app's messages every
 8 ms, with a timer, so what an app draws appears up to 8 ms late, and an
 idle launcher still wakes 125 times a second.
 
-A socket that becomes readable should wake the process instead. Two ways
-are allowed by
+A socket that becomes readable should wake the process instead. Two
+approaches are allowed by
 [design decision 3](design-decisions.md#3-one-process-per-user-and-one-per-user-and-app):
 asynchronous I/O on one thread, or a thread per socket doing blocking
-I/O. Either needs a way to tell a ViewWire app that something outside
-changed, which the SDK does not have yet.
+I/O. Either needs a way to notify a ViewWire app of an external event,
+which the SDK does not have yet.
 
 ## 6. What does an app that is not one file put in the system?
 
 **Raised:** 2026-12-25
 
-An app's `scripts/build.sh` puts one program in `bin`, and the launcher
+An app's `scripts/build.sh` puts one binary in `bin`, and the launcher
 starts that file
 ([design decision 10](design-decisions.md#10-every-repository-is-built-and-checked-through-three-scripts)).
 That fits an app compiled to one file. An app in Node needs its packages
-at run time, and one in Python its modules and an interpreter of the
-right version. Options: a directory for each app with a program in it to
-start; a small program in `bin` that starts the real one from elsewhere;
+at runtime, and one in Python its modules and an interpreter of the
+right version. Options: a directory for each app with an entry point in
+it; a small wrapper in `bin` that starts the real one from elsewhere;
 or no files at all but a container image, which
 [open question 3](#3-how-are-apps-put-in-containers) is about. To be
 decided with the first app that needs it, not before.
@@ -117,45 +117,45 @@ so it needs none of this. The question stays for apps that cannot be.
 **Raised:** 2026-12-26
 
 A browser in WireOS would be an app that runs a headless Chromium on
-the server and shows what it draws. Three things stand in the way.
+the server and shows what it renders. Three things stand in the way.
 
 - **Pixels.** An app describes layers; a web page is pixels that the
-  browser draws. The protocol gives a layer an image only by a URL that
-  the display downloads. An app that draws its own pixels needs a way to
-  send them, frame after frame, to one layer: what VNC and RDP do for a
-  whole screen, here for one rectangle. How frames are encoded, and
-  whether the display or the app decides how often they come, is not
+  browser renders. The protocol gives a layer an image only by a URL
+  that the display fetches. An app that renders its own pixels needs a
+  way to stream them, frame after frame, to one layer: what VNC and RDP
+  do for a whole screen, here for one rectangle. How frames are encoded,
+  and whether the display or the app decides the frame rate, is not
   designed. Text input does not exist in the protocol yet either.
-- **The sandbox.** Chromium makes a sandbox of its own for its
+- **The sandbox.** Chromium creates a sandbox of its own for its
   processes, with user namespaces, which
   [an app's sandbox](security.md#the-sandbox-step-by-step) forbids. It
   needs the network, which is step 4 there. It needs hundreds of
   megabytes for each user.
-- **What it is.** Chromium is not Chrome: it has no Widevine, so video
-  protected by DRM does not play, and no account to sync with.
+- **What it is.** Chromium is not Chrome: it has no Widevine, so
+  DRM-protected video does not play, and no account to sync with.
 
 Where the page runs decides what the system can know of it:
 
 | Where the page runs | What shows it | Can the server read the page? |
 |---|---|---|
-| On the server, in a headless Chromium | The app sends pixels to a layer | Yes. The page is on the server, and the app reads its elements and text from the browser itself, not from the pixels |
-| On the device, in an `iframe` of the web display | The user's browser | No. A page cannot read a frame from another origin: not its elements, not its pixels, not the address it moved to. Many sites refuse to be framed, and a framed site often cannot stay logged in, its cookies being a third party's |
-| On the device, in a web view of a native display | The native display | Yes: the program that owns a web view can run scripts in the page and take pictures of it. There is no native display yet, and the web view is a native view over the scene graph, not a layer in it |
+| On the server, in a headless Chromium | The app sends pixels to a layer | Yes. The page is on the server, and the app reads its DOM and text from the browser itself, not from the pixels |
+| On the device, in an `iframe` of the web display | The user's browser | No. The same-origin policy keeps a page from reading a cross-origin frame: not its DOM, not its pixels, not the URL it navigated to. Many sites refuse to be framed, and a framed site often cannot stay logged in, its cookies being third-party cookies |
+| On the device, in a web view of a native display | The native display | Yes: the program that owns a web view can inject scripts into the page and take screenshots of it. There is no native display yet, and the web view is a native view over the scene graph, not a layer in it |
 
-On the device, the page is fetched with the user's address and
+On the device, the page is fetched with the user's IP address and
 cookies, and what the display reads from it and sends to the server
-may hold what the user typed there. An app that may ask for that needs
+may hold what the user typed there. An app that may request that needs
 a permission the user can see.
 
-A page that only moves when the user does need not be a video: a
-picture of what changed, when it changes, is enough. Video that plays
-smoothly in the page is what needs a video codec.
+A page that only changes when the user acts need not be a video: an
+image of the changed region, when it changes, is enough. Video that
+plays smoothly in the page is what needs a video codec.
 
 | Alternative | Why not |
 |---|---|
-| A proxy that serves other sites from the system's own origin, so that a frame can be read | The system in the middle of every site: logins, cookies, and the sites' own protections break |
-| Capturing the tab's picture in the browser, with the user's consent | A video again, and a question to the user each time |
-| Turning a page's elements into layers | A browser written again |
+| A proxy that serves other sites from the system's own origin, so that a frame can be read | The system as a man in the middle of every site: logins, cookies, and the sites' own protections break |
+| Capturing the tab in the browser, with the user's consent | A video again, and a prompt to the user each time |
+| Translating a page's DOM into layers | Reimplementing a browser |
 
 Two uses are wanted, and they do not need the same thing:
 
@@ -164,8 +164,8 @@ Two uses are wanted, and they do not need the same thing:
 | Example | An agent, such as OpenClaw, that operates sites for the user | The Zotero website, with an assistant that reads what the user reads and helps |
 | Who operates the page | The app | The user |
 | Where the page runs | On the server, in a headless Chromium | On the device, in a web view of a native display |
-| What the user sees | A picture now and then, of what the agent is doing | The page itself, drawn by the device, as fast as any page |
-| What it needs | A way to show a picture an app made, and the network in the sandbox | A native display, a web view over the scene graph, and a permission to read the page |
+| What the user sees | An occasional screenshot of what the agent is doing | The page itself, rendered by the device, as fast as any page |
+| What it needs | A way to show an image an app made, and the network in the sandbox | A native display, a web view over the scene graph, and a permission to read the page |
 | Display | The web display as it is | Native only |
 
 Streaming a page from the server to a user who scrolls and types in it
@@ -173,7 +173,7 @@ is the one way that would serve both, and the one to avoid: it needs a
 video codec to feel right, and still would not feel like the page.
 
 Automation likely comes first: it works with the web display, and
-needs no stream, only pictures. The page a user works in waits for a
+needs no stream, only screenshots. The page a user works in waits for a
 native display.
 
 ## 8. Does WireOS need ports, and ports of Android apps?
@@ -200,7 +200,7 @@ cloud and not in the display.
 
 (Flutter is not an example of the difficulty. Dart is compiled ahead of
 time, to JavaScript or to WebAssembly, and Flutter has run in browsers
-since 2021. What it pays there is a large download and drawing everything
+since 2021. The cost there is a large download and rendering everything
 itself on a canvas.)
 
 What is not known:
@@ -215,7 +215,7 @@ What is not known:
   whatever is done.
 - **How much of Android must run.** One runtime and framework for each
   app is hundreds of megabytes; one for each user, shared by that
-  user's apps, weakens the separation between them.
+  user's apps, weakens the isolation between them.
 - **Source or binary.** Most Android apps are published as binaries.
   A port of an open-source app can be built from source; the others
   cannot, and would be the first thing in WireOS that is not.
