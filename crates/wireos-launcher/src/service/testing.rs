@@ -1,8 +1,11 @@
 //! What the service's tests look at the screen with: a display's scene,
 //! as the display itself keeps it.
 
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex};
+
 use viewwire_display::{DrawCommand, Scene};
-use viewwire_sdk::{LayerId, Rect, SceneProxy, hex};
+use viewwire_sdk::{LayerId, PointerEvent, Props, Rect, SceneGraphApp, SceneProxy, hex, rect};
 
 /// A display that shows what a [`SceneProxy`] collected.
 pub struct Display {
@@ -78,4 +81,72 @@ impl Display {
 pub fn close_to(a: [f32; 4], b: Rect) -> bool {
     let b = [b.x, b.y, b.width, b.height];
     a.iter().zip(b).all(|(a, b)| (a - b).abs() < 0.01)
+}
+
+/// What runs in place of an app in the service's tests: a layer in one
+/// color that fills its viewport. Its clones share what it saw, so a
+/// test keeps one to ask.
+#[derive(Clone)]
+pub struct StandIn {
+    color: u32,
+    root: Option<LayerId>,
+    log: Arc<Mutex<Vec<String>>>,
+    ended: Arc<AtomicBool>,
+}
+
+impl StandIn {
+    pub fn new(color: u32) -> StandIn {
+        StandIn {
+            color,
+            root: None,
+            log: Arc::default(),
+            ended: Arc::default(),
+        }
+    }
+
+    /// The viewports and the pointer events the app saw, in order.
+    pub fn log(&self) -> Vec<String> {
+        self.log.lock().unwrap().clone()
+    }
+
+    /// Ends the app, as a process that exits does.
+    pub fn end(&self) {
+        self.ended.store(true, Ordering::Relaxed);
+    }
+
+    fn fill(&self, ui: &mut SceneProxy) {
+        let (width, height) = ui.viewport();
+        let frame = rect(0.0, 0.0, width, height);
+        ui.set(self.root.expect("started"), Props::new().frame(frame));
+        let mut log = self.log.lock().unwrap();
+        log.push(format!("viewport {width} {height}"));
+    }
+}
+
+impl SceneGraphApp for StandIn {
+    fn start(&mut self, ui: &mut SceneProxy) {
+        let root = ui.create_layer(Props::new().background_color(hex(self.color)));
+        ui.set_root(root);
+        self.root = Some(root);
+        self.fill(ui);
+    }
+
+    fn viewport_changed(&mut self, ui: &mut SceneProxy) {
+        self.fill(ui);
+    }
+
+    fn pointer(&mut self, _ui: &mut SceneProxy, event: &PointerEvent) {
+        let PointerEvent { phase, x, y, .. } = *event;
+        let on = match event.layer {
+            layer if layer == self.root => "itself",
+            Some(_) => "another",
+            None => "nothing",
+        };
+        let mut log = self.log.lock().unwrap();
+        log.push(format!("{phase:?} {x} {y} on {on}"));
+    }
+
+    fn finished(&self) -> bool {
+        self.ended.load(Ordering::Relaxed)
+    }
 }

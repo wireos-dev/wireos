@@ -17,11 +17,13 @@ use viewwire_sdk::{CubicBezier, Rect, Transform, rect};
 
 mod bar;
 mod icon_copy;
+mod slot;
 #[cfg(test)]
 mod testing;
 
 pub use bar::Bar;
 pub use icon_copy::IconCopy;
+pub use slot::AppSlot;
 
 /// The height of the bar above an open app.
 pub const BAR_HEIGHT: f32 = 48.0;
