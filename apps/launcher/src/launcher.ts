@@ -6,10 +6,17 @@
 // While an app opens, the home screen comes toward the display and
 // fades, centered on the app's icon, as if the display were flying into
 // it, and it comes back when the app closes.
+//
+// Behind the icons, glowing particles drift and breathe. When an app
+// opens they burst: they fly off the screen, growing and fading, and
+// while it runs they are hidden and cost nothing. When it closes they
+// gather back. They stay behind the app: nothing here is drawn above
+// another app.
 
 import {
   type App,
   type CubicBezier,
+  Particles,
   type Rect,
   Sizing,
   type Style,
@@ -32,6 +39,9 @@ const BACKGROUND_COLOR = 0x161a21;
 /** The Andromeda galaxy behind everything, which the display downloads
  * from the server; until it has, the background color shows. */
 export const BACKGROUND_IMAGE = "/images/andromeda.jpg";
+export const PARTICLE_COUNT = 40;
+/** Blue, violet, teal, and amber halos. */
+const PARTICLE_COLORS = [0x7fb2ff, 0x9d7bff, 0x5ee0d0, 0xffc56b].map(hex);
 /** How long the service takes to open and to close an app, which the
  * home screen moves with. */
 export const OPEN_MS = 420;
@@ -191,13 +201,19 @@ export class Launcher implements App<Msg> {
     });
   }
 
+  /** Behind the icons, the particles drift; when an app opens they
+   * burst, and when it closes they gather. */
   view(): View<Msg> {
+    const particles = new Particles(PARTICLE_COUNT, PARTICLE_COLORS, 1, {
+      scattered: this.running !== undefined,
+      gatherMs: CLOSE_MS,
+    });
     return element(new Screen(), {
       style: {
         backgroundColor: hex(BACKGROUND_COLOR),
         backgroundImage: BACKGROUND_IMAGE,
         // Darker toward the edges, so that the galaxy stays behind the
-        // icons.
+        // icons and the particles.
         backgroundGradient: radialGradient(
           [0.5, 0.45],
           [0.8, 0.8],
@@ -205,7 +221,7 @@ export class Launcher implements App<Msg> {
           [1, rgba(0, 0, 0, 0.6)],
         ),
       },
-      children: [this.home()],
+      children: [element(particles, { sizing: Sizing.FILL }), this.home()],
     });
   }
 }
