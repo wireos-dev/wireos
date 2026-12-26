@@ -50,7 +50,7 @@ That is a mainframe and its terminals, as in the days of X11, with
 today's microservices behind it: one process and one sandbox for each
 app.
 
-**Security.** Putting an assistant inside one large JavaScript program
+**Security.** Putting an assistant inside a monolithic JavaScript program
 would be the quick way, and would leave no isolation between its parts.
 A browser keeps untrusted pages in sandboxed processes and validates
 every IPC message they send; a system with AI in it needs at least

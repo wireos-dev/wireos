@@ -42,13 +42,13 @@ compressed, and is a display.
 
 ### Security
 
-**One large program cannot be kept safe by care.** The quick way to
-build a system with AI all through it is one large JavaScript program
-that holds everything. Nothing in it is isolated from anything else:
+**A monolithic program cannot be kept safe by care.** The quick way to
+build a system with AI all through it is a monolithic JavaScript
+program that holds everything. Nothing in it is isolated from anything else:
 there are no processes to separate and nothing to put in a sandbox.
 Keeping its parts apart by logic alone is more than a person can hold
 in mind. So, at the risk of being called over-engineered, WireOS takes
-separate services as necessary: each app a process of its own, in a
+microservices as necessary: each app a process of its own, in a
 sandbox, and later in a container or on another machine.
 
 **Isolation is necessary and not enough.** Take Chrome for
