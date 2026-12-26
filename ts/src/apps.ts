@@ -1,5 +1,5 @@
 // The area `apps` of the system channel, for the launcher app: listing
-// the apps a user can open.
+// the apps a user can open, opening one, and hearing what becomes of it.
 
 import type { Requester } from "./system-channel.ts";
 
@@ -17,6 +17,44 @@ export interface AppInfo {
   readonly folder?: string;
 }
 
+/** Where an app's icon is, in the coordinates of the launcher app's own
+ * viewport. */
+export interface Icon {
+  readonly x: number;
+  readonly y: number;
+  readonly width: number;
+  readonly height: number;
+}
+
+/**
+ * What became of an app:
+ *
+ * - `"opened"`: it has started to grow out of its icon.
+ * - `"closing"`: it has started to shrink back into its icon, because
+ *   the user pressed Home or the app ended by itself.
+ * - `"closed"`: it is gone.
+ */
+export interface AppsEvent {
+  readonly kind: "opened" | "closing" | "closed";
+  /** Which app. */
+  readonly id: string;
+}
+
+/** The area `apps`, as the launcher app uses it: an `Apps`, or what
+ * stands in for one in a test. */
+export interface AppsArea {
+  /** The apps a user can open, in the registry's order. */
+  list(): Promise<AppInfo[]>;
+  /** Opens an app, which grows out of `icon`. Rejected with a
+   * `RequestError` of code -32000 if an app is open already. */
+  open(id: string, icon: Icon): Promise<void>;
+  /** Says where the icon of the app that is open is now, as after the
+   * viewport changed size. */
+  setIcon(id: string, icon: Icon): Promise<void>;
+  /** Has `handler` called for every event of the area from now on. */
+  onEvent(handler: (event: AppsEvent) => void): void;
+}
+
 /** The service sent a result that is not what the method gives. */
 export class InvalidResult extends Error {
   constructor(what: string) {
@@ -29,6 +67,12 @@ export class InvalidResult extends Error {
  * UTF-16 code units: more is a service gone wrong. */
 const MAX_APPS = 1000;
 const MAX_TEXT_LENGTH = 200;
+
+const EVENTS: Readonly<Record<string, AppsEvent["kind"]>> = {
+  "apps.opened": "opened",
+  "apps.closing": "closing",
+  "apps.closed": "closed",
+};
 
 function isObject(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -76,7 +120,7 @@ function appInfo(value: unknown): AppInfo {
 }
 
 /** The area `apps` over a system channel. */
-export class Apps {
+export class Apps implements AppsArea {
   constructor(private readonly channel: Requester) {}
 
   async list(): Promise<AppInfo[]> {
@@ -91,4 +135,28 @@ export class Apps {
     }
     return list;
   }
+
+  async open(id: string, icon: Icon): Promise<void> {
+    await this.channel.request("apps.open", { id, icon: rectangle(icon) });
+  }
+
+  async setIcon(id: string, icon: Icon): Promise<void> {
+    await this.channel.request("apps.setIcon", { id, icon: rectangle(icon) });
+  }
+
+  /** An event whose parameters are not the area's is dropped. */
+  onEvent(handler: (event: AppsEvent) => void): void {
+    this.channel.onEvent((method, params) => {
+      const kind = EVENTS[method];
+      const id = params["id"];
+      if (kind !== undefined && typeof id === "string" && id !== "") {
+        handler({ kind, id });
+      }
+    });
+  }
+}
+
+/** Only the four sides, whatever else the object has. */
+function rectangle({ x, y, width, height }: Icon): Icon {
+  return { x, y, width, height };
 }

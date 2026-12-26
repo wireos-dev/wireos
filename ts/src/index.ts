@@ -1,6 +1,13 @@
 // What an app uses to talk to WireOS.
 
-export { type AppInfo, Apps, InvalidResult } from "./apps.ts";
+export {
+  type AppInfo,
+  Apps,
+  type AppsArea,
+  type AppsEvent,
+  type Icon,
+  InvalidResult,
+} from "./apps.ts";
 export {
   ChannelClosed,
   type EventHandler,

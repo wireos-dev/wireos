@@ -1,5 +1,11 @@
 import { expect, test } from "bun:test";
-import { Apps, InvalidResult, SystemChannel } from "../src/index.ts";
+import {
+  Apps,
+  type AppsEvent,
+  InvalidResult,
+  RequestError,
+  SystemChannel,
+} from "../src/index.ts";
 import { Service } from "./service.ts";
 
 function open(): [Service, Apps] {
@@ -107,4 +113,56 @@ test("a list that is not one is refused, field by field", async () => {
       InvalidResult,
     );
   }
+});
+
+test("an app is opened from its icon, and its icon moved", async () => {
+  const [service, apps] = open();
+  const icon = { x: 62, y: 61.5, width: 88, height: 88 };
+  // Only the four sides are sent.
+  const opened = apps.open("calculator", { ...icon, extra: 1 } as never);
+  const moved = apps.setIcon("calculator", { ...icon, x: 100 });
+  expect(service.received()).toEqual([
+    {
+      jsonrpc: "2.0",
+      id: 1,
+      method: "apps.open",
+      params: { id: "calculator", icon },
+    },
+    {
+      jsonrpc: "2.0",
+      id: 2,
+      method: "apps.setIcon",
+      params: { id: "calculator", icon: { ...icon, x: 100 } },
+    },
+  ]);
+  service.send({ id: 1, result: {} });
+  expect(await opened).toBeUndefined();
+  const error = { code: -32000, message: "apps.setIcon: the app is not open" };
+  service.send({ id: 2, error });
+  expect(await moved.catch((thrown: unknown) => thrown)).toBeInstanceOf(
+    RequestError,
+  );
+});
+
+test("the area's events are heard, and others are not", () => {
+  const [service, apps] = open();
+  const heard: AppsEvent[] = [];
+  apps.onEvent((event) => heard.push(event));
+  for (const method of ["apps.opened", "apps.closing", "apps.closed"]) {
+    service.send({ method, params: { id: "cards" } });
+  }
+  expect(heard).toEqual([
+    { kind: "opened", id: "cards" },
+    { kind: "closing", id: "cards" },
+    { kind: "closed", id: "cards" },
+  ]);
+  // Another area's, an event the area does not have, and ones without
+  // an app.
+  service.send({ method: "storage.changed", params: { id: "cards" } });
+  service.send({ method: "apps.moved", params: { id: "cards" } });
+  service.send({ method: "apps.toString", params: { id: "cards" } });
+  service.send({ method: "apps.closed", params: { id: 5 } });
+  service.send({ method: "apps.closed", params: { id: "" } });
+  service.send({ method: "apps.closed" });
+  expect(heard.length).toBe(3);
 });
