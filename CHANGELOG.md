@@ -24,6 +24,15 @@ one-line summary.
   it yet.
 - A TypeScript package, `wireos`, in `ts/`: the app's end of the system
   channel. `scripts/check.sh` checks the TypeScript here too.
+- The launcher app, in `apps/launcher`: the home screen as an app in
+  TypeScript, which asks the system for the apps and to open one over
+  the system channel, and follows what becomes of them. It draws the
+  icons, their glass, the folder, and the particles as the launcher
+  does, but not the open app, its bar, or the copy of the icon that
+  grows into it, which stay with the launcher, and its particles stay
+  behind an open app. `scripts/make-world.sh` builds it into
+  `out/bin/launcher`, and `wireos-launcher --list-apps` names it;
+  nothing starts it yet.
 
 ### Changed
 

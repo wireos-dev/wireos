@@ -137,6 +137,11 @@ mkdir -p "$stage/bin"
 echo "==> wireos"
 cargo build -p wireos-server -p wireos-launcher
 cp out/target/debug/wireos-server out/target/debug/wireos-launcher "$stage/bin/"
+# The launcher app is in this repository, and is, as every app is, one
+# executable that holds Bun and its code.
+. scripts/typescript.sh
+link_viewwire
+(cd apps/launcher && bun build --compile --minify src/main.ts --outfile "$stage/bin/launcher") > /dev/null
 locked | while read -r repository revision; do
     dir=$(checkout_of "$repository")
     echo "==> $(basename "$dir")"

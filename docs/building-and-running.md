@@ -14,8 +14,8 @@ removed at any time; `world/` holds work.
 ## Building and running
 
 `scripts/make-world.sh` builds the whole system from source into `out/`:
-the server, the launcher, every app in the launcher's registry, and
-ViewWire's web display. It needs Rust with the `wasm32-unknown-unknown`
+the server, the launcher, the launcher app, every app in the launcher's
+registry, and ViewWire's web display. It needs Rust with the `wasm32-unknown-unknown`
 target and the `wasm-bindgen` CLI that ViewWire's web display asks for;
 see [ViewWire's README](https://github.com/wireos-dev/viewwire#readme).
 On Linux, running the system and its tests also needs
@@ -125,6 +125,14 @@ library through a link, `node_modules/viewwire`, that
 or else with the one in `world/viewwire`, which has to be there, and
 downloads Bun as the [tools](#tools) say.
 
+The launcher app, `apps/launcher`, is the home screen as an app in
+TypeScript, which is to take the place of the one in `wireos-launcher`.
+`make-world.sh` builds it itself, as an app's `scripts/build.sh` builds
+an app, into `out/bin/launcher`, since this repository has no
+`scripts/build.sh`. Nothing starts it yet. It needs
+[the system channel](system-channel.md) as its descriptor 3, so it
+cannot be run by hand as another app can.
+
 What a program in `DIR/bin` is has only been settled for apps that
 compile to one file. An app that needs more at run time, such as one in
 Node with its packages, will need this extended
@@ -191,6 +199,7 @@ set a version or make a tag by hand.
 | `wireos-server` | You | `wireos-launcher` in its own directory, or `--launcher PATH` |
 | `wireos-launcher` | The server, once for each connection | The apps in its own directory, or in `WIREOS_APPS_DIR` |
 | An app, such as `calculator` | The launcher, when the user opens it | |
+| `launcher`, the launcher app | Nothing yet | |
 
 The server prints what the launchers and the apps write to their standard
 error, such as why an app was stopped.
