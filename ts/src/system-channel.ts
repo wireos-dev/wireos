@@ -80,10 +80,11 @@ interface Waiting {
 }
 
 /** The app's end of the system channel. */
-export class SystemChannel {
+export class SystemChannel implements Requester {
   private readonly stream: Stream;
   private readonly frames = new Frames();
   private readonly waiting = new Map<number, Waiting>();
+  private readonly handlers: EventHandler[] = [];
   private nextId = 1;
   private closedBecause: string | undefined;
 
@@ -144,6 +145,10 @@ export class SystemChannel {
     });
   }
 
+  onEvent(handler: EventHandler): void {
+    this.handlers.push(handler);
+  }
+
   private receive(bytes: Uint8Array): void {
     if (this.closed) {
       return;
@@ -153,6 +158,10 @@ export class SystemChannel {
       for (;;) {
         const message = this.frames.nextMessage();
         if (!message) {
+          // A longer message is not waited for.
+          if (this.frames.pendingLength > MAX_MESSAGE_LENGTH + 4) {
+            throw new Error("a message is too long");
+          }
           return;
         }
         this.handle(message);
@@ -168,11 +177,18 @@ export class SystemChannel {
   /** Handles one message from the service. Throws if it is neither a
    * response to a request that waits nor an event. */
   private handle(bytes: Uint8Array): void {
+    if (bytes.length > MAX_MESSAGE_LENGTH) {
+      throw new Error("a message is too long");
+    }
     // Both throw for what is not UTF-8 or not JSON.
     const text = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
     const message: unknown = JSON.parse(text);
     if (!isObject(message) || message["jsonrpc"] !== "2.0") {
       throw new Error("a message is not JSON-RPC 2.0");
+    }
+    if (!("id" in message)) {
+      this.event(message);
+      return;
     }
     const { id, result, error } = message;
     const waiting =
@@ -199,6 +215,16 @@ export class SystemChannel {
     } else {
       this.waiting.delete(id as number);
       waiting.resolve(result);
+    }
+  }
+
+  private event(message: Record<string, unknown>): void {
+    const { method, params = {} } = message;
+    if (typeof method !== "string" || !isObject(params)) {
+      throw new Error("a message is neither a response nor an event");
+    }
+    for (const handler of [...this.handlers]) {
+      handler(method, params);
     }
   }
 }

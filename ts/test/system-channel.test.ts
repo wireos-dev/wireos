@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+import { frame } from "viewwire";
 import {
   ChannelClosed,
   MAX_MESSAGE_LENGTH,
@@ -53,6 +54,106 @@ test("an error response rejects its request with the code and the message", asyn
   expect(thrown).toBeInstanceOf(RequestError);
   expect(thrown).toMatchObject(error);
   expect(channel.closed).toBe(false);
+});
+
+test("events reach every handler, whatever their area", () => {
+  const [service, channel] = open();
+  const heard: unknown[] = [];
+  channel.onEvent((method, params) => heard.push([method, params]));
+  channel.onEvent((method) => heard.push(method));
+  service.send({ method: "apps.closing", params: { id: "calculator" } });
+  service.send({ method: "later.something" });
+  expect(heard).toEqual([
+    ["apps.closing", { id: "calculator" }],
+    "apps.closing",
+    ["later.something", {}],
+    "later.something",
+  ]);
+});
+
+test("messages arrive in pieces of any size", async () => {
+  const [service, channel] = open();
+  const request = channel.request("apps.list");
+  const heard: string[] = [];
+  channel.onEvent((method) => heard.push(method));
+  const response = JSON.stringify({ jsonrpc: "2.0", id: 1, result: 5 });
+  const event = JSON.stringify({ jsonrpc: "2.0", method: "apps.closed" });
+  const encode = (text: string) => frame(new TextEncoder().encode(text));
+  const bytes = new Uint8Array([...encode(response), ...encode(event)]);
+  for (const byte of bytes) {
+    service.sendBytes(Uint8Array.of(byte));
+  }
+  expect(await request).toBe(5);
+  expect(heard).toEqual(["apps.closed"]);
+});
+
+test("a malformed message closes the channel and rejects what waits", async () => {
+  const malformed: ((service: Service) => void)[] = [
+    (service) => service.sendText("not JSON"),
+    (service) =>
+      service.sendBytes(frame(Uint8Array.of(0x22, 0xc3, 0x28, 0x22))),
+    (service) => service.sendText("null"),
+    (service) => service.sendText("[]"),
+    (service) => service.sendText('"apps.closed"'),
+    (service) => service.sendText('{"id": 1, "result": {}}'),
+    (service) => service.send({ jsonrpc: "1.0", id: 1, result: {} }),
+    // Neither a response nor an event.
+    (service) => service.send({}),
+    (service) => service.send({ method: 5 }),
+    (service) => service.send({ method: "apps.closed", params: [] }),
+    (service) => service.send({ method: "apps.closed", params: null }),
+    // A response to nothing, or with an id no request has.
+    (service) => service.send({ id: 2, result: {} }),
+    (service) => service.send({ id: null, error: { code: 1, message: "" } }),
+    (service) => service.send({ id: "1", result: {} }),
+    (service) => service.send({ id: 1.5, result: {} }),
+    // A request, which the service does not send.
+    (service) => service.send({ id: 1, method: "apps.list" }),
+    // A response with both, with neither, or with an error that is none.
+    (service) => service.send({ id: 1 }),
+    (service) =>
+      service.send({ id: 1, result: {}, error: { code: 1, message: "" } }),
+    (service) => service.send({ id: 1, error: "refused" }),
+    (service) => service.send({ id: 1, error: { code: "1", message: "" } }),
+    (service) => service.send({ id: 1, error: { code: 1.5, message: "" } }),
+    (service) => service.send({ id: 1, error: { code: 1 } }),
+    // A message one byte too long, and the start of a longer one, which
+    // is not waited for.
+    (service) =>
+      service.sendBytes(frame(new Uint8Array(MAX_MESSAGE_LENGTH + 1))),
+    (service) =>
+      service.sendBytes(
+        Uint8Array.of(0, 0, 16, 0, ...new Uint8Array(MAX_MESSAGE_LENGTH + 1)),
+      ),
+    (service) => service.sendBytes(Uint8Array.of(0xff, 0xff, 0xff, 0xff)),
+  ];
+  for (const [index, send] of malformed.entries()) {
+    const [service, channel] = open();
+    const request = channel.request("apps.list");
+    send(service);
+    expect(channel.closed, `case ${index}`).toBe(true);
+    expect(service.closed).toBe(true);
+    expect(await rejection(request)).toBeInstanceOf(ChannelClosed);
+    // Nothing after it is heard or sent.
+    channel.onEvent(() => {
+      throw new Error("heard");
+    });
+    service.send({ method: "apps.closed" });
+    service.received();
+    expect(await rejection(channel.request("apps.list"))).toBeInstanceOf(
+      ChannelClosed,
+    );
+    expect(service.received()).toEqual([]);
+  }
+});
+
+test("the longest message is taken", async () => {
+  const [service, channel] = open();
+  const request = channel.request("apps.list");
+  const empty = JSON.stringify({ jsonrpc: "2.0", id: 1, result: "" });
+  const filler = "x".repeat(MAX_MESSAGE_LENGTH - empty.length);
+  service.send({ id: 1, result: filler });
+  expect(await request).toBe(filler);
 });
 
 test("a request that is too long is not sent", async () => {
