@@ -32,6 +32,12 @@ use crate::system_channel::SystemLink;
 /// stopped.
 const MAX_PENDING: usize = 4 * 1024 * 1024;
 
+/// How many messages of a child are handed on, one after the other,
+/// before the link says once that there is none: what shows the app
+/// takes messages until there is none, and a child that keeps sending
+/// would keep it from everything else. The rest are there the next time.
+const MAX_MESSAGES_PER_PASS: usize = 64;
+
 /// A child process and the socket to it. Dropping it stops the child.
 pub struct ProcessLink {
     child: Child,
@@ -39,6 +45,8 @@ pub struct ProcessLink {
     frames: Frames,
     /// Bytes the socket has not taken yet.
     pending: Vec<u8>,
+    /// How many messages were handed on since the link last had none.
+    handed_on: usize,
     closed: bool,
     checker: Checker,
 }
@@ -85,6 +93,7 @@ impl ProcessLink {
             stream: ours,
             frames: Frames::new(),
             pending: Vec::new(),
+            handed_on: 0,
             closed: false,
             checker: Checker::new(),
         })
@@ -122,6 +131,7 @@ impl ProcessLink {
             stream: ours,
             frames: Frames::new(),
             pending: Vec::new(),
+            handed_on: 0,
             closed: false,
             checker: Checker::new(),
         };
@@ -159,34 +169,26 @@ impl ProcessLink {
         }
     }
 
-    /// Reads what the child has written so far.
+    /// Reads some of what the child has written so far: one buffer, so
+    /// that a child that writes without end is not read without end.
     fn fill(&mut self) {
         let mut buffer = [0; 16 * 1024];
         while !self.closed {
             match self.stream.read(&mut buffer) {
                 Ok(0) => self.close("it closed its socket"),
-                Ok(len) => self.frames.push(&buffer[..len]),
+                Ok(len) => {
+                    self.frames.push(&buffer[..len]);
+                    break;
+                }
                 Err(error) if error.kind() == ErrorKind::WouldBlock => break,
                 Err(error) if error.kind() == ErrorKind::Interrupted => {}
                 Err(error) => self.close(&error.to_string()),
             }
         }
     }
-}
 
-impl Link for ProcessLink {
-    fn send(&mut self, message: Vec<u8>) {
-        if self.closed {
-            return;
-        }
-        match frame(&message) {
-            Ok(bytes) => self.pending.extend(bytes),
-            Err(error) => self.close(&error.to_string()),
-        }
-        self.flush();
-    }
-
-    fn receive(&mut self) -> Option<Vec<u8>> {
+    /// The child's next message, checked, however many were handed on.
+    fn next(&mut self) -> Option<Vec<u8>> {
         self.flush();
         loop {
             if self.closed {
@@ -206,12 +208,40 @@ impl Link for ProcessLink {
                     return None;
                 }
             }
+            // A message is at most what a stream carries, so this ends.
             let before = self.frames.pending_len();
             self.fill();
             if self.frames.pending_len() == before {
                 return None;
             }
         }
+    }
+}
+
+impl Link for ProcessLink {
+    fn send(&mut self, message: Vec<u8>) {
+        if self.closed {
+            return;
+        }
+        match frame(&message) {
+            Ok(bytes) => self.pending.extend(bytes),
+            Err(error) => self.close(&error.to_string()),
+        }
+        self.flush();
+    }
+
+    fn receive(&mut self) -> Option<Vec<u8>> {
+        if self.handed_on == MAX_MESSAGES_PER_PASS {
+            self.handed_on = 0;
+            return None;
+        }
+        let message = self.next();
+        self.handed_on = if message.is_some() {
+            self.handed_on + 1
+        } else {
+            0
+        };
+        message
     }
 
     fn is_closed(&self) -> bool {
@@ -325,6 +355,23 @@ mod tests {
         link.send(b"not a message".to_vec());
         assert_eq!(wait(&mut link), None);
         assert!(link.is_closed());
+    }
+
+    #[test]
+    fn a_child_that_keeps_sending_is_not_listened_to_without_end() {
+        let mut link = echo();
+        let sent = 2 * MAX_MESSAGES_PER_PASS + 1;
+        for _ in 0..sent {
+            // An empty message, which is valid, and small: the socket
+            // holds them all.
+            link.send(Vec::new());
+        }
+        // All of them are back before the first is taken.
+        std::thread::sleep(Duration::from_millis(500));
+        let mut pass = || std::iter::from_fn(|| link.receive()).count();
+        let passes = [pass(), pass(), pass(), pass()];
+        assert_eq!(passes, [MAX_MESSAGES_PER_PASS, MAX_MESSAGES_PER_PASS, 1, 0]);
+        assert!(!link.is_closed());
     }
 
     #[test]
