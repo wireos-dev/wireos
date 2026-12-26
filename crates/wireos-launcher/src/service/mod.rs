@@ -16,14 +16,18 @@
 use viewwire_sdk::{CubicBezier, Rect, Transform, rect};
 
 mod bar;
+mod home;
 mod icon_copy;
 mod slot;
+mod start;
 #[cfg(test)]
 mod testing;
 
 pub use bar::Bar;
+pub use home::{GIVEN_UP, Home, MAX_RESTARTS};
 pub use icon_copy::IconCopy;
 pub use slot::AppSlot;
+pub use start::{Nothing, Processes, Start, Started};
 
 /// The height of the bar above an open app.
 pub const BAR_HEIGHT: f32 = 48.0;
