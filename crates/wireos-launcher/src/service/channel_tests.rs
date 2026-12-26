@@ -54,6 +54,32 @@ fn an_app_without_the_permission_is_refused_as_if_there_were_no_such_method() {
 }
 
 #[test]
+fn an_app_without_the_permission_gets_no_event_of_the_area() {
+    let start = StandIns::default();
+    start.channel_for_all.store(true, Ordering::Relaxed);
+    let mut harness = Harness::with(start, &WITHOUT_PERMISSION);
+    // An app is opened, which the app with the channel cannot ask for.
+    let params = json!({"id": "calculator", "icon": icon(ICON)});
+    let params = params.as_object().unwrap();
+    harness.service.apps.handle("open", params).unwrap();
+    harness.service.open(&mut harness.ui, 0, ICON);
+    harness.display.apply(&mut harness.ui);
+    harness.display.now += 1000.0;
+    // It closes, is opened again from the copy of its icon, and goes.
+    harness.tap((40.0, 20.0));
+    harness.display.now += 1000.0;
+    harness.tap((105.6, 105.6));
+    assert_eq!(harness.start.of("calculator").len(), 2);
+    harness.display.now += 1000.0;
+    harness.tap((40.0, 20.0));
+    harness.end_closing();
+    assert_eq!(harness.service.apps.slot(), None);
+    assert_eq!(harness.channel.received(), [] as [serde_json::Value; 0]);
+    // The channel is there: a request on it is answered.
+    assert_eq!(harness.ask("apps.list", json!({})).len(), 1);
+}
+
+#[test]
 fn the_launcher_app_is_refused_what_is_not_its_area_or_not_a_request() {
     let mut harness = Harness::new();
     let received = harness.ask("storage.read", json!({}));

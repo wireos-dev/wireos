@@ -57,7 +57,9 @@ A method's name is an area and an action, such as `apps.open`.
 
 An app's entry in the registry lists its **permissions**, each the name
 of an area, such as `apps`. An app may call the methods of the areas it
-has, and gets the events of those areas. An app without permissions has
+has, and gets the events of those areas and no others: the service
+sends an event only on a channel whose app has the area's permission.
+An app without permissions has
 no system channel at all: its descriptor 3 is closed.
 
 Everything an app sends is untrusted, as on the ViewWire stream. The

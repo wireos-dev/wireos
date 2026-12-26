@@ -20,7 +20,7 @@ use viewwire_sdk::{
     SceneProxy, Transform, rect,
 };
 
-use crate::registry::{APPS, LAUNCHER_APP, RegisteredApp};
+use crate::registry::{APPS, LAUNCHER_APP, Permission, RegisteredApp};
 use crate::system_channel::{Action, Apps, answer};
 use pointers::{Pointers, Target};
 
@@ -180,10 +180,19 @@ impl Service {
         ui.set_children(screen.root, &layers);
     }
 
-    /// Sends `event` to the launcher app.
-    fn send(&mut self, event: &[u8]) {
+    /// Sends `response` to the launcher app, which asked.
+    fn respond(&mut self, response: &[u8]) {
         if let Some(system) = self.screen().home.system() {
-            system.send(event);
+            system.send(response);
+        }
+    }
+
+    /// Sends `event`, of the area `permission` is for, to the launcher
+    /// app if its entry has that permission: an app gets the events of
+    /// the areas it has, and no others. Every event is sent here.
+    fn send_event(&mut self, permission: Permission, event: &[u8]) {
+        if self.launcher_app.permissions.contains(&permission) {
+            self.respond(event);
         }
     }
 
@@ -235,7 +244,7 @@ impl Service {
         open.closes_at = Some(Instant::now() + Duration::from_millis(CLOSE_MS.into()));
         screen.copy.shrink(ui, &entry[open.index], open.icon, frame);
         screen.bar.hide(ui);
-        self.send(&event);
+        self.send_event(Permission::Apps, &event);
     }
 
     /// Opens the closing app again, out of its icon, and tells the
@@ -245,7 +254,7 @@ impl Service {
         let Some(event) = self.apps.reopened() else {
             return;
         };
-        self.send(&event);
+        self.send_event(Permission::Apps, &event);
         if let Some((index, icon)) = self.open.as_ref().map(|open| (open.index, open.icon)) {
             self.open(ui, index, icon);
         }
@@ -262,7 +271,7 @@ impl Service {
         }
         self.screen().copy.hide(ui);
         self.arrange(ui);
-        self.send(&event);
+        self.send_event(Permission::Apps, &event);
     }
 
     /// The icon of the app in the slot is at `icon` now: a closing app
@@ -335,9 +344,10 @@ impl Service {
                 return;
             };
             let answer = answer(permissions, &mut self.apps, &request);
-            self.send(&answer.response);
+            self.respond(&answer.response);
+            // Only the area `apps` has events.
             for event in &answer.events {
-                self.send(event);
+                self.send_event(Permission::Apps, event);
             }
             match answer.action {
                 Some(Action::Open { index, icon }) => self.open(ui, index, icon),

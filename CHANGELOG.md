@@ -90,6 +90,10 @@ one-line summary.
   reach an app's handler as an event of the area `apps`. An event
   handler that throws is reported, and no longer closes the channel.
 
+- The launcher service sends an event of an area only to an app that
+  has the area's permission. It sent every event of `apps` on the
+  launcher app's channel, whatever that entry's permissions were.
+
 ## [0.3.0] - 2026-12-26
 
 The first version of WireOS: every app is a process of its own, in a
