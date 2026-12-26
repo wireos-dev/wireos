@@ -25,7 +25,6 @@ const RESTART_WINDOW: Duration = Duration::from_secs(10);
 
 /// What is shown when the launcher app cannot be kept running.
 pub const GIVEN_UP: &str = "The home screen cannot be started.";
-const MESSAGE_BACKGROUND: u32 = 0x161a21;
 const MESSAGE_COLOR: u32 = 0xc4cad4;
 
 /// The launcher app while it runs.
@@ -48,10 +47,13 @@ pub struct Home {
 
 impl Home {
     /// The slot, with frame `frame`, the whole viewport, and no parent
-    /// yet. Nothing runs in it until [`Home::keep_running`].
-    pub fn new(ui: &mut SceneProxy, frame: Rect) -> Home {
+    /// yet. Nothing runs in it until [`Home::keep_running`]. It is
+    /// filled with `color`, the color of the launcher app's entry, so
+    /// that the screen is not blank while the launcher app starts.
+    pub fn new(ui: &mut SceneProxy, frame: Rect, color: u32) -> Home {
+        let filled = Props::new().frame(frame).background_color(hex(color));
         Home {
-            slot: ui.create_layer(Props::new().frame(frame)),
+            slot: ui.create_layer(filled),
             frame,
             running: None,
             starts: Vec::new(),
@@ -138,7 +140,7 @@ impl Home {
         }
     }
 
-    /// Shows the message in the slot.
+    /// Shows the message in the slot, on the slot's color.
     fn give_up(&mut self, ui: &mut SceneProxy) {
         let text = Text::new(GIVEN_UP)
             .font(Font::new("sans-serif", 17.0))
@@ -146,7 +148,6 @@ impl Home {
         let message = ui.create_layer(
             Props::new()
                 .frame(self.frame)
-                .background_color(hex(MESSAGE_BACKGROUND))
                 .text(text)
                 .text_color(hex(MESSAGE_COLOR)),
         );
@@ -182,7 +183,7 @@ mod tests {
     impl Screen {
         fn new() -> Screen {
             let mut ui = SceneProxy::new();
-            let home = Home::new(&mut ui, FRAME);
+            let home = Home::new(&mut ui, FRAME, LAUNCHER_APP.color);
             ui.set_root(home.layer());
             let (display, start) = (Display::new(), StandIns::default());
             let mut screen = Screen {
@@ -272,11 +273,17 @@ mod tests {
     #[test]
     fn a_launcher_app_that_cannot_be_started_is_given_up_on() {
         let mut ui = SceneProxy::new();
-        let mut home = Home::new(&mut ui, FRAME);
+        let mut home = Home::new(&mut ui, FRAME, LAUNCHER_APP.color);
+        ui.set_root(home.layer());
         let mut start = StandIns::default();
         start.failing.store(true, Ordering::Relaxed);
         home.keep_running(&mut ui, &mut start, &LAUNCHER_APP);
         assert!(home.message.is_some() && home.app().is_none());
+        // The slot has the launcher app's color, whatever is in it.
+        let mut display = Display::new();
+        display.apply(&mut ui);
+        let filled = display.fills(LAUNCHER_APP.color);
+        assert_eq!(filled, [[0.0, 0.0, FRAME.width, FRAME.height]]);
         assert_eq!(home.starts.len(), 1 + MAX_RESTARTS);
     }
 }

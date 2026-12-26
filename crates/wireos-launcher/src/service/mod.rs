@@ -191,6 +191,8 @@ impl Service {
         }
         let entry = &self.registry[index];
         let app = match self.start.start(entry) {
+            // No app a user can open has a permission yet, so the system
+            // channel of one is not looked at: only the launcher app's.
             Ok(started) => started.app,
             Err(error) => {
                 eprintln!("cannot start {}: {error}", entry.name);
@@ -370,7 +372,7 @@ impl SceneGraphApp for Service {
         let (width, height) = ui.viewport();
         let whole = rect(0.0, 0.0, width, height);
         let root = ui.create_layer(Props::new().frame(whole));
-        let home = Home::new(ui, whole);
+        let home = Home::new(ui, whole, self.launcher_app.color);
         let copy = IconCopy::new(ui);
         let bar = Bar::new(ui, width);
         ui.set_root(root);
