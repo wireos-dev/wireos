@@ -39,6 +39,10 @@ Priorities: `(P1)` next, `(P2)` later, `(P3)` only if time allows.
   repository. (P2)
 - [ ] Let apps talk to each other with MCP. (P2)
 
+- [ ] A web browser as an app: decide how an app sends pixels to a
+  layer, and what Chromium needs of the sandbox
+  ([open question 7](docs/open-questions.md#7-how-does-an-app-show-a-web-browser)). (P3)
+
 ## Launcher
 
 - [ ] Grow an app out of its rounded icon with clipping, instead of over

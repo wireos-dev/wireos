@@ -108,3 +108,33 @@ decided with the first app that needs it, not before.
 An app in TypeScript is built into one executable
 ([design decision 14](design-decisions.md#14-typescript-apps-run-on-bun-each-built-into-one-executable)),
 so it needs none of this. The question stays for apps that cannot be.
+
+## 7. How does an app show a web browser?
+
+**Raised:** 2026-12-26
+
+A browser in WireOS would be an app that runs a headless Chromium on
+the server and shows what it draws. Three things stand in the way.
+
+- **Pixels.** An app describes layers; a web page is pixels that the
+  browser draws. The protocol gives a layer an image only by a URL that
+  the display downloads. An app that draws its own pixels needs a way to
+  send them, frame after frame, to one layer: what VNC and RDP do for a
+  whole screen, here for one rectangle. How frames are encoded, and
+  whether the display or the app decides how often they come, is not
+  designed. Text input does not exist in the protocol yet either.
+- **The sandbox.** Chromium makes a sandbox of its own for its
+  processes, with user namespaces, which
+  [an app's sandbox](security.md#the-sandbox-step-by-step) forbids. It
+  needs the network, which is step 4 there. It needs hundreds of
+  megabytes for each user.
+- **What it is.** Chromium is not Chrome: it has no Widevine, so video
+  protected by DRM does not play, and no account to sync with.
+
+| Alternative | Why not |
+|---|---|
+| A layer that is an `iframe` in the web display | The page would run on the user's device, not in the cloud, and many sites refuse to be framed |
+| Turning a page's elements into layers | A browser written again |
+
+Not needed for anything planned; raised to know what it would take.
+
