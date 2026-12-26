@@ -11,41 +11,65 @@ principle behind both is
 
 | Part | Trusted by | Why |
 |---|---|---|
-| The display, on the device | Nobody | A modified display can send any message. The server and the launcher treat what it sends as untrusted input |
-| The server and the launcher | The user, and every app | They are the system. The launcher sees everything every app draws and all input |
-| An app | Nobody | The launcher checks what an app sends before the display sees it, and starts it in a sandbox, where it sees no files and no processes but its own. What the sandbox does not do yet is below |
+| The display, on the device | Nobody | A modified display can send any message. The server and the launcher service treat what it sends as untrusted input |
+| The server and the launcher service | The user, and every app | They are the system. The launcher service sees everything every app draws and all input, and is the one process of a user that is not in a sandbox |
+| The launcher app, the home screen | Nobody, but for one thing | It is in a sandbox and is checked like any app, and draws below the other apps only. But it has the permission `apps`: it may ask the service to open an app, so it is trusted not to open what the user did not ask for. It uses no packages but ViewWire's library and WireOS's own ([design decision 15](design-decisions.md#15-the-launcher-is-a-service-and-an-app)) |
+| An app | Nobody | The launcher service checks what an app sends before the display sees it, and starts it in a sandbox, where it sees no files and no processes but its own. What the sandbox does not do yet is below |
 
 ## What is in place
 
 - **Users are in different processes.** The server starts a launcher
-  process for each connection and only passes messages on, so no process
+  service for each connection and only passes messages on, so no process
   holds the state of two users
   ([design decision 3](design-decisions.md#3-one-process-per-user-and-one-per-user-and-app)).
 - **Apps are in different processes.** An app that crashes or hangs
-  takes nothing else down: the launcher returns to the home screen.
-- **Each app's process is in a sandbox.** The launcher starts it in
-  namespaces of its own, made by bubblewrap
+  takes nothing else down: the launcher service closes it, and the home
+  screen is there again. The home screen is an app too, the launcher
+  app: if it ends, the service starts it again, and an app that is open
+  keeps running.
+- **Each app's process is in a sandbox**, the launcher app's too. The
+  launcher service starts it in namespaces of its own, made by
+  bubblewrap
   ([design decision 12](design-decisions.md#12-each-apps-process-starts-in-a-sandbox-made-by-bubblewrap)).
   The app sees a read-only file system that holds its own program and
   the system's libraries, no process but itself, no network, and nothing
-  of the launcher's environment. It cannot write a file anywhere, and
-  cannot make namespaces of its own. It ends when its launcher does.
+  of the service's environment. It cannot write a file anywhere, and
+  cannot make namespaces of its own. It ends when its launcher service
+  does.
   This is the first of [the steps below](#the-sandbox-step-by-step).
-- **An app can only name its own layers.** The launcher gives every layer
-  of an app an ID of its own choosing and rewrites each operation, so an
-  app cannot change the launcher's layers or another app's
+- **An app can only name its own layers.** The launcher service gives
+  every layer of an app an ID of its own choosing and rewrites each
+  operation, so an app cannot change the service's layers or another
+  app's
   ([ViewWire's design decision 24](https://github.com/wireos-dev/viewwire/blob/main/docs/design-decisions.md#24-an-app-in-another-process-is-shown-by-an-app-that-stands-in-for-it)).
 - **An app's messages are validated before the display sees them.** The
-  launcher applies each transaction to a scene of its own with the
-  display's validation code. An app that sends what the display would
-  reject, or more than the stream allows in one message, is stopped.
-  Without this, the display would reject the launcher's own changes that
-  travel in the same transaction.
+  launcher service applies each transaction to a scene of its own with
+  the display's validation code. An app that sends what the display
+  would reject, or more than the stream allows in one message, is
+  stopped. Without this, the display would reject the service's own
+  changes that travel in the same transaction.
+- **No app draws on the bar, or over another app.** The bar with the
+  Home button is the service's own layers, above every slot, and a press
+  on it goes to no app. The launcher app's slot is below every other
+  app's.
 - **An app that does not read is stopped**, once 4 MiB of messages wait
   for it.
-- **A process gets only its own socket.** A child's channel is one end of
-  a socket pair, passed as its standard input; the other sockets are
+- **A process gets only its own sockets.** A child's stream is one end
+  of a socket pair, passed as its standard input; the other sockets are
   closed when the child starts.
+- **An app asks the system only for what its permissions name.** What an
+  app may ask, over [the system channel](system-channel.md), is in its
+  entry in the registry. An app without a permission, which is every
+  app a user can open, has no system channel at all: its descriptor 3
+  is closed. The launcher app has one permission, `apps`.
+- **Every request on the system channel is checked**: that it is one
+  JSON-RPC 2.0 request of at most 64 KiB, that the app has the
+  permission for its method, and that every parameter is of the right
+  type and within its range. A method that does not exist and one that
+  is not permitted are refused alike, so an app cannot learn what
+  exists. `apps.open` takes only the `id` of an app in the registry
+  that a user can open, never a path or a program. An app that sends a
+  message that is too long, or does not read its channel, is stopped.
 - **The WebSocket's `Origin` is checked** against `Host`, so that another
   website cannot open a session from a user's browser. This matters once
   users log in with cookies.
@@ -55,27 +79,40 @@ principle behind both is
 
 ## What is not protected yet
 
-- **There is no login.** Anyone who can reach the server gets a launcher.
-  Each connection counts as a different user.
-- **The server and the launchers are not in a sandbox**, and all run as
-  the same Linux user. A launcher that is compromised can read what the
-  other users' launchers hold
+- **There is no login.** Anyone who can reach the server gets a launcher
+  service. Each connection counts as a different user.
+- **The server and the launcher services are not in a sandbox**, and
+  all run as the same Linux user. A launcher service that is
+  compromised can read what the other users' hold
   ([open question 2](open-questions.md#2-which-linux-user-does-each-process-run-as)).
 - **Without bubblewrap there is no sandbox.** On systems other than
   Linux, and with `WIREOS_SANDBOX=none`, an app can do whatever the
-  launcher can. That is for development only.
+  launcher service can. That is for development only.
+- **The launcher app can open any app, at any time.** The service
+  cannot tell a request that follows a tap from one that does not, and
+  the user is not asked. It can also say that an app's icon is anywhere
+  on the screen, which is where the service then draws the copy of the
+  icon; the copy has the registry's color and glyphs, and is under the
+  bar and the open app.
+- **The service parses JSON from an app**, so its JSON parser is part
+  of what is trusted
+  ([design decision 16](design-decisions.md#16-an-app-asks-the-system-through-a-system-channel)).
+- **Nothing limits how often an app asks.** Each request is answered at
+  once, and the launcher app could ask without end, or be made to end
+  and be started again three times every ten seconds.
 - **Nothing limits what a user or an app costs**: the number of
   connections, of processes, their memory, their processor time, or the
   rate of messages. The display's limit of 50,000 layers is shared by
-  the launcher and its apps, with no share set aside for each. Step 2
+  the launcher service, the launcher app, and the apps, with no share
+  set aside for each. Step 2
   below.
 - **An app has no network at all**, where it should have the hosts it
   was given and no others. Step 4 below.
 - **An app can make any system call.** The sandbox takes away what an
   app can name, not what it can ask of the kernel, so a flaw in the
   kernel is within its reach. Step 5 below.
-- **An app owns its slot's pixels.** It can draw a copy of the launcher
-  or of another app.
+- **An app owns its slot's pixels.** It can draw a copy of the home
+  screen or of another app, but not over the bar.
 - **An app can name any image path** on the server's origin, which the
   display then downloads with the user's cookies.
 - **The server speaks plain HTTP.** It must be put behind a reverse proxy

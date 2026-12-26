@@ -69,6 +69,12 @@ that every parameter is of the right type and within its range.
 | A request the service refuses for another reason | Answers with an error from -32000 down, named with the method |
 | A message that is too long, or an app that does not read its channel | Stops the app, as on the ViewWire stream |
 
+The service looks for requests where it looks for the apps' ViewWire
+messages, every few milliseconds, and answers each at once. An app that
+closes its system channel is stopped too. The launcher app, when it is
+stopped or ends, is
+[started again](multiprocess-sandbox.md#what-the-launcher-service-does-with-an-app).
+
 ## The area `apps`
 
 For the launcher app, the home screen: it shows the apps of the
@@ -79,7 +85,7 @@ permission.
 |---|---|---|
 | `apps.list` | None | `apps`: the apps a user can open, in the registry's order |
 | `apps.open` | `id`, and `icon`: where the app's icon is on the screen | Nothing. Error -32000 if an app is open already. An app that is still closing is not in the way: it is gone at once, with its `apps.closed` |
-| `apps.setIcon` | `id`, and `icon` | Nothing. Says where the icon is now, as after the screen changed size, for the app that is open or closing. Error -32000 for another app |
+| `apps.setIcon` | `id`, and `icon` | Nothing. Says where the icon is now, as after the screen changed size, for the app that is open or closing: an app that is closing shrinks to there, and one that is open will. Error -32000 for another app |
 
 An app in the list has an `id`, the name of its program; a `name` to
 show; a `color`, such as `"#ff9f0a"`; a `face`, one or four short texts
@@ -91,7 +97,7 @@ screen. Each is a number: `x` and `y` at most 100,000 from zero, and
 
 | Event | Parameters | When |
 |---|---|---|
-| `apps.opened` | `id` | An app has started to grow out of its icon: after the response to `apps.open`, or when the user pressed the icon of an app that was still closing |
+| `apps.opened` | `id` | An app has started to grow out of its icon: after the response to `apps.open`, or when the user pressed the icon of an app that was still closing, which starts the app anew |
 | `apps.closing` | `id` | The app has started to shrink back into its icon: the user pressed Home, or the app ended by itself |
 | `apps.closed` | `id` | The app is gone |
 
@@ -99,6 +105,11 @@ The service draws the app, the bar above it with the Home button, and
 the copy of the icon that grows with the app, from the rectangle it was
 given. The launcher app draws only its own slot, which is below all of
 them ([design decision 15](design-decisions.md#15-the-launcher-is-a-service-and-an-app)).
+
+Events are sent as things happen, and not again: a launcher app that
+is started again while an app is open is not told of that app. It is
+refused `apps.open` until the app has closed, and gets the events of its
+closing.
 
 ## Later
 
