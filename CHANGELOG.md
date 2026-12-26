@@ -85,6 +85,11 @@ one-line summary.
   one second is stopped, and `apps.open` is refused, with error -32001,
   once 30 apps were opened within ten seconds.
 
+- The `wireos` package drops an event whose method is a name every
+  JavaScript object answers to, such as `constructor`, which used to
+  reach an app's handler as an event of the area `apps`. An event
+  handler that throws is reported, and no longer closes the channel.
+
 ## [0.3.0] - 2026-12-26
 
 The first version of WireOS: every app is a process of its own, in a

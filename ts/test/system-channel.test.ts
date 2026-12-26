@@ -1,4 +1,4 @@
-import { expect, test } from "bun:test";
+import { expect, spyOn, test } from "bun:test";
 import { frame } from "viewwire";
 import {
   ChannelClosed,
@@ -69,6 +69,40 @@ test("events reach every handler, whatever their area", () => {
     ["later.something", {}],
     "later.something",
   ]);
+});
+
+test("a handler that throws is reported, and the channel stays", async () => {
+  const [service, channel] = open();
+  const reported = spyOn(console, "error").mockImplementation(() => {});
+  const heard: string[] = [];
+  channel.onEvent((method) => {
+    throw new Error(`cannot handle ${method}`);
+  });
+  channel.onEvent((method) => heard.push(method));
+  const request = channel.request("apps.list");
+  service.send({ method: "apps.closing", params: { id: "calculator" } });
+  service.send({ method: "apps.closed", params: { id: "calculator" } });
+  expect(heard).toEqual(["apps.closing", "apps.closed"]);
+  expect(reported).toHaveBeenCalledTimes(2);
+  expect(String(reported.mock.calls[0])).toContain("apps.closing");
+  reported.mockRestore();
+  // Requests are answered as before.
+  expect(channel.closed).toBe(false);
+  service.send({ id: 1, result: 5 });
+  expect(await request).toBe(5);
+});
+
+test("a response is told by what it has itself, not by what every object has", async () => {
+  const [service, channel] = open();
+  const request = channel.request("apps.list");
+  // JSON's own `__proto__` is an ordinary member, and changes nothing.
+  service.sendText(
+    '{"jsonrpc": "2.0", "id": 1, "result": {"__proto__": {"apps": 1}}, "__proto__": {"error": {}}}',
+  );
+  const result = (await request) as Record<string, unknown>;
+  expect(Object.keys(result)).toEqual(["__proto__"]);
+  expect(result["apps"]).toBeUndefined();
+  expect(channel.closed).toBe(false);
 });
 
 test("messages arrive in pieces of any size", async () => {

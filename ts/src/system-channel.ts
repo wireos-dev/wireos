@@ -186,7 +186,10 @@ export class SystemChannel implements Requester {
     if (!isObject(message) || message["jsonrpc"] !== "2.0") {
       throw new Error("a message is not JSON-RPC 2.0");
     }
-    if (!("id" in message)) {
+    // Only what the message itself has counts, not what every object
+    // has.
+    const has = (name: string) => Object.hasOwn(message, name);
+    if (!has("id")) {
       this.event(message);
       return;
     }
@@ -195,13 +198,13 @@ export class SystemChannel implements Requester {
       typeof id === "number" && Number.isInteger(id) && Math.abs(id) <= MAX_ID
         ? this.waiting.get(id)
         : undefined;
-    if (!waiting || "method" in message) {
+    if (!waiting || has("method")) {
       throw new Error("a message answers no request");
     }
-    if ("result" in message === "error" in message) {
+    if (has("result") === has("error")) {
       throw new Error("a response has not one of a result and an error");
     }
-    if ("error" in message) {
+    if (has("error")) {
       if (
         !isObject(error) ||
         typeof error["code"] !== "number" ||
@@ -218,13 +221,20 @@ export class SystemChannel implements Requester {
     }
   }
 
+  /** Passes an event to the handlers. Throws if the message is none. */
   private event(message: Record<string, unknown>): void {
     const { method, params = {} } = message;
     if (typeof method !== "string" || !isObject(params)) {
       throw new Error("a message is neither a response nor an event");
     }
     for (const handler of [...this.handlers]) {
-      handler(method, params);
+      // What a handler throws is the app's own mistake, not a message
+      // gone wrong: the channel stays, and the other handlers hear.
+      try {
+        handler(method, params);
+      } catch (error) {
+        console.error(`the handler of the event ${method} failed:`, error);
+      }
     }
   }
 }

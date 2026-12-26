@@ -195,5 +195,9 @@ test("the area's events are heard, and others are not", () => {
   service.send({ method: "apps.closed", params: { id: 5 } });
   service.send({ method: "apps.closed", params: { id: "" } });
   service.send({ method: "apps.closed" });
+  // And methods that are names every object answers to.
+  for (const method of ["constructor", "toString", "__proto__", "valueOf"]) {
+    service.send({ method, params: { id: "cards" } });
+  }
   expect(heard.length).toBe(3);
 });

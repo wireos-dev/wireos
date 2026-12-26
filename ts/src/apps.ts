@@ -85,11 +85,14 @@ export class InvalidResult extends Error {
 const MAX_APPS = 1000;
 const MAX_TEXT_LENGTH = 200;
 
-const EVENTS: Readonly<Record<string, AppsEvent["kind"]>> = {
-  "apps.opened": "opened",
-  "apps.closing": "closing",
-  "apps.closed": "closed",
-};
+/** The area's events, by method. A map, and not an object: the method
+ * is whatever the service sent, and an object answers to names such as
+ * `constructor` too. */
+const EVENTS: ReadonlyMap<string, AppsEvent["kind"]> = new Map([
+  ["apps.opened", "opened"],
+  ["apps.closing", "closing"],
+  ["apps.closed", "closed"],
+]);
 
 function isObject(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -178,7 +181,7 @@ export class Apps implements AppsArea {
   /** An event whose parameters are not the area's is dropped. */
   onEvent(handler: (event: AppsEvent) => void): void {
     this.channel.onEvent((method, params) => {
-      const kind = EVENTS[method];
+      const kind = EVENTS.get(method);
       const id = params["id"];
       if (kind !== undefined && typeof id === "string" && id !== "") {
         handler({ kind, id });
