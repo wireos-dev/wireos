@@ -3,12 +3,12 @@
 > This is a first draft. It records the ideas agreed so far and will be
 > rewritten.
 
-WireOS is a system for running apps in the cloud and using them from any
-device. An app draws its UI with
-[ViewWire](https://github.com/wireos-dev/viewwire): it sends a scene graph
-to a display on the user's device, which renders it. WireOS is what runs
-around the apps: it starts them, keeps them apart, shows them together on
-one screen, and lets them work with each other.
+WireOS is a system for running apps in the cloud and using them from
+any device. An app draws its UI with
+[ViewWire](https://github.com/wireos-dev/viewwire): it sends a scene
+graph to a display on the user's device, which renders it. WireOS
+orchestrates the apps: it starts them, keeps them apart, shows them
+together on one screen, and lets them work with each other.
 
 WireOS inherits
 [ViewWire's philosophy](https://github.com/wireos-dev/viewwire/blob/main/docs/philosophy.md)
@@ -19,15 +19,15 @@ and uses its terms: **app**, **display**, **server**, **scene graph**, and
 
 Language models keep getting more capable, and many people are asking
 whether, and how, one can be built into an operating system. There is
-no answer yet, only experiments, and surely many of them under way.
+no clear answer yet, and presumably many experiments are under way.
 
 Today's desktop and mobile operating systems are very hard to
-experiment on. Even an engineer at one of the companies that make them,
-with the full source of Windows, iOS, or Android, has tens of millions
-of lines to build and run before changing anything, and a deep change
-must fit design rules and compatibility that go back decades. So the
-natural first step is a prototype: the smallest system that can still
-do enough, made to be changed quickly.
+experiment on. Even an engineer at one of the companies that make
+them, with the full source of Windows, iOS, or Android, has tens of
+millions of lines to build and run before changing anything, and a
+deep change must fit design rules and compatibility that go back
+decades. So the natural first step is a prototype: the smallest system
+that still has practical value, made to be changed quickly.
 
 WireOS is such an experiment. It tries a kind of computing unlike the
 mainstream one: every app and all of its data run in the cloud, and the
@@ -51,79 +51,81 @@ in mind. So, at the risk of being called over-engineered, WireOS takes
 separate services as necessary: each app a process of its own, in a
 sandbox, and later in a container or on another machine.
 
-**Isolation is necessary and not enough.** A browser is the model.
-Chrome is split into a browser process, a GPU process, and a renderer
-process for each tab. Whatever comes from a renderer is untrusted, each
-platform's sandbox keeps the renderer in a jail, and it talks to the
-browser process only through carefully designed messages. That works
-when the messages are structured data. When what crosses the boundary
-is text for a language model to read, it is harder: a prompt injection
-passes through any process boundary, and any machine boundary. WireOS
-does not solve this. It is a place to work on it.
+**Isolation is necessary and not enough.** Take Chrome for
+example. Chrome is split into a browser process, a GPU process, and a
+renderer process for each tab. Whatever comes from a renderer is
+untrusted, each platform's sandbox keeps the renderer in a jail, and
+it talks to the browser process only through carefully designed
+IPC. That works when the IPC messages are structured data. When what
+crosses the boundary is text for a language model to read, it is
+harder: a prompt injection passes through any process boundary, and
+any machine boundary. WireOS does not solve this. It is a place to
+work on it.
 
 **Devices cannot all be updated.** Desktop and mobile platforms stay
 safe as long as their users keep devices on, connected, and updated.
-With AI helping attackers, a flaw is exploited sooner after it is
-found, and updating or locking down billions of devices in that time is
-very hard.
+With AI-assisted hacking, a flaw is exploited sooner after it is
+found, and updating or locking down billions of devices in that time
+is very hard.
 
 - Hundreds of millions of PCs and Android phones cannot run the newest
   system at all. Apple's devices do better, and still stop being
   updated after some years.
 - Updating an old phone is more work than it looks. The Linux kernel
-  must move forward, every driver that never went upstream must be
-  rebased onto it, the manufacturer's own changes must be carried to
-  the new Android, and all of it tested on a device seven or eight
+  must be upgraded, every in-house driver that never went upstream
+  must be rebased onto it, the manufacturer's customizations must be rebased
+  to the new Android, and all of it tested on a device seven or eight
   years old.
-- Embedded devices are worse. Take a cheap tablet on a treadmill. Its
-  chip is no longer made. It runs a Linux put together by the chip's
-  vendor ten years ago, on a kernel of that age, with drivers nobody has
-  in full. Its OpenSSL, curl, SQLite, and nginx are ten years old. The
-  company is gone, and so are the cable and the program that could
-  update it.
+- Embedded devices are worse. Take a cheap tablet on a treadmill as
+  an example. Its chip may be end-of-life. It runs a Linux distro put
+  together by the chip's vendor ten years ago, on a kernel even older,
+  and driver source code may be missing. Its OpenSSL, curl, SQLite,
+  and busybox may also be ten years old. Sometimes the company is
+  gone, and so are the required cables and the tooling to update it.
 
 If many more small devices are to come into our lives, each should
 hold as little as possible, and be locked down as far as possible.
 
-**A device that does little can be locked down.** macOS and Windows now
-verify what they boot, but for reasons of history they cannot keep
-applications apart cleanly: much of the system's settings and services
-can still be written, and what was written runs again after a restart.
-Running an AI assistant there means granting access to files and to the
-screen through settings that even experts cannot fully follow.
+**Modern operating systems are too complicated to be locked down.**
+Newer macOS and Windows support verified boot, but for reasons of history they cannot
+keep applications apart cleanly: much of the system's settings and
+services can still be overridden, and stay so after a reboot. Running
+an AI assistant there means granting access to files, screen, and
+input through settings that even experts cannot follow easily.
 
-ChromeOS shows the other way. It verifies what it boots and keeps its
-system read-only: replacing the system takes physical tampering with
-the device, and there is next to nothing for malware to change that
-would survive a restart. For someone who knows nothing about computers
-it is about as safe as a computer gets. Security was not what people
-chose computers by, so this was never valued as it deserved. Its price
-is that it has few apps of its own: it is mostly a terminal for the
+ChromeOS shows the other direction. It has fully verified boot and a
+read-only rootfs: replacing the system takes physical tampering with
+the device, and it's very hard for malware to make a change that would
+survive a reboot. For someone who knows nothing about computers it is
+about as safe as a computer gets. Unfortunately, security was not what
+people prioritized, so this was never valued as it deserved. As a
+result, ChromeOS lacks native apps: it is mostly a terminal for the
 web.
 
-**In the cloud the problems become approachable.** Moving computation,
-app logic, and logins to the cloud solves none of this by itself. It
-makes these possible:
+**Doing things in the cloud makes the problems easier.** Moving
+computation, app logic, and authentication onto the cloud does not
+automatically solve security. But it makes it more approachable:
 
 - Updating the system and every app at once.
-- Keeping logins and credentials physically apart from the rest.
 - Monitoring what apps and models do where it happens, prompt injection
-  included, without relying on logs from a device.
-- Trying fine-grained permissions with no history to honor: an
-  assistant may read the papers in my Zotero library, and may not read
-  my notebook.
+  included, without relying on device-side logs.
+- Moving to fine-grained permissions for AI agents. For example, I
+  may want an AI assistant to read the papers in
+  my Zotero library, but not read my notebook.
 
 ### AI across apps
 
-These are first thoughts. The direction is AI that works across apps.
+These are first thoughts. The direction is making AI work across
+apps.
 
-Suppose every app is to be a Model Context Protocol server, so that an
-assistant can use it. On a phone, two apps for booking hotels are two
-separate programs from two companies: each needs a server of its own in
-the cloud, or must be installed before an assistant can call it. Either
-way is a great deal to ask. In WireOS the apps already run side by side
-on the server, each one a process the system can reach
-([principle 4](#4-apps-talk-to-each-other-through-explicit-protocols)).
+Suppose every app is also a Model Context Protocol (MCP) server, so
+that an assistant can interact with it. On a phone, two apps for
+booking hotels are two separate programs from two companies: each
+needs a server of its own in the cloud, or must be installed before an
+assistant can call it. Either way is a great deal to ask. In WireOS
+the apps already run side by side on the server, each one a process
+the system can reach
+([principle 2](#2-app-sandboxing-and-isolation)).
 
 And an app's screen is described as data, widgets for a state, which is
 what a model can generate.
@@ -134,17 +136,13 @@ One more thing comes with it. A session in a terminal on a cloud
 machine can be picked up from a phone, a tablet, a laptop, or a desktop,
 exactly where it was left, by anyone who works with a shell and an
 editor. WireOS wants that for everyone else
-([principle 6](#6-a-users-session-outlives-a-connection)). This is the
+([principle 5](#5-a-users-session-outlives-a-connection)). This is the
 vision of MIT's Project Athena, where the X Window System was made:
 the same computing services from anywhere on campus.
 
-### What is not known
+## Design Principles
 
-Whether this is the right path is not known. Trying it costs little:
-a subscription to an AI assistant, about a hundred dollars a month, and
-a cloud machine for a few tens more.
-
-## 1. Everything an app does happens in the cloud
+### 1. Everything an app does happens in the cloud
 
 All of an app's logic, data, and credentials stay on the server. The
 device only draws and forwards input, so a compromised device exposes what
@@ -155,44 +153,40 @@ applied to a whole system of apps instead of one.
 It also puts every app next to what AI applications need: models, tools,
 and each other.
 
-## 2. Every app is a process of its own
+### 2. App sandboxing and isolation
 
 One user running one app is one process. Two users running the same app
 are two processes. An app that crashes, hangs, or is compromised takes
 nothing else with it.
 
-Processes are the unit to isolate further. The long-term goal is a sandbox
-around each app, most likely a container from an image of the app's own,
-so that an app can reach only what it was given.
+The long-term goal is a sandbox around each app, most likely a
+container from an image of the app's own, so that an app can access
+only the allowed system resources.
 
-## 3. Everything is built from source
+Apps do not share memory or files. When one app uses another, it does
+so through a protocol that the system can see, limit, and log. MCP is
+the intended one.
 
-An app is known to the system by its repository and a revision, not by a
-binary. The goal is that the whole system, with every app, is built from
-source with one command, the way 4.3BSD and FreeBSD are. The tradition is
-as old as 4.3BSD on the VAX, in 1986: `make build` at the top of
+### 3. Everything is built from source
+
+An app is known to the system by its repository, not by a binary. The
+goal is that the whole system, with every app, is built from source
+with one command, the way 4.3BSD and FreeBSD are. The tradition is as
+old as 4.3BSD on the VAX, in 1986: `make build` at the top of
 `/usr/src` compiled the libraries, the compiler, and then everything
 else. FreeBSD calls it `make world`, and so does WireOS:
 `scripts/make-world.sh`.
 
 Most Linux distributions go the other way and install packages that
-somebody else built. WireOS prefers the source. A system in which
-everything can be rebuilt is one in which anything can be changed, read,
-and checked against what runs, and changing things quickly is what WireOS
-is for.
+somebody else built. WireOS prefers the source for security and
+customizability.
 
-It also raises a question: whether WireOS needs something like BSD's
+It also raises a question: whether WireOS needs something like FreeBSD's
 ports, which fetch software written elsewhere, patch it for the system,
 and build it, and whether there should be ports of Android apps
 ([open question 8](open-questions.md#8-does-wireos-need-ports-and-ports-of-android-apps)).
 
-## 4. Apps talk to each other through explicit protocols
-
-Apps do not share memory or files. When one app uses another, it does so
-through a protocol that the system can see, limit, and log. MCP is the
-intended one.
-
-## 5. Apps in any language, a small core in Rust
+### 4. Apps in any language, a small core in Rust (TBD)
 
 The core of WireOS is written in Rust. Apps need not be: the protocols
 between processes are specified independently of any language, and an
@@ -203,13 +197,13 @@ is what ViewWire's widgets are written in. Others may follow. Kotlin and
 Java would be the ones if Android apps are brought over
 ([open question 8](open-questions.md#8-does-wireos-need-ports-and-ports-of-android-apps)).
 
-## 6. A user's session outlives a connection
+### 5. A user's session outlives a connection
 
 A user's apps belong to the user, not to the connection of one device.
 The goal is that the same user can connect again, or from several devices
 at once, and find the same running apps, shown on every connected display.
 Displays differ in size and pixel density, so one of them, the active one,
-decides the layout, as in tmux.
+decides the layout, as in `tmux`.
 
 This needs users to log in, which WireOS does not have yet. Until then
 each connection is treated as a different user

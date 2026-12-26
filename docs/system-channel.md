@@ -28,7 +28,7 @@ knows nothing of the system channel.
 The system channel carries [JSON-RPC 2.0](https://www.jsonrpc.org/specification)
 messages, which is also what the Model Context Protocol is made of, so
 that the channel can grow into it
-([principle 4](philosophy.md#4-apps-talk-to-each-other-through-explicit-protocols)).
+([principle 2](philosophy.md#2-app-sandboxing-and-isolation)).
 It is not MCP yet: there is no handshake and no list of tools.
 
 - Each message is one JSON object in UTF-8, preceded by its length in

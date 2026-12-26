@@ -209,7 +209,7 @@ two talk most.
 - **One widget library, not one per language.** There is no Python
   library. An app that needs Python's libraries runs them in a process of
   its own and uses it through a protocol the system can see
-  ([principle 4](philosophy.md#4-apps-talk-to-each-other-through-explicit-protocols)).
+  ([principle 2](philosophy.md#2-app-sandboxing-and-isolation)).
 - **The Rust widgets are not bound to other languages.** They are removed
   once the TypeScript ones replace them, and `viewwire-sdk` in Rust then
   ends at `SceneGraphApp`, the level of layers.
@@ -514,7 +514,7 @@ calling another app are to come the same way.
   check permissions, and later to show a user what an app asks for.
 - Apps are to talk to each other through explicit protocols, with MCP
   first
-  ([principle 4](philosophy.md#4-apps-talk-to-each-other-through-explicit-protocols)).
+  ([principle 2](philosophy.md#2-app-sandboxing-and-isolation)).
   MCP's messages are JSON-RPC 2.0, so the channel can become MCP
   without changing what carries it.
 
