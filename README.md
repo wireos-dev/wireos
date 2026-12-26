@@ -1,5 +1,7 @@
 # WireOS
 
+[![CI](https://github.com/wireos-dev/wireos/actions/workflows/ci.yml/badge.svg)](https://github.com/wireos-dev/wireos/actions/workflows/ci.yml)
+
 [繁體中文](docs/translations/zh-TW/README.md) · [简体中文](docs/translations/zh-CN/README.md)
 
 **Try the demo: <https://demo.wireos.dev>**

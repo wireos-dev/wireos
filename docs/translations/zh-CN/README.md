@@ -1,5 +1,7 @@
 # WireOS
 
+[![CI](https://github.com/wireos-dev/wireos/actions/workflows/ci.yml/badge.svg)](https://github.com/wireos-dev/wireos/actions/workflows/ci.yml)
+
 [English](../../../README.md) · [繁體中文](../zh-TW/README.md)
 
 > 本文译自英文版 README。内容以英文版为准，译文可能落后于英文版。
