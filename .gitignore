@@ -3,3 +3,6 @@
 /out
 # The other repositories, checked out by scripts/make-world.sh.
 /world
+
+# Left by Python when one script here imports another.
+__pycache__/
