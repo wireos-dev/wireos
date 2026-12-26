@@ -26,6 +26,10 @@ const f = Math.fround;
 
 /** Space between the stage and the edges of the viewport. */
 export const MARGIN = 16;
+/** The height of the input field below a card, and the space between
+ * the two. */
+export const FIELD_HEIGHT = 40;
+export const FIELD_GAP = 8;
 /** Space between two minimized cards, one above the other. */
 export const SLOT_GAP = 12;
 /** Space left and right of a minimized card in the column. */
@@ -43,11 +47,11 @@ export const NARROW_BELOW = 560;
 export const STRIP_WIDTH = 52;
 export const NARROW_INSET = 8;
 
-/** The perspective distance for the cards. The eye is in front of the
- * middle of the column, so that a minimized card turned about the
- * vertical axis is foreshortened as the same card would be anywhere in
- * the column, whatever the width of the viewport. */
-export const PERSPECTIVE = 800;
+/** The perspective distance for the cards, as a multiple of the width
+ * of a minimized card, so that minimized cards of every size are
+ * foreshortened alike. The eye is in front of the middle of the column,
+ * so that the width of the viewport does not change them either. */
+export const PERSPECTIVE_WIDTHS = 6.5;
 /** How far a minimized card is rotated about the vertical axis, in
  * degrees: its right edge recedes. */
 export const MINIMIZED_ANGLE = 36;
@@ -64,8 +68,14 @@ export interface Desk {
   readonly viewport: ViewportSize;
   /** Whether the viewport is narrow. */
   readonly narrow: boolean;
-  /** The frame of every card: where the maximized card is. */
+  /** The frame of every card: where the maximized card is. With the
+   * card's input field below it, it is as high as the column. */
   readonly stage: Rect;
+  /** A card's input field, in the card's coordinates: below it, and as
+   * wide. */
+  readonly field: Rect;
+  /** The height of the column, in which the slots are. */
+  readonly columnHeight: number;
   /** How much smaller a minimized card is than the stage. */
   readonly scale: number;
   /** The size of a minimized card before it is rotated. */
@@ -75,6 +85,8 @@ export interface Desk {
   readonly columnWidth: number;
   /** The x of the centers of the minimized cards, and of the eye. */
   readonly columnCenter: number;
+  /** The perspective distance for the cards. */
+  readonly perspective: number;
   /** How many minimized cards the column holds. */
   readonly slots: number;
 }
@@ -84,9 +96,11 @@ export interface Desk {
 export function desk(viewport: ViewportSize, slots: number): Desk {
   const [width, height] = viewport;
   const count = Math.max(slots, 1);
-  const stageHeight = Math.max(height - 2 * MARGIN, 1);
+  const columnHeight = Math.max(height - 2 * MARGIN, 1);
+  // A card and its input field together are as high as the column.
+  const stageHeight = Math.max(columnHeight - FIELD_GAP - FIELD_HEIGHT, 1);
   // A minimized card is as high as its slot at most.
-  const slotHeight = (stageHeight - (count - 1) * SLOT_GAP) / count;
+  const slotHeight = (columnHeight - (count - 1) * SLOT_GAP) / count;
   const byHeight = (SLOT_FILL * Math.max(slotHeight, 1)) / stageHeight;
   const narrow = width < NARROW_BELOW;
   if (narrow) {
@@ -97,10 +111,13 @@ export function desk(viewport: ViewportSize, slots: number): Desk {
       viewport,
       narrow,
       stage: rect(STRIP_WIDTH, MARGIN, f(stageWidth), f(stageHeight)),
+      field: fieldBelow(stageWidth, stageHeight),
+      columnHeight: f(columnHeight),
       scale: f(scale),
       minimized: size(f(minimizedWidth), f(scale * stageHeight)),
       columnWidth: STRIP_WIDTH,
       columnCenter: f(NARROW_INSET + minimizedWidth / 2),
+      perspective: f(PERSPECTIVE_WIDTHS * minimizedWidth),
       slots,
     };
   }
@@ -121,19 +138,28 @@ export function desk(viewport: ViewportSize, slots: number): Desk {
       f(rest - minimizedWidth),
       f(stageHeight),
     ),
+    field: fieldBelow(rest - minimizedWidth, stageHeight),
+    columnHeight: f(columnHeight),
     scale: f(scale),
     minimized: size(f(minimizedWidth), f(scale * stageHeight)),
     columnWidth: f(columnWidth),
     columnCenter: f(columnWidth / 2),
+    perspective: f(PERSPECTIVE_WIDTHS * minimizedWidth),
     slots,
   };
+}
+
+/** The input field of a card `width` by `height`, in the card's
+ * coordinates. */
+function fieldBelow(width: number, height: number): Rect {
+  return rect(0, f(height + FIELD_GAP), f(width), FIELD_HEIGHT);
 }
 
 /** The center of slot number `slot` of the column, from the top: where
  * the center of the minimized card in it is. */
 export function slotCenter(desk: Desk, slot: number): [x: number, y: number] {
   const count = Math.max(desk.slots, 1);
-  const pitch = (desk.stage.height + SLOT_GAP) / count;
+  const pitch = (desk.columnHeight + SLOT_GAP) / count;
   const slotHeight = pitch - SLOT_GAP;
   return [desk.columnCenter, f(MARGIN + slotHeight / 2 + slot * pitch)];
 }

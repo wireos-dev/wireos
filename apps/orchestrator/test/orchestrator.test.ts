@@ -2,7 +2,8 @@
 // hovering do.
 
 import { expect, test } from "bun:test";
-import { CARDS } from "../src/cards.ts";
+import { hex } from "viewwire";
+import { CARDS, cardOf } from "../src/cards.ts";
 import { minimizedRect } from "../src/layout.ts";
 import { Harness, isAt } from "./harness.ts";
 
@@ -173,6 +174,56 @@ test("the maximized card has no look, and tapping it does nothing", () => {
   bench.pointer("move", ...middle);
   bench.now += 500;
   expect(harness.draw()).toEqual(calendar);
+});
+
+test("every card has an input field, which shows below the maximized card", () => {
+  for (const [width, height] of [
+    [700, 525],
+    [390, 844],
+  ] as const) {
+    const harness = new Harness(width, height);
+    const placeholders = new Set(CARDS.map((card) => card.placeholder));
+    expect(placeholders.size).toBe(CARDS.length);
+    for (let taps = 0; taps < 5; taps += 1) {
+      const shown = cardOf(harness.app.maximized);
+      // Only the maximized card's field is drawn.
+      const fields = harness
+        .draw()
+        .filter(({ text }) => placeholders.has(text ?? ""));
+      expect(fields.map(({ text }) => text)).toEqual([shown.placeholder]);
+      // It is below everything the card shows, as wide as the card, and
+      // inside the viewport.
+      const card = harness.surface(shown.id);
+      const bottom = card[1] + card[3];
+      const [x, y, w, h] = fields[0]?.rect ?? [0, 0, 0, 0];
+      expect(y).toBeGreaterThan(bottom);
+      expect(y + h).toBeLessThanOrEqual(height);
+      expect(x).toBeGreaterThan(card[0]);
+      expect(x + w).toBeLessThan(card[0] + card[2]);
+      for (const { rect } of harness.textsIn(card)) {
+        expect((rect?.[1] ?? 0) + (rect?.[3] ?? 0)).toBeLessThanOrEqual(bottom);
+      }
+      const { red, green, blue } = hex(shown.colors[0]);
+      const tint = harness
+        .draw()
+        .filter(({ kind, color }) => kind === "fill" && color?.[3] === 0.3);
+      expect(tint.length).toBe(1);
+      expect(tint[0]?.color?.[0]).toBeCloseTo(red, 3);
+      expect(tint[0]?.color?.[1]).toBeCloseTo(green, 3);
+      expect(tint[0]?.color?.[2]).toBeCloseTo(blue, 3);
+      const [fx, fy, fw, fh] = tint[0]?.rect ?? [0, 0, 0, 0];
+      expect(fx).toBeCloseTo(card[0], 2);
+      expect(fw).toBeCloseTo(card[2], 2);
+      expect(fy).toBeGreaterThan(bottom);
+      expect(fy + fh).toBeLessThanOrEqual(height - 15.99);
+      // It takes no input: a press on it does nothing.
+      const before = harness.draw();
+      harness.bench.tap(fx + fw / 2, fy + fh / 2);
+      harness.rest();
+      expect(harness.draw()).toEqual(before);
+      harness.tapSlot(taps % 4);
+    }
+  }
 });
 
 test("a new viewport is fitted at once, without an animation", () => {

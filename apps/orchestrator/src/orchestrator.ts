@@ -7,7 +7,8 @@
 // Project Looking Glass. Tapping a minimized card maximizes it, and the
 // card that was maximized takes its slot in the column.
 //
-// It is a demo of a UI design. The cards show made-up data, and the
+// It is a demo of a UI design. The cards show made-up data, the input
+// field below each is a placeholder that takes no input, and the
 // orchestrator opens no app: it has no system channel.
 //
 // The cards are keyed and are the same widgets wherever they are, so a
@@ -43,8 +44,8 @@ import {
 } from "viewwire";
 import { Card, type CardMsg } from "./card.ts";
 import { CARDS, type CardData, cardOf } from "./cards.ts";
-import { fullFace, summaryFace } from "./face.ts";
-import { type Desk, PERSPECTIVE, desk, minimizedTransform } from "./layout.ts";
+import { fieldView, fullFace, summaryFace } from "./face.ts";
+import { type Desk, desk, minimizedTransform } from "./layout.ts";
 
 /** What the orchestrator's widgets send it. */
 export type Msg = CardMsg;
@@ -68,6 +69,9 @@ const HIDE: Transition = { durationMs: 40, delayMs: 480 };
  * the full face under it, which is opaque at once. */
 const FADE_OUT: Transition = { durationMs: 220 };
 const SHADOW_COLOR = rgba(0, 0, 0, 0.5);
+/** How much of its card's color an input field has, over the
+ * background. */
+const FIELD_TINT = 0.3;
 const STAGE_SHADOW = shadow(SHADOW_COLOR, 0, 18, 48);
 /**
  * How much the summary face is magnified on a minimized card, beyond
@@ -229,18 +233,32 @@ export class Orchestrator implements App<Msg> {
       children: summaryFace(data, minimized, magnify),
     });
     const laidOut = size(minimized.width / magnify, minimized.height / magnify);
+    // The input field belongs to its card, and comes and goes with the
+    // full face: a minimized card has no room for it.
+    const { red, green, blue } = hex(top);
+    const field = element(new Stack(), {
+      sizing: Sizing.FILL,
+      style: {
+        backgroundColor: rgba(red, green, blue, FIELD_TINT),
+        cornerRadius: geometry.field.height / 2,
+        opacity: small ? 0 : 1,
+        pointerTransparent: true,
+      },
+      animate: still ? undefined : small ? FADE_OUT : FADE_IN,
+      children: fieldView(data),
+    });
     const poses = small
       ? {
           hover: minimizedTransform(geometry, slot, "hover"),
           pressed: minimizedTransform(geometry, slot, "pressed"),
         }
       : undefined;
-    return element(new Card(data.id, laidOut, poses), {
+    return element(new Card(data.id, laidOut, geometry.field, poses), {
       style: {
         transform: small ? minimizedTransform(geometry, slot) : IDENTITY,
       },
       animate: still ? undefined : MOVE,
-      children: [full, summary],
+      children: [full, summary, field],
     });
   }
 
@@ -258,7 +276,7 @@ export class Orchestrator implements App<Msg> {
     );
     const layout: View<Msg> = element(new Cards(geometry.stage), {
       sizing: { width: 2 * geometry.columnCenter, height: "fill" },
-      style: { childPerspective: PERSPECTIVE },
+      style: { childPerspective: geometry.perspective },
       children: cards,
     });
     return element(new Stack({ horizontal: "start" }), {

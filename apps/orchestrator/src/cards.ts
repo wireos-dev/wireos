@@ -47,6 +47,8 @@ export interface CardData {
   readonly summary: readonly [string, string];
   readonly progress?: Progress;
   readonly sections: readonly Section[];
+  /** What the card's input field says while it is empty. */
+  readonly placeholder: string;
 }
 
 function chip(text: string, tone: Tone = "neutral"): Chip {
@@ -57,6 +59,7 @@ const RESEARCH: CardData = {
   id: "research",
   title: "Research",
   subtitle: "Battery aging in cold climates",
+  placeholder: "Ask about this research\u{2026}",
   status: chip("Running, day 12"),
   colors: [0x4f46e5, 0x312e81],
   summary: ["23 of 36 papers", "1 step needs you"],
@@ -118,6 +121,7 @@ const CALENDAR: CardData = {
   id: "calendar",
   title: "Calendar",
   subtitle: "Today, 5 events",
+  placeholder: "Add or move an event\u{2026}",
   status: chip("Next in 25 min", "attention"),
   colors: [0xdb2777, 0x831843],
   summary: ["Review at 10:30", "5 events today"],
@@ -178,6 +182,7 @@ const EMAIL: CardData = {
   id: "email",
   title: "Email",
   subtitle: "Monitoring 2 inboxes",
+  placeholder: "Ask about your inboxes\u{2026}",
   status: chip("3 need approval", "attention"),
   colors: [0x0284c7, 0x0c4a6e],
   summary: ["3 await approval", "21 handled today"],
@@ -234,6 +239,7 @@ const TRAVEL: CardData = {
   id: "travel",
   title: "Travel",
   subtitle: "Lisbon, 14 to 18 January",
+  placeholder: "Ask about this trip\u{2026}",
   status: chip("Planning"),
   colors: [0x0d9488, 0x134e4a],
   summary: ["Lisbon, 14 Jan", "3 of 5 booked"],
@@ -296,6 +302,7 @@ const NOTES: CardData = {
   id: "notes",
   title: "Notes",
   subtitle: "Memory that every card shares",
+  placeholder: "Search or add a note\u{2026}",
   status: chip("12 notes"),
   colors: [0xc2410c, 0x7c2d12],
   summary: ["12 notes, 3 new", "2 kept by agents"],

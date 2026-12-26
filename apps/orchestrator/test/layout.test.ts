@@ -5,11 +5,12 @@ import { type LayerId, type SceneGraphApp, rect } from "viewwire";
 import { Bench } from "viewwire/testing";
 import {
   COLUMN_INSET,
+  FIELD_GAP,
+  FIELD_HEIGHT,
   HOVER_ANGLE,
   MARGIN,
   MAX_MINIMIZED_WIDTH,
   MINIMIZED_ANGLE,
-  PERSPECTIVE,
   SLOT_GAP,
   STRIP_WIDTH,
   desk,
@@ -33,8 +34,24 @@ test("the stage takes most of the viewport, right of the column", () => {
     expect(stage.x).toBe(columnWidth);
     expect(stage.y).toBe(MARGIN);
     expect(stage.x + stage.width).toBeCloseTo(width - MARGIN, 3);
-    expect(stage.y + stage.height).toBeCloseTo(height - MARGIN, 3);
     expect(stage.width).toBeGreaterThan(0.7 * width);
+  }
+});
+
+test("a card and its input field below it are as high as the column", () => {
+  for (const viewport of [...VIEWPORTS, [390, 844]] as const) {
+    const { stage, field, columnHeight } = desk(viewport, 4);
+    expect(columnHeight).toBe(viewport[1] - 2 * MARGIN);
+    // The field is in the card's coordinates: below it, and as wide.
+    expect(field.x).toBe(0);
+    expect(field.width).toBe(stage.width);
+    expect(field.height).toBe(FIELD_HEIGHT);
+    expect(field.y).toBeCloseTo(stage.height + FIELD_GAP, 3);
+    expect(stage.y + field.y + field.height).toBeCloseTo(
+      viewport[1] - MARGIN,
+      3,
+    );
+    expect(stage.height).toBeGreaterThan(0.75 * viewport[1]);
   }
 });
 
@@ -138,7 +155,7 @@ test("the transform of a slot puts the stage's layer on the slot, rotated", () =
       // The eye is in front of the middle of the column.
       const column = ui.createLayer({
         frame: rect(0, 0, 2 * geometry.columnCenter, viewport[1]),
-        childPerspective: PERSPECTIVE,
+        childPerspective: geometry.perspective,
       });
       card = ui.createLayer({ frame: geometry.stage, transform: rest });
       ui.setChildren(column, [card]);

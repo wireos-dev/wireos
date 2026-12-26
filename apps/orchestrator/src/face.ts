@@ -276,7 +276,7 @@ export function summaryFace(
   // The three lines with the gaps between them, and the three bars.
   const texts = (1.25 * (14 + 2 * 10.5) + 2 * 2) * unit;
   const bars = (3 * 5 + 2 * 4) * unit;
-  const roomForBars = height >= texts + bars + 8 * unit;
+  const roomForBars = height >= texts + bars;
   const bar = (share: number) =>
     element(new Stack(), {
       sizing: Sizing.fixed(width * share, 5 * unit),
@@ -302,4 +302,49 @@ export function summaryFace(
       ],
     },
   );
+}
+
+const FIELD_FONT_SIZE = 14;
+/** The round button at the right of an input field, and the space
+ * around it. */
+const SEND_SIZE = 30;
+const SEND_INSET = 7;
+
+/**
+ * The input field of a card: a rounded rectangle in a tint of the
+ * card's color, with what it says while it is empty and a button to
+ * send. It is a placeholder for a text input, which ViewWire does not
+ * have yet: it takes no input, and a press passes through all of it.
+ */
+export function fieldView(data: CardData): View<never> {
+  const through = { pointerTransparent: true };
+  const placeholder = element(
+    new Label(data.placeholder, {
+      font: { size: FIELD_FONT_SIZE },
+      color: FAINT,
+    }),
+    { sizing: FILL_WIDTH, style: through },
+  );
+  const arrow = element(
+    new Label("\u{2191}", {
+      font: { size: 16, weight: 700 },
+      color: WHITE,
+      alignment: HorizontalAlignment.CENTER,
+    }),
+    { sizing: Sizing.fixed(SEND_SIZE, 20), style: through },
+  );
+  const send = element(new Stack(), {
+    sizing: Sizing.fixed(SEND_SIZE, SEND_SIZE),
+    style: {
+      ...through,
+      backgroundColor: hex(data.colors[0]),
+      cornerRadius: SEND_SIZE / 2,
+    },
+    children: arrow,
+  });
+  const padding = { left: 18, top: 0, right: SEND_INSET, bottom: 0 };
+  return element(new Row({ gap: 10, padding }), {
+    sizing: Sizing.FILL,
+    children: [placeholder, send],
+  });
 }

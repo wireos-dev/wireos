@@ -19,6 +19,7 @@ import {
   type LayoutCx,
   Look,
   Press,
+  type Rect,
   type Response,
   type SceneProxy,
   type Size,
@@ -28,6 +29,7 @@ import {
   type WidgetPointer,
   type WidgetView,
   easing,
+  size,
 } from "viewwire";
 
 /** How long the display takes to show and to end a look. */
@@ -54,9 +56,10 @@ function sameJson(a: unknown, b: unknown): boolean {
 
 /**
  * A card. Its children are its full face, which it gives its own size,
- * and its summary face, which it gives the size `summary`. Minimized,
- * it has `poses` and sends `maximize` when tapped; maximized, it has
- * none and sends nothing.
+ * its summary face, which it gives the size `summary`, and its input
+ * field, which it puts at `field`, below itself. Minimized, it has
+ * `poses` and sends `maximize` when tapped; maximized, it has none and
+ * sends nothing.
  */
 export class Card implements WidgetView<CardMsg> {
   private readonly press = new Press();
@@ -64,6 +67,7 @@ export class Card implements WidgetView<CardMsg> {
   constructor(
     readonly id: string,
     readonly summary: Size,
+    readonly field: Rect,
     readonly poses: Poses | undefined,
   ) {}
 
@@ -72,19 +76,29 @@ export class Card implements WidgetView<CardMsg> {
   }
 
   measure(cx: LayoutCx, constraints: Constraints): Size {
-    const [full, summary] = cx.children;
+    const [full, summary, field] = cx.children;
     if (full !== undefined) {
       cx.measure(full, Constraints.tight(constraints.max));
     }
     if (summary !== undefined) {
       cx.measure(summary, Constraints.tight(this.summary));
     }
+    if (field !== undefined) {
+      const { width, height } = this.field;
+      cx.measure(field, Constraints.tight(size(width, height)));
+    }
     return constraints.max;
   }
 
   place(cx: LayoutCx): void {
-    for (const face of cx.children) {
-      cx.place(face, 0, 0);
+    const [full, summary, field] = cx.children;
+    for (const face of [full, summary]) {
+      if (face !== undefined) {
+        cx.place(face, 0, 0);
+      }
+    }
+    if (field !== undefined) {
+      cx.place(field, this.field.x, this.field.y);
     }
   }
 
@@ -110,11 +124,11 @@ export class Card implements WidgetView<CardMsg> {
   }
 
   makeWidget(): Card {
-    return new Card(this.id, this.summary, this.poses);
+    return new Card(this.id, this.summary, this.field, this.poses);
   }
 
   reconcileWidget(_previous: Card, widget: CardMut): void {
-    widget.setSummary(this.summary);
+    widget.setPlaces(this.summary, this.field);
     widget.setPoses(this.poses);
   }
 }
@@ -136,9 +150,11 @@ function setLooks(ui: SceneProxy, layer: LayerId, poses: Poses | undefined) {
 
 /** A card borrowed from its tree, to change it. */
 export class CardMut extends WidgetMut<Card> {
-  setSummary(summary: Size): void {
-    if (!sameJson(this.widget.summary, summary)) {
+  setPlaces(summary: Size, field: Rect): void {
+    const { widget } = this;
+    if (!sameJson([widget.summary, widget.field], [summary, field])) {
       this.state.summary = summary;
+      this.state.field = field;
       this.requestLayout();
     }
   }
