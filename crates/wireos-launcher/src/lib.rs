@@ -2,8 +2,9 @@
 //! trusted.
 //!
 //! The service is a ViewWire app. The server starts one process of it for
-//! each user and is its display. The service in turn starts the launcher
-//! app, which is the home screen, and each app the user opens, each as a
+//! each user and is its display. The service in turn starts the home
+//! app, which is the home screen (the orchestrator, or the launcher app
+//! if `WIREOS_HOME` names it), and each app the user opens, each as a
 //! process of its own in a sandbox; it is their display, validates what
 //! they send, and places what they draw in its own scene graph, under a
 //! bar that no app can draw on. It answers what an app asks of the system
@@ -18,5 +19,8 @@ pub mod system_channel;
 
 pub use descriptors::{KernelTooOld, Missing, check_kernel, only_standard_descriptors};
 pub use process::ProcessLink;
-pub use registry::{APPS, BACKGROUND_IMAGE, Face, LAUNCHER_APP, Permission, RegisteredApp};
+pub use registry::{
+    APPS, BACKGROUND_IMAGE, Face, HOME_APPS, HOME_VARIABLE, LAUNCHER_APP, ORCHESTRATOR_APP,
+    Permission, RegisteredApp, home_app_from_env,
+};
 pub use sandbox::{SANDBOX_VARIABLE, Sandbox};

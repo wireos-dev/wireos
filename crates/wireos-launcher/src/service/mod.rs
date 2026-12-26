@@ -2,8 +2,10 @@
 //!
 //! The service draws what no app may draw on, bottom to top:
 //!
-//! 1. The launcher app's slot, the whole viewport. The launcher app is
-//!    the home screen; the service starts it first and never closes it.
+//! 1. The home app's slot, the whole viewport. The home app is the home
+//!    screen, the orchestrator or the launcher app, whichever
+//!    `WIREOS_HOME` names; the service starts it first and never closes
+//!    it.
 //! 2. The copy of an app's icon, which grows with an opening app and
 //!    shrinks with a closing one, so that the icon's color fills the
 //!    space while the app fades in or out.
@@ -11,7 +13,10 @@
 //! 4. The bar, with the app's name and the Home button.
 //!
 //! The launcher app asks for an app over the system channel, and says
-//! where the app's icon is; see `docs/system-channel.md`.
+//! where the app's icon is; see `docs/system-channel.md`. The
+//! orchestrator has no system channel: with it as the home app nothing
+//! is asked, no event is sent, and the copy, the slot, and the bar are
+//! never used.
 
 use std::time::{Duration, Instant};
 
@@ -20,7 +25,7 @@ use viewwire_sdk::{
     SceneProxy, Transform, rect,
 };
 
-use crate::registry::{APPS, LAUNCHER_APP, Permission, RegisteredApp};
+use crate::registry::{APPS, Permission, RegisteredApp};
 use crate::system_channel::{Action, Apps, answer};
 use pointers::{Pointers, Target};
 
@@ -129,10 +134,10 @@ pub struct Service {
 }
 
 impl Service {
-    /// A service that starts the launcher app and the apps of the
-    /// registry with `start`.
-    pub fn new(start: impl Start + 'static) -> Service {
-        Service::of(start, APPS, &LAUNCHER_APP)
+    /// A service that starts `home_app`, which is the home screen, and
+    /// the apps of the registry with `start`.
+    pub fn new(start: impl Start + 'static, home_app: &'static RegisteredApp) -> Service {
+        Service::of(start, APPS, home_app)
     }
 
     /// A service for the apps of `registry`, whose home screen is the app

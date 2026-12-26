@@ -60,10 +60,11 @@ const WIREOS: &str = "https://github.com/wireos-dev/wireos";
 const BUILTIN_APPS: &str = "https://github.com/wireos-dev/builtin-apps";
 const DEMO_APPS: &str = "https://github.com/wireos-dev/demo-apps";
 
-/// The launcher app's entry in the registry: the home screen, which the
-/// launcher service starts first and never closes. It is not among
-/// [`APPS`], since a user does not open it, and it is built from this
-/// repository, not from one that `world.lock` names.
+/// The launcher app's entry in the registry: the home screen with the
+/// grid of icons, which the launcher service starts first and never
+/// closes when [`HOME_VARIABLE`] names it. It is not among [`APPS`],
+/// since a user does not open it, and it is built from this repository,
+/// not from one that `world.lock` names.
 pub const LAUNCHER_APP: RegisteredApp = RegisteredApp {
     name: "Launcher",
     face: Face::Glyph(""),
@@ -73,6 +74,48 @@ pub const LAUNCHER_APP: RegisteredApp = RegisteredApp {
     folder: None,
     permissions: &[Permission::Apps],
 };
+
+/// The orchestrator's entry in the registry: the home screen that is
+/// started unless [`HOME_VARIABLE`] names another. It is an experiment
+/// in UX whose cards show made-up data: it opens no app, so it has no
+/// permission and no system channel.
+pub const ORCHESTRATOR_APP: RegisteredApp = RegisteredApp {
+    name: "Orchestrator",
+    face: Face::Glyph(""),
+    color: 0x0d1017,
+    program: "orchestrator",
+    repository: WIREOS,
+    folder: None,
+    permissions: &[],
+};
+
+/// The home apps: each can be the home screen, and one of them is, for
+/// as long as the launcher service runs. The first is the default.
+pub const HOME_APPS: &[&RegisteredApp] = &[&ORCHESTRATOR_APP, &LAUNCHER_APP];
+
+/// The environment variable that names the home app to start, by its
+/// program.
+pub const HOME_VARIABLE: &str = "WIREOS_HOME";
+
+/// The home app [`HOME_VARIABLE`] names, or the default without the
+/// variable.
+pub fn home_app_from_env() -> std::io::Result<&'static RegisteredApp> {
+    home_app_named(std::env::var_os(HOME_VARIABLE).as_deref())
+}
+
+fn home_app_named(name: Option<&std::ffi::OsStr>) -> std::io::Result<&'static RegisteredApp> {
+    let Some(name) = name else {
+        return Ok(HOME_APPS[0]);
+    };
+    let named = |app: &&&RegisteredApp| name.to_str() == Some(app.program);
+    HOME_APPS.iter().find(named).copied().ok_or_else(|| {
+        let programs: Vec<&str> = HOME_APPS.iter().map(|app| app.program).collect();
+        std::io::Error::new(
+            std::io::ErrorKind::InvalidInput,
+            format!("{HOME_VARIABLE} must be {}", programs.join(" or ")),
+        )
+    })
+}
 
 /// The registry of the apps a user can open.
 pub const APPS: &[RegisteredApp] = &[
@@ -176,6 +219,35 @@ mod tests {
         // It is built from this repository, which no lock names.
         assert_eq!(LAUNCHER_APP.repository, env!("CARGO_PKG_REPOSITORY"));
         assert_eq!(locked(LAUNCHER_APP.repository), None);
+    }
+
+    #[test]
+    fn the_orchestrator_is_the_default_home_app_and_has_no_permission() {
+        assert_eq!(home_app_named(None).unwrap().program, "orchestrator");
+        assert!(ORCHESTRATOR_APP.permissions.is_empty());
+        assert_eq!(ORCHESTRATOR_APP.repository, env!("CARGO_PKG_REPOSITORY"));
+        let programs: Vec<&str> = HOME_APPS.iter().map(|app| app.program).collect();
+        assert_eq!(programs, ["orchestrator", "launcher"]);
+        // A user opens neither.
+        let opened = |home: &&RegisteredApp| APPS.iter().any(|app| app.program == home.program);
+        assert!(!HOME_APPS.iter().any(opened));
+    }
+
+    #[test]
+    fn the_home_variable_names_a_home_app_and_nothing_else() {
+        use std::ffi::OsStr;
+        let named = |name: &str| home_app_named(Some(OsStr::new(name)));
+        assert_eq!(named("launcher").unwrap().program, "launcher");
+        assert_eq!(named("orchestrator").unwrap().program, "orchestrator");
+        // An app a user opens is not a home screen, and nothing is guessed.
+        for other in ["calculator", "Launcher", ""] {
+            let error = named(other).err().expect(other);
+            assert_eq!(error.kind(), std::io::ErrorKind::InvalidInput);
+            assert_eq!(
+                error.to_string(),
+                "WIREOS_HOME must be orchestrator or launcher"
+            );
+        }
     }
 
     /// The launcher app names the picture, and the server, which takes

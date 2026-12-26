@@ -192,3 +192,49 @@ fn an_open_app_keeps_running_when_the_launcher_app_is_given_up_on() {
     assert_eq!(harness.service.tick_interval(), None);
     harness.tap((100.0, 100.0));
 }
+
+/// The orchestrator is a home app with no permission: the service keeps
+/// it running and passes it input, and has nothing else to do.
+#[test]
+fn a_home_app_without_a_system_channel_fills_the_screen_and_nothing_is_polled() {
+    use viewwire_sdk::{PointerEvent, PointerPhase, SceneProxy};
+
+    use super::testing::Display;
+    use crate::registry::ORCHESTRATOR_APP;
+
+    let start = StandIns::default();
+    let mut service = Service::new(start.clone(), &ORCHESTRATOR_APP);
+    let (mut ui, mut display) = (SceneProxy::new(), Display::new());
+    service.start(&mut ui);
+    display.apply(&mut ui);
+    let home = start.of("orchestrator").remove(0);
+    assert_eq!(home.log(), ["viewport 800 600"]);
+    let whole = rect(0.0, 0.0, 800.0, 600.0);
+    assert!(close_to(display.fills(shown(&ORCHESTRATOR_APP))[0], whole));
+    // No channel was made, so there is none to look at: the service
+    // waits for input, and for nothing else.
+    assert!(!service.screen().home.has_system());
+    assert_eq!(service.tick_interval(), None);
+    // The whole screen is the home app's, the place of the bar included.
+    for phase in [PointerPhase::Down, PointerPhase::Up] {
+        let layer = display.hit(40.0, 20.0);
+        let event = PointerEvent {
+            phase,
+            pointer_id: 1,
+            x: 40.0,
+            y: 20.0,
+            layer,
+        };
+        service.pointer(&mut ui, &event);
+        display.apply(&mut ui);
+    }
+    assert_eq!(home.log().len(), 3);
+    assert_eq!(service.apps.slot(), None);
+    assert!(service.open.is_none());
+    assert!(display.find_text("\u{2039} Home").is_empty());
+    // One that ends is started again at the next call.
+    home.end();
+    service.tick(&mut ui);
+    assert_eq!(start.of("orchestrator").len(), 2);
+    assert!(start.of("launcher").is_empty());
+}

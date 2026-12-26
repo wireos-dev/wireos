@@ -1,8 +1,11 @@
-//! The launcher app's slot: the home screen, below everything else.
+//! The home app's slot: the home screen, below everything else.
 //!
-//! The service starts the launcher app first, like any app, in a sandbox,
-//! and never closes it. It is the one app with the permission `apps`, so
-//! its system channel is kept here, beside what shows it.
+//! The home app is the orchestrator or the launcher app, whichever
+//! `WIREOS_HOME` names; what is said of the launcher app here holds for
+//! either. The service starts it first, like any app, in a sandbox, and
+//! never closes it. The launcher app is the one app with the permission
+//! `apps`, so its system channel is kept here, beside what shows it; the
+//! orchestrator has no permission and so no channel.
 //!
 //! A launcher app that ends, or whose system channel closes, is stopped
 //! and started again. One that keeps ending is given up on, and a plain
@@ -246,6 +249,32 @@ mod tests {
         screen.keep_running();
         assert_eq!(screen.starts(), 4);
         assert_eq!(screen.display.scene.layer_count(), layers);
+    }
+
+    #[test]
+    fn a_home_app_without_a_permission_has_no_channel_and_is_started_again_when_it_ends() {
+        use crate::registry::ORCHESTRATOR_APP;
+        let mut ui = SceneProxy::new();
+        let mut home = Home::new(&mut ui, FRAME, ORCHESTRATOR_APP.color);
+        ui.set_root(home.layer());
+        let mut start = StandIns::default();
+        home.keep_running(&mut ui, &mut start, &ORCHESTRATOR_APP);
+        assert!(home.app().is_some());
+        assert!(home.system().is_none() && !home.has_system());
+        // No closed channel is mistaken for its end.
+        home.keep_running(&mut ui, &mut start, &ORCHESTRATOR_APP);
+        assert_eq!(start.of("orchestrator").len(), 1);
+        start.of("orchestrator")[0].end();
+        home.keep_running(&mut ui, &mut start, &ORCHESTRATOR_APP);
+        assert_eq!(start.of("orchestrator").len(), 2);
+        assert!(start.of("launcher").is_empty());
+        // One that keeps ending is given up on, as the launcher app is.
+        for _ in 0..=MAX_RESTARTS {
+            start.of("orchestrator").last().unwrap().end();
+            home.keep_running(&mut ui, &mut start, &ORCHESTRATOR_APP);
+        }
+        assert_eq!(start.of("orchestrator").len(), 1 + MAX_RESTARTS);
+        assert!(home.message.is_some() && home.app().is_none());
     }
 
     #[test]

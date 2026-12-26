@@ -3,6 +3,7 @@ use viewwire_sdk::{GesturePhase, PointerEvent, PointerPhase, SceneGraphApp, Scen
 
 use super::testing::{Channel, Display, StandIn, StandIns, close_to};
 use super::*;
+use crate::registry::LAUNCHER_APP;
 
 /// Where the launcher app says the icon of the app it asks for is.
 pub(super) const ICON: Rect = Rect {

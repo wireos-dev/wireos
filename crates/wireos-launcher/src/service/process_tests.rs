@@ -9,6 +9,7 @@ use viewwire_sdk::{PointerEvent, PointerPhase, SceneGraphApp, SceneProxy};
 
 use super::testing::Display;
 use super::*;
+use crate::registry::LAUNCHER_APP;
 use crate::sandbox::Sandbox;
 
 #[cfg(target_os = "linux")]
@@ -20,7 +21,7 @@ fn the_built_launcher_app_draws_the_icons_of_the_apps_it_is_told() {
         return;
     }
     let start = Processes::new(built, Sandbox::Bubblewrap);
-    let mut service = Service::new(start);
+    let mut service = Service::new(start, &LAUNCHER_APP);
     let (mut ui, mut display) = (SceneProxy::new(), Display::new());
     service.start(&mut ui);
     // The launcher app asks for the apps over its system channel, and
@@ -62,7 +63,7 @@ impl Live {
             return None;
         }
         let mut live = Live {
-            service: Service::new(Processes::new(built, Sandbox::Bubblewrap)),
+            service: Service::new(Processes::new(built, Sandbox::Bubblewrap), &LAUNCHER_APP),
             ui: SceneProxy::new(),
             display: Display::new(),
             started: Instant::now(),
