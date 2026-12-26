@@ -9,6 +9,7 @@ mod launcher;
 mod process;
 mod registry;
 mod sandbox;
+pub mod service;
 pub mod system_channel;
 
 pub use launcher::Launcher;
