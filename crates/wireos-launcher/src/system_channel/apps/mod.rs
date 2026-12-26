@@ -9,7 +9,7 @@ use serde_json::{Map, Value, json};
 use viewwire_sdk::{Rect, rect};
 
 use super::{Failure, INVALID_PARAMS, METHOD_NOT_FOUND, REFUSED, event};
-use crate::launcher::{Face, RegisteredApp};
+use crate::registry::{Face, RegisteredApp};
 
 /// How far from zero an icon's `x` and `y` may be, and how large its
 /// `width` and `height`, in logical pixels.

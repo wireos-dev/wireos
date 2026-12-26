@@ -12,7 +12,7 @@
 
 use serde_json::{Map, Value, json};
 
-use crate::launcher::Permission;
+use crate::registry::Permission;
 
 pub mod apps;
 mod link;

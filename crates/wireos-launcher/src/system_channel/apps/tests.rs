@@ -1,5 +1,5 @@
 use super::*;
-use crate::launcher::APPS;
+use crate::registry::APPS;
 use crate::system_channel::{Answer, Permission, answer};
 
 fn decoded(message: &[u8]) -> Value {

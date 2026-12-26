@@ -45,6 +45,7 @@ use viewwire_sdk::{
 };
 
 use crate::process::ProcessLink;
+use crate::registry::{APPS, BACKGROUND_IMAGE, FOLDER_NAME, Face, RegisteredApp, apps_dir};
 use crate::sandbox::Sandbox;
 
 mod glass;
@@ -54,9 +55,7 @@ use glass::*;
 use parts::*;
 
 const BACKGROUND_COLOR: u32 = 0x161a21;
-/// The Andromeda galaxy behind everything, which the display downloads from
-/// the server; until it has, the background color shows.
-pub const BACKGROUND_IMAGE: &str = "/images/andromeda.jpg";
+const ENTRIES: &[RegisteredApp] = APPS;
 const PARTICLE_COUNT: usize = 40;
 /// Blue, violet, teal, and amber halos.
 const PARTICLE_COLORS: [Color; 4] = [hex(0x7fb2ff), hex(0x9d7bff), hex(0x5ee0d0), hex(0xffc56b)];
@@ -99,126 +98,6 @@ const ZOOM_EASING: CubicBezier = CubicBezier {
 };
 /// How much the home screen grows toward the display as an app opens.
 const HOME_ZOOM: f32 = 1.15;
-
-/// What an icon shows on its tile.
-#[derive(Clone, Copy)]
-pub(crate) enum Face {
-    /// One glyph, large.
-    Glyph(&'static str),
-    /// Four glyphs, in two rows of two.
-    Quad([&'static str; 4]),
-}
-
-/// An app in the registry: what the launcher shows for it and where it
-/// comes from.
-///
-/// The registry is compiled into the launcher for now. An app is known by
-/// its repository, from which `scripts/make-world.sh` builds its program
-/// at the revision `world.lock` names; changing the registry while the
-/// system runs is planned.
-pub struct RegisteredApp {
-    pub name: &'static str,
-    /// What the icon shows.
-    pub(crate) face: Face,
-    pub(crate) color: u32,
-    /// The file name of the app's program, in the directory of apps.
-    pub program: &'static str,
-    /// The git repository the program is built from.
-    pub repository: &'static str,
-    /// The folder the app's icon is kept in, if it is not on the home
-    /// screen itself.
-    pub folder: Option<&'static str>,
-    /// What the app may ask the system for. An app without permissions
-    /// has no system channel.
-    pub permissions: &'static [Permission],
-}
-
-/// An area of the system channel that an app's entry lets it use: the
-/// app may call the area's methods, and gets its events.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Permission {
-    /// Listing the apps and opening one, for the launcher app.
-    Apps,
-}
-
-impl Permission {
-    /// The area's name, which its methods' names begin with.
-    pub fn area(self) -> &'static str {
-        match self {
-            Permission::Apps => "apps",
-        }
-    }
-}
-
-const WIREOS: &str = "https://github.com/wireos-dev/wireos";
-const BUILTIN_APPS: &str = "https://github.com/wireos-dev/builtin-apps";
-const DEMO_APPS: &str = "https://github.com/wireos-dev/demo-apps";
-
-/// The launcher app's entry in the registry: the home screen, which the
-/// launcher service starts first and never closes. It is not among
-/// [`APPS`], since a user does not open it, and it is built from this
-/// repository, not from one that `world.lock` names.
-pub const LAUNCHER_APP: RegisteredApp = RegisteredApp {
-    name: "Launcher",
-    face: Face::Glyph(""),
-    color: BACKGROUND_COLOR,
-    program: "launcher",
-    repository: WIREOS,
-    folder: None,
-    permissions: &[Permission::Apps],
-};
-
-/// The registry of the apps a user can open.
-pub const APPS: &[RegisteredApp] = &ENTRIES;
-
-const ENTRIES: [RegisteredApp; 4] = [
-    RegisteredApp {
-        name: "Calculator",
-        face: Face::Quad(["+", "\u{2212}", "\u{d7}", "\u{f7}"]),
-        color: 0xff9f0a,
-        program: "calculator",
-        repository: BUILTIN_APPS,
-        folder: None,
-        permissions: &[],
-    },
-    RegisteredApp {
-        name: "Cards",
-        face: Face::Glyph("3D"),
-        color: 0x3d5a80,
-        program: "cards",
-        repository: DEMO_APPS,
-        folder: Some(FOLDER_NAME),
-        permissions: &[],
-    },
-    RegisteredApp {
-        name: "Controls",
-        face: Face::Glyph("\u{2261}"),
-        color: 0x5e5ce6,
-        program: "controls",
-        repository: DEMO_APPS,
-        folder: Some(FOLDER_NAME),
-        permissions: &[],
-    },
-    RegisteredApp {
-        name: "List",
-        face: Face::Glyph("\u{2195}"),
-        color: 0x30a2c7,
-        program: "list",
-        repository: DEMO_APPS,
-        folder: Some(FOLDER_NAME),
-        permissions: &[],
-    },
-];
-
-/// The directory the apps' programs are in: `WIREOS_APPS_DIR`, or else the
-/// directory of this program.
-fn apps_dir() -> std::io::Result<std::path::PathBuf> {
-    if let Some(dir) = std::env::var_os("WIREOS_APPS_DIR") {
-        return Ok(dir.into());
-    }
-    let program = std::env::current_exe()?;
-    Ok(program.parent().unwrap_or(&program).to_owned())
-}
 
 /// The app at `index` of [`ENTRIES`], running in a process of its own, in
 /// the sandbox that `WIREOS_SANDBOX` names. An app that cannot be started
@@ -288,7 +167,6 @@ impl Item {
 
 /// The icons on the home screen, in order.
 const HOME: [Item; 2] = [Item::App(0), Item::Folder];
-const FOLDER_NAME: &str = "Demo";
 /// The apps in the folder, in order.
 const FOLDER_APPS: [usize; 3] = [1, 2, 3];
 /// A gray glass, as a folder's tile is on a tablet.
