@@ -71,6 +71,18 @@ fn the_list_has_the_registrys_apps_in_order() {
     assert_eq!(listed["result"].as_object().unwrap().len(), 1);
 }
 
+/// The launcher app's tests draw the home screen for the apps in
+/// `apps/launcher/test/apps.json`, which is to be this list: change the
+/// file with the registry.
+#[test]
+fn the_launcher_apps_tests_have_the_list_of_the_registry() {
+    let fixture = include_str!("../../../../../apps/launcher/test/apps.json");
+    let fixture: Value = serde_json::from_str(fixture).unwrap();
+    let mut apps = Apps::new(APPS);
+    let listed = decoded(&ask(&mut apps, "apps.list", json!({})).response);
+    assert_eq!(fixture, listed["result"]["apps"]);
+}
+
 #[test]
 fn the_list_says_which_app_is_open_or_closing() {
     let mut apps = Apps::new(APPS);

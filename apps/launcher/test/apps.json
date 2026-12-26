@@ -1,0 +1,29 @@
+[
+  {
+    "id": "calculator",
+    "name": "Calculator",
+    "color": "#ff9f0a",
+    "face": ["+", "−", "×", "÷"]
+  },
+  {
+    "id": "cards",
+    "name": "Cards",
+    "color": "#3d5a80",
+    "face": ["3D"],
+    "folder": "Demo"
+  },
+  {
+    "id": "controls",
+    "name": "Controls",
+    "color": "#5e5ce6",
+    "face": ["≡"],
+    "folder": "Demo"
+  },
+  {
+    "id": "list",
+    "name": "List",
+    "color": "#30a2c7",
+    "face": ["↕"],
+    "folder": "Demo"
+  }
+]

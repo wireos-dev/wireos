@@ -5,7 +5,7 @@
 use std::path::Path;
 use std::time::{Duration, Instant};
 
-use viewwire_sdk::{SceneGraphApp, SceneProxy};
+use viewwire_sdk::{PointerEvent, PointerPhase, SceneGraphApp, SceneProxy};
 
 use super::testing::Display;
 use super::*;
@@ -40,4 +40,120 @@ fn the_built_launcher_app_draws_the_icons_of_the_apps_it_is_told() {
     let screen = service.screen();
     assert!(screen.home.has_system() && screen.home.app().is_some());
     assert!(display.find_text(GIVEN_UP).is_empty());
+}
+
+/// The service with the programs that were built, on a display whose
+/// time is the clock's.
+#[cfg(target_os = "linux")]
+struct Live {
+    service: Service,
+    ui: SceneProxy,
+    display: Display,
+    started: Instant,
+}
+
+#[cfg(target_os = "linux")]
+impl Live {
+    /// `None`, with a note, where one of `programs` is not built.
+    fn start(programs: &[&str]) -> Option<Live> {
+        let built = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../out/bin");
+        if let Some(missing) = programs.iter().find(|name| !built.join(name).exists()) {
+            eprintln!("skipped: {missing} is not built");
+            return None;
+        }
+        let mut live = Live {
+            service: Service::new(Processes::new(built, Sandbox::Bubblewrap)),
+            ui: SceneProxy::new(),
+            display: Display::new(),
+            started: Instant::now(),
+        };
+        live.service.start(&mut live.ui);
+        Some(live)
+    }
+
+    /// Shows what the service changed, at the time it is now.
+    fn show(&mut self) {
+        self.display.now = self.started.elapsed().as_secs_f64() * 1000.0;
+        self.display.apply(&mut self.ui);
+    }
+
+    /// Lets the service and its apps run until `done`, which `what`
+    /// describes.
+    fn until(&mut self, what: &str, done: impl Fn(&Live) -> bool) {
+        let deadline = Instant::now() + Duration::from_secs(30);
+        while !done(self) {
+            assert!(Instant::now() < deadline, "never: {what}");
+            std::thread::sleep(POLL_INTERVAL);
+            self.service.tick(&mut self.ui);
+            self.show();
+        }
+    }
+
+    /// Presses and releases at a point, over the layer the display
+    /// finds there.
+    fn tap(&mut self, (x, y): (f32, f32)) {
+        for phase in [PointerPhase::Down, PointerPhase::Up] {
+            let layer = self.display.hit(x, y);
+            assert!(layer.is_some(), "nothing is at {x} {y}");
+            let event = PointerEvent {
+                phase,
+                pointer_id: 1,
+                x,
+                y,
+                layer,
+            };
+            self.service.pointer(&mut self.ui, &event);
+            self.show();
+        }
+    }
+
+    fn drawn(&self, text: &str) -> usize {
+        self.display.find_text(text).len()
+    }
+}
+
+/// The whole of opening an app, with nothing standing in: the launcher
+/// app draws an icon, a press on it reaches the launcher app through
+/// the service, the launcher app asks for the app over its system
+/// channel, and the service starts the app and draws its bar.
+#[cfg(target_os = "linux")]
+#[test]
+fn a_press_on_an_icon_of_the_built_launcher_app_opens_the_app_and_home_closes_it() {
+    let Some(mut live) = Live::start(&[LAUNCHER_APP.program, APPS[0].program]) else {
+        return;
+    };
+    let name = APPS[0].name;
+    live.until("the icon is drawn", |live| live.drawn(name) == 1);
+    assert_eq!(live.drawn("‹ Home"), 0);
+    let icon = live.display.find_text(name)[0];
+    live.tap(icon);
+
+    // The app's slot, below the bar, with the calculator's keys in it,
+    // and the bar with the app's name and the Home button.
+    let home_button = (40.0, 20.0);
+    live.until("the app is shown under the bar", |live| {
+        let on_bar = live.display.hit(home_button.0, home_button.1);
+        let key = live.display.find_text("7");
+        key.len() == 1
+            && key[0].1 > BAR_HEIGHT
+            && on_bar == live.service.screen.as_ref().map(|screen| screen.bar.home())
+    });
+    assert_eq!(live.service.apps.slot(), Some((0, false)));
+    assert!(live.display.find_text(name).contains(&(400.0, 24.0)));
+    assert_eq!(live.drawn("‹ Home"), 1);
+
+    live.tap(home_button);
+    assert_eq!(live.service.apps.slot(), Some((0, true)));
+    live.until("the home screen is back", |live| {
+        live.service.open.is_none() && live.drawn("7") == 0 && live.drawn("‹ Home") == 0
+    });
+    assert_eq!(live.service.apps.slot(), None);
+    // The icons are there again, and can be pressed: nothing covers them.
+    live.until("the icons are drawn again", |live| {
+        live.drawn(name) == 1 && live.drawn(APPS[1].folder.unwrap()) == 1
+    });
+    let found = live.display.hit(icon.0, icon.1);
+    let screen = live.service.screen();
+    assert!(found.is_some_and(|layer| live.ui.is_within(layer, screen.home.layer())));
+    assert!(screen.home.has_system() && live.display.find_text(GIVEN_UP).is_empty());
 }
