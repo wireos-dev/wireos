@@ -186,6 +186,54 @@ PATH=$PWD/out/tools/node/bin:$PATH PUPPETEER_EXECUTABLE_PATH=/usr/bin/chromium \
 Look at the picture after changing a diagram: Mermaid lays boxes out by
 itself, and where they land cannot be told from the source.
 
+## Direction under discussion
+
+Not decided, and abstract so far. It goes into
+[docs/philosophy.md](docs/philosophy.md) once it is concrete; until
+then it is kept here so that work on this project starts from it. Do
+not write it into the philosophy or the README yet.
+
+**Why WireOS suits this.** WireOS uses UI streaming to make experiments
+on an AI OS cheap. Several UX directions can be tried with little work,
+and 3D, opacity, and the other techniques of the layers can help make
+information easier to understand.
+
+**The assumption.** Things run for a long time: a research project, a
+calendar, email monitoring, operating external websites. They work with
+external memory: docs, email, travel plans, notes, and so on. Only a
+server in the cloud can run for long, schedule work, and keep thinking:
+a PC is shut down, and a phone or a tablet has its battery to save. This
+is a strong reason to run apps in the cloud. Agent projects of today
+mostly need no GUI, so the critical user journeys (CUJs) that do need
+one have to be found first.
+
+**What today's operating systems do.** They are split into separate
+data domains: email is in Gmail, the calendar and the reminders each
+have their own service, docs are files, notes are in a notes app. Users
+have been trained to operate a computer by three fixed paths: open an
+app, open a document in the file manager, or open a website. An AI
+agent is now a fourth. To contact family, one opens a messaging app or
+FaceTime.
+
+**That is not the only way to organize information.** It is the set of
+paradigms people are used to, which grew over sixty or seventy years:
+from the mainframe, to Unix and its uniform file interface, to GUI
+systems. If WireOS builds the same thing again there is no reason to
+build WireOS, because it will never replace iOS or Android. WireOS
+should look for a new interface between people and computers.
+
+**The first step is UX, not agents.** Replace the home screen's grid of
+icons with cards, each of its own color. One card is shown at a time,
+maximized. The other cards are minimized at the left, drawn with a
+perspective transform, as in macOS's Stage Manager; the user switches
+among the cards at the left, not among apps in a dock. The design goes
+back to Sun Microsystems' Project Looking Glass.
+
+- The launcher app stays as it is, and is not started.
+- A new app, the **orchestrator**, is the home screen. For now it
+  cannot open any app: it is a demo of the UI design only.
+- Integrating agents is the step after that.
+
 ## Decisions not recorded elsewhere
 
 - Documents about the launcher, the whole system, or its environment live
