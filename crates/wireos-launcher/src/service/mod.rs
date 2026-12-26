@@ -27,6 +27,8 @@ pub const BAR_HEIGHT: f32 = 48.0;
 /// into it. The launcher app moves the home screen in the same time.
 pub const OPEN_MS: u32 = 420;
 pub const CLOSE_MS: u32 = 360;
+/// Opacity of a pressed button, as a fraction of its usual opacity.
+const PRESSED_OPACITY: f32 = 0.6;
 
 /// Where apps run: below the bar, in a viewport `width` by `height`.
 pub fn slot_frame((width, height): (f32, f32)) -> Rect {

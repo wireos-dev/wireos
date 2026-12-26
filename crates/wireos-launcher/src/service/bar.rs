@@ -2,10 +2,11 @@
 //! app's name and the Home button. No app can draw on it.
 
 use viewwire_sdk::{
-    Font, HorizontalAlignment, LayerId, Props, SceneProxy, Text, Transition, easing, hex, rect,
+    Font, HorizontalAlignment, LayerId, PointerEvent, PointerPhase, Props, SceneProxy, Text,
+    Transition, easing, hex, rect,
 };
 
-use super::{BAR_HEIGHT, CLOSE_MS, OPEN_MS};
+use super::{BAR_HEIGHT, CLOSE_MS, OPEN_MS, PRESSED_OPACITY};
 
 const BAR_COLOR: u32 = 0x0d1015;
 const BAR_TEXT_COLOR: u32 = 0xe6e9ef;
@@ -18,6 +19,8 @@ pub struct Bar {
     bar: LayerId,
     title: LayerId,
     home: LayerId,
+    /// The pointer that is pressing the Home button.
+    pressed: Option<u32>,
 }
 
 impl Bar {
@@ -45,7 +48,12 @@ impl Bar {
                 .text_color(hex(BAR_TEXT_COLOR)),
         );
         ui.set_children(bar, &[title, home]);
-        Bar { bar, title, home }
+        Bar {
+            bar,
+            title,
+            home,
+            pressed: None,
+        }
     }
 
     /// The layer to put on the screen. A pointer on it or within it is
@@ -81,6 +89,28 @@ impl Bar {
         ui.set(self.bar, Props::new().frame(frame));
         ui.set(self.title, Props::new().frame(frame));
     }
+
+    /// Follows a pointer event that is the bar's: one on it, or of a
+    /// pointer that went down on it. Returns whether the Home button was
+    /// tapped: pressed, and released over it.
+    pub fn pointer(&mut self, ui: &mut SceneProxy, event: &PointerEvent) -> bool {
+        let over = event
+            .layer
+            .is_some_and(|layer| ui.is_within(layer, self.home));
+        match event.phase {
+            PointerPhase::Down if self.pressed.is_none() && over => {
+                self.pressed = Some(event.pointer_id);
+                ui.set(self.home, Props::new().opacity(PRESSED_OPACITY));
+                false
+            }
+            PointerPhase::Up | PointerPhase::Cancel if self.pressed == Some(event.pointer_id) => {
+                self.pressed = None;
+                ui.set(self.home, Props::new().opacity(1.0));
+                event.phase == PointerPhase::Up && over
+            }
+            _ => false,
+        }
+    }
 }
 
 #[cfg(test)]
@@ -97,6 +127,24 @@ mod tests {
         let mut display = Display::new();
         display.apply(&mut ui);
         (display, ui, bar)
+    }
+
+    /// Sends `phase` of pointer 1 at (`x`, `y`) to the bar.
+    fn send(
+        display: &Display,
+        ui: &mut SceneProxy,
+        bar: &mut Bar,
+        phase: PointerPhase,
+        x: f32,
+    ) -> bool {
+        let event = PointerEvent {
+            phase,
+            pointer_id: 1,
+            x,
+            y: 20.0,
+            layer: display.hit(x, 20.0),
+        };
+        bar.pointer(ui, &event)
     }
 
     #[test]
@@ -122,5 +170,24 @@ mod tests {
         display.now += f64::from(CLOSE_MS);
         assert!(display.find_text("Calculator").is_empty());
         assert_eq!(display.hit(40.0, 20.0).map(LayerId::get), Some(1));
+    }
+
+    #[test]
+    fn home_is_tapped_when_pressed_and_released_over_the_button() {
+        let (mut display, mut ui, mut bar) = screen();
+        bar.show(&mut ui, "Cards");
+        display.apply(&mut ui);
+        display.now += 1000.0;
+        use PointerPhase::{Cancel, Down, Up};
+        assert!(!send(&display, &mut ui, &mut bar, Down, 40.0));
+        assert!(send(&display, &mut ui, &mut bar, Up, 40.0));
+        // Released elsewhere, cancelled, or pressed elsewhere: no tap.
+        assert!(!send(&display, &mut ui, &mut bar, Down, 40.0));
+        assert!(!send(&display, &mut ui, &mut bar, Up, 400.0));
+        assert!(!send(&display, &mut ui, &mut bar, Down, 40.0));
+        assert!(!send(&display, &mut ui, &mut bar, Cancel, 40.0));
+        assert!(!send(&display, &mut ui, &mut bar, Down, 400.0));
+        assert!(!send(&display, &mut ui, &mut bar, Up, 40.0));
+        display.apply(&mut ui);
     }
 }
