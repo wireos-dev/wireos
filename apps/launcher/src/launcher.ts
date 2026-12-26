@@ -103,6 +103,9 @@ export class Launcher implements App<Msg> {
   /** The folder that is open, if one is. It stays open under an app
    * opened from it, so that Home returns to it. */
   private openFolder: string | undefined;
+  /** The requests to open an app that are not answered yet, and whether
+   * the system has said since that the app opened. */
+  private readonly asked = new Set<{ readonly id: string; opened: boolean }>();
   private send: (message: Msg) => void = () => {};
 
   /** A launcher app that asks `area`, the area `apps` of the system
@@ -182,13 +185,27 @@ export class Launcher implements App<Msg> {
     }
     this.slot = { id, closing: false };
     this.last = id;
-    this.area.open(id, icon).catch(() => this.send({ kind: "refused", id }));
+    const request = { id, opened: false };
+    this.asked.add(request);
+    this.area
+      .open(id, icon)
+      .catch(() => {
+        // An app the system said opened is open, whoever asked: the
+        // user may have opened it again from the copy of its icon.
+        if (!request.opened) {
+          this.send({ kind: "refused", id });
+        }
+      })
+      .finally(() => this.asked.delete(request));
   }
 
   /** Follows what the system says became of an app. */
   private follow({ kind, id }: AppsEvent): void {
     switch (kind) {
       case "opened":
+        for (const request of this.asked) {
+          request.opened ||= request.id === id;
+        }
         if (this.tile(id)) {
           this.slot = { id, closing: false };
           this.last = id;

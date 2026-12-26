@@ -16,6 +16,10 @@ export class FakeApps implements AppsArea {
   readonly moved: [id: string, icon: Icon][] = [];
   /** Whether the next `apps.open` is refused. */
   refuse = false;
+  /** Whether `apps.open` waits for `answerOpen`, as while the request
+   * and the service's events cross. */
+  hold = false;
+  private held: ((refused: boolean) => void) | undefined;
   private readonly handlers: ((event: AppsEvent) => void)[] = [];
   private listed: ((apps: AppInfo[]) => void) | undefined;
 
@@ -34,12 +38,23 @@ export class FakeApps implements AppsArea {
 
   open(id: string, icon: Icon): Promise<void> {
     this.opened.push([id, icon]);
+    const refusal = new RequestError(-32000, "another app is open");
+    if (this.hold) {
+      return new Promise((resolve, reject) => {
+        this.held = (refused) => (refused ? reject(refusal) : resolve());
+      });
+    }
     if (this.refuse) {
       this.refuse = false;
-      const refusal = new RequestError(-32000, "an app is open already");
       return Promise.reject(refusal);
     }
     return Promise.resolve();
+  }
+
+  /** Answers the `apps.open` that waits. */
+  async answerOpen(refused: boolean): Promise<void> {
+    this.held?.(refused);
+    await settled();
   }
 
   setIcon(id: string, icon: Icon): Promise<void> {

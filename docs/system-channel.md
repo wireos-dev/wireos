@@ -87,7 +87,7 @@ permission.
 | Method | Parameters | Result |
 |---|---|---|
 | `apps.list` | None | `apps`: the apps a user can open, in the registry's order |
-| `apps.open` | `id`, and `icon`: where the app's icon is on the screen | Nothing. Error -32000 if an app is open already. An app that is still closing is not in the way: it is gone at once, with its `apps.closed` |
+| `apps.open` | `id`, and `icon`: where the app's icon is on the screen | Nothing. Error -32000 if another app is open. If this app is open already, it stays as it is, with no event, and `icon` is where its icon is now. An app that is still closing is not in the way: it is gone at once, with its `apps.closed` |
 | `apps.setIcon` | `id`, and `icon` | Nothing. Says where the icon is now, as after the screen changed size, for the app that is open or closing: an app that is closing shrinks to there, and one that is open will. Error -32000 for another app |
 
 An app in the list has an `id`, the name of its program; a `name` to
@@ -108,6 +108,14 @@ The service draws the app, the bar above it with the Home button, and
 the copy of the icon that grows with the app, from the rectangle it was
 given. The launcher app draws only its own slot, which is below all of
 them ([design decision 15](design-decisions.md#15-the-launcher-is-a-service-and-an-app)).
+
+The service sends its responses and events in the order things happen,
+so an app that follows the events is where the service is. A request and
+an event can cross: the user can open a closing app again by pressing the
+copy of its icon, which is the service's, while the launcher app asks for
+the same app. The request is then answered as done, not refused, since
+the app is open; and an app that is refused `apps.open` after it heard
+`apps.opened` for that app takes the app for open.
 
 Events are sent as things happen, and not again: a launcher app that
 is started again while an app is open is not told of that app. It is

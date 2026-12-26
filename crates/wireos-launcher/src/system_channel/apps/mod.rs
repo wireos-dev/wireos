@@ -111,8 +111,18 @@ impl Apps {
         let (index, icon) = self.app_and_icon(params)?;
         let mut events = Vec::new();
         match self.slot {
+            // What was asked for is so already: the user opened the app
+            // again from the copy of its icon, and the launcher app asked
+            // before it heard. Nothing is started; the icon is where the
+            // launcher app says.
+            Some((open, false)) if open == index => {
+                return Ok(Outcome {
+                    action: Some(Action::SetIcon { index, icon }),
+                    ..Outcome::of(json!({}))
+                });
+            }
             Some((_, false)) => {
-                return Err(Failure::new(REFUSED, "apps.open: an app is open already"));
+                return Err(Failure::new(REFUSED, "apps.open: another app is open"));
             }
             // The slot holds one app: one that is still closing goes.
             Some((closing, true)) => events.push(self.event("apps.closed", closing)),

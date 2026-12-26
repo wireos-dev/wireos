@@ -82,6 +82,59 @@ test("an app the system refuses to open is not open", async () => {
   expect(harness.system.opened.length).toBe(2);
 });
 
+test("a refusal that crosses the app's opening does not undo it", async () => {
+  const harness = await Harness.listed();
+  const { launcher, system } = harness;
+  harness.tapText("Calculator");
+  system.emit("opened", "calculator");
+  system.emit("closing", "calculator");
+  harness.rest();
+  // The icon is tapped here, and the copy of it that the service draws
+  // is tapped there: the service opens the app again, says so, and only
+  // then gets the request.
+  system.hold = true;
+  harness.tapText("Calculator");
+  system.emit("opened", "calculator");
+  await system.answerOpen(true);
+  harness.rest();
+  expect(launcher.running).toBe("calculator");
+  expect(harness.bench.texts()).toEqual([]);
+  // It closes as any app does.
+  harness.close("calculator");
+  expect(launcher.running).toBeUndefined();
+  expect(harness.findText("Calculator").length).toBe(1);
+
+  // Refused with nothing said of the app: it is not open.
+  harness.tapText("Calculator");
+  system.emit("opened", "cards");
+  await system.answerOpen(true);
+  expect(launcher.running).toBe("cards");
+  harness.close("cards");
+  harness.tapText("Calculator");
+  await system.answerOpen(true);
+  expect(launcher.running).toBeUndefined();
+});
+
+test("an older opening's end does not close a newer opening", async () => {
+  const harness = await Harness.listed();
+  const { launcher, system } = harness;
+  harness.tapText("Calculator");
+  system.emit("opened", "calculator");
+  system.emit("closing", "calculator");
+  harness.rest();
+  // Asked for again while the service removes the closing one.
+  system.hold = true;
+  harness.tapText("Calculator");
+  system.emit("closed", "calculator");
+  expect(launcher.running).toBe("calculator");
+  system.emit("opened", "calculator");
+  await system.answerOpen(false);
+  // The first opening's `closed`, were it to come late.
+  system.emit("closed", "calculator");
+  expect(launcher.running).toBe("calculator");
+  expect(launcher.closing).toBe(false);
+});
+
 test("what becomes of another app changes nothing", async () => {
   const harness = await Harness.listed();
   const { launcher, system } = harness;

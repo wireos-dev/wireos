@@ -66,6 +66,12 @@ one-line summary.
   manager, used to pass to every app, also into the sandbox. Starting
   an app now needs Linux 5.11.
 
+- `apps.open` for the app that is open already is answered as done,
+  not refused. A user who pressed an icon and the service's copy of it
+  while the app closed could leave the app open with the home screen
+  shown as if nothing ran. The launcher app also keeps an app that it
+  heard was opened when its own request is refused.
+
 ## [0.3.0] - 2026-12-26
 
 The first version of WireOS: every app is a process of its own, in a

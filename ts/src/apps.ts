@@ -46,7 +46,7 @@ export interface AppsArea {
   /** The apps a user can open, in the registry's order. */
   list(): Promise<AppInfo[]>;
   /** Opens an app, which grows out of `icon`. Rejected with a
-   * `RequestError` of code -32000 if an app is open already. */
+   * `RequestError` of code -32000 if another app is open. */
   open(id: string, icon: Icon): Promise<void>;
   /** Says where the icon of the app that is open is now, as after the
    * viewport changed size. */

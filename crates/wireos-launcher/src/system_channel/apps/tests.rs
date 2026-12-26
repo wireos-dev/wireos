@@ -88,6 +88,13 @@ fn an_app_opens_closes_and_is_gone() {
         ),
         -32000
     );
+    // The app that is open is not opened twice: asking for it again is
+    // answered as done, with no event, and says where its icon is.
+    let again = open(&mut apps, "cards");
+    assert_eq!(decoded(&again.response)["result"], json!({}));
+    assert_eq!(again.action, Some(Action::SetIcon { index: 1, icon: at }));
+    assert!(again.events.is_empty());
+    assert_eq!(apps.slot(), Some((1, false)));
     // Nothing is gone before it has closed.
     assert_eq!(apps.closed(), None);
     assert_eq!(apps.reopened(), None);

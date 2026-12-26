@@ -358,6 +358,43 @@ fn an_icon_still_covered_by_its_closing_app_opens_it_again() {
     assert_eq!(harness.start.of("calculator").len(), 2);
 }
 
+/// The launcher app's icon and the service's copy of it are both
+/// pressed while the app closes: the service opens the app again and
+/// says so, and then the launcher app's request arrives.
+#[test]
+fn a_request_for_the_app_the_user_just_opened_again_is_answered_as_done() {
+    let mut harness = Harness::new();
+    harness.open("calculator");
+    harness.tap(HOME_BUTTON);
+    harness.display.now += 1000.0;
+    harness.tap(ON_ICON);
+    assert_eq!(
+        harness.events(),
+        [
+            one("apps.closing", "calculator"),
+            one("apps.opened", "calculator")
+        ]
+        .concat()
+    );
+    let moved = rect(300.0, 200.0, 88.0, 88.0);
+    let received = harness.ask(
+        "apps.open",
+        json!({"id": "calculator", "icon": icon(moved)}),
+    );
+    // Not refused, which the launcher app would take for no app open,
+    // and nothing more is said or started.
+    assert_eq!(received, [json!({"jsonrpc": "2.0", "id": 2, "result": {}})]);
+    assert_eq!(harness.start.of("calculator").len(), 2);
+    harness.display.now += 1000.0;
+    let slot = slot_frame(harness.ui.viewport());
+    assert!(close_to(harness.display.fills(shown(&APPS[0]))[0], slot));
+    // The icon is where the request said: the app shrinks onto it.
+    harness.tap(HOME_BUTTON);
+    harness.display.now += f64::from(CLOSE_MS);
+    let fills = harness.display.fills(APPS[0].color);
+    assert!(fills.len() == 1 && close_to(fills[0], moved), "{fills:?}");
+}
+
 #[test]
 fn presses_in_the_slot_go_to_the_app_and_the_launcher_app_is_covered() {
     let mut harness = Harness::new();
