@@ -8,4 +8,6 @@ export {
   RequestError,
   type Requester,
   SYSTEM_CHANNEL_DESCRIPTOR,
+  SystemChannel,
+  connectSystemChannel,
 } from "./system-channel.ts";

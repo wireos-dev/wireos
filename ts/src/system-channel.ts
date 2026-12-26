@@ -10,11 +10,26 @@
 // not a response to a waiting request or an event closes the channel,
 // since nothing after it can be trusted.
 
+import {
+  type Connect,
+  Frames,
+  type Stream,
+  connectDescriptor,
+  frame,
+} from "viewwire";
+
 /** The longest message the channel carries, in bytes. */
 export const MAX_MESSAGE_LENGTH = 64 * 1024;
 
 /** The descriptor an app with a permission has its system channel on. */
 export const SYSTEM_CHANNEL_DESCRIPTOR = 3;
+
+/** How many bytes may wait for the service to take them before the
+ * channel gives up. */
+const MAX_QUEUED = 4 * MAX_MESSAGE_LENGTH;
+
+/** The largest whole number an `id` may be: 2^53 - 1. */
+const MAX_ID = Number.MAX_SAFE_INTEGER;
 
 /** The service answered a request with an error. */
 export class RequestError extends Error {
@@ -52,4 +67,145 @@ export interface Requester {
   request(method: string, params?: Params): Promise<unknown>;
   /** Has `handler` called for every event from now on. */
   onEvent(handler: EventHandler): void;
+}
+
+function isObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+/** A request that waits for its response. */
+interface Waiting {
+  resolve(result: unknown): void;
+  reject(error: Error): void;
+}
+
+/** The app's end of the system channel. */
+export class SystemChannel {
+  private readonly stream: Stream;
+  private readonly frames = new Frames();
+  private readonly waiting = new Map<number, Waiting>();
+  private nextId = 1;
+  private closedBecause: string | undefined;
+
+  /** Opens the channel on the stream that `connect` opens. Throws if
+   * there is none. */
+  constructor(connect: Connect) {
+    this.stream = connect({
+      data: (bytes) => this.receive(bytes),
+      end: () => this.shut("the service closed it"),
+      error: (error) => this.shut(String(error)),
+    });
+  }
+
+  /** Whether the channel is closed: nothing more is sent or heard. */
+  get closed(): boolean {
+    return this.closedBecause !== undefined;
+  }
+
+  /** Closes the channel. Requests that wait are rejected. */
+  close(): void {
+    this.shut("the app closed it");
+  }
+
+  private shut(why: string): void {
+    if (this.closedBecause !== undefined) {
+      return;
+    }
+    this.closedBecause = why;
+    this.stream.close();
+    const waiting = [...this.waiting.values()];
+    this.waiting.clear();
+    for (const request of waiting) {
+      request.reject(new ChannelClosed(why));
+    }
+  }
+
+  request(method: string, params: Params = {}): Promise<unknown> {
+    return new Promise((resolve, reject) => {
+      if (this.closedBecause !== undefined) {
+        reject(new ChannelClosed(this.closedBecause));
+        return;
+      }
+      const id = this.nextId;
+      const text = JSON.stringify({ jsonrpc: "2.0", id, method, params });
+      const message = new TextEncoder().encode(text);
+      if (message.length > MAX_MESSAGE_LENGTH) {
+        reject(
+          new RangeError(`a request of ${message.length} bytes is too long`),
+        );
+        return;
+      }
+      this.nextId += 1;
+      this.waiting.set(id, { resolve, reject });
+      this.stream.write(frame(message));
+      if (this.stream.queued > MAX_QUEUED) {
+        this.shut("the service does not read");
+      }
+    });
+  }
+
+  private receive(bytes: Uint8Array): void {
+    if (this.closed) {
+      return;
+    }
+    this.frames.push(bytes);
+    try {
+      for (;;) {
+        const message = this.frames.nextMessage();
+        if (!message) {
+          return;
+        }
+        this.handle(message);
+        if (this.closed) {
+          return;
+        }
+      }
+    } catch (error) {
+      this.shut(error instanceof Error ? error.message : String(error));
+    }
+  }
+
+  /** Handles one message from the service. Throws if it is neither a
+   * response to a request that waits nor an event. */
+  private handle(bytes: Uint8Array): void {
+    // Both throw for what is not UTF-8 or not JSON.
+    const text = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+    const message: unknown = JSON.parse(text);
+    if (!isObject(message) || message["jsonrpc"] !== "2.0") {
+      throw new Error("a message is not JSON-RPC 2.0");
+    }
+    const { id, result, error } = message;
+    const waiting =
+      typeof id === "number" && Number.isInteger(id) && Math.abs(id) <= MAX_ID
+        ? this.waiting.get(id)
+        : undefined;
+    if (!waiting || "method" in message) {
+      throw new Error("a message answers no request");
+    }
+    if ("result" in message === "error" in message) {
+      throw new Error("a response has not one of a result and an error");
+    }
+    if ("error" in message) {
+      if (
+        !isObject(error) ||
+        typeof error["code"] !== "number" ||
+        !Number.isInteger(error["code"]) ||
+        typeof error["message"] !== "string"
+      ) {
+        throw new Error("a response's error is not one");
+      }
+      this.waiting.delete(id as number);
+      waiting.reject(new RequestError(error["code"], error["message"]));
+    } else {
+      this.waiting.delete(id as number);
+      waiting.resolve(result);
+    }
+  }
+}
+
+/** Opens the system channel of this process, on its descriptor 3. The
+ * promise is rejected if the app has none, as an app without a
+ * permission, or one started from a shell. */
+export async function connectSystemChannel(): Promise<SystemChannel> {
+  return new SystemChannel(await connectDescriptor(SYSTEM_CHANNEL_DESCRIPTOR));
 }
