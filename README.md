@@ -1,5 +1,7 @@
 # WireOS
 
+[繁體中文](docs/translations/zh-TW/README.md) · [简体中文](docs/translations/zh-CN/README.md)
+
 **Try the demo: <https://demo.wireos.dev>**
 
 WireOS is a window system for the network. Apps run on a server; a

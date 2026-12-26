@@ -31,5 +31,8 @@ experiment, in [`experiments/`](experiments):
 - [TODO](../TODO.md): planned work, by section and priority
 - [Changelog](../CHANGELOG.md): what changed in each version of the
   system
+- The README in other languages, which may lag behind the English one:
+  [繁體中文](translations/zh-TW/README.md) and
+  [简体中文](translations/zh-CN/README.md)
 - [ViewWire's documentation](https://github.com/wireos-dev/viewwire/blob/main/docs/overview.md):
   the scene graph, the protocol, the widgets, and the display
