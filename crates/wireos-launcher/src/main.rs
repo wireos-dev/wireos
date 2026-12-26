@@ -1,12 +1,17 @@
-//! Runs the launcher for the server at the other end of standard input.
+//! Runs the launcher service for the server at the other end of standard
+//! input.
 
-use wireos_launcher::{APPS, LAUNCHER_APP, Launcher};
+use viewwire_sdk::SceneGraphApp;
+use wireos_launcher::service::{Processes, Service};
+use wireos_launcher::{APPS, LAUNCHER_APP};
 
 const USAGE: &str = "\
 Usage: wireos-launcher [--list-apps]
 
-Without arguments, runs the launcher for the host that passed a Unix domain
-socket as standard input, as wireos-server does.
+Without arguments, runs the launcher service for the host that passed a
+Unix domain socket as standard input, as wireos-server does. The service
+starts the launcher app, which is the home screen, and each app the user
+opens.
 
   --list-apps   Print the program and the repository of each app in the
                 registry, the launcher app included, one app per line,
@@ -35,7 +40,11 @@ fn main() {
             std::process::exit(2);
         }
     }
-    if let Err(error) = viewwire_sdk::serve::serve_on_stdin(Launcher::with_processes()) {
+    let served = Processes::from_env().and_then(|start| {
+        let service: Box<dyn SceneGraphApp> = Box::new(Service::new(start));
+        viewwire_sdk::serve::serve_on_stdin(service)
+    });
+    if let Err(error) = served {
         eprintln!("wireos-launcher: {error}");
         std::process::exit(1);
     }

@@ -459,6 +459,8 @@ impl SceneGraphApp for Service {
 #[cfg(test)]
 mod channel_tests;
 #[cfg(test)]
+mod process_tests;
+#[cfg(test)]
 mod tests;
 
 #[cfg(test)]
