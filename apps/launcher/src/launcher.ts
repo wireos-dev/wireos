@@ -83,10 +83,19 @@ export type Msg =
       readonly apps: readonly AppInfo[];
       readonly open?: OpenApp | undefined;
     }
-  /** The system would not open app `id`. */
-  | { readonly kind: "refused"; readonly id: string }
+  /** The system would not open the app that was asked for. */
+  | { readonly kind: "refused"; readonly asked: Asked }
   /** What became of an app. */
   | { readonly kind: "event"; readonly event: AppsEvent };
+
+/** A request to open an app that is not answered yet, or was refused. */
+export interface Asked {
+  /** Which app. */
+  readonly id: string;
+  /** Whether the system has said, since it was asked, that the app
+   * opened. */
+  opened: boolean;
+}
 
 function zoom(durationMs: number): Transition {
   return { durationMs, easing: ZOOM_EASING };
@@ -107,9 +116,9 @@ export class Launcher implements App<Msg> {
   /** The folder that is open, if one is. It stays open under an app
    * opened from it, so that Home returns to it. */
   private openFolder: string | undefined;
-  /** The requests to open an app that are not answered yet, and whether
-   * the system has said since that the app opened. */
-  private readonly asked = new Set<{ readonly id: string; opened: boolean }>();
+  /** The requests to open an app that are not answered yet, or whose
+   * refusal is not handled yet. */
+  private readonly asked = new Set<Asked>();
   /** Whether the last message undid an opening that the system
    * refused: what had begun to fly returns as it does when an app
    * closes. */
@@ -211,7 +220,11 @@ export class Launcher implements App<Msg> {
         this.openFolder = undefined;
         break;
       case "refused":
-        if (this.running === message.id) {
+        this.asked.delete(message.asked);
+        // An app the system said opened is open, whoever asked: the
+        // user may have opened it again from the copy of its icon,
+        // which is the service's, as this request was on its way.
+        if (!message.asked.opened && this.running === message.asked.id) {
           this.slot = undefined;
           this.undone = true;
         }
@@ -238,26 +251,22 @@ export class Launcher implements App<Msg> {
     }
     this.slot = { id, closing: false };
     this.last = id;
-    const request = { id, opened: false };
-    this.asked.add(request);
-    this.area
-      .open(id, icon)
-      .catch(() => {
-        // An app the system said opened is open, whoever asked: the
-        // user may have opened it again from the copy of its icon.
-        if (!request.opened) {
-          this.send({ kind: "refused", id });
-        }
-      })
-      .finally(() => this.asked.delete(request));
+    // Kept until the answer is handled here, in its turn after the
+    // events that came before it.
+    const asked: Asked = { id, opened: false };
+    this.asked.add(asked);
+    this.area.open(id, icon).then(
+      () => this.asked.delete(asked),
+      () => this.send({ kind: "refused", asked }),
+    );
   }
 
   /** Follows what the system says became of an app. */
   private follow({ kind, id }: AppsEvent): void {
     switch (kind) {
       case "opened":
-        for (const request of this.asked) {
-          request.opened ||= request.id === id;
+        for (const asked of this.asked) {
+          asked.opened ||= asked.id === id;
         }
         if (this.tile(id)) {
           this.slot = { id, closing: false };

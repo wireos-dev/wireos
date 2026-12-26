@@ -2,9 +2,15 @@
 // home screen follows what becomes of the app.
 
 import { expect, test } from "bun:test";
-import { CLOSE_MS, HOME_ZOOM, OPEN_MS } from "../src/launcher.ts";
+import {
+  CLOSE_MS,
+  HOME_ZOOM,
+  Launcher,
+  type Msg,
+  OPEN_MS,
+} from "../src/launcher.ts";
 import { Harness } from "./harness.ts";
-import { settled } from "./system.ts";
+import { FakeApps, settled } from "./system.ts";
 
 test("tapping an icon asks for the app from its tile, and home returns", async () => {
   const harness = await Harness.listed();
@@ -113,6 +119,34 @@ test("a refusal that crosses the app's opening does not undo it", async () => {
   harness.tapText("Calculator");
   await system.answerOpen(true);
   expect(launcher.running).toBeUndefined();
+});
+
+test("a refusal is weighed in its turn, after the events that came before it", async () => {
+  // As the launcher app runs for the service: what the system sends
+  // waits in order, and is handled later, all at once.
+  const system = new FakeApps();
+  const launcher = new Launcher(system);
+  const waiting: Msg[] = [];
+  launcher.connect((message) => waiting.push(message));
+  launcher.viewportChanged([800, 600]);
+  const handle = () => {
+    for (const message of waiting.splice(0)) {
+      launcher.update(message);
+    }
+  };
+  await system.answerList();
+  handle();
+  launcher.update({ kind: "open", id: "calculator" });
+  system.emit("opened", "calculator");
+  system.emit("closing", "calculator");
+  handle();
+  system.hold = true;
+  launcher.update({ kind: "open", id: "calculator" });
+  // The service opened the app again, and then refused the request.
+  system.emit("opened", "calculator");
+  await system.answerOpen(true);
+  handle();
+  expect(launcher.running).toBe("calculator");
 });
 
 test("an older opening's end does not close a newer opening", async () => {
