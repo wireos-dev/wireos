@@ -8,7 +8,9 @@ use std::sync::{Arc, Mutex};
 
 use serde_json::{Value, json};
 use viewwire_display::{DrawCommand, Scene};
-use viewwire_sdk::{LayerId, PointerEvent, Props, Rect, SceneGraphApp, SceneProxy, hex, rect};
+use viewwire_sdk::{
+    GestureEvent, LayerId, PointerEvent, Props, Rect, SceneGraphApp, SceneProxy, hex, rect,
+};
 
 use super::start::{Start, Started};
 use crate::registry::RegisteredApp;
@@ -153,6 +155,11 @@ impl SceneGraphApp for StandIn {
         log.push(format!("{phase:?} {x} {y} on {on}"));
     }
 
+    fn gesture(&mut self, _ui: &mut SceneProxy, event: &GestureEvent) {
+        let mut log = self.log.lock().unwrap();
+        log.push(format!("gesture {}", event.value));
+    }
+
     fn finished(&self) -> bool {
         self.ended.load(Ordering::Relaxed)
     }
@@ -224,6 +231,9 @@ pub struct StandIns {
     channels: Arc<Mutex<Vec<Channel>>>,
     /// Whether starting fails.
     pub failing: Arc<AtomicBool>,
+    /// Whether an app gets a system channel whatever its entry says, to
+    /// see that the channel alone permits nothing.
+    pub channel_for_all: Arc<AtomicBool>,
 }
 
 impl StandIns {
@@ -252,7 +262,8 @@ impl Start for StandIns {
             .lock()
             .unwrap()
             .push((entry.program, app.clone()));
-        let system = if entry.permissions.is_empty() {
+        let with_channel = self.channel_for_all.load(Ordering::Relaxed);
+        let system = if entry.permissions.is_empty() && !with_channel {
             None
         } else {
             let (ours, theirs) = UnixStream::pair()?;

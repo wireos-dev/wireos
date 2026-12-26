@@ -1,5 +1,5 @@
 use serde_json::{Value, json};
-use viewwire_sdk::{SceneGraphApp, SceneProxy};
+use viewwire_sdk::{GesturePhase, PointerEvent, PointerPhase, SceneGraphApp, SceneProxy};
 
 use super::testing::{Channel, Display, StandIn, StandIns, close_to};
 use super::*;
@@ -79,6 +79,27 @@ impl Harness {
     /// their methods and the apps they are about.
     fn events(&mut self) -> Vec<(String, String)> {
         events(&self.channel.received())
+    }
+
+    /// Reports `phase` of pointer `pointer_id` at `at`, over the layer
+    /// the display finds there.
+    fn pointer(&mut self, phase: PointerPhase, pointer_id: u32, (x, y): (f32, f32)) {
+        let layer = self.display.hit(x, y);
+        let event = PointerEvent {
+            phase,
+            pointer_id,
+            x,
+            y,
+            layer,
+        };
+        self.service.pointer(&mut self.ui, &event);
+        self.display.apply(&mut self.ui);
+    }
+
+    /// Presses and releases at `at`.
+    fn tap(&mut self, at: (f32, f32)) {
+        self.pointer(PointerPhase::Down, 1, at);
+        self.pointer(PointerPhase::Up, 1, at);
     }
 
     /// Lets the service see that a closing app's animation is over.
@@ -272,4 +293,139 @@ fn an_app_that_cannot_be_started_shows_nothing_and_closes_with_home() {
     assert!(harness.start.of("calculator").is_empty());
     harness.end_closing();
     assert!(harness.events().is_empty(), "it stays until it is closed");
+}
+
+/// On the Home button, and in the middle of [`ICON`].
+const HOME_BUTTON: (f32, f32) = (40.0, 20.0);
+const ON_ICON: (f32, f32) = (105.6, 105.6);
+
+#[test]
+fn home_closes_the_app_and_only_a_bar_that_shows_takes_presses() {
+    let mut harness = Harness::new();
+    let home = harness.app("launcher");
+    // The bar is hidden, and a hidden layer is not hit.
+    harness.tap(HOME_BUTTON);
+    assert_eq!(
+        home.log()[1..],
+        ["Down 40 20 on itself", "Up 40 20 on itself"]
+    );
+
+    harness.open("calculator");
+    harness.pointer(PointerPhase::Down, 1, HOME_BUTTON);
+    assert!(harness.events().is_empty(), "not before it is released");
+    harness.pointer(PointerPhase::Up, 1, HOME_BUTTON);
+    assert_eq!(harness.events(), one("apps.closing", "calculator"));
+    // The press was the service's: neither app heard of it.
+    assert_eq!(home.log().len(), 3);
+    assert_eq!(harness.app("calculator").log().len(), 1);
+    harness.display.now += 1000.0;
+    harness.end_closing();
+    assert_eq!(harness.events(), one("apps.closed", "calculator"));
+    harness.tap(HOME_BUTTON);
+    assert_eq!(home.log().len(), 5);
+    assert!(harness.events().is_empty());
+}
+
+#[test]
+fn an_icon_still_covered_by_its_closing_app_opens_it_again() {
+    let mut harness = Harness::new();
+    harness.open("calculator");
+    harness.tap(HOME_BUTTON);
+    harness.display.now += 1000.0;
+    harness.events();
+    // The animations are over, but the service has not removed the app
+    // yet: the copy of the icon still lies over the icon.
+    let copy = harness.service.screen().copy.layer();
+    assert_eq!(harness.display.hit(ON_ICON.0, ON_ICON.1), Some(copy));
+    harness.tap(ON_ICON);
+    assert_eq!(harness.events(), one("apps.opened", "calculator"));
+    // It is started anew, and grows out of the icon again.
+    assert_eq!(harness.start.of("calculator").len(), 2);
+    let fills = harness.display.fills(APPS[0].color);
+    assert!(fills.len() == 1 && close_to(fills[0], ICON), "{fills:?}");
+    assert_eq!(
+        harness.app("launcher").log().len(),
+        1,
+        "not the icon's press"
+    );
+    // The time of the first closing passes, and the app stays.
+    harness.display.now += 1000.0;
+    harness.end_closing();
+    assert!(harness.events().is_empty());
+    assert_eq!(harness.display.fills(shown(&APPS[0])).len(), 1);
+    // A tap on the copy of an app that is not closing opens nothing.
+    harness.service.reopen(&mut harness.ui);
+    assert_eq!(harness.start.of("calculator").len(), 2);
+}
+
+#[test]
+fn presses_in_the_slot_go_to_the_app_and_the_launcher_app_is_covered() {
+    let mut harness = Harness::new();
+    let home = harness.app("launcher");
+    harness.tap((100.0, 100.0));
+    assert_eq!(home.log().len(), 3);
+    harness.open("cards");
+    let cards = harness.app("cards");
+    harness.tap((100.0, 100.0));
+    // In the slot's coordinates, which begin below the bar.
+    assert_eq!(
+        cards.log()[1..],
+        ["Down 100 52 on itself", "Up 100 52 on itself"]
+    );
+    assert_eq!(home.log().len(), 3);
+    // A gesture goes to the app whose layer its handle is.
+    let mut gesture = GestureEvent {
+        phase: GesturePhase::Changed,
+        layer: harness.display.hit(100.0, 100.0).unwrap(),
+        value: 0.5,
+        span: 100.0,
+    };
+    harness.service.gesture(&mut harness.ui, &gesture);
+    assert_eq!(cards.log()[3], "gesture 0.5");
+    harness.tap(HOME_BUTTON);
+    harness.end_closing();
+    gesture.layer = harness.display.hit(100.0, 100.0).unwrap();
+    harness.service.gesture(&mut harness.ui, &gesture);
+    assert_eq!(home.log()[3], "gesture 0.5");
+}
+
+#[test]
+fn a_pointer_keeps_the_app_it_went_down_on_and_leaves_the_one_it_moves_off() {
+    use PointerPhase::{Down, Leave, Move, Up};
+    let mut harness = Harness::new();
+    harness.open("list");
+    let list = harness.app("list");
+    harness.pointer(Move, 1, (100.0, 100.0));
+    harness.pointer(Move, 1, HOME_BUTTON);
+    assert_eq!(
+        list.log()[1..],
+        ["Move 100 52 on itself", "Leave 40 -28 on nothing"]
+    );
+    // Pressed in the app and released on the Home button: the app's. A
+    // stand-in sees the service's layer there; an app in a process of
+    // its own is told of none.
+    harness.pointer(Down, 2, (100.0, 100.0));
+    harness.pointer(Move, 2, HOME_BUTTON);
+    harness.pointer(Up, 2, HOME_BUTTON);
+    assert_eq!(
+        list.log()[4..],
+        ["Move 40 -28 on another", "Up 40 -28 on another"]
+    );
+    assert!(harness.events().is_empty(), "Home was not tapped");
+
+    // The pointer can move over a closing app, and leave the screen.
+    harness.tap(HOME_BUTTON);
+    harness.pointer(Move, 1, ON_ICON);
+    harness.pointer(Leave, 1, ON_ICON);
+    harness.end_closing();
+    let closed = [one("apps.closing", "list"), one("apps.closed", "list")];
+    assert_eq!(harness.events(), closed.concat());
+    // A press that began on an app does not end on the next.
+    harness.open("list");
+    harness.pointer(Down, 1, (100.0, 100.0));
+    harness.app("list").end();
+    harness.tick();
+    harness.open("cards");
+    harness.pointer(Up, 1, (100.0, 100.0));
+    assert_eq!(harness.app("cards").log().len(), 1);
 }
