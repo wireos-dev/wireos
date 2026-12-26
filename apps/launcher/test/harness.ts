@@ -2,7 +2,10 @@
 // the system.
 
 import { Bench, type Drawn } from "viewwire/testing";
+import type { Icon } from "wireos";
+import { tileRect } from "../src/items.ts";
 import { Launcher } from "../src/launcher.ts";
+import { ITEMS } from "./apps.ts";
 import { FakeApps } from "./system.ts";
 
 /** The launcher app with its bench and the system it asks. */
@@ -11,7 +14,10 @@ export class Harness {
   readonly launcher = new Launcher(this.system);
   readonly bench: Bench;
 
-  constructor(width = 800, height = 600) {
+  constructor(
+    private readonly width = 800,
+    private readonly height = 600,
+  ) {
     this.bench = new Bench(this.launcher, width, height);
   }
 
@@ -41,5 +47,39 @@ export class Harness {
         const [x, y, width, height] = rect ?? [0, 0, 0, 0];
         return [x + width / 2, y + height / 2];
       });
+  }
+
+  /** Presses and releases at a point, and lets animations finish. */
+  tapAt([x, y]: readonly [number, number]): void {
+    this.bench.pointer("down", x, y);
+    this.bench.pointer("up", x, y);
+    this.rest();
+  }
+
+  /** Taps the one text equal to `content`. */
+  tapText(content: string): void {
+    const found = this.findText(content);
+    if (found.length !== 1 || !found[0]) {
+      throw new Error(`"${content}" is drawn ${found.length} times`);
+    }
+    this.tapAt(found[0]);
+  }
+
+  /** Where the tile of app `id`'s icon is. */
+  tile(id: string): Icon {
+    const tile = tileRect([this.width, this.height], ITEMS, id);
+    if (!tile) {
+      throw new Error(`${id} has no icon`);
+    }
+    return tile;
+  }
+
+  /** Lets the service's events for closing app `id` arrive: it shrinks,
+   * and is gone. */
+  close(id: string): void {
+    this.system.emit("closing", id);
+    this.rest();
+    this.system.emit("closed", id);
+    this.rest();
   }
 }

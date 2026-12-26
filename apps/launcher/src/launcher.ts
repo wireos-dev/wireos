@@ -2,10 +2,18 @@
 // icon asks the system to open the app, which the launcher service
 // draws above the home screen, with its bar and the copy of the icon
 // that grows into it.
+//
+// While an app opens, the home screen comes toward the display and
+// fades, centered on the app's icon, as if the display were flying into
+// it, and it comes back when the app closes.
 
 import {
   type App,
+  type CubicBezier,
+  type Rect,
   Sizing,
+  type Style,
+  type Transition,
   type View,
   type ViewportSize,
   element,
@@ -14,21 +22,38 @@ import {
   rgba,
   unreachable,
 } from "viewwire";
-import type { AppInfo, AppsArea } from "wireos";
+import type { AppInfo, AppsArea, AppsEvent } from "wireos";
 import { Icon, type IconMsg } from "./icon.ts";
-import { type Item, homeItems } from "./items.ts";
+import { type Item, homeItems, tileRect } from "./items.ts";
+import { homeTransform } from "./layout.ts";
 import { HomeScreen, Screen } from "./screens.ts";
 
 const BACKGROUND_COLOR = 0x161a21;
 /** The Andromeda galaxy behind everything, which the display downloads
  * from the server; until it has, the background color shows. */
 export const BACKGROUND_IMAGE = "/images/andromeda.jpg";
-
+/** How long the service takes to open and to close an app, which the
+ * home screen moves with. */
+export const OPEN_MS = 420;
+export const CLOSE_MS = 360;
+/** Fast at first and settling gently, like something thrown into
+ * place. */
+const ZOOM_EASING: CubicBezier = { x1: 0.2, y1: 0.9, x2: 0.3, y2: 1.0 };
+/** How much the home screen grows toward the display as an app opens. */
+export const HOME_ZOOM = 1.15;
 /** What the launcher app's widgets and the system send it. */
 export type Msg =
   | IconMsg
   /** The system gave the apps a user can open. */
-  | { readonly kind: "listed"; readonly apps: readonly AppInfo[] };
+  | { readonly kind: "listed"; readonly apps: readonly AppInfo[] }
+  /** The system would not open app `id`. */
+  | { readonly kind: "refused"; readonly id: string }
+  /** What became of an app. */
+  | { readonly kind: "event"; readonly event: AppsEvent };
+
+function zoom(durationMs: number): Transition {
+  return { durationMs, easing: ZOOM_EASING };
+}
 
 /** The home screen, as a view of which app is open. */
 export class Launcher implements App<Msg> {
@@ -36,12 +61,31 @@ export class Launcher implements App<Msg> {
   /** The icons on the home screen; none until the system has listed the
    * apps. */
   private items: readonly Item[] = [];
+  /** The app that is open, and whether it is shrinking back into its
+   * icon. An app counts as open from the moment its icon is tapped. */
+  private slot: { readonly id: string; readonly closing: boolean } | undefined;
+  /** The last app opened: the home screen zooms about its icon, also
+   * after it closes. */
+  private last: string | undefined;
+  private send: (message: Msg) => void = () => {};
 
   /** A launcher app that asks `area`, the area `apps` of the system
    * channel, for the apps and to open one. */
   constructor(private readonly area: AppsArea) {}
 
+  /** The app that is open and not closing, if any. */
+  get running(): string | undefined {
+    return this.slot && !this.slot.closing ? this.slot.id : undefined;
+  }
+
+  /** Whether an app is shrinking back into its icon. */
+  get closing(): boolean {
+    return this.slot?.closing ?? false;
+  }
+
   connect(send: (message: Msg) => void): void {
+    this.send = send;
+    this.area.onEvent((event) => send({ kind: "event", event }));
     this.area.list().then(
       (apps) => send({ kind: "listed", apps }),
       (error: unknown) =>
@@ -59,17 +103,83 @@ export class Launcher implements App<Msg> {
         this.items = homeItems(message.apps);
         break;
       case "open":
+        this.open(message.id);
+        break;
       case "openFolder":
+        break;
+      case "refused":
+        if (this.running === message.id) {
+          this.slot = undefined;
+        }
+        break;
+      case "event":
+        this.follow(message.event);
         break;
       default:
         unreachable(message);
     }
   }
 
-  /** The home screen: the icons, in their grid. */
+  /** Asks the system to open app `id`, unless one is running, and takes
+   * it for open at once. An app still closing goes at once: only one app
+   * is open. */
+  private open(id: string): void {
+    const icon = this.tile(id);
+    if (this.running !== undefined || !icon) {
+      return;
+    }
+    this.slot = { id, closing: false };
+    this.last = id;
+    this.area.open(id, icon).catch(() => this.send({ kind: "refused", id }));
+  }
+
+  /** Follows what the system says became of an app. */
+  private follow({ kind, id }: AppsEvent): void {
+    switch (kind) {
+      case "opened":
+        if (this.tile(id)) {
+          this.slot = { id, closing: false };
+          this.last = id;
+        }
+        break;
+      case "closing":
+        if (this.slot?.id === id) {
+          this.slot = { id, closing: true };
+        }
+        break;
+      case "closed":
+        // An app opened again since stays.
+        if (this.slot?.id === id && this.slot.closing) {
+          this.slot = undefined;
+        }
+        break;
+      default:
+        unreachable(kind);
+    }
+  }
+
+  /** Where the tile of app `id`'s icon is. */
+  private tile(id: string): Rect | undefined {
+    return tileRect(this.viewport, this.items, id);
+  }
+
+  /** The transform that zooms a screen about the icon of the last app
+   * opened, while an app runs. */
+  private zoomed(): Style["transform"] {
+    const tile = this.last === undefined ? undefined : this.tile(this.last);
+    const scale = this.running === undefined ? 1 : HOME_ZOOM;
+    return tile && homeTransform(this.viewport, tile, scale);
+  }
+
+  /** The home screen, which comes toward the display as it fades while
+   * an app runs, centered on the app's icon. */
   private home(): View<Msg> {
+    const running = this.running !== undefined;
+    const transform = this.zoomed();
     return element(new HomeScreen(), {
       sizing: Sizing.FILL,
+      style: transform ? { transform, opacity: running ? 0 : 1 } : {},
+      animate: zoom(running ? OPEN_MS : CLOSE_MS),
       children: this.items.map((item, order) => new Icon(item, order)),
     });
   }
@@ -80,7 +190,7 @@ export class Launcher implements App<Msg> {
         backgroundColor: hex(BACKGROUND_COLOR),
         backgroundImage: BACKGROUND_IMAGE,
         // Darker toward the edges, so that the galaxy stays behind the
-        // icons and the particles.
+        // icons.
         backgroundGradient: radialGradient(
           [0.5, 0.45],
           [0.8, 0.8],
