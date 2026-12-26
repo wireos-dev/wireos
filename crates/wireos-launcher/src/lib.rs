@@ -11,4 +11,5 @@ mod sandbox;
 pub mod system_channel;
 
 pub use launcher::{APPS, BACKGROUND_IMAGE, LAUNCHER_APP, Launcher, Permission, RegisteredApp};
+pub use process::ProcessLink;
 pub use sandbox::{SANDBOX_VARIABLE, Sandbox};

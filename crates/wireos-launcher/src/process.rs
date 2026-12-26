@@ -25,6 +25,8 @@ use viewwire_protocol::v1::{AppToDisplay, app_to_display};
 use viewwire_sdk::stream::{Frames, frame};
 use viewwire_sdk::{Link, RemoteError};
 
+use crate::system_channel::SystemLink;
+
 /// How many bytes may wait for a child that is not reading before it is
 /// stopped.
 const MAX_PENDING: usize = 4 * 1024 * 1024;
@@ -83,6 +85,43 @@ impl ProcessLink {
             closed: false,
             checker: Checker::new(),
         })
+    }
+
+    /// Starts `command` like [`ProcessLink::spawn`], with a second socket
+    /// as the child's descriptor 3: its system channel, whose other end
+    /// is returned too. The child's standard output goes where its
+    /// standard error does.
+    ///
+    /// A child started with [`ProcessLink::spawn`] has no descriptor 3.
+    pub fn spawn_with_system_channel(command: &Command) -> io::Result<(ProcessLink, SystemLink)> {
+        let (ours, theirs) = UnixStream::pair()?;
+        let (system_ours, system_theirs) = UnixStream::pair()?;
+        ours.set_nonblocking(true)?;
+        let system = SystemLink::new(system_ours, ours.try_clone()?)?;
+        // The standard library can give a child the descriptors 0, 1,
+        // and 2 only. So the socket is handed over as standard output,
+        // and a shell makes it descriptor 3 and puts standard output
+        // back on standard error before it becomes the program, with
+        // `exec`: no process is added, and no code runs between `fork`
+        // and `exec`, which would be unsafe. The program and its
+        // arguments are passed as arguments, not as part of the script.
+        let mut shell = Command::new("/bin/sh");
+        shell
+            .args(["-c", r#"exec "$@" 3<&1 1>&2"#, "sh"])
+            .arg(command.get_program())
+            .args(command.get_args())
+            .stdin(Stdio::from(OwnedFd::from(theirs)))
+            .stdout(Stdio::from(OwnedFd::from(system_theirs)));
+        let child = shell.spawn()?;
+        let link = ProcessLink {
+            child,
+            stream: ours,
+            frames: Frames::new(),
+            pending: Vec::new(),
+            closed: false,
+            checker: Checker::new(),
+        };
+        Ok((link, system))
     }
 
     /// Stops the child, if it still runs.
@@ -316,5 +355,122 @@ mod tests {
             link.send(vec![0; 1024 * 1024]);
         }
         assert!(link.is_closed());
+    }
+}
+
+/// A child's system channel, its descriptor 3.
+#[cfg(test)]
+mod system_channel_tests {
+    use std::path::Path;
+    use std::time::{Duration, Instant};
+
+    use super::*;
+    use crate::sandbox::Sandbox;
+    use crate::system_channel::MAX_MESSAGE_LENGTH;
+
+    /// Runs `script` with `sh`, in a sandbox or not, with a system
+    /// channel.
+    fn start(sandbox: Sandbox, script: &str) -> (ProcessLink, SystemLink) {
+        let mut command = sandbox.command(Path::new("/bin/sh")).unwrap();
+        command.args(["-c", script]);
+        ProcessLink::spawn_with_system_channel(&command).unwrap()
+    }
+
+    /// Waits until `done` says so.
+    fn wait_until(mut done: impl FnMut() -> bool) {
+        let deadline = Instant::now() + Duration::from_secs(10);
+        while !done() {
+            assert!(Instant::now() < deadline, "the child did not do it");
+            std::thread::sleep(Duration::from_millis(1));
+        }
+    }
+
+    /// Waits for a message on the system channel.
+    fn wait(system: &mut SystemLink) -> Vec<u8> {
+        let mut message = None;
+        wait_until(|| {
+            message = system.receive();
+            message.is_some() || system.is_closed()
+        });
+        message.expect("the channel closed")
+    }
+
+    /// Waits for the child to be stopped.
+    fn wait_stopped(link: &mut ProcessLink) {
+        wait_until(|| link.receive().is_none() && link.is_closed());
+    }
+
+    /// A child that reads a request and answers it, then sends back
+    /// whatever else it reads.
+    const ANSWERS: &str = r#"
+        head -c 4 <&3 >/dev/null
+        request=$(head -c 9 <&3)
+        printf '\023\000\000\000answer to %s' "$request" >&3
+        cat <&3 >&3"#;
+
+    #[test]
+    fn a_child_reads_a_request_on_descriptor_3_and_answers() {
+        let sandboxes = if cfg!(target_os = "linux") {
+            vec![Sandbox::None, Sandbox::Bubblewrap]
+        } else {
+            vec![Sandbox::None]
+        };
+        for sandbox in sandboxes {
+            let (mut link, mut system) = start(sandbox, ANSWERS);
+            system.send(b"{\"id\": 1}");
+            assert_eq!(wait(&mut system), b"answer to {\"id\": 1}");
+            // The longest message, which arrives in pieces.
+            let longest = vec![b'x'; MAX_MESSAGE_LENGTH];
+            system.send(&longest);
+            assert_eq!(wait(&mut system), longest);
+            assert_eq!(system.receive(), None);
+            // Nothing of it went over the ViewWire stream.
+            assert_eq!(link.receive(), None);
+            assert!(!link.is_closed() && !system.is_closed(), "{sandbox:?}");
+        }
+    }
+
+    #[test]
+    fn a_child_has_the_viewwire_stream_and_its_standard_error_beside_the_channel() {
+        // Standard input is still the socket, and standard output is
+        // standard error, not the channel.
+        let script = "[ /proc/self/fd/1 -ef /proc/self/fd/2 ] && cat <&0 >&0";
+        let (mut link, mut system) = start(Sandbox::None, script);
+        link.send(Vec::new());
+        wait_until(|| link.receive().is_some());
+        assert_eq!(system.receive(), None);
+        assert!(!link.is_closed() && !system.is_closed());
+    }
+
+    /// Whether a child started without a system channel has a descriptor
+    /// 3: it waits if it has, and ends at once if it has not.
+    fn has_no_descriptor_3(sandbox: Sandbox) {
+        let mut command = sandbox.command(Path::new("/bin/sh")).unwrap();
+        command.args(["-c", "if [ -e /proc/self/fd/3 ]; then exec sleep 60; fi"]);
+        let mut link = ProcessLink::spawn(&mut command).unwrap();
+        drop(command);
+        wait_stopped(&mut link);
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn a_child_without_a_system_channel_has_no_descriptor_3() {
+        has_no_descriptor_3(Sandbox::None);
+        has_no_descriptor_3(Sandbox::Bubblewrap);
+        // With one, it has: the same script waits, and is stopped here.
+        let script =
+            r"if [ -e /proc/self/fd/3 ]; then printf '\001\000\000\000y' >&3; exec sleep 60; fi";
+        let (_link, mut system) = start(Sandbox::Bubblewrap, script);
+        assert_eq!(wait(&mut system), b"y");
+    }
+
+    #[test]
+    fn a_child_that_sends_a_message_that_is_too_long_is_stopped() {
+        // A length of 64 KiB and one byte.
+        let script = r"printf '\001\000\001\000' >&3; exec sleep 60";
+        let (mut link, mut system) = start(Sandbox::None, script);
+        wait_until(|| system.receive().is_some() || system.is_closed());
+        assert!(system.is_closed());
+        wait_stopped(&mut link);
     }
 }

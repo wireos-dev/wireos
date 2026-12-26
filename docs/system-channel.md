@@ -12,6 +12,11 @@ service, which started it:
 | The ViewWire stream, its standard input | What the app draws, and input | Every app |
 | The **system channel**, its descriptor 3 | Requests to the system, and events from it | An app whose entry in the registry has a permission |
 
+What an app with a system channel writes to its standard output goes
+where its standard error does: the service hands the channel over in
+place of standard output, and a shell moves it to descriptor 3 as it
+starts the program.
+
 Nothing here is ViewWire's: the library that apps are written with
 knows nothing of the system channel.
 
