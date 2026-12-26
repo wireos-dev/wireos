@@ -113,9 +113,36 @@ CLIPS = {
         *tap(NOWHERE, 450),
         Hold(900),
     ],
+    # The orchestrator: a minimized card under the pointer, and cards
+    # swapping with the maximized one.
+    "orchestrator": [
+        Hold(700),
+        Glide(*shots.MINIMIZED_CARDS[1], 600),
+        Hold(500),
+        Tap(),
+        Hold(900),
+        Glide(*shots.MINIMIZED_CARDS[3], 450),
+        Hold(200),
+        Tap(),
+        Hold(900),
+        Glide(*shots.MINIMIZED_CARDS[0], 500),
+        Hold(200),
+        Tap(),
+        Hold(900),
+        Glide(*shots.MINIMIZED_CARDS[2], 450),
+        Hold(200),
+        Tap(),
+        Hold(900),
+        Glide(*START, 500),
+        Hold(300),
+    ],
     # A few frames, to try the recording itself.
     "try": [Hold(200), Glide(*shots.CALCULATOR_ICON, 300), Tap(), Hold(600), *tap(HOME_BUTTON, 200), Hold(600)],
 }
+
+
+# The home app of each clip that is not the launcher app's.
+HOME_APPS = {"orchestrator": shots.ORCHESTRATOR}
 
 
 def main():
@@ -146,15 +173,16 @@ def record(args, out):
     # One frame of the clip is this much of the server's time, and
     # `frame_seconds` of real time.
     rate = 1 / args.fps / args.frame_seconds
-    with server(args.faketime, rate) as url:
+    with server(args.faketime, rate, HOME_APPS.get(args.clip, shots.LAUNCHER)) as url:
         pointer = asyncio.run(record_clip(f"{url}/?renderer={args.renderer}", CLIPS[args.clip], frames, args))
     (out / "pointer.txt").write_text("".join(f"{x} {y} {int(down)}\n" for x, y, down in pointer))
 
 
 @contextlib.contextmanager
-def server(faketime, rate):
-    """The system in out/, without a sandbox, which would keep libfaketime
-    out of the apps, and with a clock that runs at `rate` of the real one."""
+def server(faketime, rate, home):
+    """The system in out/, with `home` as its home app, without a sandbox,
+    which would keep libfaketime out of the apps, and with a clock that
+    runs at `rate` of the real one."""
     port = shots.free_port()
     built = ROOT / "out"
     environment = {
@@ -162,6 +190,7 @@ def server(faketime, rate):
         "LD_PRELOAD": str(faketime),
         "FAKETIME": f"+0 x{rate:.9f}",
         "WIREOS_SANDBOX": "none",
+        "WIREOS_HOME": home,
     }
     command = [str(built / "bin" / "wireos-server"), "--listen", f"127.0.0.1:{port}", "--web-dir", str(built / "web")]
     process = subprocess.Popen(command, env=environment, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)

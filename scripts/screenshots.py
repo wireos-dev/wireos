@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Takes screenshots of the system in a headless browser and compares them.
 
-Each scene opens the launcher in a new page, so in a new session, and plays
+Each scene opens the system in a new page, so in a new session, with the
+home app the scene is of, the launcher app or the orchestrator, and plays
 a few steps: pointer movement, presses, and time passing. The page's clock
 (`performance.now` and `requestAnimationFrame`) is replaced by one that
 moves only when a step says so, and the browser renders in software, so a
@@ -132,6 +133,8 @@ INVERT_TOGGLE = (480, 393)
 LIST_ICON = (495, 248)
 # Over the list's rows.
 LIST_ROWS = (350, 500)
+# Where the orchestrator puts its minimized cards, from the top.
+MINIMIZED_CARDS = [(76, 73), (76, 199), (76, 326), (76, 452)]
 
 
 @dataclass
@@ -233,7 +236,21 @@ SCENES = {
     ],
     # Must draw what "home" draws.
     "gpu-crash": [Wait(500), CrashGpu(), Wait(500)],
+    # The orchestrator: one card maximized and four minimized.
+    "orchestrator": [Wait(1000)],
+    # A minimized card turned toward the user by the pointer over it.
+    "orchestrator-hover": [Wait(500), Move(*MINIMIZED_CARDS[1]), Wait(1000)],
+    # A minimized card and the maximized one after they swapped.
+    # There is no scene of the two on their way: a rounded fill and a
+    # text that are scaled down are not drawn alike by the two renderers.
+    "orchestrator-swap": [Wait(500), Click(*MINIMIZED_CARDS[1]), Wait(1500)],
 }
+
+# The home app whose scenes these are, which the launcher service starts
+# when WIREOS_HOME names it. Every other scene is the launcher app's.
+ORCHESTRATOR = "orchestrator"
+HOME_APPS = {name: ORCHESTRATOR for name in SCENES if name.startswith(ORCHESTRATOR)}
+LAUNCHER = "launcher"
 
 # Scenes that must draw the same pixels as another scene.
 SAME_AS = {"gpu-crash": "home"}
@@ -326,15 +343,21 @@ def checkout(rev, source):
 
 
 def shoot(tree, out, scenes):
-    """Draws `scenes` with the world built in `tree`, into `out`."""
+    """Draws `scenes` with the world built in `tree`, into `out`: those of
+    each home app with a server whose launcher services start that one."""
     if out.exists():
         shutil.rmtree(out)
-    with server(tree) as url:
-        asyncio.run(shoot_all(url, out, scenes))
+    for home in (LAUNCHER, ORCHESTRATOR):
+        of_home = {name: steps for name, steps in scenes.items() if HOME_APPS.get(name, LAUNCHER) == home}
+        if of_home:
+            with server(tree, home) as url:
+                asyncio.run(shoot_all(url, out, of_home))
 
 
 @contextlib.contextmanager
-def server(tree):
+def server(tree, home=LAUNCHER):
+    """The system built in `tree`, with `home` as its home app. The
+    server passes its environment to the launcher services it starts."""
     port = free_port()
     # Revisions before world.lock chose the checkouts built into world/.
     built = tree / "out" if (tree / "out" / "bin").exists() else tree / "world"
@@ -345,7 +368,8 @@ def server(tree):
         "--web-dir",
         str(built / "web"),
     ]
-    process = subprocess.Popen(command, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    environment = {**os.environ, "WIREOS_HOME": home}
+    process = subprocess.Popen(command, env=environment, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     url = f"http://127.0.0.1:{port}"
     try:
         wait_until_served(url + "/")
@@ -522,6 +546,9 @@ def compare_revisions(baseline, current, scenes):
     failures = []
     for renderer in ("webgpu", "webgl"):
         for name in scenes:
+            if not (baseline / renderer / f"{name}.png").exists():
+                print(f"{name} ({renderer}): not drawn before, so not compared")
+                continue
             largest, count = difference(
                 baseline / renderer / f"{name}.png",
                 current / renderer / f"{name}.png",
