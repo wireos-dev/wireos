@@ -3,6 +3,12 @@
 // draws above the home screen, with its bar and the copy of the icon
 // that grows into it.
 //
+// Apps that the system keeps in a folder are in one, as on a tablet:
+// its icon shows a small tile for each app in it, and tapping it opens a
+// panel with their icons over the dimmed home screen. A tap outside the
+// panel closes it. The folder stays open under an app opened from it, so
+// Home returns to it.
+//
 // While an app opens, the home screen comes toward the display and
 // fades, centered on the app's icon, as if the display were flying into
 // it, and it comes back when the app closes.
@@ -16,6 +22,9 @@
 import {
   type App,
   type CubicBezier,
+  HorizontalAlignment,
+  IDENTITY,
+  Label,
   Particles,
   type Rect,
   Sizing,
@@ -31,9 +40,15 @@ import {
 } from "viewwire";
 import type { AppInfo, AppsArea, AppsEvent } from "wireos";
 import { Icon, type IconMsg } from "./icon.ts";
-import { type Item, homeItems, tileRect } from "./items.ts";
-import { homeTransform } from "./layout.ts";
-import { HomeScreen, Screen } from "./screens.ts";
+import { type Item, folderIconRect, homeItems, tileRect } from "./items.ts";
+import { TILE_SIZE, fit, folderPanel, homeTransform } from "./layout.ts";
+import {
+  type CloseFolder,
+  FolderPanel,
+  FolderScreen,
+  HomeScreen,
+  Screen,
+} from "./screens.ts";
 
 const BACKGROUND_COLOR = 0x161a21;
 /** The Andromeda galaxy behind everything, which the display downloads
@@ -51,9 +66,17 @@ export const CLOSE_MS = 360;
 const ZOOM_EASING: CubicBezier = { x1: 0.2, y1: 0.9, x2: 0.3, y2: 1.0 };
 /** How much the home screen grows toward the display as an app opens. */
 export const HOME_ZOOM = 1.15;
+/** An open folder's panel: white glass over the dimmed home screen. */
+const FOLDER_PANEL_COLOR = rgba(1, 1, 1, 0.16);
+const FOLDER_SCRIM_COLOR = rgba(0, 0, 0, 0.45);
+const FOLDER_PANEL_RADIUS = 0.36 * TILE_SIZE;
+const FOLDER_TITLE_FONT_SIZE = 0.34 * TILE_SIZE;
+export const FOLDER_MS = 320;
+
 /** What the launcher app's widgets and the system send it. */
 export type Msg =
   | IconMsg
+  | CloseFolder
   /** The system gave the apps a user can open. */
   | { readonly kind: "listed"; readonly apps: readonly AppInfo[] }
   /** The system would not open app `id`. */
@@ -77,6 +100,9 @@ export class Launcher implements App<Msg> {
   /** The last app opened: the home screen zooms about its icon, also
    * after it closes. */
   private last: string | undefined;
+  /** The folder that is open, if one is. It stays open under an app
+   * opened from it, so that Home returns to it. */
+  private openFolder: string | undefined;
   private send: (message: Msg) => void = () => {};
 
   /** A launcher app that asks `area`, the area `apps` of the system
@@ -91,6 +117,11 @@ export class Launcher implements App<Msg> {
   /** Whether an app is shrinking back into its icon. */
   get closing(): boolean {
     return this.slot?.closing ?? false;
+  }
+
+  /** The folder that is open, if one is. */
+  get folder(): string | undefined {
+    return this.openFolder;
   }
 
   connect(send: (message: Msg) => void): void {
@@ -123,6 +154,10 @@ export class Launcher implements App<Msg> {
         this.open(message.id);
         break;
       case "openFolder":
+        this.openFolder = message.name;
+        break;
+      case "closeFolder":
+        this.openFolder = undefined;
         break;
       case "refused":
         if (this.running === message.id) {
@@ -201,6 +236,48 @@ export class Launcher implements App<Msg> {
     });
   }
 
+  /**
+   * An open folder, over the home screen, which it dims: its name, and
+   * below it a panel with the icons of its apps, which grows out of the
+   * folder's icon and shrinks back into it. While an app runs it comes
+   * toward the display and fades as the home screen does, so that Home
+   * returns to the open folder.
+   */
+  private folderScreen(name: string, apps: readonly AppInfo[]): View<Msg> {
+    const running = this.running !== undefined;
+    const open = this.openFolder === name;
+    const style: Style = {
+      backgroundColor: FOLDER_SCRIM_COLOR,
+      opacity: open && !running ? 1 : 0,
+      transform: open ? this.zoomed() : undefined,
+    };
+    const duration = running ? OPEN_MS : this.slot ? CLOSE_MS : FOLDER_MS;
+    const closed = fit(
+      folderPanel(this.viewport, apps.length),
+      folderIconRect(this.viewport, this.items, name),
+    );
+    const title = new Label(name, {
+      font: { family: "sans-serif", size: FOLDER_TITLE_FONT_SIZE, weight: 600 },
+      alignment: HorizontalAlignment.CENTER,
+      color: hex(0xffffff),
+    });
+    const panel = element<Msg>(new FolderPanel(), {
+      style: {
+        backgroundColor: FOLDER_PANEL_COLOR,
+        cornerRadius: FOLDER_PANEL_RADIUS,
+        transform: open ? IDENTITY : closed,
+      },
+      animate: zoom(FOLDER_MS),
+      children: apps.map((app, order) => new Icon({ kind: "app", app }, order)),
+    });
+    return element(new FolderScreen(apps.length), {
+      sizing: Sizing.FILL,
+      style,
+      animate: zoom(duration),
+      children: [title, panel],
+    });
+  }
+
   /** Behind the icons, the particles drift; when an app opens they
    * burst, and when it closes they gather. */
   view(): View<Msg> {
@@ -208,6 +285,10 @@ export class Launcher implements App<Msg> {
       scattered: this.running !== undefined,
       gatherMs: CLOSE_MS,
     });
+    const folders = this.items.map(
+      (item) =>
+        item.kind === "folder" && this.folderScreen(item.name, item.apps),
+    );
     return element(new Screen(), {
       style: {
         backgroundColor: hex(BACKGROUND_COLOR),
@@ -221,7 +302,11 @@ export class Launcher implements App<Msg> {
           [1, rgba(0, 0, 0, 0.6)],
         ),
       },
-      children: [element(particles, { sizing: Sizing.FILL }), this.home()],
+      children: [
+        element(particles, { sizing: Sizing.FILL }),
+        this.home(),
+        folders,
+      ],
     });
   }
 }

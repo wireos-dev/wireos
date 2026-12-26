@@ -1,0 +1,58 @@
+// The folder: its panel over the home screen, and an app opened from
+// it.
+
+import { expect, test } from "bun:test";
+import { folderIconRect } from "../src/items.ts";
+import { folderPanel, folderTileRect } from "../src/layout.ts";
+import { ITEMS } from "./apps.ts";
+import { Harness } from "./harness.ts";
+
+test("the folder opens over the home screen and closes when tapped outside", async () => {
+  const harness = await Harness.listed();
+  const { launcher } = harness;
+  harness.openFolder();
+  expect(launcher.folder).toBe("Demo");
+  // Its name is above the panel, and its apps' icons are inside.
+  const panel = folderPanel([800, 600], 3);
+  // The icon's and the folder's.
+  expect(harness.findText("Demo").length).toBe(2);
+  for (const name of ["Cards", "Controls", "List"]) {
+    const found = harness.findText(name);
+    expect(found.length).toBe(1);
+    const [x, y] = found[0] ?? [NaN, NaN];
+    expect(x >= panel.x && x < panel.x + panel.width).toBe(true);
+    expect(y >= panel.y && y < panel.y + panel.height).toBe(true);
+  }
+  // The icons under it cannot be pressed: a tap there closes the folder
+  // instead, but a tap on the panel between its icons does nothing.
+  harness.tapAt([panel.x + 4, panel.y + 4]);
+  expect(launcher.folder).toBe("Demo");
+  harness.tapText("Calculator");
+  expect(launcher.folder).toBeUndefined();
+  expect(launcher.running).toBeUndefined();
+  expect(harness.findText("Cards")).toEqual([]);
+  harness.tapText("Calculator");
+  expect(launcher.running).toBe("calculator");
+});
+
+test("the folder's panel grows out of the folder's icon", async () => {
+  const harness = await Harness.listed();
+  const { bench } = harness;
+  const panel = folderPanel([800, 600], 3);
+  const tile = folderIconRect([800, 600], ITEMS, "Demo");
+  const [icon = [0, 0]] = harness.findText("Demo");
+  const start = bench.now;
+  bench.pointer("down", ...icon);
+  bench.pointer("up", ...icon);
+  // Where an app's name in the panel is drawn at a time.
+  const cards = (time: number) =>
+    harness.draw(time).find((one) => one.text === "Cards")?.rect ?? [];
+  const [early = NaN, , earlyWidth = NaN] = cards(start + 1);
+  const [settledX = NaN, , width = NaN] = cards(start + 1000);
+  // It starts small, on the icon, and ends in the panel.
+  expect(early).toBeGreaterThan(tile.x);
+  expect(early + earlyWidth).toBeLessThan(tile.x + tile.width);
+  expect(earlyWidth).toBeLessThan(width / 2);
+  expect(settledX).toBeGreaterThan(panel.x);
+  expect(settledX + width).toBeLessThan(panel.x + panel.width);
+});

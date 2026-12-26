@@ -81,6 +81,11 @@ export class Harness {
     return tile;
   }
 
+  /** Taps the folder's icon on the home screen. */
+  openFolder(): void {
+    this.tapText("Demo");
+  }
+
   /** Lets the service's events for closing app `id` arrive: it shrinks,
    * and is gone. */
   close(id: string): void {
