@@ -66,8 +66,10 @@ export const MOVE: Transition = {
 const FADE_IN: Transition = { durationMs: 240, delayMs: 220 };
 const HIDE: Transition = { durationMs: 40, delayMs: 480 };
 /** The summary face fades out as a card leaves the column, and shows
- * the full face under it, which is opaque at once. */
-const FADE_OUT: Transition = { durationMs: 220 };
+ * the full face under it, which is opaque at once. It is gone while
+ * the card is still small: its text over the full face's, on a card
+ * that has grown, is two texts to read at once. */
+const FADE_OUT: Transition = { durationMs: 120 };
 const SHADOW_COLOR = rgba(0, 0, 0, 0.5);
 /** How much of its card's color an input field has, over the
  * background. */
