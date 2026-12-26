@@ -1,6 +1,7 @@
 #!/bin/sh
-# Builds the whole system from source into out/: the server, the launcher,
-# every app in the launcher's registry, and ViewWire's web display.
+# Builds the whole system from source into out/: the server, the launcher
+# service, the home apps, every app in the launcher service's registry,
+# and ViewWire's web display.
 #
 # The other repositories are checked out under world/, and are cloned
 # there if they are missing. They are ordinary checkouts, to work in. Each
@@ -152,11 +153,14 @@ mkdir -p "$stage/bin"
 echo "==> wireos"
 cargo build -p wireos-server -p wireos-launcher
 cp out/target/debug/wireos-server out/target/debug/wireos-launcher "$stage/bin/"
-# The launcher app is in this repository, and is, as every app is, one
-# executable that holds Bun and its code.
+# The home apps, the orchestrator and the launcher app, are in this
+# repository, and each is, as every app is, one executable that holds
+# Bun and its code.
 . scripts/typescript.sh
 link_viewwire
-(cd apps/launcher && bun build --compile --minify src/main.ts --outfile "$stage/bin/launcher") > /dev/null
+for app in launcher orchestrator; do
+    (cd "apps/$app" && bun build --compile --minify src/main.ts --outfile "$stage/bin/$app") > /dev/null
+done
 locked | while read -r repository revision; do
     dir=$(checkout_of "$repository")
     echo "==> $(basename "$dir")"
