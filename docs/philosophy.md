@@ -137,7 +137,7 @@ machine can be picked up from a phone, a tablet, a laptop, or a desktop,
 exactly where it was left, by anyone who works with a shell and an
 editor. WireOS wants that for everyone else
 ([principle 5](#5-a-users-session-outlives-a-connection)). This is the
-vision of MIT's Project Athena, where the X Window System was made:
+vision of MIT's Project Athena, where X11 was made:
 the same computing services from anywhere on campus.
 
 ## Design Principles

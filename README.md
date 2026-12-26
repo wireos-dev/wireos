@@ -74,9 +74,10 @@ on the device before the assistant can call it. In WireOS the apps
 already run side by side on the server, where a model can reach them.
 And a UI described as data is one a model can generate: generative UI.
 
-**The same session everywhere.** I work in tmux on a cloud machine,
-and attach to the same session from a phone, a tablet, or a laptop. WireOS wants that for people who do not live in a terminal. It
-is what Project Athena, where X came from, wanted for a campus: the same
+**The same session everywhere.** I work in tmux on a cloud machine, and
+attach to the same session from a phone, a tablet, or a laptop. WireOS
+wants that for people who do not live in a terminal. It is what MIT's
+Project Athena, where X11 came from, wanted for a campus: the same
 computing environment from any seat.
 
 The longer argument is in

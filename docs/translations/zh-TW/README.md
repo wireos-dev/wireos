@@ -64,7 +64,7 @@ generative UI（生成式 UI）。
 
 **到處都是同一個工作階段。** 我平常在一台雲端機器上用 tmux 工作，換到手機、平板或
 筆電都能 attach 回同一個 session。WireOS 想讓不是整天待在終端機裡的人也能這樣。這也是
-Project Athena（X 的發源地）當年想為一座校園做到的事：不論坐在哪個位子，用到的
+MIT 的 Project Athena（X11 的發源地）當年想為一座校園做到的事：不論坐在哪個位子，用到的
 都是同一套運算環境。
 
 更完整的論述在[設計理念](../../philosophy.md#why-do-this)裡。
