@@ -52,8 +52,8 @@ app.
 
 **Security.** Putting an assistant inside a monolithic JavaScript program
 would be the quick way, and would leave no isolation between its parts.
-A browser keeps untrusted pages in sandboxed processes and validates
-every IPC message they send; a system with AI in it needs at least
+Chrome keeps untrusted pages in sandboxed renderer processes and
+validates every IPC message they send; a system with AI in it needs at least
 that, and then has a harder problem, because what crosses those
 boundaries is text that a model reads, and a prompt injection passes
 through any process boundary. Moving apps to the cloud does not solve
@@ -64,18 +64,18 @@ this. But it makes it more approachable:
 - What apps and models do can be monitored where it happens, prompt
   injection included, without relying on device-side logs.
 - Fine-grained permissions can be tried with no backward compatibility
-  to keep: let an assistant read the papers in my library, but not my
-  notebook.
+  to keep: let an assistant read the papers in my Zotero library, but
+  not my notebook.
 
-**AI across apps.** If every app is to expose its functions to an
-assistant, on a phone each app needs a server of its own in the cloud,
-or must be installed before it can be called. In WireOS the apps
+**AI across apps.** Suppose every app is also a Model Context Protocol
+(MCP) server, so that an assistant can call it. On a phone, each app
+then needs an MCP server of its own in the cloud, or must be installed
+on the device before the assistant can call it. In WireOS the apps
 already run side by side on the server, where a model can reach them.
-And a UI that is described as data is one a model can generate.
+And a UI described as data is one a model can generate: generative UI.
 
-**The same session everywhere.** I work in a terminal on a cloud
-machine, and pick up the same session from a phone, a tablet, or a
-laptop. WireOS wants that for people who do not live in a terminal. It
+**The same session everywhere.** I work in tmux on a cloud machine,
+and attach to the same session from a phone, a tablet, or a laptop. WireOS wants that for people who do not live in a terminal. It
 is what Project Athena, where X came from, wanted for a campus: the same
 computing environment from any seat.
 
