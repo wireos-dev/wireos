@@ -14,19 +14,19 @@ been learned in the 40 years since.
 | | X11 (1987) | WireOS |
 |---|---|---|
 | On the wire | Drawing commands | A scene graph of layers, carried by [ViewWire](https://github.com/wireos-dev/viewwire). A change costs a few bytes |
-| Rendering | Drawn by the X server, mostly in software | Composited on the GPU with WebGPU: 3D transforms, blur, glass, HDR |
+| Rendering | Rendered by the X server, mostly in software | Composited on the GPU with WebGPU: 3D transforms, blur, glass, HDR |
 | Animation | The app draws every frame | The app declares an animation once. The display plays it on its own clock, so it stays smooth on a slow network |
 | Language | C | Rust for the core. Widgets and apps are in TypeScript |
 | Writing an app | Callbacks that change widgets | As in Elm and React: `update` changes the state, and `view` describes the widgets for that state. Each new description is reconciled with the widgets on screen, so only the layers that changed are sent |
-| Isolation | Any app can read another app's windows and input | Each app runs as its own process in a sandbox, and the system checks every message it sends |
+| Isolation | Any app can read another app's windows and input | Each app runs as its own process in a sandbox, and the system validates every message it sends |
 | The display | An X server installed on the device | A web page of about 145 KB, the same for every app |
 
 It is not remote desktop. VNC and RDP capture the screen of an existing
 desktop and send it as compressed images or video, so text blurs on a
 poor connection and every animation costs bandwidth. WireOS sends layers,
-not pixels: your device draws them at its own resolution, and nothing is
-blurred. The price is that apps are written for it; it does not show
-existing desktop software.
+not pixels: your device renders them at its native resolution, and
+nothing is blurred. The trade-off is that apps must be written for it;
+it does not show existing desktop software.
 
 WireOS is at an early stage. See the [documentation](docs/overview.md) for
 what it is meant to become.
@@ -43,28 +43,29 @@ is a project, and a deep change is a daunting one.
 
 WireOS is a small system made to try things quickly. It bets on a kind
 of computing that the mainstream moved away from: every app and all of
-its data run in the cloud, and the device only draws and takes input.
+its data run in the cloud, and the device only renders and forwards input.
 That is a mainframe and its terminals, as in the days of X11, with
 today's microservices behind it: one process and one sandbox for each
 app.
 
 **Security.** Putting an assistant inside one large JavaScript program
-would be the quick way, and would leave nothing between its parts but
-care. A browser keeps the pages it cannot trust in sandboxed processes
-and checks every message they send; a system with AI in it needs at
-least that, and then has a harder problem, because what crosses those
+would be the quick way, and would leave no isolation between its parts.
+A browser keeps untrusted pages in sandboxed processes and validates
+every IPC message they send; a system with AI in it needs at least
+that, and then has a harder problem, because what crosses those
 boundaries is text that a model reads, and a prompt injection passes
 through any process boundary. Moving apps to the cloud does not solve
-this. It makes it approachable:
+this. But it makes it more approachable:
 
 - The system and every app are updated at once, in one place, instead
   of on billions of devices, many of which will never be updated again.
 - What apps and models do can be monitored where it happens, prompt
-  injection included, without relying on logs from a device.
-- Fine-grained permissions can be tried with no history to honor: let
-  an assistant read the papers in my library, but not my notebook.
+  injection included, without relying on device-side logs.
+- Fine-grained permissions can be tried with no backward compatibility
+  to keep: let an assistant read the papers in my library, but not my
+  notebook.
 
-**AI across apps.** If every app is to offer its functions to an
+**AI across apps.** If every app is to expose its functions to an
 assistant, on a phone each app needs a server of its own in the cloud,
 or must be installed before it can be called. In WireOS the apps
 already run side by side on the server, where a model can reach them.
@@ -74,7 +75,7 @@ And a UI that is described as data is one a model can generate.
 machine, and pick up the same session from a phone, a tablet, or a
 laptop. WireOS wants that for people who do not live in a terminal. It
 is what Project Athena, where X came from, wanted for a campus: the same
-computing from any seat.
+computing environment from any workstation.
 
 The longer argument is in
 [the philosophy](docs/philosophy.md#why-do-this).
@@ -82,14 +83,14 @@ The longer argument is in
 ## How apps are kept apart
 
 A display connects to the server, never to an app. Each user has a
-launcher service, the one process of theirs that is trusted. The home
-screen is an app, the launcher app, and each app the user opens is a
-process of its own; the service starts every one of them in a sandbox
-and checks every message it sends before the display sees it. An app
-asks the system for something over a second connection, the system
-channel, and only for what its permissions name: the launcher app may
-ask for an app to be opened, and the other apps have no such connection
-at all.
+launcher service, that user's only trusted process. The home screen is
+an app, the launcher app, and each app the user opens is a process of
+its own; the service starts every one of them in a sandbox and
+validates every message it sends before the display sees it. An app
+makes requests to the system over a second connection, the system
+channel, and only the requests its permissions allow: the launcher app
+may request that an app be opened, and the other apps have no such
+connection at all.
 
 ```mermaid
 flowchart LR
@@ -138,23 +139,24 @@ flowchart LR
     style planned fill:#f3e8ff,stroke:#9333ea,stroke-width:3px,stroke-dasharray:6 4,color:#111827
 ```
 
-In its sandbox an app sees its own program and the system's libraries,
-read-only, and nothing else: no files of other apps or users, no other
-process, and no network. More is to be added around it, and some things
-are not protected yet; [Security](docs/security.md) says what is in
-place, what is not, and
+In its sandbox an app sees its own binary and the system libraries,
+mounted read-only, and nothing else: no files of other apps or users, no
+other process, and no network. More hardening is planned, and some
+things are not protected yet; [Security](docs/security.md) lists what is
+in place, what is not, and
 [what comes next](docs/security.md#the-sandbox-step-by-step).
 
 ## Building and running
 
 The system is four repositories. This one holds the server, the
-launcher service, and the launcher app, and its scripts fetch the other three, ViewWire and the apps,
-into `world/` and build everything into `out/`.
+launcher service, and the launcher app, and its scripts clone the other
+three, ViewWire and the apps, into `world/` and build everything into
+`out/`.
 
 ### Linux
 
-On Debian or Ubuntu, install git, a C compiler, bubblewrap, which apps
-are started in, and Rust with its WebAssembly target:
+On Debian or Ubuntu, install git, a C compiler, bubblewrap, which
+sandboxes the apps, and Rust with its WebAssembly target:
 
 ```sh
 sudo apt install git curl build-essential bubblewrap
@@ -163,8 +165,8 @@ rustup target add wasm32-unknown-unknown
 ```
 
 ViewWire's web display also needs the `wasm-bindgen` CLI, in exactly the
-version it was written for. The build stops if another version is installed, and prints the
-command that installs the right one. Today that is:
+version it requires. The build fails if another version is installed,
+and prints the command that installs the right one. Today that is:
 
 ```sh
 cargo install --locked wasm-bindgen-cli --version 0.2.130
@@ -183,7 +185,7 @@ and open <http://localhost:8080/>.
 
 ### macOS
 
-Install the Xcode command line tools, which bring git and a C compiler,
+Install the Xcode command line tools, which include git and a C compiler,
 in place of the `apt` packages:
 
 ```sh
@@ -197,23 +199,23 @@ Homebrew's Rust comes without rustup, so it cannot add the WebAssembly
 target, and the web display does not build.
 
 There is no bubblewrap for macOS, so apps run there without a sandbox.
-That is fine for development, and not for serving other people.
+That is fine for development, and not for production.
 
 ### Commands
 
 | Command | What it does |
 |---|---|
-| `./scripts/make-world.sh` | Builds the system that `world.lock` names into `out/`. Stops if a checkout under `world/` differs from the lock |
+| `./scripts/make-world.sh` | Builds the system pinned in `world.lock` into `out/`. Stops if a checkout under `world/` differs from the lock |
 | `./scripts/make-world.sh --local` | Builds the checkouts under `world/` as they are, with your changes |
-| `./scripts/make-world.sh --force` | Puts the checkouts back at what the lock names, after asking, and builds |
-| `./scripts/status-world.sh` | Shows where all four repositories stand: branch, commit, whether it is what the lock names, and changed files. `--fetch` asks GitHub first |
+| `./scripts/make-world.sh --force` | Resets the checkouts to the pinned revisions, after asking, and builds |
+| `./scripts/status-world.sh` | Shows the status of all four repositories: branch, commit, whether it matches the lock, and changed files. `--fetch` fetches from GitHub first |
 | `./scripts/check-world.sh` | Runs the checks of all four repositories. Needs `cargo install --locked cargo-deny` |
-| `./scripts/bump-world.sh` | Moves `world.lock` to the newest commits on GitHub, checks, and commits |
-| `./scripts/release-world.sh 0.3.0` | Gives all four repositories that version and the tag `v0.3.0`, after checking them, and pushes |
-| `./scripts/make-clean.sh` | Removes `out/`, everything that was generated, unless a server is running from it |
+| `./scripts/bump-world.sh` | Updates `world.lock` to the latest commits on GitHub, runs the checks, and commits |
+| `./scripts/release-world.sh 0.3.0` | Sets that version in all four repositories and tags them `v0.3.0`, after running the checks, and pushes |
+| `./scripts/make-clean.sh` | Removes `out/`, all build artifacts, unless a server is running from it |
 | `./scripts/make-distclean.sh` | Removes `world/` too, unless work there would be lost |
 
-To change ViewWire or an app, work in its checkout under `world/`, try
+To change ViewWire or an app, work in its checkout under `world/`, test
 the change with `make-world.sh --local`, and push from there.
 [Building and running WireOS](docs/building-and-running.md) has the
 details, and how to serve the system over HTTPS.

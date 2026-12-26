@@ -15,16 +15,16 @@ WireOS 是一个面向网络的窗口系统。App 运行在服务器上；你设
 | | X11（1987） | WireOS |
 |---|---|---|
 | 线路上传输的内容 | 绘图命令 | 由图层（layer）组成的场景图（scene graph），通过 [ViewWire](https://github.com/wireos-dev/viewwire) 传输。一次改动只占几个字节 |
-| 渲染 | 由 X server 绘制，基本靠软件 | 用 WebGPU 在 GPU 上合成：3D 变换、模糊、玻璃效果、HDR |
+| 渲染 | 由 X server 渲染，基本靠软件 | 用 WebGPU 在 GPU 上合成：3D 变换、模糊、玻璃效果、HDR |
 | 动画 | App 自己画每一帧 | App 只需声明一次动画。显示端按自己的时钟播放，所以网络慢时依然流畅 |
 | 语言 | C | 核心用 Rust。Widget（界面组件）和 app 用 TypeScript |
 | 编写 app | 用回调去修改 widget | 和 Elm、React 一样：`update` 修改状态，`view` 描述该状态下的 widget。每次新的描述都会与屏幕上的 widget 进行协调（reconcile），所以只发送有变化的图层 |
-| 隔离 | 任何 app 都能读取其他 app 的窗口和输入 | 每个 app 都是一个独立的进程，运行在沙箱里，它发出的每一条消息都要经过系统检查 |
+| 隔离 | 任何 app 都能读取其他 app 的窗口和输入 | 每个 app 都是一个独立的进程，运行在沙箱里，它发出的每一条消息都要经过系统校验 |
 | 显示端 | 安装在设备上的 X server | 一个约 145 KB 的网页，所有 app 共用同一个 |
 
 它不是远程桌面。VNC 和 RDP 抓取现有桌面的屏幕画面，再以压缩后的图像或视频发送出去，
 所以连接不好时文字会变糊，每个动画也都要消耗带宽。WireOS 发送的是图层，而不是像素：
-你的设备按自己的分辨率绘制这些图层，什么都不会糊。代价是 app 必须专门为它编写；
+你的设备按原生分辨率渲染这些图层，什么都不会糊。代价是 app 必须专门为它编写；
 它不能显示现有的桌面软件。
 
 WireOS 还处在早期阶段。它打算做成什么样，请看[文档](../../overview.md)。
@@ -37,31 +37,31 @@ WireOS 还处在早期阶段。它打算做成什么样，请看[文档](../../o
 的全部源代码，光是把它构建出来、跑起来就是一项工程，要做深层的改动更是让人望而却步。
 
 WireOS 是一个小系统，为快速尝试各种想法而做。它押注于一种已被主流抛在身后的计算
-方式：每个 app 及其全部数据都运行在云端，设备只负责绘制和接收输入。这就是 X11
+方式：每个 app 及其全部数据都运行在云端，设备只负责渲染和转发输入。这就是 X11
 那个年代的大型机和它的终端，只不过背后换成了今天的微服务：每个 app 一个进程、
 一个沙箱。
 
 **安全。** 把助手塞进一个庞大的 JavaScript 程序里是最省事的办法，但这样一来，各部分
-之间除了“小心”之外没有任何屏障。浏览器把它无法信任的页面放在沙箱化的进程里，
-并检查它们发出的每一条消息；一个内置 AI 的系统至少也得做到这一点，而且随后还要面对
-一个更难的问题：穿过这些边界的是给模型读的文本，而提示注入（prompt injection）
-可以穿过任何进程边界。把 app 搬到云端并不能解决这个问题，但能让它变得可以着手处理：
+之间没有任何隔离。浏览器把不受信任的页面放在沙箱化的进程里，并校验它们发出的
+每一条 IPC 消息；一个内置 AI 的系统至少也得做到这一点，而且随后还要面对一个更难的
+问题：穿过这些边界的是给模型读的文本，而提示注入（prompt injection）可以穿过任何
+进程边界。把 app 搬到云端并不能解决这个问题，但能让它变得更容易着手处理：
 
 - 系统和每个 app 都在同一个地方一次更新完毕，而不是在几十亿台设备上分别更新，
   其中许多设备再也不会得到更新。
 - App 和模型做了什么，可以在事情发生的地方就地监控，提示注入也包括在内，不必依赖
-  设备上传的日志。
-- 可以尝试细粒度的权限，而且没有历史包袱：允许助手读我文献库里的论文，但不能读
+  设备端的日志。
+- 可以尝试细粒度的权限，而且不必顾及向后兼容：允许助手读我文献库里的论文，但不能读
   我的笔记本。
 
-**跨 app 的 AI。** 如果每个 app 都要把自己的功能提供给助手，那么在手机上，每个 app
+**跨 app 的 AI。** 如果每个 app 都要把自己的功能暴露给助手，那么在手机上，每个 app
 要么得在云端有自己的服务器，要么得先装好才能被调用。在 WireOS 里，app 本来就并排
 运行在服务器上，模型可以直接接触到它们。而且，用数据来描述的 UI，也正是模型能够
 生成的 UI。
 
 **到处都是同一个会话。** 我平时在一台云端机器的终端里工作，换到手机、平板或笔记本
 电脑上都能接着用同一个会话。WireOS 想让不整天泡在终端里的人也能这样。这也是
-Project Athena（X 的诞生地）当年想为一座校园做到的事：无论坐在哪个座位上，用到的
+Project Athena（X 的诞生地）当年想为一座校园做到的事：无论在哪一台工作站上，用到的
 都是同一套计算环境。
 
 更完整的论述见[设计理念](../../philosophy.md#why-do-this)。
@@ -71,8 +71,8 @@ Project Athena（X 的诞生地）当年想为一座校园做到的事：无论�
 显示端连接的是服务器，从来不是 app。每个用户有一个 launcher service（启动器服务），
 它是该用户名下唯一受信任的进程。主屏幕本身是一个 app，即 launcher app；用户打开的
 每个 app 也各是一个独立的进程。launcher service 把它们全都启动在沙箱里，并在显示端
-看到之前，先检查它们发出的每一条消息。App 要向系统请求什么，得通过第二条连接，
-也就是 system channel（系统通道），而且只能请求其权限中列明的事项：launcher app
+看到之前，先校验它们发出的每一条消息。App 通过第二条连接，也就是 system
+channel（系统通道），向系统发出请求，而且只能发出其权限允许的请求：launcher app
 可以请求打开某个 app，其他 app 则根本没有这条连接。
 
 ```mermaid
@@ -122,19 +122,20 @@ flowchart LR
     style planned fill:#f3e8ff,stroke:#9333ea,stroke-width:3px,stroke-dasharray:6 4,color:#111827
 ```
 
-在沙箱里，app 只能看到自己的程序和系统的库，而且都是只读的，除此之外什么也看不到：
-没有其他 app 或其他用户的文件，没有其他进程，也没有网络。沙箱外围还会再加上更多
-防护，也有一些东西目前尚未受到保护；[安全性](../../security.md)说明了哪些已经到位、
+在沙箱里，app 只能看到自己的可执行文件和系统库，都以只读方式挂载，除此之外什么也
+看不到：没有其他 app 或其他用户的文件，没有其他进程，也没有网络。之后还会做更多
+加固（hardening），也有一些东西目前尚未受到保护；[安全性](../../security.md)列出了哪些已经到位、
 哪些还没有，以及[下一步要做什么](../../security.md#the-sandbox-step-by-step)。
 
 ## 构建与运行
 
-整个系统由四个仓库组成。这个仓库包含服务器、launcher service 和 launcher app，它的脚本会把另外
-三个仓库，即 ViewWire 和各个 app，拉取到 `world/` 下，再把所有内容构建到 `out/` 中。
+整个系统由四个仓库组成。这个仓库包含服务器、launcher service 和 launcher app，
+它的脚本会把另外三个仓库，即 ViewWire 和各个 app，克隆到 `world/` 下，再把所有内容
+构建到 `out/` 中。
 
 ### Linux
 
-在 Debian 或 Ubuntu 上，需要安装 git、C 编译器、bubblewrap（app 就是在它里面启动的），
+在 Debian 或 Ubuntu 上，需要安装 git、C 编译器、bubblewrap（用来把 app 放进沙箱），
 以及 Rust 及其 WebAssembly target：
 
 ```sh
@@ -143,8 +144,8 @@ curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh
 rustup target add wasm32-unknown-unknown
 ```
 
-ViewWire 的网页显示端还需要 `wasm-bindgen` CLI，而且版本必须与它开发时所用的完全
-一致。如果装的是别的版本，构建会停下来，并打印出安装正确版本的命令。目前是：
+ViewWire 的网页显示端还需要 `wasm-bindgen` CLI，而且版本必须与它要求的完全
+一致。如果装的是别的版本，构建会失败，并打印出安装正确版本的命令。目前是：
 
 ```sh
 cargo install --locked wasm-bindgen-cli --version 0.2.130
@@ -163,7 +164,7 @@ out/bin/wireos-server --listen 127.0.0.1:8080 --web-dir out/web
 
 ### macOS
 
-安装 Xcode 命令行工具来代替那些 `apt` 软件包，它自带 git 和 C 编译器：
+安装 Xcode 命令行工具来代替那些 `apt` 软件包，其中包含 git 和 C 编译器：
 
 ```sh
 xcode-select --install
@@ -175,24 +176,24 @@ CLI，然后构建并运行。Rust 要像在 Linux 上那样用 rustup 安装，
 target，网页显示端也就构建不出来。
 
 macOS 上没有 bubblewrap，所以 app 在那里运行时没有沙箱。用于开发没有问题，但不适合
-用来给其他人提供服务。
+用于生产环境。
 
 ### 命令
 
 | 命令 | 作用 |
 |---|---|
-| `./scripts/make-world.sh` | 把 `world.lock` 指定的系统构建到 `out/`。如果 `world/` 下有检出（checkout）与 lock 不一致，就会停下来 |
+| `./scripts/make-world.sh` | 把 `world.lock` 锁定的系统构建到 `out/`。如果 `world/` 下有检出（checkout）与 lock 不一致，就会停下来 |
 | `./scripts/make-world.sh --local` | 按 `world/` 下各个检出当前的样子构建，包含你的改动 |
-| `./scripts/make-world.sh --force` | 先询问，再把各个检出恢复到 lock 指定的版本，然后构建 |
-| `./scripts/status-world.sh` | 显示四个仓库各自的状况：分支、提交、是否就是 lock 指定的版本，以及有改动的文件。加上 `--fetch` 会先向 GitHub 查询 |
+| `./scripts/make-world.sh --force` | 先询问，再把各个检出重置为 lock 锁定的版本，然后构建 |
+| `./scripts/status-world.sh` | 显示四个仓库的状态：分支、提交、是否与 lock 一致，以及有改动的文件。加上 `--fetch` 会先从 GitHub 拉取（fetch） |
 | `./scripts/check-world.sh` | 运行四个仓库的全部检查。需要先 `cargo install --locked cargo-deny` |
-| `./scripts/bump-world.sh` | 把 `world.lock` 移到 GitHub 上最新的提交，运行检查，然后提交 |
-| `./scripts/release-world.sh 0.3.0` | 检查之后，给四个仓库都打上该版本号和 `v0.3.0` 这个 tag，然后推送 |
-| `./scripts/make-clean.sh` | 删除 `out/`，即所有生成出来的东西；如果有服务器正从那里运行，则不删除 |
+| `./scripts/bump-world.sh` | 把 `world.lock` 更新到 GitHub 上最新的提交，运行检查，然后提交 |
+| `./scripts/release-world.sh 0.3.0` | 运行检查之后，把四个仓库都设为该版本号并打上 `v0.3.0` 这个 tag，然后推送 |
+| `./scripts/make-clean.sh` | 删除 `out/`，即所有构建产物；如果有服务器正从那里运行，则不删除 |
 | `./scripts/make-distclean.sh` | 连 `world/` 也一并删除；如果那里有工作成果会因此丢失，则不删除 |
 
 要修改 ViewWire 或某个 app，请在 `world/` 下它的检出里进行，用
-`make-world.sh --local` 试一下改动，再从那里推送。
+`make-world.sh --local` 测试改动，再从那里推送。
 [构建与运行 WireOS](../../building-and-running.md) 里有详细说明，也讲了如何通过
 HTTPS 对外提供这套系统。
 
