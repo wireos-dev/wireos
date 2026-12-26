@@ -6,25 +6,25 @@
   principles (a draft)
 - [Processes and sandboxes](multiprocess-sandbox.md): how the server, the
   launcher service, the launcher app, and the apps are split into
-  processes, and how they talk
-- [The system channel](system-channel.md): how an app asks the system
-  for something, with JSON-RPC 2.0, and what its permissions let it ask
+  processes, and how they communicate
+- [The system channel](system-channel.md): how an app makes requests to
+  the system, with JSON-RPC 2.0, and which requests its permissions allow
 - [Security](security.md): what is protected between the processes on
   the server, and what is not yet
 - [Building and running WireOS](building-and-running.md): the
-  directories, building the whole system from source, the revisions it
-  is built from, running it, and serving it over HTTPS
+  directories, building the whole system from source, the pinned
+  revisions it is built from, running it, and serving it over HTTPS
 - [Design decisions](design-decisions.md), with their rationale, and
   [open questions](open-questions.md), not decided yet
 
 ## Experiments
 
-What was measured before or after a decision, one document for each
-experiment, in [`experiments/`](experiments):
+Benchmark results from before or after a decision, one document for
+each experiment, in [`experiments/`](experiments):
 
 - [Apps and widgets in TypeScript](experiments/typescript-apps.md):
-  memory, time to start, and time for a message on Node and on Bun,
-  beside Rust
+  memory, startup time, and time per message on Node and on Bun,
+  compared with Rust
 
 ## Elsewhere
 
