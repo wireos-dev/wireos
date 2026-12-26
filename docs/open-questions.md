@@ -176,3 +176,51 @@ Automation likely comes first: it works with the web display, and
 needs no stream, only pictures. The page a user works in waits for a
 native display.
 
+## 8. Does WireOS need ports, and ports of Android apps?
+
+**Raised:** 2026-12-26
+
+Everything in WireOS is built from source
+([principle 3](philosophy.md#3-everything-is-built-from-source)), and
+today everything is four repositories that were written for it. BSD has
+a second half to that tradition: the ports, a tree of small recipes,
+each of which fetches software written elsewhere, patches it for the
+system, and builds it. Whether WireOS needs one depends on whether
+software written elsewhere can be an app at all.
+
+The software worth bringing over is Android's: millions of apps, already
+written for a touch screen. An Android app cannot reasonably be
+translated to JavaScript and run in a browser. It is bytecode for
+Android's runtime, it calls a framework of millions of lines and system
+services behind it, and it often carries libraries compiled for ARM.
+No port of all that to WebAssembly is in use that we know of. On a
+server it is ordinary: Android already runs in containers and virtual
+machines in the cloud. This is one more reason for apps to run in the
+cloud and not in the display.
+
+(Flutter is not an example of the difficulty. Dart is compiled ahead of
+time, to JavaScript or to WebAssembly, and Flutter has run in browsers
+since 2021. What it pays there is a large download and drawing everything
+itself on a canvas.)
+
+What is not known:
+
+- **What an Android app would send.** It draws pixels through Android's
+  own views and compositor, not ViewWire's layers. Sending its pixels is
+  the video that ViewWire exists to avoid, and the same question as
+  [the browser](#7-how-does-an-app-show-a-web-browser). Translating
+  Android's tree of views and render nodes into layers would keep text
+  sharp and animations on the display, and is a large piece of work
+  whose limits are unknown: custom drawing, video, and games are pixels
+  whatever is done.
+- **How much of Android must run.** One runtime and framework for each
+  app is hundreds of megabytes; one for each user, shared by that
+  user's apps, weakens the separation between them.
+- **Source or binary.** Most Android apps are published as binaries.
+  A port of an open-source app can be built from source; the others
+  cannot, and would be the first thing in WireOS that is not.
+- **Which language an app written for WireOS in Kotlin or Java would
+  use ViewWire from**, if that is wanted apart from porting: a second
+  widget library, which
+  [design decision 11](design-decisions.md#11-widgets-and-everything-above-them-are-written-in-typescript)
+  decided against for now.

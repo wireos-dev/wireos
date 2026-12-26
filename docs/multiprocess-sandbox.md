@@ -8,8 +8,7 @@ and so is the first step of the sandbox.
 
 - An app that crashes, hangs, or misbehaves affects only itself.
 - An app can be written in any language and built in its own repository.
-- The system sees every app's UI before the display does
-  ([philosophy, principle 3](philosophy.md#3-the-system-stands-between-every-app-and-the-display)).
+- The system sees every app's UI before the display does.
 - Each step toward isolation, such as separate Linux users or containers,
   can be added later without changing the apps.
 
@@ -146,7 +145,7 @@ it. Each entry has:
 |---|---|
 | Name, color, and face | What the home screen shows for the app, and what the service draws the copy of its icon from. The launcher app gets them with `apps.list` |
 | Program | The file name of the app's program, which is also the `id` the launcher app asks for it by |
-| Repository | Where the program is built from, in keeping with [building everything from source](philosophy.md#6-everything-is-built-from-source) |
+| Repository | Where the program is built from, in keeping with [building everything from source](philosophy.md#3-everything-is-built-from-source) |
 | Folder | The folder the app's icon is kept in on the home screen, if any |
 | Permissions | The areas of [the system channel](system-channel.md#permissions) the app may use. None, for every app a user can open |
 

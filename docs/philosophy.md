@@ -134,7 +134,7 @@ One more thing comes with it. A session in a terminal on a cloud
 machine can be picked up from a phone, a tablet, a laptop, or a desktop,
 exactly where it was left, by anyone who works with a shell and an
 editor. WireOS wants that for everyone else
-([principle 7](#7-a-users-session-outlives-a-connection)). This is the
+([principle 6](#6-a-users-session-outlives-a-connection)). This is the
 vision of MIT's Project Athena, where the X Window System was made:
 the same computing services from anywhere on campus.
 
@@ -165,16 +165,26 @@ Processes are the unit to isolate further. The long-term goal is a sandbox
 around each app, most likely a container from an image of the app's own,
 so that an app can reach only what it was given.
 
-## 3. The system stands between every app and the display
+## 3. Everything is built from source
 
-A display connects to the system, never to an app. Each app sends its
-scene graph to the launcher, which places it in the scene graph the
-display sees.
+An app is known to the system by its repository and a revision, not by a
+binary. The goal is that the whole system, with every app, is built from
+source with one command, the way 4.3BSD and FreeBSD are. The tradition is
+as old as 4.3BSD on the VAX, in 1986: `make build` at the top of
+`/usr/src` compiled the libraries, the compiler, and then everything
+else. FreeBSD calls it `make world`, and so does WireOS:
+`scripts/make-world.sh`.
 
-This costs one more hop, and it is the point: only something that sees
-every app's UI can put several apps on one screen, check what each one
-sends, and, later, let an AI application combine the UIs of several apps
-into one.
+Most Linux distributions go the other way and install packages that
+somebody else built. WireOS prefers the source. A system in which
+everything can be rebuilt is one in which anything can be changed, read,
+and checked against what runs, and changing things quickly is what WireOS
+is for.
+
+It also raises a question: whether WireOS needs something like BSD's
+ports, which fetch software written elsewhere, patch it for the system,
+and build it, and whether there should be ports of Android apps
+([open question 8](open-questions.md#8-does-wireos-need-ports-and-ports-of-android-apps)).
 
 ## 4. Apps talk to each other through explicit protocols
 
@@ -184,20 +194,16 @@ intended one.
 
 ## 5. Apps in any language, a small core in Rust
 
-The core of WireOS is written in Rust. Apps should not have to be: new
-apps are expected to be written mostly in languages such as Python and
-TypeScript, which have the libraries and tools that AI applications use.
-The protocols between processes are therefore specified independently of
-any language.
+The core of WireOS is written in Rust. Apps need not be: the protocols
+between processes are specified independently of any language, and an
+app is any program that speaks them.
 
-## 6. Everything is built from source
+For now there is one language to write an app in, TypeScript, since that
+is what ViewWire's widgets are written in. Others may follow. Kotlin and
+Java would be the ones if Android apps are brought over
+([open question 8](open-questions.md#8-does-wireos-need-ports-and-ports-of-android-apps)).
 
-An app is known to the system by its repository and a revision, not by a
-binary. The long-term goal is that the whole system, with every app, can
-be built from source with one command, as FreeBSD's `make world` builds
-that system.
-
-## 7. A user's session outlives a connection
+## 6. A user's session outlives a connection
 
 A user's apps belong to the user, not to the connection of one device.
 The goal is that the same user can connect again, or from several devices
