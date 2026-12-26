@@ -2,9 +2,11 @@
 
 import {
   type AppInfo,
+  type AppList,
   type AppsArea,
   type AppsEvent,
   type Icon,
+  type OpenApp,
   RequestError,
 } from "wireos";
 import { APPS } from "./apps.ts";
@@ -21,18 +23,21 @@ export class FakeApps implements AppsArea {
   hold = false;
   private held: ((refused: boolean) => void) | undefined;
   private readonly handlers: ((event: AppsEvent) => void)[] = [];
-  private listed: ((apps: AppInfo[]) => void) | undefined;
+  private listed: ((list: AppList) => void) | undefined;
 
   /** Answers `apps.list`, which waits until then. */
-  list(): Promise<AppInfo[]> {
+  list(): Promise<AppList> {
     return new Promise((resolve) => {
       this.listed = resolve;
     });
   }
 
-  /** Gives the launcher app its list. */
-  async answerList(apps: readonly AppInfo[] = APPS): Promise<void> {
-    this.listed?.([...apps]);
+  /** Gives the launcher app its list, with the app that is `open`. */
+  async answerList(
+    apps: readonly AppInfo[] = APPS,
+    open?: OpenApp,
+  ): Promise<void> {
+    this.listed?.(open ? { apps: [...apps], open } : { apps: [...apps] });
     await settled();
   }
 

@@ -57,7 +57,7 @@ Priorities: `(P1)` next, `(P2)` later, `(P3)` only if time allows.
   ([design decision 15](docs/design-decisions.md#15-the-launcher-is-a-service-and-an-app)),
   which talk over the system channel
   ([design decision 16](docs/design-decisions.md#16-an-app-asks-the-system-through-a-system-channel)). (P1)
-- [ ] Tell a launcher app that is started again which app is open, so
+- [x] Tell a launcher app that is started again which app is open, so
   that its home screen is where the user left it and the app shrinks
   into its icon ([The system channel](docs/system-channel.md#the-area-apps)). (P2)
 - [ ] Limit how often an app may send requests on its system channel,

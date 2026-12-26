@@ -86,7 +86,7 @@ permission.
 
 | Method | Parameters | Result |
 |---|---|---|
-| `apps.list` | None | `apps`: the apps a user can open, in the registry's order |
+| `apps.list` | None | `apps`: the apps a user can open, in the registry's order. And `open`, if an app is open or closing: its `id`, and `closing`, whether it is shrinking back into its icon |
 | `apps.open` | `id`, and `icon`: where the app's icon is on the screen | Nothing. Error -32000 if another app is open. If this app is open already, it stays as it is, with no event, and `icon` is where its icon is now. An app that is still closing is not in the way: it is gone at once, with its `apps.closed` |
 | `apps.setIcon` | `id`, and `icon` | Nothing. Says where the icon is now, as after the screen changed size, for the app that is open or closing: an app that is closing shrinks to there, and one that is open will. Error -32000 for another app |
 
@@ -117,10 +117,12 @@ the same app. The request is then answered as done, not refused, since
 the app is open; and an app that is refused `apps.open` after it heard
 `apps.opened` for that app takes the app for open.
 
-Events are sent as things happen, and not again: a launcher app that
-is started again while an app is open is not told of that app. It is
-refused `apps.open` until the app has closed, and gets the events of its
-closing.
+Events are sent as things happen, and not again. A launcher app that
+is started again while an app is open learns of that app from `open` in
+the list, and then says where the app's icon is, with `apps.setIcon`. An
+event that it hears before it has the list is not lost: it follows such
+events after it has taken up `open`. Those sent before the list lead to
+what the list says, and those sent after it are newer.
 
 ## Later
 

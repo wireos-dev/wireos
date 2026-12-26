@@ -67,6 +67,26 @@ fn the_list_has_the_registrys_apps_in_order() {
              "folder": "Demo"},
         ])
     );
+    // No app is open, and the list says so by saying nothing.
+    assert_eq!(listed["result"].as_object().unwrap().len(), 1);
+}
+
+#[test]
+fn the_list_says_which_app_is_open_or_closing() {
+    let mut apps = Apps::new(APPS);
+    let open_app = |apps: &mut Apps| {
+        let listed = decoded(&ask(apps, "apps.list", json!({})).response);
+        listed["result"]["open"].clone()
+    };
+    open(&mut apps, "cards");
+    assert_eq!(
+        open_app(&mut apps),
+        json!({"id": "cards", "closing": false})
+    );
+    apps.closing().unwrap();
+    assert_eq!(open_app(&mut apps), json!({"id": "cards", "closing": true}));
+    apps.closed().unwrap();
+    assert_eq!(open_app(&mut apps), Value::Null);
 }
 
 #[test]

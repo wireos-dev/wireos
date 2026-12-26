@@ -93,12 +93,22 @@ fn a_launcher_app_whose_message_is_too_long_is_stopped_and_started_again() {
     assert_eq!(harness.app("launcher").log(), ["viewport 800 600"]);
     let listed = harness.ask("apps.list", json!({}));
     assert!(listed[0]["result"]["apps"].is_array());
+    // It is told which app is open, and may say where its icon is.
+    let open = json!({"id": "calculator", "closing": false});
+    assert_eq!(listed[0]["result"]["open"], open);
+    let moved = rect(300.0, 200.0, 88.0, 88.0);
+    let set = json!({"id": "calculator", "icon": icon(moved)});
+    assert_eq!(harness.ask("apps.setIcon", set)[0]["result"], json!({}));
     assert_eq!(harness.open("cards")[0]["error"]["code"], -32000);
     let slot = slot_frame(harness.ui.viewport());
     assert!(close_to(harness.display.fills(shown(&APPS[0]))[0], slot));
-    // It hears what becomes of that app.
+    // It hears what becomes of that app, which shrinks onto the icon.
     harness.tap((40.0, 20.0));
     assert_eq!(harness.events(), one("apps.closing", "calculator"));
+    let listed = harness.ask("apps.list", json!({}));
+    assert_eq!(listed[0]["result"]["open"]["closing"], true);
+    harness.display.now += f64::from(CLOSE_MS);
+    assert!(close_to(harness.display.fills(APPS[0].color)[0], moved));
 }
 
 #[test]

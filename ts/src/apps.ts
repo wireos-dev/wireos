@@ -17,6 +17,23 @@ export interface AppInfo {
   readonly folder?: string;
 }
 
+/** The app in the slot when the list was made. */
+export interface OpenApp {
+  /** Which app. */
+  readonly id: string;
+  /** Whether it is shrinking back into its icon. */
+  readonly closing: boolean;
+}
+
+/** What `apps.list` gives. */
+export interface AppList {
+  /** The apps a user can open, in the registry's order. */
+  readonly apps: AppInfo[];
+  /** The app that is open or closing, if one is: what an app that was
+   * started after that app opened was not told by an event. */
+  readonly open?: OpenApp;
+}
+
 /** Where an app's icon is, in the coordinates of the launcher app's own
  * viewport. */
 export interface Icon {
@@ -43,8 +60,8 @@ export interface AppsEvent {
 /** The area `apps`, as the launcher app uses it: an `Apps`, or what
  * stands in for one in a test. */
 export interface AppsArea {
-  /** The apps a user can open, in the registry's order. */
-  list(): Promise<AppInfo[]>;
+  /** The apps a user can open, and which of them is open. */
+  list(): Promise<AppList>;
   /** Opens an app, which grows out of `icon`. Rejected with a
    * `RequestError` of code -32000 if another app is open. */
   open(id: string, icon: Icon): Promise<void>;
@@ -123,17 +140,31 @@ function appInfo(value: unknown): AppInfo {
 export class Apps implements AppsArea {
   constructor(private readonly channel: Requester) {}
 
-  async list(): Promise<AppInfo[]> {
+  async list(): Promise<AppList> {
     const result = await this.channel.request("apps.list");
     const apps = isObject(result) ? result["apps"] : undefined;
-    if (!Array.isArray(apps) || apps.length > MAX_APPS) {
+    if (!isObject(result) || !Array.isArray(apps) || apps.length > MAX_APPS) {
       throw new InvalidResult("apps is not a list");
     }
     const list = apps.map(appInfo);
-    if (new Set(list.map((app) => app.id)).size !== list.length) {
+    const ids = new Set(list.map((app) => app.id));
+    if (ids.size !== list.length) {
       throw new InvalidResult("two apps have the same id");
     }
-    return list;
+    const open = result["open"];
+    if (open === undefined) {
+      return { apps: list };
+    }
+    // The app that is open is one of the list.
+    if (
+      !isObject(open) ||
+      typeof open["id"] !== "string" ||
+      !ids.has(open["id"]) ||
+      typeof open["closing"] !== "boolean"
+    ) {
+      throw new InvalidResult("open is not an app of the list");
+    }
+    return { apps: list, open: { id: open["id"], closing: open["closing"] } };
   }
 
   async open(id: string, icon: Icon): Promise<void> {

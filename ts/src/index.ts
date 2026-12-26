@@ -2,11 +2,13 @@
 
 export {
   type AppInfo,
+  type AppList,
   Apps,
   type AppsArea,
   type AppsEvent,
   type Icon,
   InvalidResult,
+  type OpenApp,
 } from "./apps.ts";
 export {
   ChannelClosed,

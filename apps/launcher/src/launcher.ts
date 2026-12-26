@@ -38,7 +38,7 @@ import {
   rgba,
   unreachable,
 } from "viewwire";
-import type { AppInfo, AppsArea, AppsEvent } from "wireos";
+import type { AppInfo, AppsArea, AppsEvent, OpenApp } from "wireos";
 import { Icon, type IconMsg } from "./icon.ts";
 import { type Item, folderIconRect, homeItems, tileRect } from "./items.ts";
 import { TILE_SIZE, fit, folderPanel, homeTransform } from "./layout.ts";
@@ -77,8 +77,12 @@ export const FOLDER_MS = 320;
 export type Msg =
   | IconMsg
   | CloseFolder
-  /** The system gave the apps a user can open. */
-  | { readonly kind: "listed"; readonly apps: readonly AppInfo[] }
+  /** The system gave the apps a user can open, and which is open. */
+  | {
+      readonly kind: "listed";
+      readonly apps: readonly AppInfo[];
+      readonly open?: OpenApp | undefined;
+    }
   /** The system would not open app `id`. */
   | { readonly kind: "refused"; readonly id: string }
   /** What became of an app. */
@@ -106,6 +110,9 @@ export class Launcher implements App<Msg> {
   /** The requests to open an app that are not answered yet, and whether
    * the system has said since that the app opened. */
   private readonly asked = new Set<{ readonly id: string; opened: boolean }>();
+  /** What the system said became of an app before the list was
+   * answered; `undefined` once it is. */
+  private early: AppsEvent[] | undefined = [];
   private send: (message: Msg) => void = () => {};
 
   /** A launcher app that asks `area`, the area `apps` of the system
@@ -131,7 +138,7 @@ export class Launcher implements App<Msg> {
     this.send = send;
     this.area.onEvent((event) => send({ kind: "event", event }));
     this.area.list().then(
-      (apps) => send({ kind: "listed", apps }),
+      ({ apps, open }) => send({ kind: "listed", apps, open }),
       (error: unknown) =>
         console.error(`launcher: cannot list the apps: ${error}`),
     );
@@ -139,7 +146,12 @@ export class Launcher implements App<Msg> {
 
   viewportChanged(viewport: ViewportSize): void {
     this.viewport = viewport;
-    // The service draws the open app's icon where it was told.
+    this.tellIcon();
+  }
+
+  /** Tells the system where the icon of the app in the slot is: the
+   * service draws the copy of the icon where it was told. */
+  private tellIcon(): void {
     const icon = this.slot && this.tile(this.slot.id);
     if (this.slot && icon) {
       this.area.setIcon(this.slot.id, icon).catch(() => {
@@ -148,10 +160,41 @@ export class Launcher implements App<Msg> {
     }
   }
 
+  /**
+   * Takes up where the system is, when the list is answered. An app can
+   * be open already, if this launcher app was started again under it:
+   * the home screen is then as it is under an open app, with the folder
+   * of the app open, and the system is told where the app's icon is.
+   *
+   * The events that came before the list are followed after it. Those
+   * the system sent before the list lead to what the list says, and
+   * those it sent after are newer: a response is handled later than an
+   * event that arrived just behind it.
+   */
+  private adopt(open: OpenApp | undefined): void {
+    if (open && this.tile(open.id)) {
+      this.slot = open;
+      this.last = open.id;
+    }
+    for (const event of this.early ?? []) {
+      this.follow(event);
+    }
+    this.early = undefined;
+    const id = this.slot?.id;
+    const inFolder = (app: AppInfo) => app.id === id;
+    for (const item of this.items) {
+      if (item.kind === "folder" && item.apps.some(inFolder)) {
+        this.openFolder = item.name;
+      }
+    }
+    this.tellIcon();
+  }
+
   update(message: Msg): void {
     switch (message.kind) {
       case "listed":
         this.items = homeItems(message.apps);
+        this.adopt(message.open);
         break;
       case "open":
         this.open(message.id);
@@ -168,7 +211,11 @@ export class Launcher implements App<Msg> {
         }
         break;
       case "event":
-        this.follow(message.event);
+        if (this.early) {
+          this.early.push(message.event);
+        } else {
+          this.follow(message.event);
+        }
         break;
       default:
         unreachable(message);

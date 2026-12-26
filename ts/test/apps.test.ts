@@ -37,16 +37,47 @@ function listed(result: unknown): Promise<unknown> {
 }
 
 test("the list has each app, with its color as a number", async () => {
-  expect(await listed({ apps: [CALCULATOR, CARDS] })).toEqual([
-    { ...CALCULATOR, color: 0xff9f0a },
-    { ...CARDS, color: 0x3d5a80 },
-  ]);
-  expect(await listed({ apps: [] })).toEqual([]);
+  expect(await listed({ apps: [CALCULATOR, CARDS] })).toEqual({
+    apps: [
+      { ...CALCULATOR, color: 0xff9f0a },
+      { ...CARDS, color: 0x3d5a80 },
+    ],
+  });
+  expect(await listed({ apps: [] })).toEqual({ apps: [] });
   // What a newer service adds is left out.
   const more = { ...CARDS, version: 2 };
-  expect(await listed({ apps: [more], more: true })).toEqual([
-    { ...CARDS, color: 0x3d5a80 },
-  ]);
+  expect(await listed({ apps: [more], more: true })).toEqual({
+    apps: [{ ...CARDS, color: 0x3d5a80 }],
+  });
+});
+
+test("the list says which app is open or closing, if one is", async () => {
+  const apps = [CALCULATOR, CARDS];
+  for (const closing of [false, true]) {
+    const open = { id: "cards", closing };
+    const list = await listed({ apps, open: { ...open, since: 5 } });
+    expect(list).toMatchObject({ open });
+    expect(Object.keys((list as { open: object }).open).length).toBe(2);
+  }
+  const invalid: unknown[] = [
+    null,
+    "cards",
+    ["cards"],
+    {},
+    { id: "cards" },
+    { closing: false },
+    { id: "cards", closing: 0 },
+    { id: "cards", closing: "false" },
+    { id: 1, closing: false },
+    // Not an app of the list, also by a name every object has.
+    { id: "list", closing: false },
+    { id: "", closing: false },
+    { id: "constructor", closing: false },
+  ];
+  for (const open of invalid) {
+    const error = await listed({ apps, open }).catch((thrown) => thrown);
+    expect(error, JSON.stringify(open)).toBeInstanceOf(InvalidResult);
+  }
 });
 
 test("a list that is not one is refused, field by field", async () => {

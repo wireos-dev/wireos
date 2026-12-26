@@ -78,7 +78,17 @@ impl Apps {
         params: &Map<String, Value>,
     ) -> Result<Outcome, Failure> {
         match action {
-            "list" => Ok(Outcome::of(json!({"apps": self.list()}))),
+            "list" => {
+                let mut result = json!({"apps": self.list()});
+                // For a launcher app that is started while an app is
+                // open: the events of that app's opening went to the
+                // one before it.
+                if let Some((index, closing)) = self.slot {
+                    let id = self.registry[index].program;
+                    result["open"] = json!({"id": id, "closing": closing});
+                }
+                Ok(Outcome::of(result))
+            }
             "open" => self.open(params),
             "setIcon" => self.set_icon(params),
             _ => Err(Failure::new(METHOD_NOT_FOUND, super::NO_SUCH_METHOD)),

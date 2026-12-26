@@ -72,6 +72,12 @@ one-line summary.
   shown as if nothing ran. The launcher app also keeps an app that it
   heard was opened when its own request is refused.
 
+- A launcher app that is started again while an app is open is told
+  of that app, by `open` in the result of `apps.list`: its home screen
+  is hidden behind the app, as it was, with the app's folder open, and
+  the app shrinks into its icon. It used to show the home screen under
+  the app, with its particles running, and to miss the app's closing.
+
 ## [0.3.0] - 2026-12-26
 
 The first version of WireOS: every app is a process of its own, in a
