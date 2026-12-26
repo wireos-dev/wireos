@@ -13,6 +13,18 @@ one-line summary.
 
 ## [Unreleased]
 
+### Added
+
+- The system channel, a second connection between an app and the
+  launcher, on the app's descriptor 3, that carries JSON-RPC 2.0
+  ([design decision 16](docs/design-decisions.md#16-an-app-asks-the-system-through-a-system-channel)):
+  the launcher can start a process with one, parses and answers its
+  requests by the permissions of the app's entry in the registry, and
+  has the area `apps`, which lists the apps and opens one. Nothing uses
+  it yet.
+- A TypeScript package, `wireos`, in `ts/`: the app's end of the system
+  channel. `scripts/check.sh` checks the TypeScript here too.
+
 ### Changed
 
 - Every app is written in TypeScript, with ViewWire's library in

@@ -36,6 +36,7 @@ A repository may hold several apps. Only a large app needs one of its own.
 |---|---|
 | `crates/wireos-server` | The server: serves ViewWire's web display and, for each WebSocket connection at `/ws`, starts a launcher process and passes messages between the two; downloads, scales, and serves the launcher's background photo |
 | `crates/wireos-launcher` | The launcher: one user's home screen, a ViewWire app; its registry of apps; starts each app as a child process in a sandbox, validates what it sends, and shows it |
+| `ts/` | The TypeScript package `wireos`: what an app uses to talk to the system, a client of [the system channel](docs/system-channel.md) |
 | `world.lock` | The revision of ViewWire and of each repository of apps that the system is built from |
 | `tools.lock` | The version of Bun that apps in TypeScript are built with, and the hashes of its archives; `scripts/tools.sh` downloads it into `out/tools` and puts it on `PATH` for the scripts here |
 | `world/` | Not part of this repository: the checkouts of `viewwire`, `builtin-apps`, and `demo-apps`, to work in |
@@ -47,6 +48,7 @@ A repository may hold several apps. Only a large app needs one of its own.
 | `scripts/release-world.sh` | Gives all four repositories one version and its tag, on the commits the lock names |
 | `scripts/set-version.sh` | Sets this repository's version; every repository has one, and `release-world.sh` calls them |
 | `scripts/make-clean.sh`, `scripts/make-distclean.sh` | Remove `out/`; remove `out/` and `world/` |
+| `scripts/typescript.sh` | Links the TypeScript packages here to ViewWire's library in `VIEWWIRE_DIR`, or else in `world/viewwire`, and checks them; `scripts/check.sh` calls it |
 | `scripts/viewwire.sh` | Makes this repository's scripts use the ViewWire in `VIEWWIRE_DIR`; the apps' repositories have the same file |
 | `scripts/screenshots.py` | Draws scenes of the whole system in headless Chrome with both renderers and compares them |
 
@@ -59,7 +61,9 @@ out/bin/wireos-server --listen 127.0.0.1:8080 --web-dir out/web
 
 See [docs/building-and-running.md](docs/building-and-running.md).
 `./scripts/check.sh` runs rustfmt, clippy with warnings as errors, the
-tests, and `cargo-deny`; it must pass before committing.
+tests, and `cargo-deny`, and for the TypeScript here the formatter, the
+linter, the compiler, the tests, and the audit; it must pass before
+committing.
 `./scripts/check-world.sh` runs it and the checks of the three
 repositories under `world/`, all with the ViewWire in `world/viewwire`:
 run it before pushing a change to ViewWire. CI builds the world and runs

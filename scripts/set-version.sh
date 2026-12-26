@@ -17,3 +17,12 @@ sed "s/^version = \".*\"\$/version = \"$1\"/" Cargo.toml > Cargo.toml.new
 mv Cargo.toml.new Cargo.toml
 # Brings the crates' entries in Cargo.lock up to date, and nothing else.
 cargo update --workspace --offline --quiet
+
+. scripts/typescript.sh
+# The only line of a package.json that starts with "version" is the
+# package's own.
+for package in $typescript_packages; do
+    sed "s/^  \"version\": \".*\",\$/  \"version\": \"$1\",/" "$package/package.json" \
+        > "$package/package.json.new"
+    mv "$package/package.json.new" "$package/package.json"
+done

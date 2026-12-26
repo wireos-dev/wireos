@@ -4,7 +4,9 @@
 # dependencies. scripts/check-world.sh runs the other repositories' too.
 #
 # With VIEWWIRE_DIR set, the checks use the ViewWire there; see
-# scripts/viewwire.sh.
+# scripts/viewwire.sh. What is written in TypeScript is checked with that
+# ViewWire too, or else with the one in world/viewwire, since no package
+# pins one; see scripts/typescript.sh.
 set -eu
 
 cd "$(dirname "$0")/.."
@@ -25,4 +27,8 @@ elif [ -n "${CI:-}" ]; then
 else
     echo "skipped: install it with cargo install --locked cargo-deny"
 fi
+echo "==> TypeScript"
+. scripts/tools.sh
+. scripts/typescript.sh
+check_typescript
 echo "All checks passed."

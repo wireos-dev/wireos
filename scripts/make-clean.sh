@@ -1,7 +1,7 @@
 #!/bin/sh
 # Removes everything generated: out/, with the built system and Cargo's
-# output, and what each checkout under world/ generated in itself, with
-# its scripts/clean.sh. The next build starts from nothing.
+# output, what checking the TypeScript here installed, and what each
+# checkout under world/ generated in itself, with its scripts/clean.sh. The next build starts from nothing.
 #
 # A server started from out/ would be left running without the files it
 # serves and the programs it starts, so the script stops if one is.
@@ -37,6 +37,11 @@ locked | while read -r repository revision; do
     if [ -x "$dir/scripts/clean.sh" ]; then
         "$dir/scripts/clean.sh"
     fi
+done
+# What Bun installed to check the packages in TypeScript here.
+. scripts/typescript.sh
+for package in $typescript_packages; do
+    rm -rf "$package/node_modules"
 done
 rm -rf out
 echo "Removed $root/out."

@@ -115,6 +115,14 @@ ones in Rust tell Cargo to replace the dependency
 (`scripts/viewwire.sh`). This repository's own `scripts/check.sh`
 follows the same rule.
 
+This repository has packages in TypeScript too, such as `ts/`, the
+library an app talks to the system with. They pin no ViewWire, as the
+apps' repositories do not, and reach its library through a link,
+`node_modules/viewwire`, that `scripts/typescript.sh` makes. So
+`scripts/check.sh` here checks them with the ViewWire in `VIEWWIRE_DIR`,
+or else with the one in `world/viewwire`, which has to be there, and
+downloads Bun as the [tools](#tools) say.
+
 What a program in `DIR/bin` is has only been settled for apps that
 compile to one file. An app that needs more at run time, such as one in
 Node with its packages, will need this extended
