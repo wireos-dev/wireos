@@ -39,7 +39,10 @@ one-line summary.
   TypeScript, and is one executable that holds Bun and the app
   ([design decision 14](docs/design-decisions.md#14-typescript-apps-run-on-bun-each-built-into-one-executable)):
   the calculator, and the demos with cards, controls, and a list. Each
-  draws the same pixels as the Rust one, which is removed.
+  draws the same pixels as the Rust one, which is removed. The
+  calculator rounds an exact tie at the ninth digit away from zero, as
+  a pocket calculator does, where the one in Rust rounded to even:
+  1 ÷ 512 shows 0.00195313.
 - The launcher is two programs
   ([design decision 15](docs/design-decisions.md#15-the-launcher-is-a-service-and-an-app)).
   `wireos-launcher` is the launcher service, written with layers: it
