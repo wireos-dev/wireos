@@ -339,14 +339,21 @@ impl Service {
         }
     }
 
+    /// Starts the launcher app if it does not run, or has ended.
+    fn keep_home_running(&mut self, ui: &mut SceneProxy) {
+        let (start, entry) = (&mut *self.start, self.launcher_app);
+        let screen = self.screen.as_mut().expect("started");
+        screen.home.keep_running(ui, start, entry);
+    }
+
     /// What every call ends with, so that nothing waits for input: keeps
     /// the launcher app running, answers its requests, and closes an app
     /// that ended or removes one that has closed.
     fn settle(&mut self, ui: &mut SceneProxy) {
-        let (start, entry) = (&mut *self.start, self.launcher_app);
-        let screen = self.screen.as_mut().expect("started");
-        screen.home.keep_running(ui, start, entry);
+        self.keep_home_running(ui);
         self.answer_requests(ui);
+        // A request can be what closes the channel.
+        self.keep_home_running(ui);
         if self.open.as_mut().is_some_and(|open| open.slot.has_ended()) {
             // An app whose process exits closes like Home.
             self.close(ui);
@@ -449,6 +456,8 @@ impl SceneGraphApp for Service {
     }
 }
 
+#[cfg(test)]
+mod channel_tests;
 #[cfg(test)]
 mod tests;
 

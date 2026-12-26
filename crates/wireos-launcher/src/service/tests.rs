@@ -5,7 +5,7 @@ use super::testing::{Channel, Display, StandIn, StandIns, close_to};
 use super::*;
 
 /// Where the launcher app says the icon of the app it asks for is.
-const ICON: Rect = Rect {
+pub(super) const ICON: Rect = Rect {
     x: 61.6,
     y: 61.6,
     width: 88.0,
@@ -13,26 +13,26 @@ const ICON: Rect = Rect {
 };
 
 /// The color of the stand-in for `entry`'s app.
-fn shown(entry: &RegisteredApp) -> u32 {
+pub(super) fn shown(entry: &RegisteredApp) -> u32 {
     !entry.color & 0xff_ffff
 }
 
 /// A service on a display, with stand-ins for the launcher app and the
 /// apps, and the launcher app's end of its system channel.
-struct Harness {
-    service: Service,
-    ui: SceneProxy,
-    display: Display,
-    start: StandIns,
-    channel: Channel,
+pub(super) struct Harness {
+    pub(super) service: Service,
+    pub(super) ui: SceneProxy,
+    pub(super) display: Display,
+    pub(super) start: StandIns,
+    pub(super) channel: Channel,
 }
 
 impl Harness {
-    fn new() -> Harness {
+    pub(super) fn new() -> Harness {
         Harness::with(StandIns::default(), &LAUNCHER_APP)
     }
 
-    fn with(start: StandIns, launcher_app: &'static RegisteredApp) -> Harness {
+    pub(super) fn with(start: StandIns, launcher_app: &'static RegisteredApp) -> Harness {
         let mut service = Service::of(start.clone(), APPS, launcher_app);
         let mut ui = SceneProxy::new();
         service.start(&mut ui);
@@ -49,14 +49,14 @@ impl Harness {
     }
 
     /// Lets the service see what arrived, and shows what it changed.
-    fn tick(&mut self) {
+    pub(super) fn tick(&mut self) {
         self.service.tick(&mut self.ui);
         self.display.apply(&mut self.ui);
     }
 
     /// Asks for `method` as the launcher app would, and returns the
     /// response and the events the service sent.
-    fn ask(&mut self, method: &str, params: Value) -> Vec<Value> {
+    pub(super) fn ask(&mut self, method: &str, params: Value) -> Vec<Value> {
         self.channel.ask(method, params);
         self.tick();
         self.channel.received()
@@ -64,20 +64,20 @@ impl Harness {
 
     /// Asks for app `id` to be opened out of [`ICON`], and lets its
     /// animations finish.
-    fn open(&mut self, id: &str) -> Vec<Value> {
+    pub(super) fn open(&mut self, id: &str) -> Vec<Value> {
         let received = self.ask("apps.open", json!({"id": id, "icon": icon(ICON)}));
         self.display.now += 1000.0;
         received
     }
 
     /// The stand-in for the app `program` that was started last.
-    fn app(&self, program: &str) -> StandIn {
+    pub(super) fn app(&self, program: &str) -> StandIn {
         self.start.of(program).pop().expect("started")
     }
 
     /// The events the service sent since they were last asked for, as
     /// their methods and the apps they are about.
-    fn events(&mut self) -> Vec<(String, String)> {
+    pub(super) fn events(&mut self) -> Vec<(String, String)> {
         events(&self.channel.received())
     }
 
@@ -97,24 +97,24 @@ impl Harness {
     }
 
     /// Presses and releases at `at`.
-    fn tap(&mut self, at: (f32, f32)) {
+    pub(super) fn tap(&mut self, at: (f32, f32)) {
         self.pointer(PointerPhase::Down, 1, at);
         self.pointer(PointerPhase::Up, 1, at);
     }
 
     /// Lets the service see that a closing app's animation is over.
-    fn end_closing(&mut self) {
+    pub(super) fn end_closing(&mut self) {
         self.service.finish_closing();
         self.tick();
     }
 }
 
-fn icon(at: Rect) -> Value {
+pub(super) fn icon(at: Rect) -> Value {
     json!({"x": at.x, "y": at.y, "width": at.width, "height": at.height})
 }
 
 /// The events among `messages`.
-fn events(messages: &[Value]) -> Vec<(String, String)> {
+pub(super) fn events(messages: &[Value]) -> Vec<(String, String)> {
     let text = |value: &Value| value.as_str().unwrap().to_owned();
     let events = messages
         .iter()
@@ -124,7 +124,7 @@ fn events(messages: &[Value]) -> Vec<(String, String)> {
         .collect()
 }
 
-fn one(method: &str, id: &str) -> Vec<(String, String)> {
+pub(super) fn one(method: &str, id: &str) -> Vec<(String, String)> {
     vec![(method.to_owned(), id.to_owned())]
 }
 

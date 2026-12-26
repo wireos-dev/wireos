@@ -1,0 +1,126 @@
+//! Tests of what the service does about the launcher app's system
+//! channel: what it refuses, and what becomes of a launcher app that
+//! ends.
+
+use std::sync::atomic::Ordering;
+
+use serde_json::json;
+use viewwire_sdk::SceneGraphApp;
+
+use super::testing::{StandIns, close_to};
+use super::tests::{Harness, ICON, events, icon, one, shown};
+use super::*;
+use crate::registry::Face;
+
+/// The launcher app's entry as it would be without its permission.
+static WITHOUT_PERMISSION: RegisteredApp = RegisteredApp {
+    name: "Launcher",
+    face: Face::Glyph(""),
+    color: 0x161a21,
+    program: "launcher",
+    repository: "",
+    folder: None,
+    permissions: &[],
+};
+
+#[test]
+fn an_app_without_the_permission_is_refused_as_if_there_were_no_such_method() {
+    // It is given a channel all the same, which no app without a
+    // permission has: the channel alone permits nothing.
+    let start = StandIns::default();
+    start.channel_for_all.store(true, Ordering::Relaxed);
+    let mut harness = Harness::with(start, &WITHOUT_PERMISSION);
+    let open = json!({"id": "calculator", "icon": icon(ICON)});
+    let mut refusals = Vec::new();
+    for method in [
+        "apps.list",
+        "apps.open",
+        "apps.setIcon",
+        "apps.none",
+        "none",
+    ] {
+        let received = harness.ask(method, open.clone());
+        assert_eq!(received.len(), 1, "{method}: no event");
+        assert_eq!(received[0]["error"]["code"], -32601, "{method}");
+        refusals.push(received[0]["error"].clone());
+    }
+    // What exists and what does not are refused alike.
+    assert!(refusals.iter().all(|refusal| *refusal == refusals[0]));
+    // Nothing was started, and nothing is drawn for it.
+    assert!(harness.start.of("calculator").is_empty());
+    assert!(harness.display.fills(APPS[0].color).is_empty());
+    assert!(harness.display.find_text("Calculator").is_empty());
+    assert_eq!(harness.service.apps.slot(), None);
+}
+
+#[test]
+fn the_launcher_app_is_refused_what_is_not_its_area_or_not_a_request() {
+    let mut harness = Harness::new();
+    let received = harness.ask("storage.read", json!({}));
+    assert_eq!(received[0]["error"]["code"], -32601);
+    let received = harness.ask("apps.open", json!({"id": "launcher", "icon": icon(ICON)}));
+    assert_eq!(
+        received[0]["error"]["code"], -32602,
+        "not an app a user opens"
+    );
+    harness.channel.send(b"{\"jsonrpc\": \"2.0\", \"id\": 1");
+    harness
+        .channel
+        .send(b"{\"jsonrpc\": \"2.0\", \"method\": \"apps.list\"}");
+    harness.tick();
+    let received = harness.channel.received();
+    let codes: Vec<_> = received.iter().map(|one| &one["error"]["code"]).collect();
+    assert_eq!(codes, [-32700, -32600]);
+    assert!(harness.start.of("calculator").is_empty());
+    // None of it closed the channel: the next request is answered.
+    let received = harness.open("calculator");
+    assert_eq!(events(&received), one("apps.opened", "calculator"));
+    assert_eq!(harness.start.of("launcher").len(), 1);
+}
+
+#[test]
+fn a_launcher_app_whose_message_is_too_long_is_stopped_and_started_again() {
+    let mut harness = Harness::new();
+    harness.open("calculator");
+    let too_long = crate::system_channel::MAX_MESSAGE_LENGTH + 1;
+    harness.channel.send(&vec![b' '; too_long]);
+    harness.tick();
+    assert!(harness.channel.is_stopped());
+    assert_eq!(harness.start.of("launcher").len(), 2);
+    // The new one fills the screen and is answered; the app that was
+    // open still is, and is in the way of another.
+    harness.channel = harness.start.channel();
+    assert_eq!(harness.app("launcher").log(), ["viewport 800 600"]);
+    let listed = harness.ask("apps.list", json!({}));
+    assert!(listed[0]["result"]["apps"].is_array());
+    assert_eq!(harness.open("cards")[0]["error"]["code"], -32000);
+    let slot = slot_frame(harness.ui.viewport());
+    assert!(close_to(harness.display.fills(shown(&APPS[0]))[0], slot));
+    // It hears what becomes of that app.
+    harness.tap((40.0, 20.0));
+    assert_eq!(harness.events(), one("apps.closing", "calculator"));
+}
+
+#[test]
+fn an_open_app_keeps_running_when_the_launcher_app_is_given_up_on() {
+    let mut harness = Harness::new();
+    harness.open("calculator");
+    for _ in 0..=MAX_RESTARTS {
+        harness.app("launcher").end();
+        harness.tick();
+    }
+    assert_eq!(harness.start.of("launcher").len(), 1 + MAX_RESTARTS);
+    assert_eq!(harness.display.find_text(GIVEN_UP).len(), 1);
+    // The app is there, takes presses, and closes with Home.
+    harness.tap((100.0, 100.0));
+    assert_eq!(harness.app("calculator").log().len(), 3);
+    assert!(harness.service.tick_interval().is_some());
+    harness.tap((40.0, 20.0));
+    harness.display.now += 1000.0;
+    harness.end_closing();
+    assert!(harness.display.fills(shown(&APPS[0])).is_empty());
+    assert_eq!(harness.display.find_text(GIVEN_UP), [(400.0, 300.0)]);
+    // Nothing is left to wait for, and a press goes nowhere.
+    assert_eq!(harness.service.tick_interval(), None);
+    harness.tap((100.0, 100.0));
+}
