@@ -60,6 +60,7 @@ A repository may hold several apps. Only a large app needs one of its own.
 | `scripts/typescript.sh` | Links the TypeScript packages here to ViewWire's library in `VIEWWIRE_DIR`, or else in `world/viewwire`, and checks them; `scripts/check.sh` calls it |
 | `scripts/viewwire.sh` | Makes this repository's scripts use the ViewWire in `VIEWWIRE_DIR`; the apps' repositories have the same file |
 | `scripts/screenshots.py` | Draws scenes of the whole system in headless Chrome with both renderers and compares them |
+| `scripts/record.py` | Records a clip of the whole system in headless Chrome, frame by frame, into `out/recordings/` |
 
 ## Build and run
 
@@ -151,6 +152,15 @@ is downloaded once:
 uv run --with playwright --with pillow playwright install chromium
 uv run --with playwright --with pillow scripts/screenshots.py            # every scene
 uv run --with playwright --with pillow scripts/screenshots.py --scene home --scene calculator
+```
+
+A clip of the system, as an animated WebP and an MP4, in
+`out/recordings/`. It needs libfaketime (`sudo apt install libfaketime`),
+which slows the clock of the server and the apps to the speed at which a
+browser without a GPU draws; a clip of 14 seconds takes 35 minutes:
+
+```sh
+uv run --with playwright --with pillow --with imageio-ffmpeg scripts/record.py --clip tour
 ```
 
 A Mermaid diagram, such as the one in the README, drawn to a picture to
