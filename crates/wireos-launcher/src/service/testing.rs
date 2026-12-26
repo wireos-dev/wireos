@@ -1,11 +1,12 @@
 //! What the service's tests look at the screen with: a display's scene,
 //! as the display itself keeps it.
 
-use std::io::{self, Read};
+use std::io::{self, Read, Write};
 use std::os::unix::net::UnixStream;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
+use serde_json::{Value, json};
 use viewwire_display::{DrawCommand, Scene};
 use viewwire_sdk::{LayerId, PointerEvent, Props, Rect, SceneGraphApp, SceneProxy, hex, rect};
 
@@ -160,13 +161,50 @@ impl SceneGraphApp for StandIn {
 /// The app's end of a stand-in's system channel: what the launcher app
 /// would hold as its descriptor 3.
 pub struct Channel {
-    /// Held so that the channel stays open.
-    _stream: UnixStream,
+    stream: UnixStream,
     /// The app's end of what stands in for its ViewWire socket.
     viewwire: UnixStream,
+    received: Vec<u8>,
+    requests: i64,
 }
 
 impl Channel {
+    /// Sends the request for `method` with `params`, as the launcher app
+    /// would, and returns its `id`.
+    pub fn ask(&mut self, method: &str, params: Value) -> i64 {
+        self.requests += 1;
+        let request =
+            json!({"jsonrpc": "2.0", "id": self.requests, "method": method, "params": params});
+        self.send(request.to_string().as_bytes());
+        self.requests
+    }
+
+    /// Sends `message` as it is, with its length before it.
+    pub fn send(&mut self, message: &[u8]) {
+        let length = u32::try_from(message.len()).unwrap();
+        self.stream.write_all(&length.to_le_bytes()).unwrap();
+        self.stream.write_all(message).unwrap();
+    }
+
+    /// The responses and the events that have arrived, in order.
+    pub fn received(&mut self) -> Vec<Value> {
+        self.stream.set_nonblocking(true).unwrap();
+        let mut buffer = [0; 4096];
+        while let Ok(len @ 1..) = self.stream.read(&mut buffer) {
+            self.received.extend(&buffer[..len]);
+        }
+        let mut messages = Vec::new();
+        while let Some(prefix) = self.received.first_chunk::<4>() {
+            let end = 4 + u32::from_le_bytes(*prefix) as usize;
+            if self.received.len() < end {
+                break;
+            }
+            messages.push(serde_json::from_slice(&self.received[4..end]).unwrap());
+            self.received.drain(..end);
+        }
+        messages
+    }
+
     /// Whether the service stopped the app: it shut the app's ViewWire
     /// socket down.
     pub fn is_stopped(&mut self) -> bool {
@@ -220,8 +258,10 @@ impl Start for StandIns {
             let (ours, theirs) = UnixStream::pair()?;
             let (viewwire_ours, viewwire_theirs) = UnixStream::pair()?;
             self.channels.lock().unwrap().push(Channel {
-                _stream: theirs,
+                stream: theirs,
                 viewwire: viewwire_theirs,
+                received: Vec::new(),
+                requests: 0,
             });
             Some(SystemLink::new(ours, viewwire_ours)?)
         };

@@ -137,6 +137,14 @@ impl Service {
         }
     }
 
+    /// Lets a closing app be removed now, as if its animation had ended.
+    #[cfg(test)]
+    fn finish_closing(&mut self) {
+        if let Some(at) = self.open.as_mut().and_then(|open| open.closes_at.as_mut()) {
+            *at = Instant::now();
+        }
+    }
+
     fn screen(&mut self) -> &mut Screen {
         self.screen.as_mut().expect("started")
     }
@@ -328,6 +336,9 @@ impl SceneGraphApp for Service {
         self.settle(ui);
     }
 }
+
+#[cfg(test)]
+mod tests;
 
 #[cfg(test)]
 mod fit_tests {

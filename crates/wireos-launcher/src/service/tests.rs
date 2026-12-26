@@ -1,0 +1,221 @@
+use serde_json::{Value, json};
+use viewwire_sdk::{SceneGraphApp, SceneProxy};
+
+use super::testing::{Channel, Display, StandIn, StandIns, close_to};
+use super::*;
+
+/// Where the launcher app says the icon of the app it asks for is.
+const ICON: Rect = Rect {
+    x: 61.6,
+    y: 61.6,
+    width: 88.0,
+    height: 88.0,
+};
+
+/// The color of the stand-in for `entry`'s app.
+fn shown(entry: &RegisteredApp) -> u32 {
+    !entry.color & 0xff_ffff
+}
+
+/// A service on a display, with stand-ins for the launcher app and the
+/// apps, and the launcher app's end of its system channel.
+struct Harness {
+    service: Service,
+    ui: SceneProxy,
+    display: Display,
+    start: StandIns,
+    channel: Channel,
+}
+
+impl Harness {
+    fn new() -> Harness {
+        Harness::with(StandIns::default(), &LAUNCHER_APP)
+    }
+
+    fn with(start: StandIns, launcher_app: &'static RegisteredApp) -> Harness {
+        let mut service = Service::of(start.clone(), APPS, launcher_app);
+        let mut ui = SceneProxy::new();
+        service.start(&mut ui);
+        let mut display = Display::new();
+        display.apply(&mut ui);
+        let channel = start.channel();
+        Harness {
+            service,
+            ui,
+            display,
+            start,
+            channel,
+        }
+    }
+
+    /// Lets the service see what arrived, and shows what it changed.
+    fn tick(&mut self) {
+        self.service.tick(&mut self.ui);
+        self.display.apply(&mut self.ui);
+    }
+
+    /// Asks for `method` as the launcher app would, and returns the
+    /// response and the events the service sent.
+    fn ask(&mut self, method: &str, params: Value) -> Vec<Value> {
+        self.channel.ask(method, params);
+        self.tick();
+        self.channel.received()
+    }
+
+    /// Asks for app `id` to be opened out of [`ICON`], and lets its
+    /// animations finish.
+    fn open(&mut self, id: &str) -> Vec<Value> {
+        let received = self.ask("apps.open", json!({"id": id, "icon": icon(ICON)}));
+        self.display.now += 1000.0;
+        received
+    }
+
+    /// The stand-in for the app `program` that was started last.
+    fn app(&self, program: &str) -> StandIn {
+        self.start.of(program).pop().expect("started")
+    }
+
+    /// The events the service sent since they were last asked for, as
+    /// their methods and the apps they are about.
+    fn events(&mut self) -> Vec<(String, String)> {
+        events(&self.channel.received())
+    }
+
+    /// Lets the service see that a closing app's animation is over.
+    fn end_closing(&mut self) {
+        self.service.finish_closing();
+        self.tick();
+    }
+}
+
+fn icon(at: Rect) -> Value {
+    json!({"x": at.x, "y": at.y, "width": at.width, "height": at.height})
+}
+
+/// The events among `messages`.
+fn events(messages: &[Value]) -> Vec<(String, String)> {
+    let text = |value: &Value| value.as_str().unwrap().to_owned();
+    let events = messages
+        .iter()
+        .filter(|message| message.get("id").is_none());
+    events
+        .map(|event| (text(&event["method"]), text(&event["params"]["id"])))
+        .collect()
+}
+
+fn one(method: &str, id: &str) -> Vec<(String, String)> {
+    vec![(method.to_owned(), id.to_owned())]
+}
+
+#[test]
+fn the_launcher_app_fills_the_screen_and_is_told_the_apps() {
+    let mut harness = Harness::new();
+    let home = harness.app("launcher");
+    assert_eq!(home.log(), ["viewport 800 600"]);
+    let whole = rect(0.0, 0.0, 800.0, 600.0);
+    assert!(close_to(
+        harness.display.fills(shown(&LAUNCHER_APP))[0],
+        whole
+    ));
+    // The bar is hidden.
+    assert!(harness.display.find_text("‹ Home").is_empty());
+    let listed = harness.ask("apps.list", json!({}));
+    assert_eq!(listed[0]["result"]["apps"][0]["id"], "calculator");
+    assert_eq!(
+        listed[0]["result"]["apps"].as_array().unwrap().len(),
+        APPS.len()
+    );
+}
+
+#[test]
+fn the_app_grows_out_of_its_icon() {
+    let mut harness = Harness::new();
+    let slot = slot_frame(harness.ui.viewport());
+    let received = harness.ask("apps.open", json!({"id": "calculator", "icon": icon(ICON)}));
+    assert_eq!(received[0]["result"], json!({}));
+    assert_eq!(events(&received), one("apps.opened", "calculator"));
+    // A copy of the icon is where the icon is, and the app is not
+    // visible yet.
+    let display = &mut harness.display;
+    let fills = display.fills(APPS[0].color);
+    assert!(fills.len() == 1 && close_to(fills[0], ICON), "{fills:?}");
+    assert!(display.fills(shown(&APPS[0])).is_empty());
+
+    // Halfway, the copy is between the icon and the slot.
+    display.now += f64::from(OPEN_MS) / 2.0;
+    let growing = display.fills(APPS[0].color)[0];
+    assert!(growing[2] > ICON.width && growing[2] < slot.width);
+
+    // At the end, it is gone and the app fills the slot, below the bar
+    // with its name.
+    display.now += f64::from(OPEN_MS);
+    assert!(display.fills(APPS[0].color).is_empty());
+    assert!(close_to(display.fills(shown(&APPS[0]))[0], slot));
+    assert_eq!(display.find_text("Calculator").len(), 1);
+    assert_eq!(harness.app("calculator").log(), ["viewport 800 552"]);
+}
+
+#[test]
+fn an_app_that_ends_by_itself_shrinks_into_its_icon_before_it_is_removed() {
+    let mut harness = Harness::new();
+    let home_layers = harness.ui.layer_count();
+    harness.open("calculator");
+    harness.tick();
+    assert!(harness.events().is_empty());
+
+    harness.app("calculator").end();
+    harness.tick();
+    assert_eq!(harness.events(), one("apps.closing", "calculator"));
+    // The app stays while it shrinks, and the copy is a tile again at
+    // the end.
+    assert!(harness.ui.layer_count() > home_layers);
+    assert!(harness.service.tick_interval().is_some());
+    harness.display.now += f64::from(CLOSE_MS);
+    let fills = harness.display.fills(APPS[0].color);
+    assert!(fills.len() == 1 && close_to(fills[0], ICON), "{fills:?}");
+    harness.tick();
+    assert!(harness.events().is_empty(), "not gone before its time");
+
+    harness.end_closing();
+    assert_eq!(harness.events(), one("apps.closed", "calculator"));
+    assert_eq!(harness.ui.layer_count(), home_layers);
+    assert_eq!(harness.display.scene.layer_count(), home_layers);
+    assert!(harness.display.fills(APPS[0].color).is_empty());
+    assert!(harness.display.fills(shown(&APPS[0])).is_empty());
+    // It can be opened again.
+    let received = harness.open("calculator");
+    assert_eq!(events(&received), one("apps.opened", "calculator"));
+}
+
+#[test]
+fn opening_an_app_removes_one_still_closing() {
+    let mut harness = Harness::new();
+    let home_layers = harness.ui.layer_count();
+    harness.open("controls");
+    // An app that is open is in the way.
+    let refused = harness.open("cards");
+    assert_eq!(refused[0]["error"]["code"], -32000);
+    assert!(harness.start.of("cards").is_empty());
+
+    harness.app("controls").end();
+    harness.tick();
+    harness.events();
+    let received = harness.open("cards");
+    let both = [one("apps.closed", "controls"), one("apps.opened", "cards")];
+    assert_eq!(events(&received), both.concat());
+    // Only the cards remain, as if they had been opened first.
+    let mut fresh = Harness::new();
+    fresh.open("cards");
+    assert_eq!(harness.ui.layer_count(), fresh.ui.layer_count());
+    assert_eq!(harness.display.scene.layer_count(), fresh.ui.layer_count());
+    assert!(harness.display.fills(shown(&APPS[2])).is_empty());
+    assert_eq!(harness.display.find_text("Cards").len(), 1);
+    // The first closing's time passing does not remove them.
+    harness.end_closing();
+    assert_eq!(harness.display.fills(shown(&APPS[1])).len(), 1);
+
+    harness.app("cards").end();
+    harness.tick();
+    harness.end_closing();
+    assert_eq!(harness.display.scene.layer_count(), home_layers);
+}
