@@ -15,8 +15,10 @@ use serde_json::{Map, Value, json};
 use crate::launcher::Permission;
 
 pub mod apps;
+mod link;
 
 pub use apps::{Action, Apps};
+pub use link::SystemLink;
 
 /// The longest message the channel carries, in bytes. An app that sends a
 /// longer one is stopped.
