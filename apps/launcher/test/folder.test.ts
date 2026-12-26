@@ -56,3 +56,40 @@ test("the folder's panel grows out of the folder's icon", async () => {
   expect(settledX).toBeGreaterThan(panel.x);
   expect(settledX + width).toBeLessThan(panel.x + panel.width);
 });
+
+test("an app in the folder is asked for from its icon there, and home returns to the folder", async () => {
+  const harness = await Harness.listed();
+  const { launcher, system } = harness;
+  harness.openFolder();
+  const tile = harness.tile("cards");
+  expect(tile).toEqual(folderTileRect([800, 600], 3, 0));
+  harness.tapText("3D");
+  expect(launcher.running).toBe("cards");
+  expect(system.opened).toEqual([["cards", tile]]);
+  // The folder is hidden while the app runs, and is there again after.
+  expect(harness.findText("Demo")).toEqual([]);
+  harness.close("cards");
+  expect(launcher.folder).toBe("Demo");
+  expect(harness.findText("Cards").length).toBe(1);
+});
+
+test("apps can be opened one after another", async () => {
+  const harness = await Harness.listed();
+  const { bench, launcher, system } = harness;
+  harness.openFolder();
+  const layers = bench.display.layerCount;
+  harness.tapText("3D");
+  expect(launcher.running).toBe("cards");
+  harness.close("cards");
+  harness.tapText("\u2261");
+  expect(launcher.running).toBe("controls");
+  expect(system.opened.map(([id]) => id)).toEqual(["cards", "controls"]);
+  // While one closes, another icon's tap opens its app at once.
+  system.emit("closing", "controls");
+  harness.rest();
+  harness.tapText("\u2195");
+  expect(launcher.running).toBe("list");
+  system.emit("closed", "controls");
+  expect(launcher.running).toBe("list");
+  expect(bench.display.layerCount).toBe(layers);
+});
