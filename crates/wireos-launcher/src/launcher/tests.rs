@@ -889,6 +889,31 @@ fn every_app_in_the_registry_names_a_program_and_a_repository_with_a_locked_revi
 }
 
 #[test]
+fn the_registry_says_which_apps_are_in_the_folder_and_what_each_may_ask() {
+    let in_folder: Vec<usize> = (0..APPS.len())
+        .filter(|&index| APPS[index].folder == Some(FOLDER_NAME))
+        .collect();
+    assert_eq!(in_folder, FOLDER_APPS);
+    assert!(
+        APPS.iter()
+            .all(|app| app.folder.is_none_or(|folder| folder == FOLDER_NAME))
+    );
+    // No app a user opens has a system channel.
+    assert!(APPS.iter().all(|app| app.permissions.is_empty()));
+}
+
+#[test]
+fn the_launcher_app_is_in_the_registry_but_not_among_the_apps_a_user_opens() {
+    assert_eq!(LAUNCHER_APP.program, "launcher");
+    assert_eq!(LAUNCHER_APP.permissions, [Permission::Apps]);
+    assert_eq!(Permission::Apps.area(), "apps");
+    assert!(APPS.iter().all(|app| app.program != LAUNCHER_APP.program));
+    // It is built from this repository, which no lock names.
+    assert_eq!(LAUNCHER_APP.repository, env!("CARGO_PKG_REPOSITORY"));
+    assert_eq!(locked(LAUNCHER_APP.repository), None);
+}
+
+#[test]
 fn the_workspace_pins_the_revision_of_viewwire_that_the_lock_names() {
     let repository = "https://github.com/wireos-dev/viewwire";
     let revision = locked(repository).expect("ViewWire is in world.lock");

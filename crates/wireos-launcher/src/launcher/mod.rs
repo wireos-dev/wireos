@@ -102,7 +102,7 @@ const HOME_ZOOM: f32 = 1.15;
 
 /// What an icon shows on its tile.
 #[derive(Clone, Copy)]
-enum Face {
+pub(crate) enum Face {
     /// One glyph, large.
     Glyph(&'static str),
     /// Four glyphs, in two rows of two.
@@ -119,18 +119,56 @@ enum Face {
 pub struct RegisteredApp {
     pub name: &'static str,
     /// What the icon shows.
-    face: Face,
-    color: u32,
+    pub(crate) face: Face,
+    pub(crate) color: u32,
     /// The file name of the app's program, in the directory of apps.
     pub program: &'static str,
     /// The git repository the program is built from.
     pub repository: &'static str,
+    /// The folder the app's icon is kept in, if it is not on the home
+    /// screen itself.
+    pub folder: Option<&'static str>,
+    /// What the app may ask the system for. An app without permissions
+    /// has no system channel.
+    pub permissions: &'static [Permission],
 }
 
+/// An area of the system channel that an app's entry lets it use: the
+/// app may call the area's methods, and gets its events.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Permission {
+    /// Listing the apps and opening one, for the launcher app.
+    Apps,
+}
+
+impl Permission {
+    /// The area's name, which its methods' names begin with.
+    pub fn area(self) -> &'static str {
+        match self {
+            Permission::Apps => "apps",
+        }
+    }
+}
+
+const WIREOS: &str = "https://github.com/wireos-dev/wireos";
 const BUILTIN_APPS: &str = "https://github.com/wireos-dev/builtin-apps";
 const DEMO_APPS: &str = "https://github.com/wireos-dev/demo-apps";
 
-/// The registry of apps.
+/// The launcher app's entry in the registry: the home screen, which the
+/// launcher service starts first and never closes. It is not among
+/// [`APPS`], since a user does not open it, and it is built from this
+/// repository, not from one that `world.lock` names.
+pub const LAUNCHER_APP: RegisteredApp = RegisteredApp {
+    name: "Launcher",
+    face: Face::Glyph(""),
+    color: BACKGROUND_COLOR,
+    program: "launcher",
+    repository: WIREOS,
+    folder: None,
+    permissions: &[Permission::Apps],
+};
+
+/// The registry of the apps a user can open.
 pub const APPS: &[RegisteredApp] = &ENTRIES;
 
 const ENTRIES: [RegisteredApp; 4] = [
@@ -140,6 +178,8 @@ const ENTRIES: [RegisteredApp; 4] = [
         color: 0xff9f0a,
         program: "calculator",
         repository: BUILTIN_APPS,
+        folder: None,
+        permissions: &[],
     },
     RegisteredApp {
         name: "Cards",
@@ -147,6 +187,8 @@ const ENTRIES: [RegisteredApp; 4] = [
         color: 0x3d5a80,
         program: "cards",
         repository: DEMO_APPS,
+        folder: Some(FOLDER_NAME),
+        permissions: &[],
     },
     RegisteredApp {
         name: "Controls",
@@ -154,6 +196,8 @@ const ENTRIES: [RegisteredApp; 4] = [
         color: 0x5e5ce6,
         program: "controls",
         repository: DEMO_APPS,
+        folder: Some(FOLDER_NAME),
+        permissions: &[],
     },
     RegisteredApp {
         name: "List",
@@ -161,6 +205,8 @@ const ENTRIES: [RegisteredApp; 4] = [
         color: 0x30a2c7,
         program: "list",
         repository: DEMO_APPS,
+        folder: Some(FOLDER_NAME),
+        permissions: &[],
     },
 ];
 
