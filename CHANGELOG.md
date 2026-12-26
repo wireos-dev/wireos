@@ -13,6 +13,12 @@ one-line summary.
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-27
+
+The launcher is a launcher service and a launcher app that talk over the
+system channel, and the launcher app and every app are written in
+TypeScript.
+
 ### Added
 
 - The system channel, a second connection between an app and the
@@ -136,5 +142,6 @@ sandbox.
 - The calculator, in `builtin-apps`, and the 3D cards, the controls,
   and the list, in `demo-apps`, each a program of its own.
 
-[Unreleased]: https://github.com/wireos-dev/wireos/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/wireos-dev/wireos/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/wireos-dev/wireos/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/wireos-dev/wireos/releases/tag/v0.3.0
