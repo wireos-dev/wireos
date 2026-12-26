@@ -81,9 +81,14 @@ subscription and a small cloud machine. The longer argument is in
 ## How apps are kept apart
 
 A display connects to the server, never to an app. Each user has a
-launcher process, and each app the user opens is a process of its own,
-which the launcher starts in a sandbox and whose every message it checks
-before the display sees it.
+launcher service, the one process of theirs that is trusted. The home
+screen is an app, the launcher app, and each app the user opens is a
+process of its own; the service starts every one of them in a sandbox
+and checks every message it sends before the display sees it. An app
+asks the system for something over a second connection, the system
+channel, and only for what its permissions name: the launcher app may
+ask for an app to be opened, and the other apps have no such connection
+at all.
 
 ```mermaid
 flowchart LR
@@ -92,8 +97,11 @@ flowchart LR
     subgraph machine["Server (one machine)"]
         direction LR
         server("wireos-server")
-        launcher("Launcher<br/>one for each user")
+        service("Launcher service<br/>one for each user")
 
+        subgraph sandbox0["Sandbox"]
+            home("Launcher app<br/>the home screen")
+        end
         subgraph sandbox1["Sandbox"]
             app1("App")
         end
@@ -106,18 +114,24 @@ flowchart LR
     planned("To be added:<br/>limits on memory,<br/>an image for each app,<br/>rules for the network,<br/>a filter for system calls,<br/>login")
 
     display <-- "WebSocket" --> server
-    server <-- "socket" --> launcher
-    launcher <-- "socket,<br/>every message checked" --> app1
-    launcher <-- "socket,<br/>every message checked" --> app2
+    server <-- "socket" --> service
+    service <-- "ViewWire stream,<br/>every message checked" --> home
+    service <-. "system channel,<br/>limited by permissions" .-> home
+    service <-- "ViewWire stream,<br/>every message checked" --> app1
+    service <-- "ViewWire stream,<br/>every message checked" --> app2
+    sandbox0 -.- planned
     sandbox1 -.- planned
     sandbox2 -.- planned
 
+    linkStyle 3 stroke:#db2777,stroke-width:3px,stroke-dasharray:3 5
     style machine fill:#f8fafc,stroke:#94a3b8,stroke-width:2px,color:#111827
     style display fill:#fee2e2,stroke:#dc2626,stroke-width:3px,color:#111827
     style server fill:#dbeafe,stroke:#2563eb,stroke-width:3px,color:#111827
-    style launcher fill:#d1fae5,stroke:#059669,stroke-width:3px,color:#111827
+    style service fill:#d1fae5,stroke:#059669,stroke-width:3px,color:#111827
+    style sandbox0 fill:#fef3c7,stroke:#d97706,stroke-width:3px,color:#111827
     style sandbox1 fill:#fef3c7,stroke:#d97706,stroke-width:3px,color:#111827
     style sandbox2 fill:#fef3c7,stroke:#d97706,stroke-width:3px,color:#111827
+    style home fill:#fce7f3,stroke:#db2777,stroke-width:3px,color:#111827
     style app1 fill:#cffafe,stroke:#0891b2,stroke-width:3px,color:#111827
     style app2 fill:#cffafe,stroke:#0891b2,stroke-width:3px,color:#111827
     style planned fill:#f3e8ff,stroke:#9333ea,stroke-width:3px,stroke-dasharray:6 4,color:#111827

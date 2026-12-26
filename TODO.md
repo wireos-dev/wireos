@@ -14,8 +14,8 @@ Priorities: `(P1)` next, `(P2)` later, `(P3)` only if time allows.
 - [x] Validate what an app sends before it reaches the display. (P1)
 - [ ] Limit each app's share of the display's layers, and what a user
   and an app may cost in processes, memory, and messages. (P1)
-- [ ] Wake the launcher when an app's message arrives, instead of
-  looking for messages every 8 ms
+- [ ] Wake the launcher service when an app's message or request
+  arrives, instead of looking for them every 8 ms
   ([open question 5](docs/open-questions.md#5-how-does-a-process-wait-for-its-children-and-its-display)). (P2)
 - [ ] Let an app run by hand, outside the launcher, for development. (P2)
 - [ ] Measure how long an app takes to open and to close, and watch it
@@ -51,12 +51,22 @@ Priorities: `(P1)` next, `(P2)` later, `(P3)` only if time allows.
 
 - [ ] Grow an app out of its rounded icon with clipping, instead of over
   a copy of the icon. (P2)
-- [ ] Split the launcher into the launcher service, in Rust and
+- [x] Split the launcher into the launcher service, in Rust and
   written with layers, and the launcher app, the home screen in
   TypeScript
   ([design decision 15](docs/design-decisions.md#15-the-launcher-is-a-service-and-an-app)),
   which talk over the system channel
   ([design decision 16](docs/design-decisions.md#16-an-app-asks-the-system-through-a-system-channel)). (P1)
+- [ ] Tell a launcher app that is started again which app is open, so
+  that its home screen is where the user left it and the app shrinks
+  into its icon ([The system channel](docs/system-channel.md#the-area-apps)). (P2)
+- [ ] Limit how often an app may send requests on its system channel,
+  and how often the launcher app may ask for an app to be opened. (P2)
+- [ ] Draw the screenshots of an app that opens and of one that closes,
+  halfway, in `scripts/screenshots.py`: no scene shows the launcher
+  service's own animations. (P2)
+- [ ] Take the size of the copy of an icon's glyphs and corners from the
+  rectangle the launcher app sends, instead of a tile of 88 pixels. (P3)
 
 ## TypeScript apps
 
@@ -75,8 +85,8 @@ and run on Bun, each built into one executable
   `scripts/build.sh`, and started by the launcher in the sandbox, where
   it draws the same pixels as the Rust one did. (P1)
 - [x] The demo apps in TypeScript: cards, controls, and list. (P1)
-- [ ] Remove the Rust widgets from `viewwire-sdk`, once the launcher no
-  longer uses them. (P1)
+- [ ] Remove the Rust widgets from `viewwire-sdk`: nothing here uses
+  them any more. (P1)
 - [x] Install the packages that check an app from a lock file with
   hashes and without install scripts, and audit them in its
   `scripts/check.sh`. An app runs with no package but ViewWire's

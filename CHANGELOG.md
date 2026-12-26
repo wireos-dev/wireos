@@ -16,23 +16,22 @@ one-line summary.
 ### Added
 
 - The system channel, a second connection between an app and the
-  launcher, on the app's descriptor 3, that carries JSON-RPC 2.0
+  launcher service, on the app's descriptor 3, that carries JSON-RPC 2.0
   ([design decision 16](docs/design-decisions.md#16-an-app-asks-the-system-through-a-system-channel)):
-  the launcher can start a process with one, parses and answers its
-  requests by the permissions of the app's entry in the registry, and
-  has the area `apps`, which lists the apps and opens one. Nothing uses
-  it yet.
+  the service starts an app whose entry in the registry has a
+  permission with one, parses and answers its requests by those
+  permissions, and has the area `apps`, which lists the apps and opens
+  one. The launcher app uses it.
 - A TypeScript package, `wireos`, in `ts/`: the app's end of the system
   channel. `scripts/check.sh` checks the TypeScript here too.
 - The launcher app, in `apps/launcher`: the home screen as an app in
   TypeScript, which asks the system for the apps and to open one over
   the system channel, and follows what becomes of them. It draws the
-  icons, their glass, the folder, and the particles as the launcher
-  does, but not the open app, its bar, or the copy of the icon that
-  grows into it, which stay with the launcher, and its particles stay
-  behind an open app. `scripts/make-world.sh` builds it into
-  `out/bin/launcher`, and `wireos-launcher --list-apps` names it;
-  nothing starts it yet.
+  icons, their glass, the folder, and the particles, but not the open
+  app, its bar, or the copy of the icon that grows into it, which are
+  the launcher service's, and its particles stay behind an open app.
+  `scripts/make-world.sh` builds it into `out/bin/launcher`, and
+  `wireos-launcher --list-apps` names it.
 
 ### Changed
 
@@ -40,8 +39,22 @@ one-line summary.
   TypeScript, and is one executable that holds Bun and the app
   ([design decision 14](docs/design-decisions.md#14-typescript-apps-run-on-bun-each-built-into-one-executable)):
   the calculator, and the demos with cards, controls, and a list. Each
-  draws the same pixels as the Rust one, which is removed. Only the
-  launcher is still written with the Rust widgets.
+  draws the same pixels as the Rust one, which is removed.
+- The launcher is two programs
+  ([design decision 15](docs/design-decisions.md#15-the-launcher-is-a-service-and-an-app)).
+  `wireos-launcher` is the launcher service, written with layers: it
+  starts the launcher app in a sandbox as it starts, shows it below
+  everything else, and draws only the bar with the Home button, the
+  open app's slot, and the copy of the icon that grows into the app.
+  The home screen in Rust, written with widgets, is removed. Every
+  scene of `scripts/screenshots.py` is drawn with the same pixels as
+  before; while an app opens, the particles now burst behind it, not
+  over it.
+- A launcher app that ends, or whose system channel closes, is started
+  again, and after three times in ten seconds a message is shown in its
+  place. An app that is open keeps running.
+- An icon pressed while its app is still closing starts the app anew, as
+  before, and the launcher app is told with `apps.opened`.
 - The scripts that build and check the system download Bun at the
   version `tools.lock` names, and verify it by its hash.
 
