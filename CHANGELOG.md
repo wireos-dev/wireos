@@ -13,6 +13,32 @@ one-line summary.
 
 ## [Unreleased]
 
+### Added
+
+- The orchestrator, in `apps/orchestrator`: a home screen of cards,
+  each of its own color, as an experiment in UX
+  ([design decision 17](docs/design-decisions.md#17-the-home-app-is-replaceable-and-the-orchestrator-is-the-default)).
+  One card is maximized; the others are minimized in a column at the
+  left, rotated with perspective, and turn toward the user under a
+  pointer. Tapping a minimized card makes it and the maximized card
+  swap, in an animation that the display plays. The five
+  cards (research, calendar, email, travel, notes) show fake data,
+  the input field below each takes no input, and the orchestrator
+  opens no app.
+- `WIREOS_HOME`, in the server's environment, names the home app that
+  the launcher service starts: `orchestrator` or `launcher`. Any other
+  value is an error at startup.
+- Scenes of the orchestrator in `scripts/screenshots.py`, and the clip
+  `orchestrator` in `scripts/record.py`.
+
+### Changed
+
+- The home screen that is started by default is the orchestrator, not
+  the launcher app, so by default no app can be opened.
+  `WIREOS_HOME=launcher` starts the launcher app, which is unchanged.
+- `wireos-launcher --list-apps` lists both home apps, and
+  `scripts/make-world.sh` builds both.
+
 ## [0.4.0] - 2026-12-27
 
 The launcher is a launcher service and a launcher app that talk over the

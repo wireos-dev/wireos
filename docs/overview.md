@@ -5,7 +5,8 @@
 - [Design philosophy](philosophy.md): what WireOS is for and its
   principles (a draft)
 - [Processes and sandboxes](multiprocess-sandbox.md): how the server, the
-  launcher service, the launcher app, and the apps are split into
+  launcher service, the home app (the orchestrator or the launcher
+  app), and the apps are split into
   processes, and how they communicate
 - [The system channel](system-channel.md): how an app makes requests to
   the system, with JSON-RPC 2.0, and which requests its permissions allow

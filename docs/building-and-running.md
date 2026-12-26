@@ -14,8 +14,9 @@ removed at any time; `world/` holds work in progress.
 ## Building and running
 
 `scripts/make-world.sh` builds the whole system from source into `out/`:
-the server, the launcher service, the launcher app, every app in the
-registry, and ViewWire's web display. It needs Rust with the
+the server, the launcher service, the two home apps (the orchestrator
+and the launcher app), every app in the registry, and ViewWire's web
+display. It needs Rust with the
 `wasm32-unknown-unknown` target and the `wasm-bindgen` CLI that
 ViewWire's web display requires; see
 [ViewWire's README](https://github.com/wireos-dev/viewwire#readme).
@@ -125,9 +126,9 @@ ones in Rust tell Cargo to override the dependency
 follows the same rule.
 
 This repository has TypeScript packages too: `ts/`, the library an
-app talks to the system with, and `apps/launcher`, the launcher app,
+app talks to the system with, `apps/launcher`, the launcher app,
 which uses that library through a symlink as well,
-`node_modules/wireos`. They pin no ViewWire, as the apps' repositories
+`node_modules/wireos`, and `apps/orchestrator`, the orchestrator. They pin no ViewWire, as the apps' repositories
 do not, and import its library through a symlink,
 `node_modules/viewwire`, that `scripts/typescript.sh` creates. So
 `scripts/check.sh` here checks them with the ViewWire in `VIEWWIRE_DIR`,
@@ -208,8 +209,9 @@ set a version or create a tag by hand.
 | Program | Started by | Finds what it starts |
 |---|---|---|
 | `wireos-server` | You | `wireos-launcher` in its own directory, or `--launcher PATH` |
-| `wireos-launcher`, the launcher service | The server, once for each connection | The launcher app and the apps in its own directory, or in `WIREOS_APPS_DIR` |
-| `launcher`, the launcher app | The launcher service, at startup, and again if it exits | |
+| `wireos-launcher`, the launcher service | The server, once for each connection | The home app and the apps in its own directory, or in `WIREOS_APPS_DIR` |
+| `orchestrator`, the home app by default | The launcher service, at startup, and again if it exits | |
+| `launcher`, the launcher app | The same, in place of the orchestrator, with `WIREOS_HOME=launcher` | |
 | An app, such as `calculator` | The launcher service, when the launcher app requests it because the user tapped its icon | |
 
 The server prints what the launcher services and the apps write to their
@@ -244,6 +246,27 @@ own name.
 `WIREOS_SANDBOX=none`, in the server's environment, starts apps without
 a sandbox. It is the default on other systems, such as macOS, and is for
 development only: the apps then run with the server's privileges.
+
+`WIREOS_HOME`, in the server's environment too, names the home app that
+each launcher service starts
+([design decision 17](design-decisions.md#17-the-home-app-is-replaceable-and-the-orchestrator-is-the-default)):
+
+| `WIREOS_HOME` | The home screen |
+|---|---|
+| `orchestrator`, or not set | The orchestrator: cards of fake data. It opens no app |
+| `launcher` | The launcher app: the grid of icons, which opens the calculator and the demo apps |
+
+```sh
+WIREOS_HOME=launcher out/bin/wireos-server --listen 127.0.0.1:8080 --web-dir out/web
+```
+
+The server passes its environment to the launcher services it starts,
+and a launcher service reads the variable once, at startup. With any
+other value the service prints `WIREOS_HOME must be orchestrator or
+launcher` and exits, so no connection is served. The apps do not
+receive the variable: the environment in a sandbox is empty.
+`scripts/screenshots.py` and `scripts/record.py` set it themselves, for
+each scene and each clip.
 
 ## Serving it over HTTPS
 

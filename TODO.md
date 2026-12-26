@@ -47,6 +47,33 @@ Priorities: `(P1)` next, `(P2)` later, `(P3)` only if time allows.
   native display, which can read the page. Needs a native display
   first. (P3)
 
+## Orchestrator
+
+The home screen of cards
+([design decision 17](docs/design-decisions.md#17-the-home-app-is-replaceable-and-the-orchestrator-is-the-default)).
+
+- [x] The orchestrator as a demo of the UI design: cards of fake
+  data, one maximized and the others minimized at the left, started by
+  default, with the launcher app behind `WIREOS_HOME=launcher`. (P1)
+- [ ] Let the orchestrator open apps: a permission for it, and where an
+  open app goes among the cards. Until then the default system opens
+  none. (P1)
+- [ ] Cards from real data instead of fake data: what a card is, who
+  provides its content, and where its state is kept. (P1)
+- [ ] Integrate agents: a card for long-running work that an agent
+  does, with what needs the user's approval. (P1)
+- [ ] Text input in a card's input field, which is a placeholder now.
+  Needs text input in ViewWire's protocol, which does not exist yet
+  ([open question 7](docs/open-questions.md#7-how-does-an-app-show-a-web-browser)
+  notes it). (P2)
+- [ ] Design the orchestrator for a narrow viewport, such as a phone in
+  portrait: switch cards as a phone's browser switches tabs, by swiping
+  left and right, with a gesture that enters the switching mode. Today
+  the column is only reduced to a strip. (P2)
+- [ ] A scene in `scripts/screenshots.py` of two cards swapping,
+  halfway. It needs ViewWire's two renderers to draw a scaled-down
+  rounded fill and scaled-down text alike, which they do not. (P3)
+
 ## Launcher
 
 - [ ] Grow an app out of its rounded icon with clipping, instead of over

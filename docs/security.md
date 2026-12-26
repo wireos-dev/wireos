@@ -14,6 +14,7 @@ principle behind both is
 | The display, on the device | Nobody | A modified display can send any message. The server and the launcher service treat what it sends as untrusted input |
 | The server and the launcher service | The user, and every app | They are the system. The launcher service sees everything every app draws and all input, and is a user's only process that is not sandboxed |
 | The launcher app, the home screen | Nobody, with one exception | It is sandboxed and validated like any app, and draws below the other apps only. But it has the `apps` permission: it may request that the service open an app, so it is trusted not to open what the user did not ask for. It has no dependencies but ViewWire's library and WireOS's own ([design decision 15](design-decisions.md#15-the-launcher-is-a-service-and-an-app)) |
+| The orchestrator, the home screen by default | Nobody | It is sandboxed and validated like any app, and has no permission: it has no system channel, and cannot open an app. `WIREOS_HOME` chooses between it and the launcher app ([design decision 17](design-decisions.md#17-the-home-app-is-replaceable-and-the-orchestrator-is-the-default)) |
 | An app | Nobody | The launcher service validates what an app sends before the display sees it, and starts it in a sandbox, where it sees no files and no processes but its own. What the sandbox does not do yet is below |
 
 ## What is in place
@@ -24,8 +25,8 @@ principle behind both is
   ([design decision 3](design-decisions.md#3-one-process-per-user-and-one-per-user-and-app)).
 - **Apps are in different processes.** An app that crashes or hangs
   takes nothing else down: the launcher service closes it, and the home
-  screen is there again. The home screen is an app too, the launcher
-  app: if it exits, the service restarts it, and an app that is open
+  screen is there again. The home screen is an app too, the
+  orchestrator or the launcher app: if it exits, the service restarts it, and an app that is open
   keeps running.
 - **Each app's process is sandboxed**, the launcher app's too. The
   launcher service starts it in its own namespaces, created by

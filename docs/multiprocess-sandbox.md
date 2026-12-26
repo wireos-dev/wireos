@@ -32,7 +32,17 @@ and so is the first step of the sandbox.
 | **server** | One | Serves the web display's files over HTTP, accepts WebSocket connections, and starts a launcher service for each. Relays messages between the WebSocket and the launcher service without parsing them |
 | **launcher service** | One per user | Starts and stops the launcher app and the user's apps, each in a sandbox, validates what each sends, and embeds each one's scene graph in its own. Draws the bar with the Home button, which no app can draw on, and answers an app's requests over its system channel. The `wireos-launcher` binary, in Rust, written with layers |
 | **launcher app** | One per user | The home screen: the icons, the folder, the particles. An app like any other, in TypeScript, except that the service starts it first, never closes it, and lets it request that an app be opened. The `launcher` binary |
+| **orchestrator** | One per user, in place of the launcher app | The home screen that is started by default: cards of fake data, one maximized and the others minimized at the left. It is started first and never closed, as the launcher app is, but has no system channel and opens no app. The `orchestrator` binary |
 | **app** | One per user and app | Runs one app for one user |
+
+The launcher app and the orchestrator are the **home apps**. A
+launcher service starts one of them, the one that the environment
+variable `WIREOS_HOME` names when the service starts: `orchestrator`,
+the default, or `launcher`
+([design decision 17](design-decisions.md#17-the-home-app-is-replaceable-and-the-orchestrator-is-the-default)).
+The diagram and the rest of this document show the launcher app. With
+the orchestrator, the box at the right has no dashed arrow, and no app
+is opened.
 
 A launcher service is a child of the server, and the launcher app and
 every other app are children of their user's launcher service. Two users
@@ -151,13 +161,14 @@ it. Each entry has:
 | Folder | The folder the app's icon is kept in on the home screen, if any |
 | Permissions | The areas of [the system channel](system-channel.md#permissions) the app may use. None, for every app a user can open |
 
-The launcher app has an entry too, with the `apps` permission. It is not
-among the apps a user can open, so `apps.list` does not list it and
-`apps.open` rejects it.
+The home apps have entries too: the launcher app's, with the `apps`
+permission, and the orchestrator's, with none. They are not among the
+apps a user can open, so `apps.list` does not list them and `apps.open`
+rejects them.
 
 `wireos-launcher --list-apps` prints the program and the repository of
-each entry, the launcher app's included, and `scripts/make-world.sh`
-builds every app in it: the launcher app from this repository, and the
+each entry, the home apps' included, and `scripts/make-world.sh`
+builds every app in it: the home apps from this repository, and the
 others at the revision of their repository pinned in `world.lock`
 ([Building and running WireOS](building-and-running.md#revisions)). The
 service starts a binary from its own directory, or from
@@ -167,7 +178,7 @@ service starts a binary from its own directory, or from
 
 Separate processes protect apps from each other's crashes, not from a
 malicious app. So the launcher service does not exec an app's binary
-itself, the launcher app's included:
+itself, a home app's included:
 it starts [bubblewrap](https://github.com/containers/bubblewrap), which
 creates namespaces and starts the binary in them
 ([design decision 12](design-decisions.md#12-each-apps-process-starts-in-a-sandbox-made-by-bubblewrap)).
@@ -189,7 +200,9 @@ binary directly.
 `WIREOS_SANDBOX=none` starts apps without a sandbox, which is also what
 happens on systems other than Linux, where there is no bubblewrap. That
 is for development: such an app can read the files and the memory of
-every other process.
+every other process. `WIREOS_HOME` chooses which home app is started
+and nothing else: an app's sandbox, and its empty environment, are the
+same with either.
 
 What the sandbox does not do yet, such as memory limits and an image
 for each app, is listed in [Security](security.md#the-sandbox-step-by-step),

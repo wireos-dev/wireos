@@ -534,3 +534,61 @@ calling another app are to come the same way.
 | Protocol Buffers, as on the ViewWire stream | Typed, and needs no parser, but would be replaced or duplicated when MCP comes |
 | MCP in full now | A handshake, tools, and schemas for two methods |
 
+## 17. The home app is replaceable, and the orchestrator is the default
+
+**Decided:** 2026-12-27
+
+The registry has several **home apps**, and the launcher service starts
+one of them as the home screen, chosen when the service starts: the
+environment variable `WIREOS_HOME` names it, `orchestrator`, the
+default, or `launcher`. Any other value is an error at startup.
+
+The **orchestrator** is a new home app, in `apps/orchestrator`. Its home
+screen is a set of cards, each of its own color. One card is maximized
+and takes most of the screen; the others are minimized in a column at
+the left, each scaled down and rotated about the vertical axis with
+perspective, as the windows at the side are in macOS's Stage Manager.
+Tapping a minimized card swaps it with the maximized card.
+
+The orchestrator is an experiment in UX. Its cards show fake data,
+the input field below each card is a placeholder that takes no input,
+since ViewWire has no text input yet, and it opens no app: its registry
+entry has no permission, so it has no
+[system channel](system-channel.md). The launcher app stays as it is,
+is still built and tested, and is the home screen with
+`WIREOS_HOME=launcher`.
+
+**Why.**
+
+- WireOS runs apps on a server, which is where long-running work can
+  run: a research project, email monitoring, a travel plan, with their
+  external memory. A grid of icons that open one app at a time is the
+  interface of the systems WireOS would then only repeat, so the home
+  screen is where another interface is tried first.
+- The first step is the UX, before any agent is integrated. UI
+  streaming makes such an experiment cheap: a home app is an ordinary
+  app in a sandbox, and the perspective, the shadows, and the
+  transitions are the display's.
+- Choosing the home app at startup keeps the launcher app, with what
+  its tests and its screenshots cover, while the default changes.
+
+**Costs.**
+
+- By default the demo opens no app until the orchestrator can: the
+  calculator and the demo apps are reached only with
+  `WIREOS_HOME=launcher`.
+- Two home apps to build and to keep working. The orchestrator's
+  binary is as large as any app's
+  ([decision 14](#14-typescript-apps-run-on-bun-each-built-into-one-executable)).
+- With the orchestrator, the service's bar, its slot for an open app,
+  and the area `apps` of the system channel are not used.
+- The layout for a narrow viewport, such as a phone in portrait, is not
+  designed yet: the column is reduced to a strip so that nothing
+  overlaps. What is intended is to switch cards as a phone's browser
+  switches tabs, by swiping left and right.
+
+| Alternative | Why not |
+|---|---|
+| Replace the launcher app | The orchestrator cannot open an app yet, and the system must still be able to |
+| Cards inside the launcher app, as another screen of it | The launcher app has the permission `apps`; an experiment with fake data needs none, and is simpler to change, or to drop, as an app of its own |
+| Choose the home app with a request on the system channel, at runtime | Needs a permission and a UI for it; an environment variable is enough for an experiment |

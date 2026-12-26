@@ -9,6 +9,11 @@ the **launcher service**, in Rust, which is trusted, starts every app in
 a sandbox, and draws the bar; and the **launcher app**, in TypeScript,
 which is the home screen and asks the service to open an app over the
 **system channel** ([docs/system-channel.md](docs/system-channel.md)).
+The home screen that is started by default is another app, the
+**orchestrator**, an experiment in UX that shows cards of fake data
+and opens no app
+([design decision 17](docs/design-decisions.md#17-the-home-app-is-replaceable-and-the-orchestrator-is-the-default));
+`WIREOS_HOME=launcher` selects the launcher app.
 Use those terms, and **request**, **event**, and **permission** for what
 the system channel carries and what lets an app use it. See
 [docs/philosophy.md](docs/philosophy.md) for the principles and
@@ -46,12 +51,13 @@ A repository may hold several apps. Only a large app needs one of its own.
 | `crates/wireos-server` | The server: serves ViewWire's web display and, for each WebSocket connection at `/ws`, starts a launcher service and passes messages between the two; downloads, scales, and serves the home screen's background photo |
 | `crates/wireos-launcher` | The launcher service, the program `wireos-launcher`: a ViewWire app written with layers only, never with widgets. `registry.rs` is the registry of apps and their permissions; `service/` its screen: the launcher app's slot, the open app's slot, the copy of the icon that grows into it, and the bar with the Home button; `system_channel/` answers what an app asks; `process.rs` and `sandbox.rs` start each app as a child process in a sandbox and validate what it sends |
 | `ts/` | The TypeScript package `wireos`: what an app uses to talk to the system, a client of [the system channel](docs/system-channel.md) |
-| `apps/launcher` | The launcher app, in TypeScript: the home screen as an app made of views, which asks the system for the apps and to open one over the system channel. `make-world.sh` builds it into `out/bin/launcher`, and the launcher service starts it in a sandbox, first, and never closes it. Its arithmetic for places is in 32-bit floats; see `src/layout.ts` |
+| `apps/launcher` | The launcher app, in TypeScript: the home screen as an app made of views, which asks the system for the apps and to open one over the system channel. `make-world.sh` builds it into `out/bin/launcher`, and the launcher service starts it in a sandbox, first, and never closes it, when `WIREOS_HOME=launcher` selects it. Its arithmetic for places is in 32-bit floats; see `src/layout.ts` |
+| `apps/orchestrator` | The orchestrator, in TypeScript: the home screen that is started by default, a demo of a UI design with fake data. One card is maximized and the others are minimized in a column, rotated in perspective; tapping one swaps the two. It has no permission and no system channel, and opens no app. `src/layout.ts` is its geometry, `src/cards.ts` the fake data, `src/face.ts` what a card shows, `src/card.ts` the card's widget. `make-world.sh` builds it into `out/bin/orchestrator` |
 | `world.lock` | The revision of ViewWire and of each repository of apps that the system is built from |
 | `tools.lock` | The version of Bun that apps in TypeScript are built with, and the hashes of its archives; `scripts/tools.sh` downloads it into `out/tools` and puts it on `PATH` for the scripts here |
 | `world/` | Not part of this repository: the checkouts of `viewwire`, `builtin-apps`, and `demo-apps`, to work in |
 | `out/` | Not part of this repository: everything generated, Cargo's output (`out/target`) included |
-| `scripts/make-world.sh` | Builds the server, the launcher service, the launcher app, every app in the registry, and the web display into `out/` |
+| `scripts/make-world.sh` | Builds the server, the launcher service, the orchestrator, the launcher app, every app in the registry, and the web display into `out/` |
 | `scripts/bump-world.sh` | Moves `world.lock` forward to the newest commits on GitHub, checks, and commits |
 | `scripts/status-world.sh` | Shows the branch, the commit, and the changed files of all four repositories, and whether each is at what `world.lock` names |
 | `scripts/check-world.sh` | Runs the checks of all four repositories, with the ViewWire in `world/viewwire` |
@@ -229,9 +235,11 @@ perspective transform, as in macOS's Stage Manager; the user switches
 among the cards at the left, not among apps in a dock. The design goes
 back to Sun Microsystems' Project Looking Glass.
 
-- The launcher app stays as it is, and is not started.
+- The launcher app stays as it is, and is not started (done:
+  `WIREOS_HOME=launcher` starts it).
 - A new app, the **orchestrator**, is the home screen. For now it
-  cannot open any app: it is a demo of the UI design only.
+  cannot open any app: it is a demo of the UI design only (done:
+  `apps/orchestrator`).
 - Integrating agents is the step after that.
 
 ## Decisions not recorded elsewhere
