@@ -131,9 +131,27 @@ the server and shows what it draws. Three things stand in the way.
 - **What it is.** Chromium is not Chrome: it has no Widevine, so video
   protected by DRM does not play, and no account to sync with.
 
+Where the page runs decides what the system can know of it:
+
+| Where the page runs | What shows it | Can the server read the page? |
+|---|---|---|
+| On the server, in a headless Chromium | The app sends pixels to a layer | Yes. The page is on the server, and the app reads its elements and text from the browser itself, not from the pixels |
+| On the device, in an `iframe` of the web display | The user's browser | No. A page cannot read a frame from another origin: not its elements, not its pixels, not the address it moved to. Many sites refuse to be framed, and a framed site often cannot stay logged in, its cookies being a third party's |
+| On the device, in a web view of a native display | The native display | Yes: the program that owns a web view can run scripts in the page and take pictures of it. There is no native display yet, and the web view is a native view over the scene graph, not a layer in it |
+
+On the device, the page is fetched with the user's address and
+cookies, and what the display reads from it and sends to the server
+may hold what the user typed there. An app that may ask for that needs
+a permission the user can see.
+
+A page that only moves when the user does need not be a video: a
+picture of what changed, when it changes, is enough. Video that plays
+smoothly in the page is what needs a video codec.
+
 | Alternative | Why not |
 |---|---|
-| A layer that is an `iframe` in the web display | The page would run on the user's device, not in the cloud, and many sites refuse to be framed |
+| A proxy that serves other sites from the system's own origin, so that a frame can be read | The system in the middle of every site: logins, cookies, and the sites' own protections break |
+| Capturing the tab's picture in the browser, with the user's consent | A video again, and a question to the user each time |
 | Turning a page's elements into layers | A browser written again |
 
 Not needed for anything planned; raised to know what it would take.
