@@ -218,6 +218,10 @@ app does not open, look at what the server printed:
   later forbid it unless
   `sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0` is
   set, and so does a container that was not given the right.
+- `Invalid argument (os error 22)` where a launcher or an app is
+  started: the kernel is older than Linux 5.11, which is needed to
+  start a program without the descriptors it must not get
+  ([Security](security.md#what-is-in-place)).
 
 `WIREOS_SANDBOX=none`, in the server's environment, starts apps without
 a sandbox. It is the default on other systems, such as macOS, and is for
