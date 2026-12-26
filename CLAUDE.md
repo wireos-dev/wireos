@@ -2,7 +2,15 @@
 
 WireOS runs apps in the cloud, each in a process of its own, and shows
 them on the user's device through
-[ViewWire](https://github.com/wireos-dev/viewwire). See
+[ViewWire](https://github.com/wireos-dev/viewwire). The launcher is two
+programs
+([design decision 15](docs/design-decisions.md#15-the-launcher-is-a-service-and-an-app)):
+the **launcher service**, in Rust, which is trusted, starts every app in
+a sandbox, and draws the bar; and the **launcher app**, in TypeScript,
+which is the home screen and asks the service to open an app over the
+**system channel** ([docs/system-channel.md](docs/system-channel.md)).
+Use those terms, and **request**, **event**, and **permission** for what
+the system channel carries and what lets an app use it. See
 [docs/philosophy.md](docs/philosophy.md) for the principles and
 [docs/multiprocess-sandbox.md](docs/multiprocess-sandbox.md) for the
 processes, and [docs/security.md](docs/security.md) for what is
@@ -24,7 +32,7 @@ Their names carry no `viewwire-` or `wireos-` prefix.
 | Repository | Contents |
 |---|---|
 | `viewwire` | The library: protocol, display, web display, and `viewwire-sdk`, the library apps are written with |
-| `wireos` | This one: the server, the launcher, the documents about the whole system, and the main CI. Security features and AI features of the system belong here |
+| `wireos` | This one: the server, the launcher service, the launcher app, the documents about the whole system, and the main CI. Security features and AI features of the system belong here |
 | `builtin-apps` | Apps that come with the system: the calculator |
 | `demo-apps` | Apps that show what ViewWire can do: 3D cards, controls, list |
 
@@ -34,15 +42,15 @@ A repository may hold several apps. Only a large app needs one of its own.
 
 | Path | Contents |
 |---|---|
-| `crates/wireos-server` | The server: serves ViewWire's web display and, for each WebSocket connection at `/ws`, starts a launcher process and passes messages between the two; downloads, scales, and serves the launcher's background photo |
-| `crates/wireos-launcher` | The launcher: one user's home screen, a ViewWire app; its registry of apps; starts each app as a child process in a sandbox, validates what it sends, and shows it |
+| `crates/wireos-server` | The server: serves ViewWire's web display and, for each WebSocket connection at `/ws`, starts a launcher service and passes messages between the two; downloads, scales, and serves the home screen's background photo |
+| `crates/wireos-launcher` | The launcher service, the program `wireos-launcher`: a ViewWire app written with layers only, never with widgets. `registry.rs` is the registry of apps and their permissions; `service/` its screen: the launcher app's slot, the open app's slot, the copy of the icon that grows into it, and the bar with the Home button; `system_channel/` answers what an app asks; `process.rs` and `sandbox.rs` start each app as a child process in a sandbox and validate what it sends |
 | `ts/` | The TypeScript package `wireos`: what an app uses to talk to the system, a client of [the system channel](docs/system-channel.md) |
-| `apps/launcher` | The launcher app, in TypeScript: the home screen as an app made of views, which asks the system for the apps and to open one over the system channel. `make-world.sh` builds it into `out/bin/launcher`; nothing starts it yet |
+| `apps/launcher` | The launcher app, in TypeScript: the home screen as an app made of views, which asks the system for the apps and to open one over the system channel. `make-world.sh` builds it into `out/bin/launcher`, and the launcher service starts it in a sandbox, first, and never closes it. Its arithmetic for places is in 32-bit floats; see `src/layout.ts` |
 | `world.lock` | The revision of ViewWire and of each repository of apps that the system is built from |
 | `tools.lock` | The version of Bun that apps in TypeScript are built with, and the hashes of its archives; `scripts/tools.sh` downloads it into `out/tools` and puts it on `PATH` for the scripts here |
 | `world/` | Not part of this repository: the checkouts of `viewwire`, `builtin-apps`, and `demo-apps`, to work in |
 | `out/` | Not part of this repository: everything generated, Cargo's output (`out/target`) included |
-| `scripts/make-world.sh` | Builds the server, the launcher, the launcher app, every app in the registry, and the web display into `out/` |
+| `scripts/make-world.sh` | Builds the server, the launcher service, the launcher app, every app in the registry, and the web display into `out/` |
 | `scripts/bump-world.sh` | Moves `world.lock` forward to the newest commits on GitHub, checks, and commits |
 | `scripts/status-world.sh` | Shows the branch, the commit, and the changed files of all four repositories, and whether each is at what `world.lock` names |
 | `scripts/check-world.sh` | Runs the checks of all four repositories, with the ViewWire in `world/viewwire` |
@@ -115,8 +123,9 @@ Record notable changes to the system, and to the apps, under
 Never change a version in a `Cargo.toml` or make or move a tag by hand,
 in any of the repositories, and never push tags with `--tags`.
 
-The history of the launcher and the server before 2026-12-25 was taken
-from the `viewwire` repository, where they were its demo server.
+The history of the launcher service and the server before 2026-12-25
+was taken from the `viewwire` repository, where they were its demo
+server.
 
 ## Development environment
 
@@ -127,7 +136,8 @@ is part of the system.
 sudo apt install bubblewrap chromium fonts-noto-core fonts-noto-color-emoji
 ```
 
-- **bubblewrap** is what the launcher starts apps in; the tests need it.
+- **bubblewrap** is what the launcher service starts apps in; the tests
+  need it.
 - **Chromium and fonts** are for headless drawing. A server has no fonts
   of its own, and without them text is drawn as boxes.
 - **Python tools run with [uv](https://docs.astral.sh/uv/)**, which

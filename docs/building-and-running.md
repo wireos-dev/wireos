@@ -14,13 +14,14 @@ removed at any time; `world/` holds work.
 ## Building and running
 
 `scripts/make-world.sh` builds the whole system from source into `out/`:
-the server, the launcher, the launcher app, every app in the launcher's
+the server, the launcher service, the launcher app, every app in the
 registry, and ViewWire's web display. It needs Rust with the `wasm32-unknown-unknown`
 target and the `wasm-bindgen` CLI that ViewWire's web display asks for;
 see [ViewWire's README](https://github.com/wireos-dev/viewwire#readme).
 On Linux, running the system and its tests also needs
 [bubblewrap](https://github.com/containers/bubblewrap)
-(`sudo apt install bubblewrap`), which the launcher starts every app in
+(`sudo apt install bubblewrap`), which the launcher service starts every
+app in
 ([Programs](#programs)).
 
 ```sh
@@ -60,19 +61,20 @@ GitHub first. It changes nothing; its exit status is 1 when
 `scripts/check-world.sh` runs the checks of all four repositories, each
 with its `scripts/check.sh`, as the checkouts are and with that same
 ViewWire. Run it before pushing a change to ViewWire, to see what the
-change does to the launcher and to every app.
+change does to the launcher service, the launcher app, and every app.
 
 Nothing is put in `out/bin` or `out/web` until everything is built, and
 then both are replaced as wholes. A build that fails leaves the last one
 in place, nothing of an earlier build stays, and `out/built.txt` says
 what the system there was built from. The script can run while a server
 started from `out/` is running: connections made afterwards get the new
-launcher and apps. Restart the server to get the new server itself.
+launcher service and apps. Restart the server to get the new server
+itself.
 
 To stop a server, send it the usual signal: Ctrl-C where it runs in the
-foreground, or `kill` with its process ID. Its launchers end when their
-connection to it closes, and each launcher's apps with it, so nothing is
-left running.
+foreground, or `kill` with its process ID. Its launcher services end
+when their connection to it closes, and each one's launcher app and apps
+with it, so nothing is left running.
 
 `scripts/make-clean.sh` removes `out/` and what each checkout generated
 in itself; the next build starts from nothing. `scripts/make-distclean.sh` removes `world/` as well, and stops
@@ -126,11 +128,12 @@ or else with the one in `world/viewwire`, which has to be there, and
 downloads Bun as the [tools](#tools) say.
 
 The launcher app, `apps/launcher`, is the home screen as an app in
-TypeScript, which is to take the place of the one in `wireos-launcher`.
+TypeScript
+([design decision 15](design-decisions.md#15-the-launcher-is-a-service-and-an-app)).
 `make-world.sh` builds it itself, as an app's `scripts/build.sh` builds
 an app, into `out/bin/launcher`, since this repository has no
-`scripts/build.sh`. Nothing starts it yet. It needs
-[the system channel](system-channel.md) as its descriptor 3, so it
+`scripts/build.sh`. The launcher service starts it, as it starts. It
+needs [the system channel](system-channel.md) as its descriptor 3, so it
 cannot be run by hand as another app can.
 
 What a program in `DIR/bin` is has only been settled for apps that
@@ -197,14 +200,15 @@ set a version or make a tag by hand.
 | Program | Started by | Finds what it starts |
 |---|---|---|
 | `wireos-server` | You | `wireos-launcher` in its own directory, or `--launcher PATH` |
-| `wireos-launcher` | The server, once for each connection | The apps in its own directory, or in `WIREOS_APPS_DIR` |
-| An app, such as `calculator` | The launcher, when the user opens it | |
-| `launcher`, the launcher app | Nothing yet | |
+| `wireos-launcher`, the launcher service | The server, once for each connection | The launcher app and the apps in its own directory, or in `WIREOS_APPS_DIR` |
+| `launcher`, the launcher app | The launcher service, as it starts, and again if it ends | |
+| An app, such as `calculator` | The launcher service, when the launcher app asks for it because the user tapped its icon | |
 
-The server prints what the launchers and the apps write to their standard
-error, such as why an app was stopped.
+The server prints what the launcher services and the apps write to their
+standard error, such as why an app was stopped. If the screen says that
+the home screen cannot be started, the reason is there.
 
-On Linux the launcher starts each app in a sandbox, with `bwrap`
+On Linux the launcher service starts each app in a sandbox, with `bwrap`
 ([Processes and sandboxes](multiprocess-sandbox.md#the-sandbox)). If an
 app does not open, look at what the server printed:
 
