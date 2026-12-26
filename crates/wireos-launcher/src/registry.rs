@@ -114,7 +114,7 @@ pub const APPS: &[RegisteredApp] = &[
 ];
 
 /// The folder the demos are kept in.
-pub(crate) const FOLDER_NAME: &str = "Demo";
+const FOLDER_NAME: &str = "Demo";
 
 /// The directory the apps' programs are in: `WIREOS_APPS_DIR`, or else the
 /// directory of this program.

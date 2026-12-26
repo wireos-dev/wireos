@@ -1,6 +1,6 @@
 [package]
 name = "wireos-launcher"
-description = "The WireOS launcher: one user's home screen, which starts each app as a process and shows it."
+description = "The WireOS launcher service: starts the launcher app and each app of one user as a process in a sandbox, and shows them."
 version.workspace = true
 edition.workspace = true
 license.workspace = true
