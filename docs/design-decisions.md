@@ -182,8 +182,11 @@ and apps in other languages are planned
 Now every repository has `scripts/build.sh DIR`, `scripts/check.sh`, and
 `scripts/clean.sh`, and the scripts here call only those
 ([Building and running WireOS](building-and-running.md#what-every-repository-provides)).
-The one thing passed down is `VIEWWIRE_DIR`, the ViewWire to build and
-check with; what a repository does with it is its own business.
+Two things are passed down, both in the environment: `VIEWWIRE_DIR`, the
+ViewWire to build and check with, and `VIEWWIRE_BUILD_ID`, the version of
+the system that is being built, which the web display shows. What a
+repository does with them is its own business; the apps ignore the
+second.
 
 - **Cost:** the few lines that make Cargo use `VIEWWIRE_DIR` are
   repeated in each repository in Rust, as `scripts/viewwire.sh`.

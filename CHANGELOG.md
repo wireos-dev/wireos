@@ -35,6 +35,9 @@ one-line summary.
 
 ### Changed
 
+- The web display shows the version of the system, from this
+  repository's tag and the commits since it, where it showed ViewWire's:
+  `make-world.sh` passes it down as `VIEWWIRE_BUILD_ID`.
 - Every app is written in TypeScript, with ViewWire's library in
   TypeScript, and is one executable that holds Bun and the app
   ([design decision 14](docs/design-decisions.md#14-typescript-apps-run-on-bun-each-built-into-one-executable)):

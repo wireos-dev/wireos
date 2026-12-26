@@ -111,6 +111,10 @@ scripts that every repository under `world/` has:
 | `scripts/clean.sh` | Removes what building and checking generated inside the repository |
 | `scripts/set-version.sh VERSION` | Sets the version of everything in the repository, without committing ([Releases](#releases)) |
 
+When `VIEWWIRE_BUILD_ID` is set, ViewWire's `build.sh` gives the web
+display that version to show; `make-world.sh` sets it to the version of
+the system, from this repository's tag and the commits since it.
+
 When the environment variable `VIEWWIRE_DIR` is set, `build.sh` and
 `check.sh` use the ViewWire in that directory, not the one the
 repository would get for itself. How is the repository's business: the

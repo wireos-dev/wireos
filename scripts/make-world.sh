@@ -121,6 +121,21 @@ $(locked | while read -r repository revision; do
 done)"
 echo "$built" | sed 1d
 
+# The version of the system, which the web display shows, and by which a
+# page left open knows that the server now runs another build and reloads:
+# this repository's release and the commits since it, such as v0.4.0 or
+# v0.4.0-3-g1a2b3c4. ViewWire would name its own otherwise, which says
+# nothing of the system. A build of checkouts as they are, or of changes
+# that are not committed, carries the time in UTC, so that two differ.
+build_id=$(git describe --tags --always 2> /dev/null || echo unknown)
+if echo "$built" | grep -q '+dirty$'; then
+    build_id="$build_id-dirty.$(date -u +%H%M%SZ)"
+elif [ "$mode" = local ]; then
+    build_id="$build_id-local.$(date -u +%H%M%SZ)"
+fi
+export VIEWWIRE_BUILD_ID="$build_id"
+echo "version $build_id"
+
 # Every repository builds with the same ViewWire, this one included; see
 # scripts/viewwire.sh here and in the apps' repositories.
 export VIEWWIRE_DIR="$root/world/viewwire"
