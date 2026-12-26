@@ -7,7 +7,13 @@
 //! leaves one open: it would pass to every app. So every descriptor from
 //! 3 up is marked, in the new process and just before the program
 //! starts, to close as it does.
+//!
+//! That needs `close_range` with `CLOSE_RANGE_CLOEXEC`, which Linux has
+//! from 5.11. [`check_kernel`] asks for it once, as a program that
+//! starts others begins, so that an older kernel is one message and not
+//! a failure for each program.
 
+use std::fmt;
 use std::process::Command;
 
 /// The first descriptor that is not standard input, output, or error.
@@ -16,7 +22,8 @@ const FIRST_OTHER: libc::c_uint = 3;
 
 /// Has `command` start its program with the descriptors 0, 1, and 2 and
 /// no other, whatever this process holds or was started with. Starting
-/// fails where the kernel cannot do it, before Linux 5.11.
+/// fails where the kernel cannot do it, before Linux 5.11, which
+/// [`check_kernel`] tells beforehand.
 #[cfg(target_os = "linux")]
 pub fn only_standard_descriptors(command: &mut Command) -> &mut Command {
     use std::os::unix::process::CommandExt;
@@ -54,6 +61,110 @@ pub fn only_standard_descriptors(command: &mut Command) -> &mut Command {
 #[cfg(not(target_os = "linux"))]
 pub fn only_standard_descriptors(command: &mut Command) -> &mut Command {
     command
+}
+
+/// What a kernel that cannot start a program with its standard
+/// descriptors alone lacks.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Missing {
+    /// There is no `close_range` system call: before Linux 5.9.
+    CloseRange,
+    /// `close_range` does not know `CLOSE_RANGE_CLOEXEC`: Linux 5.9 and
+    /// 5.10.
+    CloseOnExec,
+    /// `close_range` failed with another error number, as where a
+    /// filter of system calls forbids it.
+    Refused(i32),
+}
+
+impl Missing {
+    /// What the error number of a `close_range` that failed tells.
+    fn from_errno(errno: i32) -> Missing {
+        match errno {
+            libc::ENOSYS => Missing::CloseRange,
+            libc::EINVAL => Missing::CloseOnExec,
+            other => Missing::Refused(other),
+        }
+    }
+}
+
+/// Why no program can be started here; what [`check_kernel`] found. It
+/// is displayed as the message for the user.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct KernelTooOld {
+    pub missing: Missing,
+    /// The kernel's release, such as `5.10.0-8-amd64`, where it can be
+    /// read.
+    pub release: Option<String>,
+}
+
+impl fmt::Display for KernelTooOld {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("this kernel cannot start a program with only its own descriptors: ")?;
+        match self.missing {
+            Missing::CloseRange => f.write_str("it has no close_range system call")?,
+            Missing::CloseOnExec => {
+                f.write_str("its close_range does not know CLOSE_RANGE_CLOEXEC")?;
+            }
+            Missing::Refused(errno) => {
+                let error = std::io::Error::from_raw_os_error(errno);
+                write!(f, "close_range with CLOSE_RANGE_CLOEXEC failed: {error}")?;
+            }
+        }
+        f.write_str(". Linux 5.11 or newer is needed")?;
+        match &self.release {
+            Some(release) => write!(f, "; this is Linux {release}."),
+            None => f.write_str("."),
+        }
+    }
+}
+
+impl std::error::Error for KernelTooOld {}
+
+/// Sees that the kernel can do what [`only_standard_descriptors`] needs,
+/// and changes nothing. A program that starts others calls it first, and
+/// exits with the error where there is one.
+#[cfg(target_os = "linux")]
+pub fn check_kernel() -> Result<(), KernelTooOld> {
+    // No descriptor has this number: a descriptor is a non-negative
+    // `int`. So the range holds nothing to mark.
+    const NO_DESCRIPTOR: libc::c_uint = libc::c_uint::MAX;
+
+    // SAFETY: `close_range` takes three integers and no pointer. With
+    // `CLOSE_RANGE_CLOEXEC` it closes nothing, and the one number in its
+    // range is above every descriptor, so it marks nothing either. The
+    // kernel checks the flags before the range: where it does not know
+    // this one, it fails with `EINVAL` and has done nothing.
+    let done = unsafe {
+        libc::syscall(
+            libc::SYS_close_range,
+            NO_DESCRIPTOR,
+            NO_DESCRIPTOR,
+            libc::CLOSE_RANGE_CLOEXEC,
+        )
+    };
+    if done == 0 {
+        return Ok(());
+    }
+    let errno = std::io::Error::last_os_error().raw_os_error();
+    Err(KernelTooOld {
+        missing: Missing::from_errno(errno.unwrap_or(0)),
+        release: kernel_release(),
+    })
+}
+
+/// The kernel's release, as `uname -r` prints it.
+#[cfg(target_os = "linux")]
+fn kernel_release() -> Option<String> {
+    let release = std::fs::read_to_string("/proc/sys/kernel/osrelease").ok()?;
+    let release = release.trim();
+    (!release.is_empty()).then(|| release.to_owned())
+}
+
+/// Where nothing is marked, there is nothing to ask the kernel for.
+#[cfg(not(target_os = "linux"))]
+pub fn check_kernel() -> Result<(), KernelTooOld> {
+    Ok(())
 }
 
 /// For tests of what a child inherits.
@@ -125,6 +236,67 @@ mod tests {
         let mut command = Command::new("sh");
         let closed = open_in_child(only_standard_descriptors(&mut command));
         assert_eq!(closed.trim(), "0 1 2");
+    }
+
+    #[test]
+    fn this_kernel_can_do_it_and_asking_changes_nothing() {
+        let name = "descriptors::tests::this_kernel_can_do_it_and_asking_changes_nothing";
+        if !with_inherited_descriptors(name) {
+            return;
+        }
+        assert_eq!(check_kernel(), Ok(()));
+        // No descriptor was marked: a child still has them all.
+        let inherited = open_in_child(&mut Command::new("sh"));
+        let inherited: Vec<&str> = inherited.split_whitespace().collect();
+        for descriptor in ["3", "4", "9", "200"] {
+            assert!(inherited.contains(&descriptor), "{inherited:?}");
+        }
+        assert_eq!(kernel_release(), Some(uname_release()));
+    }
+
+    /// What `uname -r` prints.
+    fn uname_release() -> String {
+        let output = Command::new("uname").arg("-r").output().unwrap();
+        String::from_utf8(output.stdout).unwrap().trim().to_owned()
+    }
+
+    fn message(errno: i32, release: Option<&str>) -> String {
+        let error = KernelTooOld {
+            missing: Missing::from_errno(errno),
+            release: release.map(str::to_owned),
+        };
+        error.to_string()
+    }
+
+    #[test]
+    fn a_kernel_without_close_range_is_named() {
+        assert_eq!(
+            message(libc::ENOSYS, Some("5.4.0-42-generic")),
+            "this kernel cannot start a program with only its own descriptors: \
+             it has no close_range system call. \
+             Linux 5.11 or newer is needed; this is Linux 5.4.0-42-generic."
+        );
+    }
+
+    #[test]
+    fn a_kernel_without_the_flag_is_named() {
+        assert_eq!(
+            message(libc::EINVAL, Some("5.10.0-8-amd64")),
+            "this kernel cannot start a program with only its own descriptors: \
+             its close_range does not know CLOSE_RANGE_CLOEXEC. \
+             Linux 5.11 or newer is needed; this is Linux 5.10.0-8-amd64."
+        );
+    }
+
+    #[test]
+    fn another_error_is_shown_as_it_is_and_the_release_may_be_unknown() {
+        assert_eq!(
+            message(libc::EPERM, None),
+            "this kernel cannot start a program with only its own descriptors: \
+             close_range with CLOSE_RANGE_CLOEXEC failed: \
+             Operation not permitted (os error 1). \
+             Linux 5.11 or newer is needed."
+        );
     }
 
     #[test]

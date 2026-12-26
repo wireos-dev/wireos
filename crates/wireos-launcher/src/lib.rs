@@ -16,7 +16,7 @@ mod sandbox;
 pub mod service;
 pub mod system_channel;
 
-pub use descriptors::only_standard_descriptors;
+pub use descriptors::{KernelTooOld, Missing, check_kernel, only_standard_descriptors};
 pub use process::ProcessLink;
 pub use registry::{APPS, BACKGROUND_IMAGE, Face, LAUNCHER_APP, Permission, RegisteredApp};
 pub use sandbox::{SANDBOX_VARIABLE, Sandbox};

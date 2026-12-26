@@ -84,6 +84,12 @@ async fn main() {
             std::process::exit(2);
         }
     };
+    // Before listening: on a kernel that cannot start a launcher service
+    // as it must be started, say so once and stop.
+    if let Err(error) = wireos_launcher::check_kernel() {
+        eprintln!("wireos-server: {error}");
+        std::process::exit(1);
+    }
     if !config.web_dir.join("pkg").is_dir() {
         eprintln!(
             "warning: {} has no pkg/ directory; build ViewWire's web display first",

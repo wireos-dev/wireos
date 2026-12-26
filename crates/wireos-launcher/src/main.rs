@@ -40,6 +40,12 @@ fn main() {
             std::process::exit(2);
         }
     }
+    // Before anything is started: on a kernel that cannot start a program
+    // as it must be started, say so once and stop.
+    if let Err(error) = wireos_launcher::check_kernel() {
+        eprintln!("wireos-launcher: {error}");
+        std::process::exit(1);
+    }
     let served = Processes::from_env().and_then(|start| {
         let service: Box<dyn SceneGraphApp> = Box::new(Service::new(start));
         viewwire_sdk::serve::serve_on_stdin(service)
