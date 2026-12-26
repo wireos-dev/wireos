@@ -35,6 +35,7 @@ Their names carry no `viewwire-` or `wireos-` prefix.
 | `wireos` | This one: the server, the launcher service, the launcher app, the documents about the whole system, and the main CI. Security features and AI features of the system belong here |
 | `builtin-apps` | Apps that come with the system: the calculator |
 | `demo-apps` | Apps that show what ViewWire can do: 3D cards, controls, list |
+| `media` | Clips and pictures that the documents link to, kept apart from the code so that a clone stays small. Not part of the system: `world.lock` does not name it, and it has no version or tag |
 
 A repository may hold several apps. Only a large app needs one of its own.
 
@@ -162,6 +163,15 @@ browser without a GPU draws; a clip of 14 seconds takes 35 minutes:
 ```sh
 uv run --with playwright --with pillow --with imageio-ffmpeg scripts/record.py --clip tour
 ```
+
+A clip that a document shows goes in the `media` repository, named for
+what it shows and the release it was recorded from, such as
+`tour-small-v0_4_0.webp`, and the document links to
+`https://raw.githubusercontent.com/wireos-dev/media/main/NAME`. GitHub
+shows an animated WebP in a README as a picture; it shows an MP4 only
+when the file was uploaded through its web editor. Never commit a clip
+or a picture to this repository, and never replace a file in `media`
+that a document links to: a new recording gets a new name.
 
 A Mermaid diagram, such as the one in the README, drawn to a picture to
 look at before pushing. It needs Node, which for now is the one under

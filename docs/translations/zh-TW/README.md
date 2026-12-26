@@ -8,6 +8,8 @@
 
 **試試 demo：<https://demo.wireos.dev>**
 
+[![WireOS 0.4.0 導覽：主畫面、計算機，以及一張以 3D 翻轉的卡片](https://raw.githubusercontent.com/wireos-dev/media/main/tour-small-v0_4_0.webp)](https://demo.wireos.dev)
+
 WireOS 是一套為網路而生的視窗系統。App 在伺服器上執行；你裝置上的顯示端（display）
 負責把它們畫出來，再把你的輸入送回去。X11 在 1987 年就把這件事做對了。WireOS
 是同一個想法，用其後 40 年學到的東西重新打造。

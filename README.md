@@ -6,6 +6,8 @@
 
 **Try the demo: <https://demo.wireos.dev>**
 
+[![A tour of WireOS 0.4.0: the home screen, the calculator, and a card flipped in 3D](https://raw.githubusercontent.com/wireos-dev/media/main/tour-small-v0_4_0.webp)](https://demo.wireos.dev)
+
 WireOS is a window system for the network. Apps run on a server; a
 display on your device draws them and sends your input back. X11 got
 this right in 1987. WireOS is that idea again, rebuilt with what has
