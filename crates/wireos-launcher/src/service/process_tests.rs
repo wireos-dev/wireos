@@ -43,6 +43,46 @@ fn the_built_launcher_app_draws_the_icons_of_the_apps_it_is_told() {
     assert!(display.find_text(GIVEN_UP).is_empty());
 }
 
+/// The orchestrator as it was built, in the sandbox, with no system
+/// channel: it draws its cards, and a press on a minimized one reaches
+/// it through the service.
+#[cfg(target_os = "linux")]
+#[test]
+fn the_built_orchestrator_draws_its_cards_and_takes_a_press() {
+    use crate::registry::ORCHESTRATOR_APP;
+    let built = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../out/bin");
+    if !built.join(ORCHESTRATOR_APP.program).exists() {
+        eprintln!("skipped: {} is not built", ORCHESTRATOR_APP.program);
+        return;
+    }
+    let mut live = Live {
+        service: Service::new(
+            Processes::new(built, Sandbox::Bubblewrap),
+            &ORCHESTRATOR_APP,
+        ),
+        ui: SceneProxy::new(),
+        display: Display::new(),
+        started: Instant::now(),
+    };
+    live.service.start(&mut live.ui);
+    live.until("the cards are drawn", |live| live.drawn("Email") == 1);
+    // The maximized card shows its content, and a minimized one does not.
+    assert_eq!(live.drawn("Battery aging in cold climates"), 1);
+    assert_eq!(live.drawn("Monitoring 2 inboxes"), 0);
+    let screen = live.service.screen();
+    assert!(!screen.home.has_system() && screen.home.app().is_some());
+    assert!(live.service.open.is_none());
+    assert_eq!(live.drawn("\u{2039} Home"), 0);
+
+    let email = live.display.find_text("Email")[0];
+    live.tap(email);
+    live.until("the tapped card is maximized", |live| {
+        live.drawn("Monitoring 2 inboxes") == 1 && live.drawn("Battery aging in cold climates") == 0
+    });
+    assert_eq!(live.drawn("Email"), 1);
+    assert!(live.display.find_text(GIVEN_UP).is_empty());
+}
+
 /// The service with the programs that were built, on a display whose
 /// time is the clock's.
 #[cfg(target_os = "linux")]
