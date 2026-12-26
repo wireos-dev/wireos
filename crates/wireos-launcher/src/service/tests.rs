@@ -219,3 +219,57 @@ fn opening_an_app_removes_one_still_closing() {
     harness.end_closing();
     assert_eq!(harness.display.scene.layer_count(), home_layers);
 }
+
+#[test]
+fn a_running_app_follows_the_viewport_without_moving_the_copy_again() {
+    let mut harness = Harness::new();
+    harness.open("calculator");
+    harness.ui.set_viewport(1000.0, 700.0);
+    harness.service.viewport_changed(&mut harness.ui);
+    harness.display.apply(&mut harness.ui);
+    // The copy of the icon stays hidden, rather than growing again.
+    assert!(harness.display.fills(APPS[0].color).is_empty());
+    // Both slots have their new sizes at once.
+    assert_eq!(harness.app("launcher").log()[1], "viewport 1000 700");
+    assert_eq!(harness.app("calculator").log()[1], "viewport 1000 652");
+    let slot = rect(0.0, BAR_HEIGHT, 1000.0, 652.0);
+    assert!(close_to(harness.display.fills(shown(&APPS[0]))[0], slot));
+    assert_eq!(harness.display.find_text("Calculator"), [(500.0, 24.0)]);
+}
+
+#[test]
+fn a_closing_app_shrinks_to_where_its_icon_is_moved() {
+    let mut harness = Harness::new();
+    harness.open("list");
+    let moved = rect(300.0, 200.0, 88.0, 88.0);
+    // The icon of an app that is open is noted, and nothing moves.
+    let set = harness.ask("apps.setIcon", json!({"id": "list", "icon": icon(ICON)}));
+    assert_eq!(set[0]["result"], json!({}));
+    assert!(harness.display.fills(APPS[3].color).is_empty());
+
+    harness.app("list").end();
+    harness.tick();
+    harness.ask("apps.setIcon", json!({"id": "list", "icon": icon(moved)}));
+    harness.display.now += f64::from(CLOSE_MS);
+    let fills = harness.display.fills(APPS[3].color);
+    assert!(fills.len() == 1 && close_to(fills[0], moved), "{fills:?}");
+    // The app's slot shrank onto it too: there the copy is hit, not
+    // what is below.
+    let hit = harness.display.hit(moved.x + 44.0, moved.y + 44.0);
+    assert_eq!(hit, Some(harness.service.screen().copy.layer()));
+}
+
+#[test]
+fn an_app_that_cannot_be_started_shows_nothing_and_closes_with_home() {
+    let mut harness = Harness::new();
+    harness
+        .start
+        .failing
+        .store(true, std::sync::atomic::Ordering::Relaxed);
+    let received = harness.open("calculator");
+    assert_eq!(events(&received), one("apps.opened", "calculator"));
+    assert_eq!(harness.display.find_text("Calculator").len(), 1);
+    assert!(harness.start.of("calculator").is_empty());
+    harness.end_closing();
+    assert!(harness.events().is_empty(), "it stays until it is closed");
+}

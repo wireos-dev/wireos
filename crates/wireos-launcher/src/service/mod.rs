@@ -231,6 +231,20 @@ impl Service {
         self.send(&event);
     }
 
+    /// The icon of the app in the slot is at `icon` now: a closing app
+    /// shrinks onto it there.
+    fn set_icon(&mut self, ui: &mut SceneProxy, icon: Rect) {
+        let frame = slot_frame(ui.viewport());
+        let (Some(open), Some(screen)) = (&mut self.open, &mut self.screen) else {
+            return;
+        };
+        open.icon = icon;
+        if open.closes_at.is_some() {
+            open.slot.shrink_to(ui, frame, icon);
+            screen.copy.shrink_to(ui, icon);
+        }
+    }
+
     /// Answers the requests that have arrived from the launcher app, and
     /// does what they asked for.
     fn answer_requests(&mut self, ui: &mut SceneProxy) {
@@ -249,7 +263,7 @@ impl Service {
             }
             match answer.action {
                 Some(Action::Open { index, icon }) => self.open(ui, index, icon),
-                Some(Action::SetIcon { .. }) => {}
+                Some(Action::SetIcon { icon, .. }) => self.set_icon(ui, icon),
                 None => {}
             }
         }
