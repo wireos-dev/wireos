@@ -2,6 +2,8 @@
 //! its icon and fades in over the copy of the icon, and shrinks back and
 //! fades out when it closes.
 
+use std::time::Duration;
+
 use viewwire_sdk::{
     Embedded, LayerId, Props, Rect, SceneGraphApp, SceneProxy, Transform, Transition, easing, rect,
 };
@@ -72,6 +74,11 @@ impl AppSlot {
     /// The app, to pass events and ticks to.
     pub fn app(&mut self) -> &mut Embedded {
         &mut self.app
+    }
+
+    /// How often the app wants its tick.
+    pub fn tick_interval(&self) -> Option<Duration> {
+        self.app.tick_interval()
     }
 
     /// Whether the app has ended by itself since this was last asked.

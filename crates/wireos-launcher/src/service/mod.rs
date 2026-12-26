@@ -13,7 +13,12 @@
 //! The launcher app asks for an app over the system channel, and says
 //! where the app's icon is; see `docs/system-channel.md`.
 
-use viewwire_sdk::{CubicBezier, Rect, Transform, rect};
+use std::time::{Duration, Instant};
+
+use viewwire_sdk::{CubicBezier, LayerId, Props, Rect, SceneGraphApp, SceneProxy, Transform, rect};
+
+use crate::registry::{APPS, LAUNCHER_APP, RegisteredApp};
+use crate::system_channel::{Action, Apps, answer};
 
 mod bar;
 mod home;
@@ -66,8 +71,266 @@ pub fn fit(from: Rect, to: Rect) -> Transform {
         )
 }
 
+/// How often the service looks for requests on the system channel, and
+/// whether a closing app is gone: as often as a remote app's messages
+/// are looked for.
+const POLL_INTERVAL: Duration = Duration::from_millis(8);
+
+/// The service's own layers.
+struct Screen {
+    root: LayerId,
+    home: Home,
+    copy: IconCopy,
+    bar: Bar,
+}
+
+/// The app in the slot.
+struct Open {
+    /// Which entry of the registry it is.
+    index: usize,
+    /// Where its icon is, as the launcher app said.
+    icon: Rect,
+    slot: AppSlot,
+    /// When it is removed, if it is shrinking back into its icon. The
+    /// display does not report finished animations, so this is the
+    /// service's own estimate.
+    closes_at: Option<Instant>,
+}
+
+/// The launcher service's screen, as a ViewWire app: to the server it is
+/// the one app of its user, and to the launcher app and to each app it
+/// starts, it is the display.
+pub struct Service {
+    start: Box<dyn Start>,
+    /// The apps a user can open.
+    registry: &'static [RegisteredApp],
+    /// The launcher app's entry.
+    launcher_app: &'static RegisteredApp,
+    /// Which app is open, as the launcher app is told.
+    apps: Apps,
+    /// The layers, once started.
+    screen: Option<Screen>,
+    open: Option<Open>,
+}
+
+impl Service {
+    /// A service that starts the launcher app and the apps of the
+    /// registry with `start`.
+    pub fn new(start: impl Start + 'static) -> Service {
+        Service::of(start, APPS, &LAUNCHER_APP)
+    }
+
+    /// A service for the apps of `registry`, whose home screen is the app
+    /// of `launcher_app`.
+    pub fn of(
+        start: impl Start + 'static,
+        registry: &'static [RegisteredApp],
+        launcher_app: &'static RegisteredApp,
+    ) -> Service {
+        Service {
+            start: Box::new(start),
+            registry,
+            launcher_app,
+            apps: Apps::new(registry),
+            screen: None,
+            open: None,
+        }
+    }
+
+    fn screen(&mut self) -> &mut Screen {
+        self.screen.as_mut().expect("started")
+    }
+
+    /// Puts the service's layers on the screen, with the open app's slot
+    /// between the copy of its icon and the bar.
+    fn arrange(&mut self, ui: &mut SceneProxy) {
+        let slot = self.open.as_ref().map(|open| open.slot.layer());
+        let screen = self.screen();
+        let below = [screen.home.layer(), screen.copy.layer()];
+        let layers: Vec<LayerId> = below
+            .into_iter()
+            .chain(slot)
+            .chain([screen.bar.layer()])
+            .collect();
+        ui.set_children(screen.root, &layers);
+    }
+
+    /// Sends `event` to the launcher app.
+    fn send(&mut self, event: &[u8]) {
+        if let Some(system) = self.screen().home.system() {
+            system.send(event);
+        }
+    }
+
+    /// Starts app `index` of the registry in the slot, growing out of
+    /// `icon`. An app still in the slot, which is closing, goes at once:
+    /// the slot holds one app.
+    fn open(&mut self, ui: &mut SceneProxy, index: usize, icon: Rect) {
+        if let Some(closing) = self.open.take() {
+            closing.slot.remove(ui);
+        }
+        let entry = &self.registry[index];
+        let app = match self.start.start(entry) {
+            Ok(started) => started.app,
+            Err(error) => {
+                eprintln!("cannot start {}: {error}", entry.name);
+                Box::new(Nothing)
+            }
+        };
+        let frame = slot_frame(ui.viewport());
+        let slot = AppSlot::open(ui, app, frame, icon);
+        let screen = self.screen();
+        screen.copy.grow(ui, entry, icon, frame);
+        screen.bar.show(ui, entry.name);
+        self.open = Some(Open {
+            index,
+            icon,
+            slot,
+            closes_at: None,
+        });
+        self.arrange(ui);
+    }
+
+    /// Starts shrinking the open app back into its icon, if one is open,
+    /// and tells the launcher app.
+    fn close(&mut self, ui: &mut SceneProxy) {
+        let Some(event) = self.apps.closing() else {
+            return;
+        };
+        let frame = slot_frame(ui.viewport());
+        let entry = self.registry;
+        let (Some(open), Some(screen)) = (&mut self.open, &mut self.screen) else {
+            return;
+        };
+        open.slot.close(ui, frame, open.icon);
+        open.closes_at = Some(Instant::now() + Duration::from_millis(CLOSE_MS.into()));
+        screen.copy.shrink(ui, &entry[open.index], open.icon, frame);
+        screen.bar.hide(ui);
+        self.send(&event);
+    }
+
+    /// Removes the closing app, which has shrunk back into its icon, and
+    /// tells the launcher app.
+    fn closed(&mut self, ui: &mut SceneProxy) {
+        let Some(event) = self.apps.closed() else {
+            return;
+        };
+        if let Some(open) = self.open.take() {
+            open.slot.remove(ui);
+        }
+        self.screen().copy.hide(ui);
+        self.arrange(ui);
+        self.send(&event);
+    }
+
+    /// Answers the requests that have arrived from the launcher app, and
+    /// does what they asked for.
+    fn answer_requests(&mut self, ui: &mut SceneProxy) {
+        let permissions = self.launcher_app.permissions;
+        loop {
+            let Some(system) = self.screen().home.system() else {
+                return;
+            };
+            let Some(request) = system.receive() else {
+                return;
+            };
+            let answer = answer(permissions, &mut self.apps, &request);
+            self.send(&answer.response);
+            for event in &answer.events {
+                self.send(event);
+            }
+            match answer.action {
+                Some(Action::Open { index, icon }) => self.open(ui, index, icon),
+                Some(Action::SetIcon { .. }) => {}
+                None => {}
+            }
+        }
+    }
+
+    /// What every call ends with, so that nothing waits for input: keeps
+    /// the launcher app running, answers its requests, and closes an app
+    /// that ended or removes one that has closed.
+    fn settle(&mut self, ui: &mut SceneProxy) {
+        let (start, entry) = (&mut *self.start, self.launcher_app);
+        let screen = self.screen.as_mut().expect("started");
+        screen.home.keep_running(ui, start, entry);
+        self.answer_requests(ui);
+        if self.open.as_mut().is_some_and(|open| open.slot.has_ended()) {
+            // An app whose process exits closes like Home.
+            self.close(ui);
+        }
+        let closes_at = self.open.as_ref().and_then(|open| open.closes_at);
+        if closes_at.is_some_and(|at| Instant::now() >= at) {
+            self.closed(ui);
+        }
+    }
+}
+
+impl SceneGraphApp for Service {
+    fn start(&mut self, ui: &mut SceneProxy) {
+        let (width, height) = ui.viewport();
+        let whole = rect(0.0, 0.0, width, height);
+        let root = ui.create_layer(Props::new().frame(whole));
+        let home = Home::new(ui, whole);
+        let copy = IconCopy::new(ui);
+        let bar = Bar::new(ui, width);
+        ui.set_root(root);
+        self.screen = Some(Screen {
+            root,
+            home,
+            copy,
+            bar,
+        });
+        self.arrange(ui);
+        self.settle(ui);
+    }
+
+    fn viewport_changed(&mut self, ui: &mut SceneProxy) {
+        let (width, height) = ui.viewport();
+        let whole = rect(0.0, 0.0, width, height);
+        let frame = slot_frame((width, height));
+        let screen = self.screen.as_mut().expect("started");
+        ui.set(screen.root, Props::new().frame(whole));
+        screen.home.set_frame(ui, whole);
+        screen.bar.resize(ui, width);
+        if let Some(open) = &mut self.open {
+            open.slot.set_frame(ui, frame);
+            if open.closes_at.is_some() {
+                // It shrinks from where the slot is now.
+                open.slot.shrink_to(ui, frame, open.icon);
+            }
+        }
+        self.settle(ui);
+    }
+
+    fn tick_interval(&self) -> Option<Duration> {
+        let screen = self.screen.as_ref()?;
+        let waiting = screen.home.has_system() || self.open.is_some();
+        [
+            screen.home.tick_interval(),
+            self.open
+                .as_ref()
+                .and_then(|open| open.slot.tick_interval()),
+            waiting.then_some(POLL_INTERVAL),
+        ]
+        .into_iter()
+        .flatten()
+        .min()
+    }
+
+    fn tick(&mut self, ui: &mut SceneProxy) {
+        if let Some(app) = self.screen().home.app() {
+            app.tick(ui);
+        }
+        if let Some(open) = &mut self.open {
+            open.slot.app().tick(ui);
+        }
+        self.settle(ui);
+    }
+}
+
 #[cfg(test)]
-mod tests {
+mod fit_tests {
     use viewwire_sdk::{Props, SceneProxy};
 
     use super::testing::Display;

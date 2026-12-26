@@ -74,6 +74,19 @@ impl Home {
         self.running.as_mut()?.system.as_mut()
     }
 
+    /// Whether the launcher app runs and has a system channel, which is
+    /// to be looked at for requests.
+    pub fn has_system(&self) -> bool {
+        self.running
+            .as_ref()
+            .is_some_and(|running| running.system.is_some())
+    }
+
+    /// How often the launcher app wants its tick, if it runs.
+    pub fn tick_interval(&self) -> Option<Duration> {
+        self.running.as_ref()?.app.tick_interval()
+    }
+
     /// Gives the slot a new frame, and the launcher app its viewport.
     pub fn set_frame(&mut self, ui: &mut SceneProxy, frame: Rect) {
         self.frame = frame;
