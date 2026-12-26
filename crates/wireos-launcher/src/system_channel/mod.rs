@@ -12,6 +12,12 @@
 
 use serde_json::{Map, Value, json};
 
+use crate::launcher::Permission;
+
+pub mod apps;
+
+pub use apps::{Action, Apps};
+
 /// The longest message the channel carries, in bytes. An app that sends a
 /// longer one is stopped.
 pub const MAX_MESSAGE_LENGTH: usize = 64 * 1024;
@@ -28,6 +34,10 @@ pub const INVALID_PARAMS: i32 = -32602;
 /// The first of the codes for a request the service refuses for a reason
 /// of the method's own.
 pub const REFUSED: i32 = -32000;
+
+/// What an app is told of a method it may not call, whether or not the
+/// method exists.
+const NO_SUCH_METHOD: &str = "no such method";
 
 /// The largest whole number that every JSON implementation keeps exact,
 /// 2^53 - 1: an `id` is at most this far from zero.
@@ -124,6 +134,45 @@ pub fn error(id: Option<i64>, failure: &Failure) -> Vec<u8> {
 /// The event `method` with `params`.
 pub fn event(method: &str, params: Value) -> Vec<u8> {
     encode(json!({"jsonrpc": "2.0", "method": method, "params": params}))
+}
+
+/// What the service does about one message from an app.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Answer {
+    /// The response to send.
+    pub response: Vec<u8>,
+    /// What the service is to do, if the request asked for something.
+    pub action: Option<Action>,
+    /// The events to send after the response, in order.
+    pub events: Vec<Vec<u8>>,
+}
+
+/// Answers one `message` from an app whose entry in the registry has
+/// `permissions`. A method of an area that the app has no permission for
+/// is answered like one that does not exist.
+pub fn answer(permissions: &[Permission], apps: &mut Apps, message: &[u8]) -> Answer {
+    let failed = |id, failure: &Failure| Answer {
+        response: error(id, failure),
+        action: None,
+        events: Vec::new(),
+    };
+    let request = match parse(message) {
+        Ok(request) => request,
+        Err((id, failure)) => return failed(id, &failure),
+    };
+    let (area, action) = request.method.split_once('.').unwrap_or(("", ""));
+    let outcome = match permissions.iter().find(|held| held.area() == area) {
+        Some(Permission::Apps) => apps.handle(action, &request.params),
+        None => Err(Failure::new(METHOD_NOT_FOUND, NO_SUCH_METHOD)),
+    };
+    match outcome {
+        Ok(outcome) => Answer {
+            response: result(request.id, outcome.result),
+            action: outcome.action,
+            events: outcome.events,
+        },
+        Err(failure) => failed(Some(request.id), &failure),
+    }
 }
 
 #[cfg(test)]
