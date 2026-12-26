@@ -78,6 +78,13 @@ one-line summary.
   the app shrinks into its icon. It used to show the home screen under
   the app, with its particles running, and to miss the app's closing.
 
+- The launcher service answers at most 32 requests of an app each
+  time it looks, and takes at most 64 of an app's ViewWire messages at
+  a time: an app that kept sending kept the service from every other
+  app and from input. An app that sends more than 1,000 requests within
+  one second is stopped, and `apps.open` is refused, with error -32001,
+  once 30 apps were opened within ten seconds.
+
 ## [0.3.0] - 2026-12-26
 
 The first version of WireOS: every app is a process of its own, in a

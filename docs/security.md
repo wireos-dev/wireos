@@ -79,6 +79,13 @@ principle behind both is
   exists. `apps.open` takes only the `id` of an app in the registry
   that a user can open, never a path or a program. An app that sends a
   message that is too long, or does not read its channel, is stopped.
+- **How often an app asks is limited.** The service answers at most 32
+  requests each time it looks at a system channel, and goes on to the
+  other apps and to input. An app that sends more than 1,000 requests
+  within one second is stopped; the launcher app is then started again,
+  three times in ten seconds at most. `apps.open` starts at most 30
+  apps in ten seconds, and is refused beyond that. Of an app's ViewWire
+  messages, the service takes 64 at a time.
 - **The WebSocket's `Origin` is checked** against `Host`, so that another
   website cannot open a session from a user's browser. This matters once
   users log in with cookies.
@@ -106,9 +113,12 @@ principle behind both is
 - **The service parses JSON from an app**, so its JSON parser is part
   of what is trusted
   ([design decision 16](design-decisions.md#16-an-app-asks-the-system-through-a-system-channel)).
-- **Nothing limits how often an app asks.** Each request is answered at
-  once, and the launcher app could ask without end, or be made to end
-  and be started again three times every ten seconds.
+- **The limits on requests are coarse.** Up to 1,000 requests a second
+  are answered, each with a list of the apps if the launcher app asks
+  for one, and the launcher app can be made to end and be started again
+  three times every ten seconds. A user who presses the copy of a
+  closing app's icon starts the app without a request, and without a
+  limit. An app's ViewWire messages are not counted.
 - **Nothing limits what a user or an app costs**: the number of
   connections, of processes, their memory, their processor time, or the
   rate of messages. The display's limit of 50,000 layers is shared by

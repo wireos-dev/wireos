@@ -60,7 +60,7 @@ Priorities: `(P1)` next, `(P2)` later, `(P3)` only if time allows.
 - [x] Tell a launcher app that is started again which app is open, so
   that its home screen is where the user left it and the app shrinks
   into its icon ([The system channel](docs/system-channel.md#the-area-apps)). (P2)
-- [ ] Limit how often an app may send requests on its system channel,
+- [x] Limit how often an app may send requests on its system channel,
   and how often the launcher app may ask for an app to be opened. (P2)
 - [ ] Draw the screenshots of an app that opens and of one that closes,
   halfway, in `scripts/screenshots.py`: no scene shows the launcher

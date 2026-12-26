@@ -4,13 +4,22 @@
 //! Each message is preceded by its length in bytes as a 32-bit
 //! little-endian integer, as on the ViewWire stream. Nothing here blocks.
 //! An app that sends a message longer than the channel carries, or that
-//! does not read what it is sent, is stopped, as on the ViewWire stream.
+//! does not read what it is sent, is stopped, as on the ViewWire stream,
+//! and so is one that sends requests too often.
 
 use std::io::{ErrorKind, Read, Write};
 use std::net::Shutdown;
 use std::os::unix::net::UnixStream;
+use std::time::{Duration, Instant};
 
-use super::MAX_MESSAGE_LENGTH;
+use super::{MAX_MESSAGE_LENGTH, Rate};
+
+/// How many requests an app may send in each [`REQUESTS_WINDOW`]. An app
+/// that sends more is stopped. The launcher app sends one when it
+/// starts, one for each app the user opens, and one each time the
+/// viewport changes while an app is open.
+pub const MAX_REQUESTS: u32 = 1000;
+pub const REQUESTS_WINDOW: Duration = Duration::from_secs(1);
 
 /// How many bytes may wait for an app that is not reading before it is
 /// stopped: a few of the longest messages, since events are small and
@@ -32,6 +41,8 @@ pub struct SystemLink {
     received: Vec<u8>,
     /// Bytes the socket has not taken yet.
     pending: Vec<u8>,
+    /// How often the app has sent a request.
+    requests: Rate,
     closed: bool,
 }
 
@@ -45,6 +56,7 @@ impl SystemLink {
             viewwire,
             received: Vec::new(),
             pending: Vec::new(),
+            requests: Rate::new(MAX_REQUESTS, REQUESTS_WINDOW),
             closed: false,
         })
     }
@@ -110,6 +122,10 @@ impl SystemLink {
         }
         let end = PREFIX_LENGTH + length;
         if self.received.len() < end {
+            return None;
+        }
+        if !self.requests.allows(Instant::now()) {
+            self.close("it sends requests too often");
             return None;
         }
         let message = self.received[PREFIX_LENGTH..end].to_vec();
@@ -198,6 +214,19 @@ mod tests {
         assert_eq!(link.receive(), None);
         assert!(link.is_closed() && is_shut_down(&viewwire));
         assert!(is_shut_down(&app));
+    }
+
+    #[test]
+    fn an_app_that_sends_requests_too_often_is_stopped() {
+        let (mut link, mut app, viewwire) = link();
+        let limit = usize::try_from(MAX_REQUESTS).unwrap();
+        // All of them arrive within one window, and one more.
+        app.write_all(&b"\x02\0\0\0{}".repeat(limit + 1)).unwrap();
+        let started = Instant::now();
+        let taken = std::iter::from_fn(|| link.receive()).count();
+        assert!(started.elapsed() < REQUESTS_WINDOW, "too slow to tell");
+        assert_eq!(taken, limit);
+        assert!(link.is_closed() && is_shut_down(&viewwire));
     }
 
     #[test]

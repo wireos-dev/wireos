@@ -5,10 +5,12 @@
 //! request is answered with, and what the service is to do about it.
 //! Nothing here starts a process or draws.
 
+use std::time::{Duration, Instant};
+
 use serde_json::{Map, Value, json};
 use viewwire_sdk::{Rect, rect};
 
-use super::{Failure, INVALID_PARAMS, METHOD_NOT_FOUND, REFUSED, event};
+use super::{Failure, INVALID_PARAMS, METHOD_NOT_FOUND, REFUSED, Rate, TOO_OFTEN, event};
 use crate::registry::{Face, RegisteredApp};
 
 /// How far from zero an icon's `x` and `y` may be, and how large its
@@ -16,6 +18,12 @@ use crate::registry::{Face, RegisteredApp};
 pub const MAX_ICON_EXTENT: f64 = 100_000.0;
 /// The smallest `width` and `height` of an icon.
 pub const MIN_ICON_SIZE: f64 = 1.0;
+
+/// How many apps may be opened by request in each [`OPENS_WINDOW`]: each
+/// is a process started. More than a user's taps come to; `apps.open`
+/// is refused beyond it.
+pub const MAX_OPENS: u32 = 30;
+pub const OPENS_WINDOW: Duration = Duration::from_secs(10);
 
 /// What the service is to do for a request that was answered with a
 /// result.
@@ -53,6 +61,8 @@ pub struct Apps {
     /// The app in the slot, and whether it is shrinking back into its
     /// icon.
     slot: Option<(usize, bool)>,
+    /// How often an app was opened by request.
+    opens: Rate,
 }
 
 impl Apps {
@@ -61,6 +71,7 @@ impl Apps {
         Apps {
             registry,
             slot: None,
+            opens: Rate::new(MAX_OPENS, OPENS_WINDOW),
         }
     }
 
@@ -137,6 +148,9 @@ impl Apps {
             // The slot holds one app: one that is still closing goes.
             Some((closing, true)) => events.push(self.event("apps.closed", closing)),
             None => {}
+        }
+        if !self.opens.allows(Instant::now()) {
+            return Err(Failure::new(TOO_OFTEN, "apps.open: asked too often"));
         }
         self.slot = Some((index, false));
         events.push(self.event("apps.opened", index));

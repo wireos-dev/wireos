@@ -16,9 +16,11 @@ use crate::registry::Permission;
 
 pub mod apps;
 mod link;
+mod rate;
 
 pub use apps::{Action, Apps};
-pub use link::SystemLink;
+pub use link::{MAX_REQUESTS, REQUESTS_WINDOW, SystemLink};
+pub use rate::Rate;
 
 /// The longest message the channel carries, in bytes. An app that sends a
 /// longer one is stopped.
@@ -36,6 +38,8 @@ pub const INVALID_PARAMS: i32 = -32602;
 /// The first of the codes for a request the service refuses for a reason
 /// of the method's own.
 pub const REFUSED: i32 = -32000;
+/// A request that is refused because the app made it too often.
+pub const TOO_OFTEN: i32 = -32001;
 
 /// What an app is told of a method it may not call, whether or not the
 /// method exists.

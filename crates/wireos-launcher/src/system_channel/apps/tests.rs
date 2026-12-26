@@ -151,6 +151,23 @@ fn an_app_that_is_closing_gives_way_or_opens_again() {
 }
 
 #[test]
+fn opening_apps_too_often_is_refused() {
+    let mut apps = Apps::new(APPS);
+    for _ in 0..MAX_OPENS {
+        assert!(open(&mut apps, "cards").action.is_some());
+        apps.closing().unwrap();
+    }
+    // Refused whether an app is closing or none is there, and the
+    // closing app stays.
+    let params = json!({"id": "list", "icon": icon()});
+    assert_eq!(code(&mut apps, "apps.open", params.clone()), -32001);
+    apps.closed().unwrap();
+    assert_eq!(code(&mut apps, "apps.open", params), -32001);
+    // The rest is answered as ever.
+    assert!(decoded(&ask(&mut apps, "apps.list", json!({})).response)["result"].is_object());
+}
+
+#[test]
 fn the_icon_of_the_app_in_the_slot_can_be_moved() {
     let mut apps = Apps::new(APPS);
     let moved = json!({"id": "list", "icon": {"x": -5, "y": 0, "width": 1, "height": 100000}});

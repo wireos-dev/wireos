@@ -81,6 +81,11 @@ pub fn fit(from: Rect, to: Rect) -> Transform {
 /// are looked for.
 const POLL_INTERVAL: Duration = Duration::from_millis(8);
 
+/// How many requests of the launcher app are answered in one pass. The
+/// rest wait for the next, a few milliseconds later, so that an app that
+/// keeps sending does not keep the service from its apps and its input.
+pub const MAX_REQUESTS_PER_PASS: usize = 32;
+
 /// The service's own layers.
 struct Screen {
     root: LayerId,
@@ -317,11 +322,12 @@ impl Service {
         }
     }
 
-    /// Answers the requests that have arrived from the launcher app, and
-    /// does what they asked for.
+    /// Answers the requests that have arrived from the launcher app, at
+    /// most [`MAX_REQUESTS_PER_PASS`] of them, and does what they asked
+    /// for.
     fn answer_requests(&mut self, ui: &mut SceneProxy) {
         let permissions = self.launcher_app.permissions;
-        loop {
+        for _ in 0..MAX_REQUESTS_PER_PASS {
             let Some(system) = self.screen().home.system() else {
                 return;
             };

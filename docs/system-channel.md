@@ -71,10 +71,15 @@ that every parameter is of the right type and within its range.
 | Parameters of the wrong type or out of range | Answers with error -32602 |
 | A request the service refuses for another reason | Answers with an error from -32000 down, named with the method |
 | A message that is too long, or an app that does not read its channel | Stops the app, as on the ViewWire stream |
+| More than 1,000 requests within one second | Stops the app |
 
 The service looks for requests where it looks for the apps' ViewWire
-messages, every few milliseconds, and answers each at once. An app that
-closes its system channel is stopped too. The launcher app, when it is
+messages, every few milliseconds, and answers each at once: at most 32
+each time it looks, so that an app that keeps asking does not keep the
+service from the other apps and from input. The rest wait until it
+looks again. Requests are counted in windows of one second, one after
+the other, and an app that sends more than 1,000 in one is stopped. An
+app that closes its system channel is stopped too. The launcher app, when it is
 stopped or ends, is
 [started again](multiprocess-sandbox.md#what-the-launcher-service-does-with-an-app).
 
@@ -87,7 +92,7 @@ permission.
 | Method | Parameters | Result |
 |---|---|---|
 | `apps.list` | None | `apps`: the apps a user can open, in the registry's order. And `open`, if an app is open or closing: its `id`, and `closing`, whether it is shrinking back into its icon |
-| `apps.open` | `id`, and `icon`: where the app's icon is on the screen | Nothing. Error -32000 if another app is open. If this app is open already, it stays as it is, with no event, and `icon` is where its icon is now. An app that is still closing is not in the way: it is gone at once, with its `apps.closed` |
+| `apps.open` | `id`, and `icon`: where the app's icon is on the screen | Nothing. Error -32000 if another app is open. Error -32001 once 30 apps were opened by request within ten seconds, until the ten seconds have passed. If this app is open already, it stays as it is, with no event, and `icon` is where its icon is now. An app that is still closing is not in the way: it is gone at once, with its `apps.closed` |
 | `apps.setIcon` | `id`, and `icon` | Nothing. Says where the icon is now, as after the screen changed size, for the app that is open or closing: an app that is closing shrinks to there, and one that is open will. Error -32000 for another app |
 
 An app in the list has an `id`, the name of its program; a `name` to

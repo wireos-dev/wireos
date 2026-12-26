@@ -112,6 +112,38 @@ fn a_launcher_app_whose_message_is_too_long_is_stopped_and_started_again() {
 }
 
 #[test]
+fn a_pass_answers_some_requests_and_leaves_the_rest_for_the_next() {
+    let mut harness = Harness::new();
+    for _ in 0..2 * MAX_REQUESTS_PER_PASS + 1 {
+        harness.channel.ask("apps.list", json!({}));
+    }
+    for answered in [MAX_REQUESTS_PER_PASS, MAX_REQUESTS_PER_PASS, 1, 0] {
+        harness.tick();
+        assert_eq!(harness.channel.received().len(), answered);
+    }
+    assert_eq!(harness.start.of("launcher").len(), 1);
+}
+
+#[test]
+fn a_launcher_app_that_asks_too_often_is_stopped_and_started_again() {
+    use crate::system_channel::{MAX_REQUESTS, REQUESTS_WINDOW};
+    let mut harness = Harness::new();
+    let started = std::time::Instant::now();
+    harness.open("calculator");
+    // That was one request. The rest of what a window allows is
+    // answered, and the first beyond it is not.
+    let mut answered = 1;
+    while !harness.channel.is_stopped() {
+        answered += harness.ask("apps.list", json!({})).len();
+    }
+    assert!(started.elapsed() < REQUESTS_WINDOW, "too slow to tell");
+    assert_eq!(answered, usize::try_from(MAX_REQUESTS).unwrap());
+    // As when it ends: started again, under the app that is open.
+    assert_eq!(harness.start.of("launcher").len(), 2);
+    assert_eq!(harness.display.fills(shown(&APPS[0])).len(), 1);
+}
+
+#[test]
 fn an_open_app_keeps_running_when_the_launcher_app_is_given_up_on() {
     let mut harness = Harness::new();
     harness.open("calculator");
