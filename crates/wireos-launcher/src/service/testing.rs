@@ -9,7 +9,8 @@ use std::sync::{Arc, Mutex};
 use serde_json::{Value, json};
 use viewwire_display::{DrawCommand, Scene};
 use viewwire_sdk::{
-    GestureEvent, LayerId, PointerEvent, Props, Rect, SceneGraphApp, SceneProxy, hex, rect,
+    GestureEvent, KeyEvent, LayerId, PointerEvent, Props, Rect, SceneGraphApp, SceneProxy, hex,
+    rect,
 };
 
 use super::start::{Start, Started};
@@ -115,6 +116,9 @@ pub struct StandIn {
     root: Option<LayerId>,
     log: Arc<Mutex<Vec<String>>>,
     ended: Arc<AtomicBool>,
+    /// Whether it asks for the keyboard focus, for its root, when it
+    /// starts.
+    asks_focus: bool,
 }
 
 impl StandIn {
@@ -124,7 +128,14 @@ impl StandIn {
             root: None,
             log: Arc::default(),
             ended: Arc::default(),
+            asks_focus: false,
         }
+    }
+
+    /// The same, asking for the keyboard focus when it starts.
+    pub fn asking_focus(mut self) -> StandIn {
+        self.asks_focus = true;
+        self
     }
 
     /// The viewports and the pointer events the app saw, in order.
@@ -152,6 +163,9 @@ impl SceneGraphApp for StandIn {
         ui.set_root(root);
         self.root = Some(root);
         self.fill(ui);
+        if self.asks_focus {
+            ui.set_keyboard_focus(Some(root));
+        }
     }
 
     fn viewport_changed(&mut self, ui: &mut SceneProxy) {
@@ -167,6 +181,15 @@ impl SceneGraphApp for StandIn {
         };
         let mut log = self.log.lock().unwrap();
         log.push(format!("{phase:?} {x} {y} on {on}"));
+    }
+
+    /// A key named `unfocus` gives the focus up.
+    fn key(&mut self, ui: &mut SceneProxy, event: &KeyEvent) {
+        let mut log = self.log.lock().unwrap();
+        log.push(format!("{:?} {}", event.phase, event.key));
+        if event.key == "unfocus" {
+            ui.set_keyboard_focus(None);
+        }
     }
 
     fn gesture(&mut self, _ui: &mut SceneProxy, event: &GestureEvent) {
@@ -248,6 +271,8 @@ pub struct StandIns {
     /// Whether an app gets a system channel whatever its entry says, to
     /// see that the channel alone permits nothing.
     pub channel_for_all: Arc<AtomicBool>,
+    /// Whether an app that is started asks for the keyboard focus.
+    pub asking_focus: Arc<AtomicBool>,
 }
 
 impl StandIns {
@@ -271,7 +296,10 @@ impl Start for StandIns {
         }
         // Not the color of the app's icon, so that the two can be told
         // apart on the screen.
-        let app = StandIn::new(!entry.color & 0xff_ffff);
+        let mut app = StandIn::new(!entry.color & 0xff_ffff);
+        if self.asking_focus.load(Ordering::Relaxed) {
+            app = app.asking_focus();
+        }
         self.started
             .lock()
             .unwrap()

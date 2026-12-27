@@ -17,12 +17,17 @@
 //! orchestrator has no system channel: with it as the home app nothing
 //! is asked, no event is sent, and the copy, the slot, and the bar are
 //! never used.
+//!
+//! Keys go to the app in front and to no other: the open app, or the
+//! home app while none is open. An app only asks for the keyboard focus;
+//! the service gives it to the app in front, and takes it from an app as
+//! soon as it starts closing.
 
 use std::time::{Duration, Instant};
 
 use viewwire_sdk::{
-    CubicBezier, GestureEvent, LayerId, PointerEvent, PointerPhase, Props, Rect, SceneGraphApp,
-    SceneProxy, Transform, rect,
+    CubicBezier, Embedded, GestureEvent, KeyEvent, LayerId, PointerEvent, PointerPhase, Props,
+    Rect, SceneGraphApp, SceneProxy, Transform, rect,
 };
 
 use crate::registry::{APPS, Permission, RegisteredApp};
@@ -362,6 +367,18 @@ impl Service {
         }
     }
 
+    /// The app in front, which the user types into: the open app, or
+    /// with none open the home app. An app that is closing is not in
+    /// front, and neither is the home app under it, which is covered
+    /// until the closing app is removed.
+    fn front(&mut self) -> Option<&mut Embedded> {
+        match &mut self.open {
+            Some(open) if open.closes_at.is_some() => None,
+            Some(open) => Some(open.slot.app()),
+            None => self.screen.as_mut()?.home.app(),
+        }
+    }
+
     /// Starts the launcher app if it does not run, or has ended.
     fn keep_home_running(&mut self, ui: &mut SceneProxy) {
         let (start, entry) = (&mut *self.start, self.launcher_app);
@@ -371,7 +388,9 @@ impl Service {
 
     /// What every call ends with, so that nothing waits for input: keeps
     /// the launcher app running, answers its requests, and closes an app
-    /// that ended or removes one that has closed.
+    /// that ended or removes one that has closed. Then the keyboard focus
+    /// is where the app in front asks for it, or nowhere: the display
+    /// sends keys only while a layer has it.
     fn settle(&mut self, ui: &mut SceneProxy) {
         self.keep_home_running(ui);
         self.answer_requests(ui);
@@ -385,6 +404,8 @@ impl Service {
         if closes_at.is_some_and(|at| Instant::now() >= at) {
             self.closed(ui);
         }
+        let wanted = self.front().and_then(|app| app.keyboard_focus(ui));
+        ui.set_keyboard_focus(wanted);
     }
 }
 
@@ -453,6 +474,16 @@ impl SceneGraphApp for Service {
         self.settle(ui);
     }
 
+    /// A key is the app's in front, if the layer it names is that app's:
+    /// the display may still name the layer of an app that has just
+    /// lost the focus.
+    fn key(&mut self, ui: &mut SceneProxy, event: &KeyEvent) {
+        if let Some(app) = self.front() {
+            app.key(ui, event);
+        }
+        self.settle(ui);
+    }
+
     fn tick_interval(&self) -> Option<Duration> {
         let screen = self.screen.as_ref()?;
         let waiting = screen.home.has_system() || self.open.is_some();
@@ -481,6 +512,8 @@ impl SceneGraphApp for Service {
 
 #[cfg(test)]
 mod channel_tests;
+#[cfg(test)]
+mod key_tests;
 #[cfg(test)]
 mod process_tests;
 #[cfg(test)]
