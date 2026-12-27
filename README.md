@@ -89,10 +89,14 @@ on the device before the assistant can call it. In WireOS the apps
 already run side by side on the server, where a model can reach them.
 And a UI described as data is one a model can generate: generative UI.
 
-**Security.** Putting an assistant inside a monolithic JavaScript program
-would be the quick way, and would leave no isolation between its parts.
-Chrome keeps untrusted pages in sandboxed renderer processes and
-validates every IPC message they send; a system with AI in it needs at least
+**Security.** Why not build on the web, which has become the go-to
+platform for cross-platform apps? Because an AI assistant written as
+one giant, monolithic JavaScript program would leave no isolation
+between its parts.
+
+Still, there is much to learn from the web's architecture. Chrome
+keeps untrusted pages in sandboxed renderer processes and validates
+every IPC message they send; a system with AI in it needs at least
 that, and then has a harder problem, because what crosses those
 boundaries is text that a model reads, and a prompt injection passes
 through any process boundary. Moving apps to the cloud does not solve
@@ -100,11 +104,12 @@ this. But it makes it more approachable:
 
 - The system and every app are updated at once, in one place, instead
   of on billions of devices, many of which will never be updated again.
-- What apps and models do can be monitored where it happens, prompt
-  injection included, without relying on device-side logs.
+- What apps and models do can be monitored on the server, where the
+  AI's work happens, prompt injection included, without relying on
+  device-side logs.
 - Fine-grained permissions can be tried with no backward compatibility
-  to keep: let an assistant read the papers in my Zotero library, but
-  not my notebook.
+  to keep: I might allow an assistant to read the papers in my Zotero
+  library, but not my notebook.
 
 **The same session everywhere.** I work in tmux on a cloud machine, and
 attach to the same session from a phone, a tablet, or a laptop. WireOS
