@@ -13,6 +13,13 @@ one-line summary.
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-27
+
+Software written elsewhere runs as a port: the Terminal is `st` in a
+container image of its own, and apps get keyboard input and resource
+limits. The default home screen is the orchestrator, an experiment in
+UX.
+
 ### Added
 
 - The orchestrator, in `apps/orchestrator`: a home screen of cards,
@@ -57,6 +64,11 @@ one-line summary.
   script.
 - A scene of the Terminal in `scripts/screenshots.py`, which can now
   type.
+- [docs/ports.md](docs/ports.md), what the sources of `st`, GTK 4, and
+  Ghostty say about porting them, and why existing software must be
+  ported; and the experiment
+  [terminal-grid](docs/experiments/terminal-grid.md), which measured
+  how a terminal's grid of cells is sent as layers.
 - Resource limits for every app: each runs in a cgroup of its own with
   at most 256 MiB of memory and no swap, 128 tasks, and one core of CPU
   time, and gets no core file and at most 1024 open files
@@ -83,6 +95,12 @@ one-line summary.
 - `scripts/make-clean.sh` and `scripts/make-distclean.sh` stop when
   the source of a port under `out/` has work that is not saved.
 - Building the system needs podman, unless with `--without-ports`.
+- Principle 4 of the [philosophy](docs/philosophy.md) speaks of
+  platforms, not languages: native apps in TypeScript, Linux software
+  as ports, and Android later; principle 3 states the one exception to
+  building from source, the Debian base of a port's image.
+- The README says what WireOS is for, a research project on the UX of
+  AI integration with the OS, and what inspired it.
 
 ## [0.4.0] - 2026-12-27
 
@@ -215,6 +233,7 @@ sandbox.
 - The calculator, in `builtin-apps`, and the 3D cards, the controls,
   and the list, in `demo-apps`, each a binary of its own.
 
-[Unreleased]: https://github.com/wireos-dev/wireos/compare/v0.4.0...HEAD
+[Unreleased]: https://github.com/wireos-dev/wireos/compare/v0.5.0...HEAD
+[0.5.0]: https://github.com/wireos-dev/wireos/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/wireos-dev/wireos/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/wireos-dev/wireos/releases/tag/v0.3.0
