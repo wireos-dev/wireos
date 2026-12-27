@@ -13,6 +13,14 @@ renderer modeled on Broadway, then Ghostty. That plan was made from
 memory. This document replaces it with what the sources say, at the
 commits named in each section, and marks where the plan was wrong.
 
+**Since then**, on the same day, the port of `st` was written, and the
+launcher service starts it as the Terminal
+([design decisions 18 to 21](design-decisions.md#18-ports-are-a-repository-of-recipes-and-their-sources-are-under-out)).
+This document is kept as what was read beforehand, and is not
+rewritten. Where the port has settled something, a note marked
+**Done** or **Answered** says so; what the port does is in
+[its README](https://github.com/wireos-dev/linux-ports/blob/main/ports/st/README.md).
+
 Nothing here was built or run from the upstream sources: they were read.
 A claim about upstream is cited as `path:line` at the commit its section
 names. What could not be verified is marked **not verified** and
@@ -30,22 +38,29 @@ collected [at the end](#not-verified).
    protocol carries the viewport, pointer events, and gesture events,
    and nothing else. Keyboard events are the first thing to add, and
    they can be built and tested with a TypeScript app before any port
-   exists.
+   exists. **Done:** ViewWire has key events and a keyboard focus, and
+   the launcher service gives both to the app in front
+   ([design decision 21](design-decisions.md#21-the-launcher-service-gives-keys-and-the-keyboard-focus-to-the-app-in-front)).
 3. **The first experiment is not a port.** How a grid of 80×24 cells is
    best expressed with layers can be measured today with a TypeScript
    app that draws fake terminal contents. Its result decides what `vw.c`
    draws, and whether the protocol needs fixed-pitch text or a grid
-   layer.
+   layer. **Done:** [the experiment](experiments/terminal-grid.md).
 4. **A C program speaks the protocol directly, in C, with the protobuf
    code generated from ViewWire's `.proto` files.** There is no C ABI
    today, and a port does not get one: a C ABI over the Rust library
    would be one more layer, would put a Rust toolchain into the build of
    every port, and would be written again for the next language. The
    widgets are in TypeScript and are not reused by a port either way.
+   **Done:** `lib/viewwire-c` of linux-ports
+   ([design decision 20](design-decisions.md#20-a-port-in-c-speaks-the-protocol-in-generated-c)).
 5. **A terminal needs more from the sandbox than from the protocol.** A
    PTY can be allocated in today's sandbox, but `st` exits at startup
    because the UID has no passwd entry, and the shell it would start has
-   no `HOME`, no writable file system, and no network.
+   no `HOME`, no writable file system, and no network. **Done**, but
+   for the network: the port runs in a container image with a passwd
+   entry and a home directory on a tmpfs
+   ([design decision 19](design-decisions.md#19-a-port-is-built-in-a-container-image-and-run-from-its-root-file-system)).
 6. **Ghostty should not be ported through GTK.** Its GTK front end does
    not draw the terminal with GTK: an OpenGL 4.3 renderer draws it into
    a texture, which GTK shows. Through a GTK port the terminal would be
@@ -847,18 +862,27 @@ Each would be a document in [`experiments/`](experiments).
 
 ## Not verified
 
+Three of these are **answered** for `st` by its port, one in part, and are marked;
+the rest stand.
+
 - Nothing was built: no binary size, build time, or memory use of
-  `st`, GTK, or Ghostty.
+  `st`, GTK, or Ghostty. **Answered in part for `st`:** it is built and runs;
+  its exported image is 91 MB with the base image, and a build with
+  podman's cache takes 11 seconds. Its memory use was not measured.
 - The bytes for each candidate of the grid are computed by hand from
   the proto.
 - That monospace fonts commonly advance 0.6 em, and that a 2D canvas
   keeps runs of spaces.
 - Xlib's mapping of Control with a letter to a control character, which
-  was not read from Xlib's source.
+  was not read from Xlib's source. **Answered:** the port has no Xlib and
+  does the mapping itself, by the table in
+  [its README](https://github.com/wireos-dev/linux-ports/blob/main/ports/st/README.md).
 - Which keys a browser lets a page keep.
 - The sandbox was tried for `openpty`, `fork`, `setsid`, `TIOCSCTTY`,
   `getpwuid`, the environment, and writing a file, with a script, not
-  with `st`.
+  with `st`. **Answered:** `st` runs in the sandbox of its image, and
+  tests here and in linux-ports start it there and type into its
+  shell.
 - What an apprt in Ghostty must implement, inferred from
   `src/apprt/embedded.zig` alone; the count of actions is approximate.
 - Whether EGL with a software renderer works in the sandbox.

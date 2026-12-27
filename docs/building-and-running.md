@@ -4,12 +4,18 @@
 
 | Path | Contents |
 |---|---|
-| `world/` | The other repositories, each an ordinary git checkout to work in: `world/viewwire`, `world/apps/builtin-apps`, `world/apps/demo-apps`. `scripts/make-world.sh` clones the ones that are missing |
+| `world/` | The other repositories, each an ordinary git checkout to work in: `world/viewwire`, `world/apps/builtin-apps`, `world/apps/demo-apps`, and `world/linux-ports`. `scripts/make-world.sh` clones the ones that are missing |
 | `world.lock` | The pinned commit of each of those repositories, which the system is built from |
-| `out/` | All build artifacts: the built system in `out/bin` and `out/web`, the commits it was built from in `out/built.txt`, and Cargo's output for all four repositories in `out/target` |
+| `out/` | All build artifacts: the built system in `out/bin`, `out/web`, and `out/images`, the commits it was built from in `out/built.txt`, and Cargo's output for the repositories in Rust in `out/target` |
+| `out/images/linux-ports/` | The container image of each port, exported: `st/rootfs`, the root file system the Terminal runs in, and `st/manifest.toml`; and `base/`, what the ports' images share |
+| `out/linux-ports/` | The work directory of the ports: `st/source`, upstream's source as a git repository with the port's patches applied, `st/build`, and `st/install` |
 
-Neither `world/` nor `out/` is part of this repository. `out/` can be
-removed at any time; `world/` holds work in progress.
+Neither `world/` nor `out/` is part of this repository. `world/` holds
+work in progress. `out/` can be removed at any time, with one
+exception: a port's patches are made by committing in
+`out/linux-ports/NAME/source`, and that work is lost with `out/` until
+it is saved into the port ([Ports](#ports)). `scripts/make-clean.sh`
+looks first; `rm -rf out` does not.
 
 ## Building and running
 
@@ -24,7 +30,10 @@ On Linux, running the system and its tests also needs
 [bubblewrap](https://github.com/containers/bubblewrap)
 (`sudo apt install bubblewrap`), which the launcher service sandboxes
 every app with, and Linux 5.11 or newer: on an older kernel the server
-prints the reason and exits ([Programs](#programs)).
+prints the reason and exits ([Programs](#programs)). Building the
+ports, which so far is the Terminal, needs
+[podman](https://podman.io), rootless (`sudo apt install podman`), and
+the network the first time ([Ports](#ports)).
 
 ```sh
 ./scripts/make-world.sh
@@ -48,27 +57,43 @@ depends on how it is called:
   Uncommitted changes are lost; commits stay on their branch, which the
   checkout leaves (`git switch main` returns to it); untracked files
   stay.
+- **`--without-ports`**, with any of the above, builds no port, for a
+  machine without podman. The script says which apps will not start:
+  the Terminal's icon is on the home screen all the same, and opening
+  it fails. Images of an earlier build stay in `out/images` and are
+  used.
 
 In every case the server, the launcher, and all apps are compiled with
 the ViewWire in `world/viewwire`, whatever revision a repository
 depends on, and the script fails if a binary was built with another.
 
-`scripts/status-world.sh` shows the status of all four repositories, a
+`scripts/status-world.sh` shows the status of every repository, a
 line for each: its branch, its commit, how many commits it is ahead or
 behind, and whether it is at the commit `world.lock` pins, followed by
 the modified and untracked files. With `--fetch` it fetches from
 GitHub first. It changes nothing; its exit status is 1 when
 `make-world.sh` without an option would stop.
 
-`scripts/check-world.sh` runs the checks of all four repositories, each
+`scripts/check-world.sh` runs the checks of every repository, each
 with its `scripts/check.sh`, as the checkouts are and with that same
 ViewWire. Run it before pushing a change to ViewWire, to see whether the
-change breaks the launcher service, the launcher app, or any app.
+change breaks the launcher service, the launcher app, or any app. Of
+linux-ports it runs the fast checks only, which need neither podman
+nor the network; the tests that build a port's image and start it are
+`world/linux-ports/scripts/check.sh --images`, and take minutes. The
+tests here that start the Terminal from its image are skipped, with a
+note, when `out/images/linux-ports/st` is not built.
 
 Nothing is put in `out/bin` or `out/web` until everything is built, and
 then each is replaced as a whole. A failed build leaves the last one
 in place, nothing of an earlier build remains, and `out/built.txt`
-records what the system there was built from. The script can run while
+records what the system there was built from. `out/images` is the
+exception: each port's image is built in place and replaced by a
+rename when it is done, and an image that is up to date is not touched
+([design decision 19](design-decisions.md#19-a-port-is-built-in-a-container-image-and-run-from-its-root-file-system)).
+So a build that fails after a port was built leaves the new image
+with the old `out/bin`, and an image of a port that the registry no
+longer names stays until `out/` is removed. The script can run while
 a server started from `out/` is running: new connections get the new
 launcher service and apps. Restart the server to get the new server
 itself.
@@ -86,8 +111,72 @@ changes, untracked files, stashes, or unpushed commits. Both scripts
 also stop if a binary from `out/` is running: a server started there
 would keep running, but without the files it serves and the binaries it
 starts, so that pages, new connections, and newly opened apps fail
-while the port still accepts connections. With `--force` either script
-lists what it found, asks, and continues.
+while the port still accepts connections. And both stop if the source
+of a port under `out/linux-ports` holds work that is not saved, which
+they ask linux-ports for, with its `scripts/port.sh unsaved`. With
+`--force` either script lists what it found, asks, and continues.
+
+## Ports
+
+A **port** is software written elsewhere, made a ViewWire app by a
+recipe in a repository of ports
+([design decision 18](design-decisions.md#18-ports-are-a-repository-of-recipes-and-their-sources-are-under-out)).
+There is one such repository, linux-ports, and one port in it, `st`,
+the Terminal. Outside its repository a port is named with it:
+`linux-ports/st`.
+
+| What | Where |
+|---|---|
+| The recipe: the upstream commit, the patches, the files, the `Containerfile` | `world/linux-ports/ports/st`, in git |
+| Upstream's source, fetched and patched, and the build | `out/linux-ports/st/source`, `build`, and `install` |
+| The images podman builds | podman's own storage, in `~/.local/share/containers`, named `localhost/linux-ports/…`. Not under `out/`, and not removed with it: `podman image prune` and `podman rmi` remove them |
+| The exported image, which the launcher service starts | `out/images/linux-ports/st`, and `out/images/linux-ports/base` |
+
+Two scripts build ports:
+
+| | `scripts/make-world.sh` | `scripts/make-ports.sh linux-ports/st` |
+|---|---|---|
+| Builds | The whole system, and the ports that the registry names | The ports it is given, and nothing else |
+| From | What `world.lock` pins, or the checkouts as they are with `--local` | The checkouts as they are, always |
+| Use it | For a system to run, and before committing | While working on a port: after a change to its recipe or its source, or for a port that the registry does not name yet |
+
+Both leave a port alone whose image is **up to date**: built from the
+same recipe, base image, shared library, `.proto` files of ViewWire,
+and build scripts, which linux-ports decides and records in the image's
+manifest
+([its README](https://github.com/wireos-dev/linux-ports#what-is-up-to-date)).
+`scripts/make-ports.sh --force linux-ports/st` builds it all the same,
+and `scripts/make-ports.sh --list` prints every port and whether its
+image is not built, out of date, or up to date. A name without its
+repository, `st`, is an error that shows the form.
+
+A new image takes the place of the old one in one step. A Terminal
+that is opened afterwards runs the new one, with the server that is
+running; one that is open keeps the files it has mapped and may fail
+at what it opens next.
+
+The first build of a port downloads Debian's base image, 82 MB, the
+packages the port is built with, from `snapshot.debian.org`, and
+upstream's repository; later builds use podman's cache and need no
+network. On this project's machine, with a fast connection, the first
+build of `st`, with nothing fetched and nothing in podman's storage,
+takes 37 seconds; a build with the images in podman's cache takes 11
+seconds, and a port that is up to date a tenth of a second.
+
+Working on a port, in short; the whole of it is in
+[linux-ports' README](https://github.com/wireos-dev/linux-ports#readme):
+
+```sh
+world/linux-ports/scripts/port.sh status      # where the work directory is, and each port's state
+world/linux-ports/scripts/port.sh fetch st    # then: patch st
+# edit and commit in out/linux-ports/st/source
+scripts/make-ports.sh linux-ports/st          # builds the source as it is
+world/linux-ports/scripts/port.sh save st     # the commits become the port's patches
+```
+
+Inside a WireOS tree the scripts of linux-ports use `out/linux-ports`
+by themselves, so `port.sh` by hand and the scripts here work on the
+same source. `PORTS_WORK_DIR` names another directory.
 
 ## Tools
 
@@ -108,10 +197,17 @@ scripts that every repository under `world/` has:
 
 | Script | What it does |
 |---|---|
-| `scripts/build.sh DIR` | Builds what the repository provides and adds it to `DIR`: an app's binary in `DIR/bin`, under its name in the launcher's registry; ViewWire's web display in `DIR/web` |
+| `scripts/build.sh DIR` | Builds what the repository provides and adds it to `DIR`: an app's binary in `DIR/bin`, under its name in the launcher's registry; ViewWire's web display in `DIR/web`; a port's image in `DIR/images/REPOSITORY/NAME` |
 | `scripts/check.sh` | Runs all of the repository's checks |
 | `scripts/clean.sh` | Removes the build and check artifacts inside the repository |
 | `scripts/set-version.sh VERSION` | Sets the version of everything in the repository, without committing ([Releases](#releases)) |
+
+A repository of ports is given more, and all of it is listed in
+[design decision 10](design-decisions.md#10-every-repository-is-built-and-checked-through-three-scripts):
+the names of the ports to build as arguments after `DIR`, `--force`
+and `--list` of `build.sh`, the work directory as `PORTS_WORK_DIR`,
+and `scripts/port.sh unsaved` before `out/` is removed. Its `DIR` is
+`out/` itself.
 
 When `VIEWWIRE_BUILD_ID` is set, ViewWire's `build.sh` embeds it in the
 web display as the version to show; `make-world.sh` sets it to the
@@ -145,14 +241,16 @@ needs [the system channel](system-channel.md) as its file descriptor 3,
 so it cannot be run by hand as another app can.
 
 The format of an app in `DIR/bin` is only defined for apps that
-compile to one file. An app that needs more at runtime, such as one in
-Node with its dependencies, will need this extended
+compile to one file. A port needs more at runtime and comes as an
+image. An app in Node with its dependencies would need one of the two
+extended
 ([open question 6](open-questions.md#6-what-does-an-app-that-is-not-one-file-put-in-the-system)).
 
 ## Revisions
 
-`world.lock` pins one commit of ViewWire and one of each repository of
-apps. It is the only place where a revision of another repository is
+`world.lock` pins one commit of ViewWire, one of each repository of
+apps, and one of linux-ports, whose recipes pin the upstream commit of
+each port. It is the only place where a revision of another repository is
 pinned:
 
 - The apps' repositories follow ViewWire's main branch and pin nothing.
@@ -175,7 +273,7 @@ builds what was pushed.
 
 ## Releases
 
-All four repositories carry one version, that of the system
+All five repositories carry one version, that of the system
 ([design decision 13](design-decisions.md#13-all-repositories-carry-the-version-of-the-system)).
 The tag `v0.3.0` in this repository is a commit whose `world.lock` pins
 the commits tagged `v0.3.0` in the others.
@@ -197,7 +295,7 @@ The script then:
 4. runs `scripts/bump-world.sh`, so that the lock pins those commits,
    and stops if it pins any other;
 5. sets the version here and commits it;
-6. tags all four repositories, and pushes this one and the tags.
+6. tags all five repositories, and pushes this one and the tags.
 
 A release that stopped half way is rerun with the same version.
 Choose the version by [Semantic Versioning](https://semver.org/);
@@ -209,10 +307,11 @@ set a version or create a tag by hand.
 | Program | Started by | Finds what it starts |
 |---|---|---|
 | `wireos-server` | You | `wireos-launcher` in its own directory, or `--launcher PATH` |
-| `wireos-launcher`, the launcher service | The server, once for each connection | The home app and the apps in its own directory, or in `WIREOS_APPS_DIR` |
+| `wireos-launcher`, the launcher service | The server, once for each connection | The home app and the apps in its own directory, or in `WIREOS_APPS_DIR`; the image of an app that is a port in `images` beside that directory, `out/images`, or in `WIREOS_IMAGES_DIR` |
 | `orchestrator`, the home app by default | The launcher service, at startup, and again if it exits | |
 | `launcher`, the launcher app | The same, in place of the orchestrator, with `WIREOS_HOME=launcher` | |
 | An app, such as `calculator` | The launcher service, when the launcher app requests it because the user tapped its icon | |
+| The Terminal, `/usr/bin/st` of the image `out/images/linux-ports/st` | The same | The shell that the image's passwd entry names, `/bin/bash`, in the same sandbox |
 
 The server prints what the launcher services and the apps write to their
 standard error, such as why an app was stopped. If the screen says that
@@ -223,6 +322,12 @@ On Linux the launcher service starts each app in a sandbox, with `bwrap`
 app does not open, check the server's output:
 
 - `bwrap was not found`: install bubblewrap.
+- `…/out/images/linux-ports/st/manifest.toml: No such file or
+  directory`: the Terminal's image is not built. Run
+  `scripts/make-ports.sh linux-ports/st`.
+- `an app in a container image cannot be started without a sandbox`:
+  the Terminal needs bubblewrap, and does not start with
+  `WIREOS_SANDBOX=none`.
 - `bwrap: setting up uid map: Permission denied`, or the like: the
   kernel does not let this user create user namespaces. Ubuntu 24.04
   and later forbid it unless
@@ -245,7 +350,8 @@ own name.
 
 `WIREOS_SANDBOX=none`, in the server's environment, starts apps without
 a sandbox. It is the default on other systems, such as macOS, and is for
-development only: the apps then run with the server's privileges.
+development only: the apps then run with the server's privileges. The
+Terminal does not start that way.
 
 `WIREOS_HOME`, in the server's environment too, names the home app that
 each launcher service starts
@@ -254,7 +360,7 @@ each launcher service starts
 | `WIREOS_HOME` | The home screen |
 |---|---|
 | `orchestrator`, or not set | The orchestrator: cards of fake data. It opens no app |
-| `launcher` | The launcher app: the grid of icons, which opens the calculator and the demo apps |
+| `launcher` | The launcher app: the grid of icons, which opens the calculator, the demo apps, and the Terminal |
 
 ```sh
 WIREOS_HOME=launcher out/bin/wireos-server --listen 127.0.0.1:8080 --web-dir out/web

@@ -47,6 +47,62 @@ Priorities: `(P1)` next, `(P2)` later, `(P3)` only if time allows.
   native display, which can read the page. Needs a native display
   first. (P3)
 
+## Ports
+
+Software written elsewhere, as apps
+([design decision 18](docs/design-decisions.md#18-ports-are-a-repository-of-recipes-and-their-sources-are-under-out)).
+Work on a port itself is in
+[linux-ports](https://github.com/wireos-dev/linux-ports).
+
+- [x] Keyboard input: the launcher service gives keys and the keyboard
+  focus to the app in front
+  ([design decision 21](docs/design-decisions.md#21-the-launcher-service-gives-keys-and-the-keyboard-focus-to-the-app-in-front)). (P1)
+- [x] Measure how a terminal's grid of cells is best expressed with
+  layers ([the experiment](docs/experiments/terminal-grid.md)). (P1)
+- [x] The first port: `st`, a terminal emulator, built in a container
+  image and started from it by the launcher service, as the Terminal
+  on the launcher app's home screen
+  ([design decision 19](docs/design-decisions.md#19-a-port-is-built-in-a-container-image-and-run-from-its-root-file-system)). (P1)
+- [x] Build ports with the system, `scripts/make-world.sh`, and one at
+  a time, `scripts/make-ports.sh`; skip a port whose image is up to
+  date; keep `out/` from being removed with unsaved work on a port. (P1)
+- [ ] Resource limits for the Terminal before it is offered to anyone
+  who is not trusted: a shell can use up the machine's processes,
+  memory, and CPU time
+  ([Security](docs/security.md#an-app-from-a-container-image)). Step 2
+  under [Isolation](#isolation). (P1)
+- [ ] Build the ports in CI and fail the job when they do not build:
+  the step is allowed to fail until it has been seen to pass on the
+  runner's podman. (P1)
+- [ ] Keep an app's standard output and standard error out of the
+  server's log, or mark and limit them: a shell can write there. (P2)
+- [ ] The clipboard: copy from the Terminal and paste into it. Needs a
+  selection in the port and a way to reach the device's clipboard. (P2)
+- [ ] The mouse and the wheel in the Terminal: selection, mouse
+  reporting, and scrolling. The protocol's pointer events carry no
+  button and no modifiers, and it has no wheel event. (P2)
+- [ ] An IME in the Terminal, and a phone's on-screen keyboard. Needs
+  text input in ViewWire's protocol. (P2)
+- [ ] Fixed-pitch text in ViewWire's protocol, so that characters from
+  a fallback font, box-drawing characters and CJK among them, keep
+  their columns
+  ([the experiment](docs/experiments/terminal-grid.md#what-viewwire-should-gain)). (P2)
+- [ ] Scrollback in the Terminal: `st` has none of its own. (P2)
+- [ ] Hide the machine in the Terminal's `/proc`: its hardware, its
+  load, and the path of the image
+  ([Security](docs/security.md#an-app-from-a-container-image)). (P2)
+- [ ] Show an app from an image that cannot be started, for want of
+  its image or of the sandbox, as such on the home screen, instead of
+  an icon that does nothing. (P2)
+- [ ] A terminal on `libghostty-vt`, under the same kind of front end
+  as the port of `st`
+  ([Ports of Linux software](docs/ports.md#the-realistic-path)). (P3)
+- [ ] The experiments on GTK 4 before any port of it: what GTK draws
+  through Broadway, and the same font on both sides
+  ([Ports of Linux software](docs/ports.md#experiments)). (P3)
+- [ ] Remove the images of ports that the registry no longer names
+  from `out/images`, and podman's images that no recipe names. (P3)
+
 ## Orchestrator
 
 The home screen of cards
@@ -142,7 +198,10 @@ and run on Bun, each built into one executable
   of each app and each user, with cgroups
   ([Security](docs/security.md#the-sandbox-step-by-step)). (P1)
 - [ ] Step 3: run each app from an image of its own, built from
-  source. (P2)
+  source. A port, the Terminal, runs from an image already, whose
+  base is Debian's packages
+  ([design decision 19](docs/design-decisions.md#19-a-port-is-built-in-a-container-image-and-run-from-its-root-file-system));
+  the apps written for WireOS do not. (P2)
 - [ ] Step 4: let an app reach the hosts its entry in the registry
   names, and no others, and give it storage for each user. (P2)
 - [ ] Step 5: filter the system calls an app may make, with seccomp. (P2)

@@ -13,13 +13,18 @@
 - [Security](security.md): what is protected between the processes on
   the server, and what is not yet
 - [Building and running WireOS](building-and-running.md): the
-  directories, building the whole system from source, the pinned
-  revisions it is built from, running it, and serving it over HTTPS
+  directories, building the whole system from source, building its
+  ports, the pinned revisions it is built from, running it, and
+  serving it over HTTPS
 - [Design decisions](design-decisions.md), with their rationale, and
   [open questions](open-questions.md), not decided yet
 - [Ports of Linux software](ports.md): what the sources of `st`, GTK 4,
-  and Ghostty say about porting them, what ViewWire lacks for it, and
-  the experiments to run first
+  and Ghostty say about porting them, what ViewWire lacked for it, and
+  the experiments to run first. Written before the port of `st`
+  existed; the port itself, the Terminal, is documented in
+  [linux-ports](https://github.com/wireos-dev/linux-ports#readme), and
+  building it in
+  [Building and running WireOS](building-and-running.md#ports)
 
 ## Experiments
 

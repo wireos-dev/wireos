@@ -40,31 +40,41 @@ Their names carry no `viewwire-` or `wireos-` prefix.
 | `wireos` | This one: the server, the launcher service, the launcher app, the documents about the whole system, and the main CI. Security features and AI features of the system belong here |
 | `builtin-apps` | Apps that come with the system: the calculator |
 | `demo-apps` | Apps that show what ViewWire can do: 3D cards, controls, list |
-| `linux-ports` | Ports of existing Linux software, after the ports of FreeBSD: for each, the upstream commit and the patches that make it a ViewWire app. Checked out at `world/linux-ports`. Not yet in `world.lock`: it has no port and no scripts. `node-ports` and `android-ports` are to follow |
+| `linux-ports` | Ports of existing Linux software, after the ports of FreeBSD: for each, the upstream commit and the patches that make it a ViewWire app. Checked out at `world/linux-ports`, and named in `world.lock`. Its one port, `ports/st`, is the Terminal. `node-ports` and `android-ports` may follow: a repository whose name ends in `-ports` is a repository of ports |
 | `media` | Clips and pictures that the documents link to, kept apart from the code so that a clone stays small. Not part of the system: `world.lock` does not name it, and it has no version or tag |
 
 A repository may hold several apps. Only a large app needs one of its own.
+
+A **port** is named with its repository wherever it is named outside
+that repository: `linux-ports/st`, never a bare `st`. The registry, the
+arguments of `scripts/make-ports.sh`, the messages, and the documents
+use that form, and the directories follow it: `out/linux-ports/st` and
+`out/images/linux-ports/st`. Inside linux-ports, `scripts/port.sh`
+takes the plain name.
 
 ## Layout
 
 | Path | Contents |
 |---|---|
 | `crates/wireos-server` | The server: serves ViewWire's web display and, for each WebSocket connection at `/ws`, starts a launcher service and passes messages between the two; downloads, scales, and serves the home screen's background photo |
-| `crates/wireos-launcher` | The launcher service, the program `wireos-launcher`: a ViewWire app written with layers only, never with widgets. `registry.rs` is the registry of apps and their permissions; `service/` its screen: the launcher app's slot, the open app's slot, the copy of the icon that grows into it, and the bar with the Home button; `system_channel/` answers what an app asks; `process.rs` and `sandbox.rs` start each app as a child process in a sandbox and validate what it sends |
+| `crates/wireos-launcher` | The launcher service, the program `wireos-launcher`: a ViewWire app written with layers only, never with widgets. `registry.rs` is the registry of apps and their permissions, and says of each whether it is a program or the image of a port; `image.rs` reads the manifest of an image; `service/` its screen: the launcher app's slot, the open app's slot, the copy of the icon that grows into it, and the bar with the Home button; `system_channel/` answers what an app asks; `process.rs` and `sandbox.rs` start each app as a child process in a sandbox, a program on the machine's `/usr` or a port on its image's root file system, and validate what it sends |
 | `ts/` | The TypeScript package `wireos`: what an app uses to talk to the system, a client of [the system channel](docs/system-channel.md) |
 | `apps/launcher` | The launcher app, in TypeScript: the home screen as an app made of views, which asks the system for the apps and to open one over the system channel. `make-world.sh` builds it into `out/bin/launcher`, and the launcher service starts it in a sandbox, first, and never closes it, when `WIREOS_HOME=launcher` selects it. Its arithmetic for places is in 32-bit floats; see `src/layout.ts` |
 | `apps/orchestrator` | The orchestrator, in TypeScript: the home screen that is started by default, a demo of a UI design with fake data. One card is maximized and the others are minimized in a column, rotated in perspective; tapping one swaps the two. It has no permission and no system channel, and opens no app. `src/layout.ts` is its geometry, `src/cards.ts` the fake data, `src/face.ts` what a card shows, `src/card.ts` the card's widget. `make-world.sh` builds it into `out/bin/orchestrator` |
-| `world.lock` | The revision of ViewWire and of each repository of apps that the system is built from |
+| `world.lock` | The revision of ViewWire, of each repository of apps, and of linux-ports that the system is built from |
 | `tools.lock` | The version of Bun that apps in TypeScript are built with, and the hashes of its archives; `scripts/tools.sh` downloads it into `out/tools` and puts it on `PATH` for the scripts here |
-| `world/` | Not part of this repository: the checkouts of `viewwire`, `builtin-apps`, and `demo-apps`, to work in |
+| `world/` | Not part of this repository: the checkouts of `viewwire`, `builtin-apps`, `demo-apps` (under `world/apps`), and `linux-ports`, to work in |
 | `out/` | Not part of this repository: everything generated, Cargo's output (`out/target`) included |
-| `scripts/make-world.sh` | Builds the server, the launcher service, the orchestrator, the launcher app, every app in the registry, and the web display into `out/` |
+| `out/images/linux-ports/` | The exported container image of each port, `st/rootfs` and `st/manifest.toml`, which the launcher service starts the Terminal from, and `base/`, what the images share. Built in place, one image at a time, not staged with `out/bin` |
+| `out/linux-ports/` | The work directory of the ports: `st/source` is upstream's source with the port's patches as commits, where a port is worked on. The one thing under `out/` that can hold work: `make-clean.sh` asks linux-ports whether any is unsaved |
+| `scripts/make-world.sh` | Builds the server, the launcher service, the orchestrator, the launcher app, every app in the registry, the ports the registry names, and the web display into `out/`. `--without-ports` leaves the ports out |
+| `scripts/make-ports.sh` | Builds the ports it is given, as `linux-ports/st`, and nothing else, from the checkouts as they are; `--list` shows each port and whether its image is up to date. For working on a port; `make-world.sh` is for a system to run |
 | `scripts/bump-world.sh` | Moves `world.lock` forward to the newest commits on GitHub, checks, and commits |
-| `scripts/status-world.sh` | Shows the branch, the commit, and the changed files of all four repositories, and whether each is at what `world.lock` names |
-| `scripts/check-world.sh` | Runs the checks of all four repositories, with the ViewWire in `world/viewwire` |
-| `scripts/release-world.sh` | Gives all four repositories one version and its tag, on the commits the lock names |
+| `scripts/status-world.sh` | Shows the branch, the commit, and the changed files of every repository, and whether each is at what `world.lock` names |
+| `scripts/check-world.sh` | Runs the checks of every repository, with the ViewWire in `world/viewwire`. Of linux-ports only the fast ones: its image tests are `world/linux-ports/scripts/check.sh --images` |
+| `scripts/release-world.sh` | Gives every repository one version and its tag, on the commits the lock names |
 | `scripts/set-version.sh` | Sets this repository's version; every repository has one, and `release-world.sh` calls them |
-| `scripts/make-clean.sh`, `scripts/make-distclean.sh` | Remove `out/`; remove `out/` and `world/` |
+| `scripts/make-clean.sh`, `scripts/make-distclean.sh` | Remove `out/`; remove `out/` and `world/`. Both stop if a program from `out/` runs or a port's source has unsaved work |
 | `scripts/typescript.sh` | Links the TypeScript packages here to ViewWire's library in `VIEWWIRE_DIR`, or else in `world/viewwire`, and checks them; `scripts/check.sh` calls it |
 | `scripts/viewwire.sh` | Makes this repository's scripts use the ViewWire in `VIEWWIRE_DIR`; the apps' repositories have the same file |
 | `scripts/screenshots.py` | Draws scenes of the whole system in headless Chrome with both renderers and compares them |
@@ -82,10 +92,20 @@ See [docs/building-and-running.md](docs/building-and-running.md).
 tests, and `cargo-deny`, and for the TypeScript here the formatter, the
 linter, the compiler, the tests, and the audit; it must pass before
 committing.
-`./scripts/check-world.sh` runs it and the checks of the three
+`./scripts/check-world.sh` runs it and the checks of the
 repositories under `world/`, all with the ViewWire in `world/viewwire`:
-run it before pushing a change to ViewWire. CI builds the world and runs
-`check-world.sh`.
+run it before pushing a change to ViewWire. CI builds the world without
+the ports and runs `check-world.sh`; it then builds the ports in a step
+that is allowed to fail, since podman on the runner is not verified,
+and says so in the run's summary.
+
+While working on a port, build it with
+`./scripts/make-ports.sh linux-ports/st`, which takes seconds and
+builds nothing else; `make-world.sh` builds it too, with the system. A
+port whose image is up to date is skipped by both. The tests that
+start the Terminal from its image skip themselves, with a note, when
+`out/images/linux-ports/st` is not built, so build it before relying
+on `check.sh` for a change to the sandbox or to keys.
 
 The scripts here call each repository's `scripts/build.sh DIR`,
 `scripts/check.sh`, `scripts/clean.sh`, and `scripts/set-version.sh
@@ -93,12 +113,16 @@ VERSION`, and know nothing else about
 how it is built
 ([design decision 10](docs/design-decisions.md#10-every-repository-is-built-and-checked-through-three-scripts)).
 Keep it so: nothing about Cargo or another build tool of an app belongs
-in `make-world.sh`. Run `./scripts/screenshots.py` after a change
+in `make-world.sh`, and nothing about podman or a port's recipe either.
+What is passed down to a repository of ports, the names of the ports
+to build and its work directory, is listed in that decision: add to
+the list there before adding to the scripts. Run `./scripts/screenshots.py` after a change
 to what is drawn; it is slow, and its output in `out/screenshots/` is
 never committed.
 
-`world.lock` names the revision of ViewWire and of each repository of
-apps that the system is built from; no other repository pins anything
+`world.lock` names the revision of ViewWire, of each repository of
+apps, and of linux-ports that the system is built from; no other
+repository pins anything, but a port's recipe pins its upstream commit
 ([design decision 8](docs/design-decisions.md#8-one-file-names-the-revision-of-every-other-repository)).
 After a change in one of those repositories, push it and run
 `./scripts/bump-world.sh` here, which moves the lock to the newest commits,
@@ -107,7 +131,7 @@ the lock names, which the script sees to and a test verifies.
 
 ## Versions and releases
 
-All four repositories carry one version, that of the system, and the
+All five repositories carry one version, that of the system, and the
 same tag in each
 ([design decision 13](docs/design-decisions.md#13-all-repositories-carry-the-version-of-the-system)).
 Moving the lock is not a release. To release, when asked to:
@@ -124,7 +148,7 @@ Moving the lock is not a release. To release, when asked to:
 4. Run `./scripts/release-world.sh VERSION`. It sets the version in
    every repository, checks and builds them all, asks, pushes, moves
    the lock itself, so `bump-world.sh` need not be run first, and tags
-   all four. If it stops half way, run it again.
+   all five. If it stops half way, run it again.
 
 Record notable changes to the system, and to the apps, under
 `Unreleased` in [CHANGELOG.md](CHANGELOG.md) as they are made.

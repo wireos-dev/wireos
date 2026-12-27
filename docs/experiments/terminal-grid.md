@@ -9,6 +9,12 @@ and whether ViewWire needs anything new for it.
 
 ## Conclusion
 
+**Since then:** the port of `st` exists and draws as the first point
+says: a layer for each row, and in it a text layer for each run. The
+[Terminal](https://github.com/wireos-dev/linux-ports/blob/main/ports/st/README.md)
+is on the launcher app's home screen. Fixed-pitch text, the second and
+third points, is not added yet ([TODO](../../TODO.md#ports)).
+
 - **`vw.c` should send one layer for each row, and in it one text layer
   for each run of cells with equal attributes**, the run's background
   being the same layer's background color; and scroll by moving the

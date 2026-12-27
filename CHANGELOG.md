@@ -4,7 +4,7 @@ Notable changes to the system: the server, the launcher, and the apps
 that come with it. Changes to the library that apps are written with are
 in [ViewWire's changelog](https://github.com/wireos-dev/viewwire/blob/main/CHANGELOG.md).
 
-A version is a version of the whole system, the same in all four
+A version is a version of the whole system, the same in all five
 repositories
 ([design decision 13](docs/design-decisions.md#13-all-repositories-carry-the-version-of-the-system)),
 and follows [Semantic Versioning](https://semver.org/). Before 1.0, a
@@ -30,6 +30,33 @@ one-line summary.
   value is an error at startup.
 - Scenes of the orchestrator in `scripts/screenshots.py`, and the clip
   `orchestrator` in `scripts/record.py`.
+- The Terminal, on the launcher app's home screen: the port of
+  [st](https://st.suckless.org) from the new
+  [linux-ports](https://github.com/wireos-dev/linux-ports) repository,
+  with a shell in the app's sandbox
+  ([design decision 18](docs/design-decisions.md#18-ports-are-a-repository-of-recipes-and-their-sources-are-under-out)).
+  It has no selection, clipboard, mouse, or scrollback yet, and no
+  resource limits: it should not be offered to users who are not
+  trusted ([Security](docs/security.md#an-app-from-a-container-image)).
+- A second way to start an app: from a container image, exported to
+  `out/images/REPOSITORY/NAME`, whose root file system is the app's
+  `/` in the sandbox
+  ([design decision 19](docs/design-decisions.md#19-a-port-is-built-in-a-container-image-and-run-from-its-root-file-system)).
+  The registry says which apps are started so, and
+  `WIREOS_IMAGES_DIR` names the directory of the images.
+- Keyboard input reaches apps: the launcher service gives keys and the
+  keyboard focus to the open app, or to the home app when none is open
+  ([design decision 21](docs/design-decisions.md#21-the-launcher-service-gives-keys-and-the-keyboard-focus-to-the-app-in-front)).
+- `world.lock` names linux-ports, checked out in `world/linux-ports`.
+  `scripts/make-world.sh` builds the ports that the registry names,
+  with podman, into `out/images`, and `--without-ports` leaves them
+  out. Their sources are in `out/linux-ports`.
+- `scripts/make-ports.sh REPOSITORY/NAME...` builds ports by
+  themselves, and `--list` shows which are built and up to date. A
+  port whose inputs did not change is not built again, by either
+  script.
+- A scene of the Terminal in `scripts/screenshots.py`, which can now
+  type.
 
 ### Changed
 
@@ -37,7 +64,12 @@ one-line summary.
   the launcher app, so by default no app can be opened.
   `WIREOS_HOME=launcher` starts the launcher app, which is unchanged.
 - `wireos-launcher --list-apps` lists both home apps, and
-  `scripts/make-world.sh` builds both.
+  `scripts/make-world.sh` builds both. Each line now ends with how the
+  app is started: `program`, or `image` and the port.
+- Every app's sandbox has the host name `wireos`, not the machine's.
+- `scripts/make-clean.sh` and `scripts/make-distclean.sh` stop when
+  the source of a port under `out/` has work that is not saved.
+- Building the system needs podman, unless with `--without-ports`.
 
 ## [0.4.0] - 2026-12-27
 
