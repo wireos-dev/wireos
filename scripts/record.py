@@ -11,8 +11,21 @@ Home is pressed. They are started under libfaketime with a clock that
 runs slower by as much as the frames take longer, so both sides agree on
 how much time has passed.
 
+The Terminal is a port, which the launcher service starts only in its
+sandbox, and the sandbox keeps libfaketime out: in a clip that opens it,
+the apps run in the sandbox at the real speed, and only the server and
+the launcher service are slowed. What a program in the Terminal does by
+its own clock, such as btop's refresh every 2 seconds, then happens some
+150 times faster in the clip than it would.
+
 The pointer does not show in a photograph of a page, so it is drawn onto
 each frame afterwards.
+
+--dry-run plays a clip at about the real speed, without libfaketime,
+and photographs a frame a second into out/recordings/NAME/dry-run/, to
+see that the steps land where they should before the hour a clip takes.
+Its pictures are not a clip: the page's clock and the apps' do not
+agree.
 
 A clip goes to out/recordings/NAME/: the frames, NAME.webp, a NAME-small
 .webp at half the size, and NAME.mp4 if imageio-ffmpeg is there. Nothing
@@ -48,6 +61,14 @@ FAKETIME = Path("/usr/lib/x86_64-linux-gnu/faketime/libfaketime.so.1")
 # The Home button in the bar, and somewhere that is neither an icon nor
 # the open folder.
 HOME_BUTTON = (56, 24)
+# The menu button at the bar's right end, and items of the Terminal's
+# menu, which the system UI draws below it: the menu closes when an
+# item is picked.
+MENU_BUTTON = (680, 24)
+LARGER = (500, 125)
+DRACULA = (500, 277)
+SOLARIZED_LIGHT = (500, 373)
+TOKYO_NIGHT = (500, 469)
 NOWHERE = (610, 470)
 START = (430, 340)
 
@@ -83,18 +104,40 @@ class Up:
     """Releases."""
 
 
+@dataclass
+class Type:
+    """Types `text` on the keyboard, a character every `ms` milliseconds."""
+
+    text: str
+    ms: int = 70
+
+
+@dataclass
+class Key:
+    """Presses and releases the key that Playwright names `name`."""
+
+    name: str
+
+
 def tap(at, ms=400):
     return [Glide(*at, ms), Tap()]
 
 
+def menu_pick(item):
+    """Opens the menu of the app in front and picks `item`."""
+    return [*tap(MENU_BUTTON, 350), Hold(250), *tap(item, 300), Hold(500)]
+
+
 CLIPS = {
-    # The home screen, the calculator, back, and a card out of the folder.
+    # The home screen, the calculator, back, and a card out of the folder;
+    # then the Terminal: fastfetch, btop, three themes from its menu, and
+    # a larger font, and Home.
     "tour": [
         Hold(700),
         Glide(*shots.CALCULATOR_ICON, 600),
-        Hold(500),
+        Hold(400),
         Tap(),
-        Hold(1100),
+        Hold(1000),
         *tap(shots.CALCULATOR_KEYS["7"]),
         *tap(shots.CALCULATOR_KEYS["×"], 350),
         *tap(shots.CALCULATOR_KEYS["8"], 350),
@@ -109,9 +152,27 @@ CLIPS = {
         *tap(shots.CARD),
         Hold(1400),
         *tap(HOME_BUTTON, 500),
-        Hold(900),
+        Hold(800),
         *tap(NOWHERE, 450),
-        Hold(900),
+        Hold(300),
+        *tap(shots.TERMINAL_ICON, 450),
+        Hold(1100),
+        Type("fastfetch"),
+        Key("Enter"),
+        Hold(1500),
+        Type("btop -p 1"),
+        Key("Enter"),
+        Hold(2200),
+        Type("q"),
+        Hold(500),
+        *menu_pick(DRACULA),
+        *menu_pick(SOLARIZED_LIGHT),
+        *menu_pick(TOKYO_NIGHT),
+        *menu_pick(LARGER),
+        *menu_pick(LARGER),
+        Hold(300),
+        *tap(HOME_BUTTON, 450),
+        Hold(700),
     ],
     # The orchestrator: a minimized card under the pointer, and cards
     # swapping with the maximized one.
@@ -143,6 +204,8 @@ CLIPS = {
 
 # The home app of each clip that is not the launcher app's.
 HOME_APPS = {"orchestrator": shots.ORCHESTRATOR}
+# The clips that open a port, which starts only in the sandbox.
+SANDBOXED = {"tour"}
 
 
 def main():
@@ -155,7 +218,13 @@ def main():
     parser.add_argument("--renderer", choices=("webgpu", "webgl"), default="webgpu")
     parser.add_argument("--faketime", type=Path, default=FAKETIME, help="libfaketime.so.1")
     parser.add_argument("--encode-only", action="store_true", help="make the clip again from the frames there are")
+    parser.add_argument(
+        "--dry-run", action="store_true", help="play the clip at the real speed and photograph a frame a second"
+    )
     args = parser.parse_args()
+    if args.dry_run:
+        dry_run(args, ROOT / "out" / "recordings" / args.clip / "dry-run")
+        return
     if not args.faketime.exists():
         raise SystemExit(f"{args.faketime} is not there; install libfaketime or pass --faketime")
     out = ROOT / "out" / "recordings" / args.clip
@@ -173,26 +242,39 @@ def record(args, out):
     # One frame of the clip is this much of the server's time, and
     # `frame_seconds` of real time.
     rate = 1 / args.fps / args.frame_seconds
-    with server(args.faketime, rate, HOME_APPS.get(args.clip, shots.LAUNCHER)) as url:
+    home = HOME_APPS.get(args.clip, shots.LAUNCHER)
+    with server(args.faketime, rate, home, args.clip in SANDBOXED) as url:
         pointer = asyncio.run(record_clip(f"{url}/?renderer={args.renderer}", CLIPS[args.clip], frames, args))
     (out / "pointer.txt").write_text("".join(f"{x} {y} {int(down)}\n" for x, y, down in pointer))
 
 
+def dry_run(args, out):
+    out.mkdir(parents=True, exist_ok=True)
+    for old in out.glob("*.png"):
+        old.unlink()
+    with server(None, 1, HOME_APPS.get(args.clip, shots.LAUNCHER), True) as url:
+        pointer = asyncio.run(record_clip(f"{url}/?renderer={args.renderer}", CLIPS[args.clip], out, args))
+    print(f"{len(pointer)} frames, {len(pointer) / args.fps:.1f} s; pictures of every {args.fps}th in {out}")
+
+
 @contextlib.contextmanager
-def server(faketime, rate, home):
-    """The system in out/, with `home` as its home app, without a sandbox,
-    which would keep libfaketime out of the apps, and with a clock that
-    runs at `rate` of the real one. The apps keep their resource limits,
-    as `shots.delegated` gives them."""
+def server(faketime, rate, home, sandboxed):
+    """The system in out/, with `home` as its home app, and with a clock
+    that runs at `rate` of the real one, by libfaketime, unless faketime
+    is None. Without `sandboxed`, the apps run without a sandbox, which
+    would keep libfaketime out of them. The apps keep their resource
+    limits, as `shots.delegated` gives them."""
     port = shots.free_port()
     built = ROOT / "out"
-    environment = {**os.environ, "WIREOS_SANDBOX": "none", "WIREOS_HOME": home}
+    environment = {**os.environ, "WIREOS_HOME": home}
+    if not sandboxed:
+        environment["WIREOS_SANDBOX"] = "none"
     # libfaketime is preloaded by `env`, after systemd-run, whose own
     # clock it would slow too.
+    slowed = [] if faketime is None else [f"LD_PRELOAD={faketime}", f"FAKETIME=+0 x{rate:.9f}"]
     command = [
         "env",
-        f"LD_PRELOAD={faketime}",
-        f"FAKETIME=+0 x{rate:.9f}",
+        *slowed,
         str(built / "bin" / "wireos-server"),
         "--listen",
         f"127.0.0.1:{port}",
@@ -232,6 +314,15 @@ async def record_clip(url, steps, frames, args):
 
         async def frame():
             nonlocal late
+            if args.dry_run:
+                # About the real speed, and a picture a second.
+                await asyncio.sleep(frame_ms / 1000)
+                await shots.advance(page, frame_ms, step=frame_ms)
+                if len(pointer) % args.fps == 0:
+                    path = frames / f"{len(pointer) // args.fps:03d}s.png"
+                    await page.screenshot(path=path, timeout=shots.SCREENSHOT_TIMEOUT_MS)
+                pointer.append((position[0], position[1], down))
+                return
             # What was just done reaches the app and comes back before the
             # frame is drawn.
             await asyncio.sleep(shots.ROUND_TRIP_S)
@@ -272,6 +363,14 @@ async def record_clip(url, steps, frames, args):
             elif isinstance(step, Up):
                 await page.mouse.up()
                 down = False
+                await frame()
+            elif isinstance(step, Type):
+                for character in step.text:
+                    await page.keyboard.type(character)
+                    for _ in range(max(round(step.ms / frame_ms), 1)):
+                        await frame()
+            elif isinstance(step, Key):
+                await page.keyboard.press(step.name)
                 await frame()
         await browser.close()
     print(f"{len(pointer)} frames, {late} of them took longer than --frame-seconds")
