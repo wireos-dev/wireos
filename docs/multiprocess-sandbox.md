@@ -210,10 +210,46 @@ creates namespaces and starts the binary in them
 | Users and capabilities | The launcher service's user, with no capabilities, and no way to create another user namespace |
 | The stream | Unchanged: the app inherits bubblewrap's standard input, so it reads and writes the same socket |
 | The system channel | File descriptor 3, inherited the same way, for an app with a permission. No descriptor 3 for an app without, and no other descriptor for either: what the launcher service holds or inherited is closed before bubblewrap starts |
-| Lifetime | Killing bubblewrap kills everything in the sandbox, and so does the exit of the launcher service |
+| Lifetime | Killing bubblewrap kills everything in the sandbox, and so does the exit of the launcher service. Closing the app also kills everything in its cgroup |
+| Resources | A cgroup of its own, with at most 256 MiB of memory and no swap, 128 tasks, and one core of CPU time; no core file, and at most 1024 open files |
 
 Starting an app this way takes about 5 ms longer than starting its
-binary directly.
+binary directly. Its cgroup adds no measurable time: making it,
+writing its limits, and moving the child into it before exec are
+writes to the cgroup file system, which took 1 ms together, against
+10 ms for `systemd-run --user --scope` for each app.
+
+### The cgroups
+
+The limits are set with cgroup v2, beneath a cgroup that is delegated
+to the server, which the server and the launcher services arrange
+themselves
+([design decision 22](design-decisions.md#22-each-app-runs-in-a-cgroup-of-its-own-with-limits)):
+
+```
+DELEGATED/          the cgroup the server was started in
+├── server          the server
+└── launcher-N      for each connection
+    ├── service     its launcher service
+    └── app-N       for each app, with its limits
+```
+
+A process cannot be in a cgroup whose controllers are enabled for its
+children, so the server and each launcher service move themselves into
+a child of the cgroup they were started in, `server` and `service`,
+before they make others beside it. The child that is started moves
+itself into its cgroup between fork and exec, so that nothing it starts
+is ever outside it. Everything in an app's cgroup is killed with
+`cgroup.kill` when the app is closed, and everything in a launcher
+service's when the service ends; then the cgroups are removed.
+
+The server gets its delegated cgroup from whoever starts it: from the
+user's systemd manager with `systemd-run --user --scope -p
+Delegate=yes`, from a unit with `Delegate=yes`, or from a container
+that gives it a cgroup namespace it may write. The launcher service
+started by itself needs one in the same way. Without it, both refuse
+to start, unless `WIREOS_LIMITS=none`. What the limits are, and what
+they do not cover, is in [Security](security.md#resource-limits).
 
 ### An app from a container image
 
@@ -245,8 +281,8 @@ opening it fails, with a message in the service's log. `WIREOS_HOME` chooses whi
 and nothing else: an app's sandbox, and its empty environment, are the
 same with either.
 
-What the sandbox does not do yet, such as memory limits and an image
-for each app, is listed in [Security](security.md#the-sandbox-step-by-step),
+What the sandbox does not do yet, such as limits for each user and an
+image for each app, is listed in [Security](security.md#the-sandbox-step-by-step),
 in the order it is planned. See also the
 [open questions](open-questions.md).
 

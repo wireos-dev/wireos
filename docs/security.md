@@ -38,6 +38,11 @@ principle behind both is
   cannot create namespaces of its own. It exits when its launcher
   service does. Its host name is `wireos`, not the machine's.
   This is the first of [the steps below](#the-sandbox-step-by-step).
+- **Each app has limits of memory, tasks, and CPU time.** The
+  launcher service starts it in a cgroup of its own, beneath a cgroup
+  delegated to the server
+  ([design decision 22](design-decisions.md#22-each-app-runs-in-a-cgroup-of-its-own-with-limits)).
+  [Its section](#resource-limits) gives the numbers.
 - **An app from a container image sees the image and not the machine.**
   The Terminal is one; [its section](#an-app-from-a-container-image)
   says what its sandbox does and what it does not.
@@ -121,7 +126,9 @@ these differences:
   namespace: outside, the process is the launcher service's user.
 - **It can write its home directory, and nothing else**: a tmpfs of at
   most 32 MiB, empty at each start and gone when the app is closed. A
-  write beyond the limit fails.
+  write beyond the limit fails. Its pages count against the app's
+  memory limit, since a tmpfs page is charged to the cgroup of the
+  process that writes it, which a test verifies.
 - **It has no network**, no capabilities, no user namespaces of its
   own, and none of the service's environment, like every app. A setuid
   bit means nothing in it, and the image is exported without any.
@@ -137,14 +144,15 @@ these differences:
 
 The Terminal runs a shell, so its user can run any program of the
 image, and so can whoever reaches the server, since there is no
-authentication. Known gaps, all of which apply to every app and matter
-more for a shell:
+authentication. The [resource limits](#resource-limits) keep a shell
+from exhausting the machine: a fork bomb stops at 128 tasks, a program
+that allocates without end gets the Terminal killed and closed, and
+one core is all it can keep busy. Known gaps, all of which apply to
+every app and matter more for a shell:
 
-1. **No cgroup and no rlimits.** A shell can start processes until the
-   machine has none left, allocate memory until the kernel's
-   out-of-memory killer chooses a victim, which may be another user's
-   launcher service or the server, and use every CPU. This is step 2
-   below.
+1. **There are no limits for a user**, only for each app, and no limit
+   on the number of connections: whoever reaches the server can open
+   as many sessions as it lets them, each with a Terminal.
 2. **`/proc` shows the machine.** It is a new `/proc` for the app's
    PID namespace, so it lists only the app's processes, but
    `/proc/cpuinfo`, `/proc/meminfo`, `/proc/loadavg`, `/proc/uptime`,
@@ -161,12 +169,62 @@ more for a shell:
 5. **No seccomp filter.** Every system call can be made; step 5 below.
 
 **The Terminal should not be offered to users who are not trusted until
-the first of these is fixed.** A public demo with the Terminal in it
-lets any visitor exhaust the machine.
+users authenticate and the first of these is fixed.** A public demo
+with the Terminal in it lets any visitor open sessions until their
+limits add up to the machine's.
 
 More on what a shell in this sandbox can and cannot reach, as it was
 tried, is in
 [st's README](https://github.com/wireos-dev/linux-ports/blob/main/ports/st/README.md#what-a-user-of-the-terminal-can-and-cannot-reach).
+
+## Resource limits
+
+Each app runs in a cgroup v2 of its own, which the launcher service
+makes before it starts the app and removes when the app is closed. The
+numbers are in `crates/wireos-launcher/src/limits.rs`, each with how it
+was chosen:
+
+| Limit | Value | Measured |
+|---|---|---|
+| Memory, `memory.max` | 256 MiB, its home directory in memory included | The TypeScript apps peaked at 14 to 42 MiB of `memory.peak` while they were used; the Terminal running bash, htop, and vim at 6 MiB, and its home directory adds at most 32 MiB |
+| Swap, `memory.swap.max` | None | |
+| Tasks, `pids.max` | 128 processes and threads | The TypeScript apps had at most 10, bubblewrap's two included; the Terminal 6 |
+| CPU time, `cpu.max` | One core | |
+| Core files, `RLIMIT_CORE` | None | |
+| Open files, `RLIMIT_NOFILE` | 1024, soft and hard | The apps have 4 to 6 open; the server may have been given 524,288 |
+
+- **An app that exceeds its memory is killed whole**, with
+  `memory.oom.group`, not one of its processes, and the launcher
+  service closes it as it closes any app that exits: the home screen is
+  there again. The out-of-memory killer looks within the app's cgroup
+  only, so it never chooses the server, a launcher service, or another
+  app. The service's log says that the app ran out of memory.
+- **A fork bomb stops at the limit of tasks**: a fork beyond it fails
+  with `EAGAIN` in the app, and the rest of the machine is not
+  affected. `RLIMIT_NPROC` is not used, since it counts every process
+  of the server's Linux user, the other users' apps included.
+- **Closing an app kills everything in its cgroup**, with
+  `cgroup.kill`, whether its sandbox would have ended it or not: a
+  process that an app left in the background, in a session of its own,
+  is gone when the app is. When a launcher service ends, the server
+  kills everything in that service's cgroup, its apps included.
+- **The service's log says what each app used** when it stopped: its
+  peak memory and peak tasks, and whether it reached a limit.
+
+The cgroups are arranged as the server takes them: the server is
+started in a cgroup delegated to it, moves itself into a child
+`server`, and makes `launcher-N` for each connection, in which the
+launcher service moves itself into `service` and makes `app-N` for
+each app. The server and the launcher services are not limited; they
+are trusted, and their memory is that of the system.
+
+Without a delegated cgroup, as with cgroup v1, no user manager of
+systemd, or a container that does not delegate one, the server and the
+launcher service refuse to start, and say why, unless
+`WIREOS_LIMITS=none` says to run apps without limits; the server then
+prints a warning. That is for development, like `WIREOS_SANDBOX=none`,
+and is the default on systems other than Linux. The rlimits are set
+either way.
 
 ## What is not protected yet
 
@@ -194,12 +252,14 @@ tried, is in
   three times every ten seconds. A user who presses the copy of a
   closing app's icon starts the app without a request, and without a
   limit. An app's ViewWire messages are not rate-limited.
-- **There are no resource limits for a user or an app**: on the number
-  of connections or processes, memory, CPU time, or message rate. The
+- **There are no resource limits for a user**, only for each app
+  ([above](#resource-limits)): none on the number of connections, on
+  what all of a user's apps take together, or on the message rate. The
+  launcher services and the server have no limits either. The
   display's limit of 50,000 layers is shared by the launcher service,
   the launcher app, and the apps, with no quota for each. Step 2 below.
-  With the Terminal, a user has a shell to use them up with
-  ([above](#an-app-from-a-container-image)).
+- **Disk I/O is not limited.** An app can write only to memory, but
+  can read its files as fast as the disk allows.
 - **An app has no network access at all**, where it should reach the
   hosts it is allowed and no others. Step 4 below.
 - **An app can make any syscall.** The sandbox restricts what an app
@@ -220,7 +280,7 @@ Each step is added around the apps, without changing them
 | Step | What it adds | Status |
 |---|---|---|
 | 1. Namespaces | An app sees only its own binary, the system libraries, and its own processes; it has no network and no writable filesystem | In place |
-| 2. Limits | Memory, process count, and CPU time of each app and of each user, with cgroups. Needs a delegated cgroup, as systemd gives a service | Planned (P1) |
+| 2. Limits | Memory, process count, and CPU time of each app and of each user, with cgroups. Needs a delegated cgroup, as systemd gives a service | In place for each app ([above](#resource-limits)). Planned (P2) for each user |
 | 3. An image for each app | The app's rootfs comes from an image of its own, built from source, instead of the host's `/usr`: every app brings its libraries and its runtime, and sees no binary it did not bring ([design decision 7](design-decisions.md#7-containers-are-the-preferred-isolation), [open question 3](open-questions.md#3-how-are-apps-put-in-containers)) | In place for a port, the Terminal, whose image is Debian's packages and not built from source ([above](#an-app-from-a-container-image)). Planned (P2) for the other apps |
 | 4. Rules for the network | An app reaches the hosts listed in its registry entry, and no others; needs a proxy or a firewall for each app's network namespace. With it, per-user storage that an app may write | Planned (P2) |
 | 5. A filter for system calls | With seccomp, an app can make only the syscalls an app needs | Planned (P2) |

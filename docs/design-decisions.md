@@ -787,3 +787,55 @@ that arrives is passed to that app and to no other.
 |---|---|
 | Send keys to every app that asked for the focus | A terminal behind the home screen would take what is typed |
 | Let the display decide, by where the pointer last was | The app in front fills the screen below the bar; the bar takes no keys |
+
+## 22. Each app runs in a cgroup of its own, with limits
+
+**Decided:** 2026-12-28
+
+A shell in the Terminal could fork until the machine had no process
+left, allocate until the kernel's out-of-memory killer chose a victim,
+which could be the server, and keep every core busy. So **each app runs
+in a cgroup v2 of its own, with limits of memory, tasks, and CPU
+time**, and the rlimits that need no cgroup: no core file, and a
+bounded number of open files. The numbers are in
+[Security](security.md#resource-limits).
+
+**The server takes a delegated cgroup and arranges it itself.** It is
+started in a cgroup that is delegated to it, moves itself into a child
+`server`, and makes a child `launcher-N` for each launcher service, in
+which the service moves itself into `service` and makes `app-N` for
+each app. The child that is started writes its own PID to its cgroup's
+`cgroup.procs` between fork and exec; closing the app writes
+`cgroup.kill` and removes the cgroup. These are a few writes to the
+cgroup file system for each app: no process is added, and no IPC.
+
+- **Where the delegated cgroup comes from is the deployment's choice.**
+  On a machine with systemd, `systemd-run --user --scope -p
+  Delegate=yes` or a unit with `Delegate=yes`; in a container, a cgroup
+  namespace it may write. WireOS needs systemd only to start, and talks
+  to it not at all: `systemd-run` reaches the user's manager on its
+  private socket, `$XDG_RUNTIME_DIR/systemd/private`, and needs no
+  D-Bus session bus. podman, by contrast, looks for the session bus at
+  `$XDG_RUNTIME_DIR/bus`, which a user manager whose `dbus.socket` is
+  not started does not have, and so warns that it found no systemd
+  user session on the same machine.
+- **Without a delegated cgroup, the server refuses to start**, and so
+  does the launcher service, unless `WIREOS_LIMITS=none` says to run
+  apps without limits, as `WIREOS_SANDBOX=none` does for the sandbox. A
+  deployment then never runs without limits because something was
+  missing, and a developer without a user manager says so once.
+- **An app is one unit.** `memory.oom.group` is set, so that what the
+  out-of-memory killer chooses in an app, it kills all of; the
+  launcher service then closes the app as any app that exits. Killing
+  only the largest process, a command in the Terminal, would keep the
+  shell, but would leave an app half alive in general.
+- **The limits are the same for every app**, the Terminal included:
+  the measurements showed no app near them.
+
+| Alternative | Why not |
+|---|---|
+| `systemd-run --user --scope` for each app | A process and a round trip to the user's manager for each app, 10 ms; the manager must be reachable for as long as the server runs, not only when it starts; and the launcher service would have to ask the manager to stop a scope, since killing bubblewrap does not kill a process that `WIREOS_SANDBOX=none` left behind |
+| `RLIMIT_NPROC` against fork bombs | It counts every process of the Linux user, which runs the server and every user's apps: one app could use up everyone's share |
+| `RLIMIT_AS` against memory | The apps in TypeScript reserve far more address space than they use, and it counts nothing that is not in the process, such as a tmpfs |
+| `clone3` with `CLONE_INTO_CGROUP` | Puts the child in its cgroup atomically, but the standard library does not use it, and calling it directly would be much more unsafe code than one `write` before exec |
+| Start apps without limits when no cgroup is delegated, with a warning | A deployment would run without limits for want of a unit setting, which a warning in a log does not catch |
