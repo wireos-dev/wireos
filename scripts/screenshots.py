@@ -123,6 +123,7 @@ CALCULATOR_ICON = (106, 106)
 # The folder of demos, and its apps' icons once it is open.
 FOLDER_ICON = (251, 106)
 CARDS_ICON = (205, 248)
+TERMINAL_ICON = (396, 106)
 CALCULATOR_KEYS = {"7": (224, 278), "8": (308, 278), "×": (476, 278), "=": (476, 478)}
 CARD = (350, 300)
 CONTROLS_ICON = (350, 248)
@@ -190,6 +191,31 @@ class Wheel:
     dy: float
 
 
+@dataclass
+class Idle:
+    """Lets `seconds` of real time pass without the page's time passing,
+    drawing what arrives: for a process that takes longer to start, or to
+    answer, than an app does to answer a press."""
+
+    seconds: float
+
+
+@dataclass
+class Type:
+    """Types `text` on the keyboard, a key press and release for each
+    character."""
+
+    text: str
+
+
+@dataclass
+class Key:
+    """Presses and releases the key that Playwright names `name`, such as
+    "Enter"."""
+
+    name: str
+
+
 def from_folder(icon):
     """Opens the folder and then the app whose icon is at `icon` in it."""
     return [Click(*FOLDER_ICON), Wait(800), Click(*icon)]
@@ -232,6 +258,19 @@ SCENES = {
         Wait(1500),
         Move(*LIST_ROWS),
         Wheel(0, 250),
+        Wait(500),
+    ],
+    # The port of st, started from its container image: a shell's prompt,
+    # a command typed on the keyboard, and what the command printed.
+    # Nothing in it depends on the time or the machine.
+    "terminal": [
+        Wait(500),
+        Click(*TERMINAL_ICON),
+        Idle(1.5),
+        Wait(1500),
+        Type("echo hello from wireos"),
+        Key("Enter"),
+        Idle(1.0),
         Wait(500),
     ],
     # Must draw what "home" draws.
@@ -458,6 +497,16 @@ async def shoot_scene(browser, url, steps, path):
                 await advance(page, FRAME_MS)
             elif isinstance(step, Wheel):
                 await page.mouse.wheel(step.dx, step.dy)
+                await asyncio.sleep(ROUND_TRIP_S)
+                await advance(page, FRAME_MS)
+            elif isinstance(step, Idle):
+                await run_frames(page, step.seconds)
+            elif isinstance(step, Type):
+                await page.keyboard.type(step.text)
+                await asyncio.sleep(ROUND_TRIP_S)
+                await advance(page, FRAME_MS)
+            elif isinstance(step, Key):
+                await page.keyboard.press(step.name)
                 await asyncio.sleep(ROUND_TRIP_S)
                 await advance(page, FRAME_MS)
             elif isinstance(step, CrashGpu):
