@@ -21,6 +21,11 @@ It is inspired by:
 2. **`make build` of 4.3BSD (1986)**, which FreeBSD calls
    `make world`, **and FreeBSD's ports (1994)**: the core of the system
    and its apps are built from source, by as simple a means as possible.
+   Ports are how WireOS is to run Linux command-line programs, GTK
+   apps, Node.js apps, and Android apps, so that it is not limited to
+   toy applications, the fate of a research OS that starts without apps
+   of its own. Today they run Linux command-line programs, in the
+   Terminal.
 3. **Compositors**: NeXTSTEP (1989), the Quartz Compositor of Mac OS X
    (2001), Core Animation on the iPhone (2007), and Wayland (2008).
 4. **The Elm Architecture (2015)**: the native apps of WireOS follow
