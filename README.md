@@ -145,25 +145,29 @@ flowchart LR
 
 In its sandbox an app sees its own binary and the system libraries,
 mounted read-only, and nothing else: no files of other apps or users, no
-other process, and no network. More hardening is planned, and some
+other process, and no network. An app that is a port of Linux
+software, which so far is the Terminal, sees the container image it
+was built in, in place of the system libraries, and can write its home
+directory, which is empty each time it starts. More hardening is planned, and some
 things are not protected yet; [Security](docs/security.md) lists what is
 in place, what is not, and
 [what comes next](docs/security.md#the-sandbox-step-by-step).
 
 ## Building and running
 
-The system is four repositories. This one holds the server, the
+The system is five repositories. This one holds the server, the
 launcher service, and the launcher app, and its scripts clone the other
-three, ViewWire and the apps, into `world/` and build everything into
-`out/`.
+four, ViewWire, the two of apps, and the ports of Linux software, into
+`world/` and build everything into `out/`.
 
 ### Linux
 
 On Debian or Ubuntu, install git, a C compiler, bubblewrap, which
-sandboxes the apps, and Rust with its WebAssembly target:
+sandboxes the apps, podman, which builds the container image of the
+Terminal, and Rust with its WebAssembly target:
 
 ```sh
-sudo apt install git curl build-essential bubblewrap
+sudo apt install git curl build-essential bubblewrap podman
 curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh
 rustup target add wasm32-unknown-unknown
 ```
@@ -185,7 +189,10 @@ cd wireos
 out/bin/wireos-server --listen 127.0.0.1:8080 --web-dir out/web
 ```
 
-and open <http://localhost:8080/>.
+and open <http://localhost:8080/>. The first build downloads a Debian
+base image and packages for the Terminal's image. Without podman,
+`./scripts/make-world.sh --without-ports` builds everything but the
+Terminal.
 
 ### macOS
 
@@ -196,14 +203,17 @@ in place of the `apt` packages:
 xcode-select --install
 ```
 
-The other commands are the same as on Linux: install Rust, its
-WebAssembly target, and the `wasm-bindgen` CLI, then build and run.
+The other commands are the same as on Linux, with one difference:
+install Rust, its WebAssembly target, and the `wasm-bindgen` CLI, then
+build with `./scripts/make-world.sh --without-ports`, and run.
 Install Rust with rustup, as there, and not with `brew install rust`:
 Homebrew's Rust comes without rustup, so it cannot add the WebAssembly
 target, and the web display does not build.
 
 There is no bubblewrap for macOS, so apps run there without a sandbox.
-That is fine for development, and not for production.
+That is fine for development, and not for production. The Terminal is
+Linux software in a container image and needs the sandbox to start, so
+it is not built there and does not open.
 
 ### Commands
 
@@ -212,11 +222,13 @@ That is fine for development, and not for production.
 | `./scripts/make-world.sh` | Builds the system pinned in `world.lock` into `out/`. Stops if a checkout under `world/` differs from the lock |
 | `./scripts/make-world.sh --local` | Builds the checkouts under `world/` as they are, with your changes |
 | `./scripts/make-world.sh --force` | Resets the checkouts to the pinned revisions, after asking, and builds |
-| `./scripts/status-world.sh` | Shows the status of all four repositories: branch, commit, whether it matches the lock, and changed files. `--fetch` fetches from GitHub first |
-| `./scripts/check-world.sh` | Runs the checks of all four repositories. Needs `cargo install --locked cargo-deny` |
+| `./scripts/make-world.sh --without-ports` | Builds without the ports, on a machine without podman. The Terminal then does not open |
+| `./scripts/make-ports.sh linux-ports/st` | Builds one port, here the Terminal, and nothing else. `--list` shows every port and whether its image is up to date |
+| `./scripts/status-world.sh` | Shows the status of every repository: branch, commit, whether it matches the lock, and changed files. `--fetch` fetches from GitHub first |
+| `./scripts/check-world.sh` | Runs the checks of every repository. Needs `cargo install --locked cargo-deny` |
 | `./scripts/bump-world.sh` | Updates `world.lock` to the latest commits on GitHub, runs the checks, and commits |
-| `./scripts/release-world.sh 0.3.0` | Sets that version in all four repositories and tags them `v0.3.0`, after running the checks, and pushes |
-| `./scripts/make-clean.sh` | Removes `out/`, all build artifacts, unless a server is running from it |
+| `./scripts/release-world.sh 0.3.0` | Sets that version in every repository and tags them `v0.3.0`, after running the checks, and pushes |
+| `./scripts/make-clean.sh` | Removes `out/`, all build artifacts, unless a server is running from it or a port's source there has unsaved work |
 | `./scripts/make-distclean.sh` | Removes `world/` too, unless work there would be lost |
 
 To change ViewWire or an app, work in its checkout under `world/`, test

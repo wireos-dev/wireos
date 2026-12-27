@@ -126,23 +126,25 @@ flowchart LR
 ```
 
 在沙箱里，app 只能看到自己的可执行文件和系统库，都以只读方式挂载，除此之外什么也
-看不到：没有其他 app 或其他用户的文件，没有其他进程，也没有网络。之后还会做更多
+看不到：没有其他 app 或其他用户的文件，没有其他进程，也没有网络。如果 app 是
+Linux 软件的 port（目前只有 Terminal），它看到的不是系统库，而是构建它的
+container image，并且可以写入自己的主目录，每次启动时主目录都是空的。之后还会做更多
 加固（hardening），也有一些东西目前尚未受到保护；[安全性](../../security.md)列出了哪些已经到位、
 哪些还没有，以及[下一步要做什么](../../security.md#the-sandbox-step-by-step)。
 
 ## 构建与运行
 
-整个系统由四个仓库组成。这个仓库包含服务器、launcher service 和 launcher app，
-它的脚本会把另外三个仓库，即 ViewWire 和各个 app，克隆到 `world/` 下，再把所有内容
-构建到 `out/` 中。
+整个系统由五个仓库组成。这个仓库包含服务器、launcher service 和 launcher app，
+它的脚本会把另外四个仓库，即 ViewWire、两个 app 的仓库和 Linux 软件的 ports，克隆到
+`world/` 下，再把所有内容构建到 `out/` 中。
 
 ### Linux
 
-在 Debian 或 Ubuntu 上，需要安装 git、C 编译器、bubblewrap（用来把 app 放进沙箱），
-以及 Rust 及其 WebAssembly target：
+在 Debian 或 Ubuntu 上，需要安装 git、C 编译器、bubblewrap（用来把 app 放进沙箱）、
+podman（用来构建 Terminal 的 container image），以及 Rust 及其 WebAssembly target：
 
 ```sh
-sudo apt install git curl build-essential bubblewrap
+sudo apt install git curl build-essential bubblewrap podman
 curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh
 rustup target add wasm32-unknown-unknown
 ```
@@ -163,7 +165,9 @@ cd wireos
 out/bin/wireos-server --listen 127.0.0.1:8080 --web-dir out/web
 ```
 
-再打开 <http://localhost:8080/>。
+再打开 <http://localhost:8080/>。第一次构建会为 Terminal 的 image 下载 Debian 的
+base image 和软件包。没有 podman 时，`./scripts/make-world.sh --without-ports` 会构建
+Terminal 以外的所有内容。
 
 ### macOS
 
@@ -173,13 +177,14 @@ out/bin/wireos-server --listen 127.0.0.1:8080 --web-dir out/web
 xcode-select --install
 ```
 
-其余命令与 Linux 上相同：安装 Rust、它的 WebAssembly target 和 `wasm-bindgen`
-CLI，然后构建并运行。Rust 要像在 Linux 上那样用 rustup 安装，不要用
+其余命令与 Linux 上相同，只有一处不同：安装 Rust、它的 WebAssembly target 和
+`wasm-bindgen` CLI，然后用 `./scripts/make-world.sh --without-ports` 构建，再运行。Rust 要像在 Linux 上那样用 rustup 安装，不要用
 `brew install rust`：Homebrew 的 Rust 不带 rustup，因而无法添加 WebAssembly
 target，网页显示端也就构建不出来。
 
 macOS 上没有 bubblewrap，所以 app 在那里运行时没有沙箱。用于开发没有问题，但不适合
-用于生产环境。
+用于生产环境。Terminal 是放在 container image 里的 Linux 软件，需要沙箱才能启动，
+所以在那里不会构建，也打不开。
 
 ### 命令
 
@@ -188,11 +193,13 @@ macOS 上没有 bubblewrap，所以 app 在那里运行时没有沙箱。用于�
 | `./scripts/make-world.sh` | 把 `world.lock` 锁定的系统构建到 `out/`。如果 `world/` 下有检出（checkout）与 lock 不一致，就会停下来 |
 | `./scripts/make-world.sh --local` | 按 `world/` 下各个检出当前的样子构建，包含你的改动 |
 | `./scripts/make-world.sh --force` | 先询问，再把各个检出重置为 lock 锁定的版本，然后构建 |
-| `./scripts/status-world.sh` | 显示四个仓库的状态：分支、提交、是否与 lock 一致，以及有改动的文件。加上 `--fetch` 会先从 GitHub 拉取（fetch） |
-| `./scripts/check-world.sh` | 运行四个仓库的全部检查。需要先 `cargo install --locked cargo-deny` |
+| `./scripts/make-world.sh --without-ports` | 不构建 ports，用于没有 podman 的机器。这样 Terminal 就打不开 |
+| `./scripts/make-ports.sh linux-ports/st` | 只构建一个 port，这里是 Terminal，不构建其他内容。`--list` 会显示每个 port，以及它的 image 是否 up to date |
+| `./scripts/status-world.sh` | 显示每个仓库的状态：分支、提交、是否与 lock 一致，以及有改动的文件。加上 `--fetch` 会先从 GitHub 拉取（fetch） |
+| `./scripts/check-world.sh` | 运行每个仓库的全部检查。需要先 `cargo install --locked cargo-deny` |
 | `./scripts/bump-world.sh` | 把 `world.lock` 更新到 GitHub 上最新的提交，运行检查，然后提交 |
-| `./scripts/release-world.sh 0.3.0` | 运行检查之后，把四个仓库都设为该版本号并打上 `v0.3.0` 这个 tag，然后推送 |
-| `./scripts/make-clean.sh` | 删除 `out/`，即所有构建产物；如果有服务器正从那里运行，则不删除 |
+| `./scripts/release-world.sh 0.3.0` | 运行检查之后，把每个仓库都设为该版本号并打上 `v0.3.0` 这个 tag，然后推送 |
+| `./scripts/make-clean.sh` | 删除 `out/`，即所有构建产物；如果有服务器正从那里运行，或那里某个 port 的源代码有未保存的工作，则不删除 |
 | `./scripts/make-distclean.sh` | 连 `world/` 也一并删除；如果那里有工作成果会因此丢失，则不删除 |
 
 要修改 ViewWire 或某个 app，请在 `world/` 下它的检出里进行，用
