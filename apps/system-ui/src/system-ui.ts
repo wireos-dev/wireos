@@ -3,9 +3,10 @@
 //
 // An app describes its menu as data, over its system channel, and the
 // launcher service keeps it. When the user taps the menu button in the
-// bar, the service shows this app's slot, which covers the whole
-// screen, and sends the menu; this app draws it as a panel under the
-// button, over a scrim. A tap on an item says which was picked, and a
+// bar, the service shows this app's slot, which covers the screen
+// below the bar, and sends the menu; this app draws it as a panel
+// under the button, over a scrim. The bar stays the service's: its
+// Home button and its menu button work while the menu is open. A tap on an item says which was picked, and a
 // tap on the scrim, or Escape, closes the menu. The service checks
 // what is picked against the menu before it tells the app, and hides
 // the slot again: this app never talks to another app, and it does not
@@ -65,7 +66,7 @@ export type Msg =
 export const PANEL_WIDTH = 248;
 export const PANEL_MARGIN = 8;
 const PANEL_PADDING = 6;
-const PANEL_COLOR = rgba(0.11, 0.125, 0.155, 0.97);
+const PANEL_COLOR = hex(0x343944);
 const PANEL_RADIUS = 12;
 const SCRIM_COLOR = rgba(0, 0, 0, 0.18);
 const TEXT_COLOR = hex(0xe6e9ef);
@@ -360,7 +361,10 @@ export class SystemUi implements App<Msg> {
       PANEL_MARGIN,
       width - (anchor.x + anchor.width) + PANEL_MARGIN / 2,
     );
-    const top = anchor.y + anchor.height + PANEL_MARGIN / 2;
+    const top = Math.max(
+      PANEL_MARGIN / 2,
+      anchor.y + anchor.height + PANEL_MARGIN / 2,
+    );
     // A tap anywhere but on the panel closes the menu.
     const scrimStyle = {
       background: SCRIM_COLOR,

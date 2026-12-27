@@ -128,16 +128,42 @@ fn an_apps_menu_is_drawn_by_the_system_ui_when_its_button_is_tapped() {
     assert_eq!(params["items"][0]["items"][1]["enabled"], false);
     assert_eq!(
         params["anchor"],
-        json!({"x": 736.0, "y": 0.0, "width": 64.0, "height": 48.0})
+        json!({"x": 736.0, "y": -48.0, "width": 64.0, "height": 48.0})
     );
-    // The system UI's slot is above the open app, the bar included.
+    // The system UI's slot is above the open app, and below the bar,
+    // which it never covers: its anchor is in the slot's coordinates.
     assert!(menus.system_ui_shows());
     let screen = menus.harness.service.screen.as_ref().unwrap();
-    let hit = menus.harness.display.hit(40.0, 20.0).unwrap();
+    let hit = menus
+        .harness
+        .display
+        .hit(IN_THE_APP.0, IN_THE_APP.1)
+        .unwrap();
     assert!(menus.harness.ui.is_within(hit, screen.system_ui.layer()));
-    // Tapped again, the button opens nothing more.
+    let hit = menus.harness.display.hit(40.0, 20.0).unwrap();
+    assert!(menus.harness.ui.is_within(hit, screen.bar.home()));
+    // Opened again, nothing more is sent; the button closes it.
     menus.harness.service.open_menu(&mut menus.harness.ui);
     assert!(menus.system_ui.received().is_empty());
+    menus.harness.tap(MENU_BUTTON);
+    assert_eq!(
+        methods(&menus.system_ui.received()),
+        ["systemUi.menuClosed"]
+    );
+    assert!(!menus.system_ui_shows());
+}
+
+#[test]
+fn home_stays_reachable_while_the_menu_is_open() {
+    let mut menus = Menus::new();
+    menus.open_menu();
+    menus.harness.tap((40.0, 20.0));
+    assert_eq!(
+        methods(&menus.system_ui.received()),
+        ["systemUi.menuClosed"]
+    );
+    assert!(!menus.system_ui_shows());
+    assert!(menus.harness.service.open.as_ref().unwrap().menu.is_none());
 }
 
 #[test]
@@ -379,7 +405,7 @@ fn while_the_menu_is_open_the_system_ui_has_the_pointer_and_the_keys() {
         system_ui
             .log()
             .iter()
-            .any(|line| line.starts_with("Up 400 300"))
+            .any(|line| line.starts_with("Up 400 252"))
     );
     assert!(!terminal.log().iter().any(|line| line.starts_with("Up")));
 

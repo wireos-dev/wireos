@@ -93,6 +93,13 @@ pub fn slot_frame((width, height): (f32, f32)) -> Rect {
     rect(0.0, BAR_HEIGHT, width, (height - BAR_HEIGHT).max(0.0))
 }
 
+/// The menu button, in the coordinates of the system UI's slot, which
+/// is below the bar: what the menu is placed under.
+fn menu_anchor(width: f32) -> Rect {
+    let button = menu_button_frame(width);
+    rect(button.x, button.y - BAR_HEIGHT, button.width, button.height)
+}
+
 /// The transform that shrinks a layer with frame `from` onto `to`.
 pub fn fit(from: Rect, to: Rect) -> Transform {
     // Displays reject infinite scales, so an empty slot is treated as tiny.
@@ -374,6 +381,9 @@ impl Service {
         match target {
             Target::Bar => match screen.bar.pointer(ui, event) {
                 Tapped::Home => self.close(ui),
+                // The bar is never covered by the menu: its button
+                // closes the menu as it opened it.
+                Tapped::Menu if self.menu_shown.is_some() => self.close_menu(ui),
                 Tapped::Menu => self.open_menu(ui),
                 Tapped::Nothing => {}
             },
@@ -524,7 +534,7 @@ impl Service {
             app: entry.name,
             color: entry.color,
             menu,
-            anchor: menu_button_frame(width),
+            anchor: menu_anchor(width),
         });
         let generation = screen.system_ui.generation();
         let Some(link) = screen.system_ui.system() else {
@@ -579,7 +589,7 @@ impl Service {
                 screen.system_ui.show(ui, false);
             }
             Some(menu) if shown.changed => {
-                let event = system_ui::changed(menu, menu_button_frame(width));
+                let event = system_ui::changed(menu, menu_anchor(width));
                 if let Some(link) = screen.system_ui.system() {
                     link.send(&event);
                 }
@@ -650,7 +660,7 @@ impl SceneGraphApp for Service {
         let home = Resident::home(ui, whole, self.launcher_app.color);
         let copy = IconCopy::new(ui);
         let bar = Bar::new(ui, width);
-        let system_ui = Resident::system_ui(ui, whole);
+        let system_ui = Resident::system_ui(ui, slot_frame((width, height)));
         ui.set_root(root);
         self.screen = Some(Screen {
             root,
@@ -670,7 +680,7 @@ impl SceneGraphApp for Service {
         let screen = self.screen.as_mut().expect("started");
         ui.set(screen.root, Props::new().frame(whole));
         screen.home.set_frame(ui, whole);
-        screen.system_ui.set_frame(ui, whole);
+        screen.system_ui.set_frame(ui, frame);
         screen.bar.resize(ui, width);
         // The menu button moved with the bar's end.
         if let Some(shown) = &mut self.menu_shown {

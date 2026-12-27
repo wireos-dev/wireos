@@ -26,8 +26,9 @@ export const TERMINAL: MenuEntry[] = [
   },
 ];
 
-/** The menu button of an 800 wide screen. */
-export const ANCHOR = { x: 736, y: 0, width: 64, height: 48 };
+/** The menu button of an 800 wide screen, in the coordinates of the
+ * system UI, whose slot is below the bar. */
+export const ANCHOR = { x: 736, y: -48, width: 64, height: 48 };
 
 /** What stands in for the area `systemUi` of the system channel. */
 export class FakeSystemUi implements SystemUiArea {
