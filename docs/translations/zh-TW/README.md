@@ -6,7 +6,7 @@
 
 > 本文譯自英文版 README。內容以英文版為準，譯文可能落後於英文版。
 
-**試試 demo：<https://demo.wireos.dev>**。裡面有終端機、計算機，以及幾個有即時動畫的
+**試試 demo：<https://demo.wireos.dev>**。裡面有功能完整的終端機、計算機，以及幾個有即時動畫的
 demo app。
 
 [![WireOS 0.4.0 導覽：主畫面、計算機，以及一張以 3D 翻轉的卡片](https://raw.githubusercontent.com/wireos-dev/media/main/tour-small-v0_4_0.webp)](https://demo.wireos.dev)
