@@ -13,6 +13,12 @@ one-line summary.
 
 ## [Unreleased]
 
+## [0.5.1] - 2026-12-28
+
+The display says what it has, and apps learn how text is drawn: the
+launcher service passes the display's capabilities and text sizes on to
+apps, and `scripts/start-world.sh` starts the system.
+
 ### Added
 
 - The launcher service writes the display's capabilities to the
@@ -249,7 +255,8 @@ sandbox.
 - The calculator, in `builtin-apps`, and the 3D cards, the controls,
   and the list, in `demo-apps`, each a binary of its own.
 
-[Unreleased]: https://github.com/wireos-dev/wireos/compare/v0.5.0...HEAD
+[Unreleased]: https://github.com/wireos-dev/wireos/compare/v0.5.1...HEAD
+[0.5.1]: https://github.com/wireos-dev/wireos/compare/v0.5.0...v0.5.1
 [0.5.0]: https://github.com/wireos-dev/wireos/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/wireos-dev/wireos/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/wireos-dev/wireos/releases/tag/v0.3.0
