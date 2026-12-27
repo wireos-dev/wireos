@@ -24,8 +24,8 @@ It is inspired by:
    Ports are how WireOS is to run Linux command-line programs, GTK
    apps, Node.js apps, and Android apps, so that it is not limited to
    toy applications, the fate of a research OS that starts without apps
-   of its own. Today they run Linux command-line programs, in the
-   Terminal.
+   of its own. Linux command-line programs are supported now, in the
+   Terminal; porting the other kinds of apps is a work in progress.
 3. **Compositors**: NeXTSTEP (1989), the Quartz Compositor of Mac OS X
    (2001), Core Animation on the iPhone (2007), and Wayland (2008).
 4. **The Elm Architecture (2015)**: the native apps of WireOS follow

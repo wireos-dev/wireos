@@ -22,7 +22,7 @@ WireOS 是一个研究项目，目标是快速进行“AI 与操作系统集成�
    FreeBSD 的 ports（1994）**：系统核心和 app 都从源代码构建，方法尽可能简单。
    WireOS 要靠 ports 来运行 Linux 命令行程序、GTK app、Node.js app 和 Android
    app，以免像一般从零开始、缺少 app 的研究型操作系统那样，只能拿玩具程序做实验。
-   目前可以在 Terminal 里运行 Linux 命令行程序。
+   目前已支持 Linux 命令行程序（在 Terminal 里运行），其他种类 app 的移植仍在进行中。
 3. **合成器（compositor）**：NeXTSTEP（1989）、Mac OS X 的 Quartz Compositor
    （2001）、iPhone 上的 Core Animation（2007），以及 Wayland（2008）。
 4. **The Elm Architecture（2015）**：WireOS 的原生 app 遵循 Model-View-Update 模式。
