@@ -26,6 +26,40 @@ A claim about upstream is cited as `path:line` at the commit its section
 names. What could not be verified is marked **not verified** and
 collected [at the end](#not-verified).
 
+## Why existing software must be ported
+
+WireOS does not show existing software as it is. A program written for
+Linux draws pixels: through X11 or Wayland, with a toolkit such as GTK,
+or on the GPU with OpenGL or Vulkan. ViewWire carries a scene graph of
+layers, which the display renders at its own resolution and animates on
+its own clock. A program's pixels could be captured and sent as video,
+as VNC and RDP do, but that is what WireOS exists to avoid: text blurs
+on a poor connection, and every frame of every animation costs
+bandwidth.
+
+So existing software runs only as a port: a recipe that fetches the
+upstream source at a named commit and patches it to send layers in
+place of pixels. How large the patch is depends on where the software
+draws:
+
+- **A program with a front end of its own**, as `st` is, needs that
+  front end written again for ViewWire, and nothing else: `st.c` is
+  unchanged in the port, and `vw.c` replaces `x.c`.
+- **A program on a toolkit** is ported with its toolkit: one backend
+  for GTK would bring every GTK program over, at the cost of a large
+  patch to GTK itself ([GTK 4](#gtk-4)).
+- **A program that draws its content itself on the GPU**, as Ghostty
+  draws its terminal, keeps that content as pixels whatever is done to
+  its toolkit, unless its core can be used without its renderer
+  ([Ghostty](#ghostty)).
+
+What a port gains is what native apps have: sharp text at any pixel
+density, animations played by the display, and a few bytes for each
+change; the Terminal sends about 100 bytes for a typed character. What
+it costs is the work of each port, and features of the protocol that
+the software needs and ViewWire does not have yet
+([What ViewWire must gain](#what-viewwire-must-gain)).
+
 ## Conclusions
 
 1. **`st` is the right first port**, and its front end is small: `st.c`

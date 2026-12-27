@@ -20,9 +20,8 @@ WireOS 是一个研究项目，目标是快速进行“AI 与操作系统集成�
    想法，只是用此后 40 年里积累的经验重新做了一遍；下表比较两者。
 2. **4.3BSD 的 `make build`（1986）**，FreeBSD 称之为 `make world`，**以及
    FreeBSD 的 ports（1994）**：系统核心和 app 都从源代码构建，方法尽可能简单。
-3. **合成器（compositor）**：Commodore Amiga（1985）、NeXTSTEP（1989）、Mac OS X
-   的 Quartz Compositor（2001）、iPhone 上的 Core Animation（2007），以及
-   Wayland（2008）。
+3. **合成器（compositor）**：NeXTSTEP（1989）、Mac OS X 的 Quartz Compositor
+   （2001）、iPhone 上的 Core Animation（2007），以及 Wayland（2008）。
 4. **The Elm Architecture（2015）**：WireOS 的原生 app 遵循 Model-View-Update 模式。
 5. **在沙箱中运行的 app**：我们使用 [Bubblewrap](https://github.com/containers/bubblewrap)，
    它的历史渊源很多，可以追溯到 Version 7 Unix 的 `chroot`（1979）。

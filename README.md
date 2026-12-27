@@ -21,9 +21,8 @@ It is inspired by:
 2. **`make build` of 4.3BSD (1986)**, which FreeBSD calls
    `make world`, **and FreeBSD's ports (1994)**: the core of the system
    and its apps are built from source, by as simple a means as possible.
-3. **Compositors**: the Commodore Amiga (1985), NeXTSTEP (1989), the
-   Quartz Compositor of Mac OS X (2001), Core Animation on the iPhone
-   (2007), and Wayland (2008).
+3. **Compositors**: NeXTSTEP (1989), the Quartz Compositor of Mac OS X
+   (2001), Core Animation on the iPhone (2007), and Wayland (2008).
 4. **The Elm Architecture (2015)**: the native apps of WireOS follow
    the Model-View-Update pattern.
 5. **Apps in sandboxes**: we use [Bubblewrap](https://github.com/containers/bubblewrap),
