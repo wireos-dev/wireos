@@ -99,13 +99,20 @@ struct Live {
 impl Live {
     /// `None`, with a note, where one of `programs` is not built.
     fn start(programs: &[&str]) -> Option<Live> {
+        Live::start_with(programs, |processes| processes)
+    }
+
+    /// Like [`Live::start`], with what `limit` makes of the service's
+    /// way to start apps.
+    fn start_with(programs: &[&str], limit: impl FnOnce(Processes) -> Processes) -> Option<Live> {
         let built = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../out/bin");
         if let Some(missing) = programs.iter().find(|name| !built.join(name).exists()) {
             eprintln!("skipped: {missing} is not built");
             return None;
         }
+        let processes = limit(Processes::new(built, Sandbox::Bubblewrap));
         let mut live = Live {
-            service: Service::new(Processes::new(built, Sandbox::Bubblewrap), &LAUNCHER_APP),
+            service: Service::new(processes, &LAUNCHER_APP),
             ui: SceneProxy::new(),
             display: Display::new(),
             started: Instant::now(),
@@ -259,6 +266,53 @@ fn the_terminal_from_its_image_takes_the_focus_and_runs_what_is_typed() {
         live.focus_of_the_open_app().is_some()
     });
     assert!(!live.display.draws_text_with("42-app-wireos"));
+    assert!(live.display.find_text(GIVEN_UP).is_empty());
+}
+
+/// The Terminal with its limits, as `wireos-server` starts it: a command
+/// that takes more memory than the limit gets the whole app killed, and
+/// the service closes it as any app that exits, and shows the home
+/// screen. Skipped where the image is not built, or where there is no
+/// user manager to give the test a delegated cgroup.
+#[cfg(target_os = "linux")]
+#[test]
+fn the_terminal_is_closed_when_a_command_takes_more_than_its_memory() {
+    use crate::limits::{APP_MEMORY_BYTES, Cgroups, testing::in_delegated_scope};
+    let images = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../out/images");
+    if !images.join("linux-ports/st/manifest.toml").exists() {
+        eprintln!("skipped: the image of linux-ports/st is not built");
+        return;
+    }
+    let name = "service::process_tests::\
+        the_terminal_is_closed_when_a_command_takes_more_than_its_memory";
+    if !in_delegated_scope(name) {
+        return;
+    }
+    let cgroups = Cgroups::take("test").unwrap();
+    let Some(mut live) = Live::start_with(&[LAUNCHER_APP.program], |processes| {
+        processes.limited(cgroups)
+    }) else {
+        return;
+    };
+    let terminal = APPS.iter().find(|app| app.program == "st").unwrap();
+    live.until("the icon is drawn", |live| live.drawn(terminal.name) == 1);
+    let icon = live.display.find_text(terminal.name)[0];
+    live.tap(icon);
+    live.until("the shell shows its prompt", |live| {
+        live.focus_of_the_open_app().is_some() && live.display.draws_text_with("app@wireos")
+    });
+    let focused = live.focus_of_the_open_app().unwrap();
+    // `tail` keeps a line until it ends, and `/dev/zero` has none.
+    let bytes = 2 * APP_MEMORY_BYTES;
+    live.type_line(focused, &format!("head -c {bytes} /dev/zero | tail"));
+    live.until("the home screen is back", |live| {
+        live.service.open.is_none() && live.drawn("‹ Home") == 0
+    });
+    // The home app, in a cgroup of its own, runs on.
+    live.until("the icon is drawn again", |live| {
+        live.drawn(terminal.name) == 1
+    });
+    assert!(live.service.screen().home.has_system());
     assert!(live.display.find_text(GIVEN_UP).is_empty());
 }
 

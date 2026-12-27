@@ -31,7 +31,13 @@ the directory in WIREOS_IMAGES_DIR, or from images beside the directory
 of apps. Each is started in a sandbox made by bubblewrap (bwrap),
 which must be installed; WIREOS_SANDBOX=none starts apps without one, and
 is the default where there is no bubblewrap, on systems other than Linux.
-An app in a container image cannot be started without a sandbox.";
+An app in a container image cannot be started without a sandbox.
+
+Each app runs in a cgroup of its own, with limits of memory, tasks, and
+CPU time, beneath the cgroup this program is started in, which must be
+delegated to it; wireos-server makes one for each launcher service.
+Without such a cgroup this program does not start, unless
+WIREOS_LIMITS=none says to run apps without limits.";
 
 fn main() {
     match std::env::args().nth(1).as_deref() {
