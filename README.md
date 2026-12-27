@@ -24,9 +24,10 @@ It is inspired by:
    `make world`, **and FreeBSD's ports (1994)**: the core of the system
    and its apps are built from source, by as simple a means as possible.
    Ports are how WireOS is to run Linux command-line programs, GTK
-   apps, Node.js apps, and Android apps. A small research OS is usually
-   limited to toy applications in its early stages; with ports, WireOS
-   can experiment with full-fledged apps from the start. Linux command-line programs are supported now, in the
+   apps, Node.js apps, and Android apps. A small research OS is
+   usually limited to toy applications in its early stages; with its
+   design of ports, WireOS can experiment with full-fledged apps from
+   the start. Linux command-line programs are supported now, in the
    Terminal; porting the other kinds of apps is a work in progress.
 3. **Compositors**: NeXTSTEP (1989), the Quartz Compositor of Mac OS X
    (2001), Core Animation on the iPhone (2007), and Wayland (2008).
@@ -66,20 +67,20 @@ what it is meant to become.
 
 ## Why do this?
 
-Language models keep getting more capable, and many people are asking
-how one should be built into an operating system. Nobody has the answer
-yet. Finding it takes experiments, and today's desktop and mobile
-systems are hard to experiment on: tens of millions of lines of code,
-decades of design rules, and compatibility to keep. Even with the full
-source of Windows, iOS, or Android in hand, getting it to build and run
-is a project, and a deep change is a daunting one.
+Large language models (LLMs) keep getting more capable, and many
+people are asking how AI should be built into an operating system.
+Nobody has the answer yet. Finding it takes experiments, and today's
+desktop and mobile systems are hard to experiment on: tens to hundreds
+of millions of lines of code, decades of design rules, and
+compatibility to keep. AOSP, the Android Open Source Project, can be
+used to experiment with an AI OS, but a deep change to it is a
+daunting task: Android 17 has more than 180 million lines of code in
+over 1,000 Git repositories.
 
-WireOS is a research project made to try things quickly. It bets on a
-kind of computing that the mainstream moved away from: every app and
-all of its data run in the cloud, and the device only renders and
-forwards input. That is a mainframe and its terminals, as in the days
-of X11, with today's microservices behind it: one process and one
-sandbox for each app.
+WireOS is a research project made to try things quickly. Its code base
+is small, under 100,000 lines. And because every app runs on a server,
+experiments are not held back by the resource constraints of the
+device.
 
 **AI integration.** Suppose every app is also a Model Context Protocol
 (MCP) server, so that an assistant can call it. On a phone, each app
