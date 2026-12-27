@@ -9,8 +9,8 @@ use std::sync::{Arc, Mutex};
 use serde_json::{Value, json};
 use viewwire_display::{DrawCommand, Scene};
 use viewwire_sdk::{
-    GestureEvent, KeyEvent, LayerId, PointerEvent, Props, Rect, SceneGraphApp, SceneProxy, hex,
-    rect,
+    GestureEvent, KeyEvent, LayerId, PointerEvent, Props, Rect, SceneGraphApp, SceneProxy,
+    TextSizeEvent, hex, rect,
 };
 
 use super::start::{Start, Started};
@@ -175,6 +175,25 @@ impl SceneGraphApp for StandIn {
         if self.asks_focus {
             ui.set_keyboard_focus(Some(root));
         }
+        if ui.capabilities().is_some() {
+            self.capabilities_changed(ui);
+        }
+    }
+
+    fn capabilities_changed(&mut self, ui: &mut SceneProxy) {
+        let features = ui.capabilities().map(|told| told.features.join(" "));
+        let mut log = self.log.lock().unwrap();
+        log.push(format!("capabilities {}", features.unwrap_or_default()));
+    }
+
+    fn text_size(&mut self, _ui: &mut SceneProxy, event: &TextSizeEvent) {
+        let on = if Some(event.layer) == self.root {
+            "itself"
+        } else {
+            "another"
+        };
+        let mut log = self.log.lock().unwrap();
+        log.push(format!("text size {} on {on}", event.width));
     }
 
     fn viewport_changed(&mut self, ui: &mut SceneProxy) {

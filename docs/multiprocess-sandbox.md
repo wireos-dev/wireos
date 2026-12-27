@@ -141,6 +141,12 @@ layers, the size of the app's window. Its screen, from the bottom:
   of no other, and passes each key to that app alone. An app that is
   closing gets no key, though it is still drawn
   ([design decision 21](design-decisions.md#21-the-launcher-service-gives-keys-and-the-keyboard-focus-to-the-app-in-front)).
+- **Capabilities and text sizes.** Every app is sent the display's
+  capabilities, its features, density, and font metrics, right after
+  its viewport when it starts, and again whenever the display sends new
+  ones. A report of a text's size goes to the app whose layer it names,
+  with the app's own layer ID, and to no other, as a gesture event does
+  ([ViewWire's design decisions 26 and 28](https://github.com/wireos-dev/viewwire/blob/main/docs/design-decisions.md#26-the-display-sends-what-it-has-unasked-and-names-its-features)).
 - **Lifetime.** Opening an app starts its process; closing it kills the
   process and removes its layers. If the process exits or its stream
   breaks, the app closes as if the user had pressed Home. The launcher

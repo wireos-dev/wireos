@@ -18,6 +18,13 @@ one-line summary.
 - `scripts/start-world.sh` starts the system that `make-world.sh`
   built, in the delegated cgroup the server needs; `--demo` starts it
   as the public demo runs, with the launcher app as the home screen.
+- The launcher service passes the display's capabilities on to every
+  app, when it starts and whenever they change, and the size of a text
+  that asks for it to the app whose layer it is, and to no other. The
+  web display sends both from this release
+  ([ViewWire's changelog](https://github.com/wireos-dev/viewwire/blob/main/CHANGELOG.md)):
+  apps can place monospaced text on a grid of cells with `cellWidth`,
+  and learn the size of text with `reportSize`.
 
 ## [0.5.0] - 2026-12-27
 

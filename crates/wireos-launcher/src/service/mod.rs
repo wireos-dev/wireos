@@ -22,12 +22,17 @@
 //! home app while none is open. An app only asks for the keyboard focus;
 //! the service gives it to the app in front, and takes it from an app as
 //! soon as it starts closing.
+//!
+//! Every app sees the display's capabilities: an app's process is sent
+//! them when it starts, and every running app when they change. The size
+//! of a text goes to the app whose layer it is, and to no other, as a
+//! gesture does.
 
 use std::time::{Duration, Instant};
 
 use viewwire_sdk::{
     CubicBezier, Embedded, GestureEvent, KeyEvent, LayerId, PointerEvent, PointerPhase, Props,
-    Rect, SceneGraphApp, SceneProxy, Transform, rect,
+    Rect, SceneGraphApp, SceneProxy, TextSizeEvent, Transform, rect,
 };
 
 use crate::registry::{APPS, Permission, RegisteredApp};
@@ -446,6 +451,19 @@ impl SceneGraphApp for Service {
         self.settle(ui);
     }
 
+    /// Every running app is told, the home app and the open one, even
+    /// one that is closing; an app started later is sent them as it
+    /// starts, by the `RemoteApp` that stands in for it.
+    fn capabilities_changed(&mut self, ui: &mut SceneProxy) {
+        if let Some(app) = self.screen().home.app() {
+            app.capabilities_changed(ui);
+        }
+        if let Some(open) = &mut self.open {
+            open.slot.app().capabilities_changed(ui);
+        }
+        self.settle(ui);
+    }
+
     fn pointer(&mut self, ui: &mut SceneProxy, event: &PointerEvent) {
         let hit = self.target(ui, event.layer);
         let (target, left) = self.pointers.route(event, hit);
@@ -484,6 +502,19 @@ impl SceneGraphApp for Service {
         self.settle(ui);
     }
 
+    /// A text's size is the app's whose layer it is: `Embedded` passes
+    /// it on only for one of the app's own layers.
+    fn text_size(&mut self, ui: &mut SceneProxy, event: &TextSizeEvent) {
+        let taken = self
+            .open
+            .as_mut()
+            .is_some_and(|open| open.slot.app().text_size(ui, event));
+        if !taken && let Some(app) = self.screen().home.app() {
+            app.text_size(ui, event);
+        }
+        self.settle(ui);
+    }
+
     fn tick_interval(&self) -> Option<Duration> {
         let screen = self.screen.as_ref()?;
         let waiting = screen.home.has_system() || self.open.is_some();
@@ -516,6 +547,8 @@ mod channel_tests;
 mod key_tests;
 #[cfg(test)]
 mod process_tests;
+#[cfg(test)]
+mod report_tests;
 #[cfg(test)]
 mod tests;
 
