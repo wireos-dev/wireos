@@ -22,6 +22,10 @@ pub const SANDBOX_VARIABLE: &str = "WIREOS_SANDBOX";
 /// The directory inside the sandbox that holds the app's program.
 const APP_DIR: &str = "/app";
 
+/// The host name inside the sandbox. A UTS namespace starts as a copy,
+/// so without a name of its own an app reads the machine's.
+const HOSTNAME: &str = "wireos";
+
 /// The parts of the system an app may read, where they exist: programs and
 /// libraries, and the cache the dynamic linker finds libraries with.
 const SYSTEM_PATHS: [&str; 6] = [
@@ -105,6 +109,7 @@ fn bubblewrap(program: &Path) -> io::Result<Command> {
         // host names, and cgroups. The network has no interface but an
         // unconfigured loopback.
         .args(["--unshare-all", "--unshare-user"])
+        .args(["--hostname", HOSTNAME])
         // No namespaces inside this one, where the app would hold
         // capabilities, and so reach more of the kernel.
         .arg("--disable-userns")
@@ -249,6 +254,12 @@ mod inside {
         // The header's two lines and the loopback interface.
         assert_eq!(run("wc -l </proc/net/dev").0, "3");
         assert_eq!(run("env").0, "PWD=/");
+    }
+
+    #[test]
+    fn it_does_not_see_the_machines_host_name() {
+        assert_eq!(run("cat /proc/sys/kernel/hostname").0, HOSTNAME);
+        assert_eq!(run("uname -n").0, HOSTNAME);
     }
 
     #[test]
