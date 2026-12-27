@@ -13,6 +13,21 @@ one-line summary.
 
 ## [Unreleased]
 
+### Changed
+
+- The Terminal is `linux-ports/ghostty`: Ghostty's terminal core,
+  libghostty-vt 1.1.0, under a front end of layers of the port's own,
+  in place of `linux-ports/st`, which stays in linux-ports as the
+  reference port and is no longer registered or built with the system.
+  The Terminal now has scrollback in its core (not yet reachable), a
+  blinking cursor, Ghostty's key encoding with the Kitty keyboard
+  protocol, synchronized output, and cells sized from the display's
+  monospace metrics, with box drawing and wide characters on the grid.
+  Its first build downloads Zig and takes about 6 minutes. What was
+  decided for it is
+  [proposed in docs/ports.md](docs/ports.md#proposed-for-linux-portsghostty-2026-12-28-not-yet-decided),
+  not yet decided.
+
 ## [0.5.1] - 2026-12-28
 
 The display says what it has, and apps learn how text is drawn: the

@@ -92,16 +92,32 @@ Work on a port itself is in
   a fallback font, box-drawing characters and CJK among them, keep
   their columns
   ([the experiment](docs/experiments/terminal-grid.md#what-viewwire-should-gain)). (P2)
-- [ ] Scrollback in the Terminal: `st` has none of its own. (P2)
+- [ ] Scrolling back in the Terminal: libghostty-vt keeps 10,000
+  lines, and nothing reaches them without the wheel or a key binding
+  for it. (P2)
 - [ ] Hide the machine in the Terminal's `/proc`: its hardware, its
   load, and the path of the image
   ([Security](docs/security.md#an-app-from-a-container-image)). (P2)
 - [ ] Show an app from an image that cannot be started, for want of
   its image or of the sandbox, as such on the home screen, instead of
   an icon that does nothing. (P2)
-- [ ] A terminal on `libghostty-vt`, under the same kind of front end
-  as the port of `st`
+- [x] A terminal on `libghostty-vt`, under the same kind of front end
+  as the port of `st`: `linux-ports/ghostty`, now the Terminal
   ([Ports of Linux software](docs/ports.md#the-realistic-path)). (P3)
+- [ ] Confirm or change what was
+  [proposed for linux-ports/ghostty](docs/ports.md#proposed-for-linux-portsghostty-2026-12-28-not-yet-decided),
+  and record what is kept in the design decisions: C over the C API,
+  Zig downloaded by the build image, st kept and not registered, the
+  cursor's blinking. (P1)
+- [ ] Draw box-drawing and block characters to the edges of their
+  cells, as Ghostty does, so that the lines of a box join between
+  rows; a proposal for the protocol. (P2)
+- [ ] Ghostty's themes in the Terminal: read a theme file and give it
+  to libghostty-vt; decide where a user's choice is kept. (P3)
+- [ ] Build `linux-ports/ghostty` for arm64, whose hash of Zig is
+  pinned and not tried. (P3)
+- [ ] Measure the Terminal's memory and its time to update the render
+  state, against st. (P3)
 - [ ] The experiments on GTK 4 before any port of it: what GTK draws
   through Broadway, and the same font on both sides
   ([Ports of Linux software](docs/ports.md#experiments)). (P3)
