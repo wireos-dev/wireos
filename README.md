@@ -4,7 +4,8 @@
 
 [繁體中文](docs/translations/zh-TW/README.md) · [简体中文](docs/translations/zh-CN/README.md)
 
-**Try the demo: <https://demo.wireos.dev>**
+**Try the demo: <https://demo.wireos.dev>**. It has a terminal, a
+calculator, and a few demo apps with live animations.
 
 [![A tour of WireOS 0.4.0: the home screen, the calculator, and a card flipped in 3D](https://raw.githubusercontent.com/wireos-dev/media/main/tour-small-v0_4_0.webp)](https://demo.wireos.dev)
 
@@ -22,9 +23,9 @@ It is inspired by:
    `make world`, **and FreeBSD's ports (1994)**: the core of the system
    and its apps are built from source, by as simple a means as possible.
    Ports are how WireOS is to run Linux command-line programs, GTK
-   apps, Node.js apps, and Android apps, so that it is not limited to
-   toy applications, the fate of a research OS that starts without apps
-   of its own. Linux command-line programs are supported now, in the
+   apps, Node.js apps, and Android apps. A small research OS is usually
+   limited to toy applications in its early stages; with ports, WireOS
+   can experiment with full-fledged apps from the start. Linux command-line programs are supported now, in the
    Terminal; porting the other kinds of apps is a work in progress.
 3. **Compositors**: NeXTSTEP (1989), the Quartz Compositor of Mac OS X
    (2001), Core Animation on the iPhone (2007), and Wayland (2008).

@@ -6,7 +6,8 @@
 
 > 本文譯自英文版 README。內容以英文版為準，譯文可能落後於英文版。
 
-**試試 demo：<https://demo.wireos.dev>**
+**試試 demo：<https://demo.wireos.dev>**。裡面有終端機、計算機，以及幾個有即時動畫的
+demo app。
 
 [![WireOS 0.4.0 導覽：主畫面、計算機，以及一張以 3D 翻轉的卡片](https://raw.githubusercontent.com/wireos-dev/media/main/tour-small-v0_4_0.webp)](https://demo.wireos.dev)
 
@@ -21,7 +22,8 @@ WireOS 是一個研究專案，目標是快速進行「AI 與作業系統整合�
 2. **4.3BSD 的 `make build`（1986）**，FreeBSD 稱之為 `make world`，**以及
    FreeBSD 的 ports（1994）**：系統核心和 app 都從原始碼建置，方法盡可能簡單。
    WireOS 要靠 ports 來執行 Linux 命令列程式、GTK app、Node.js app 和 Android
-   app，以免像一般從零開始、缺乏 app 的研究型作業系統那樣，只能拿玩具程式做實驗。
+   app。小型的研究型作業系統在初期通常只能拿玩具程式做實驗；有了 ports，WireOS
+   從一開始就能拿功能完整的 app 做實驗。
    目前已支援 Linux 命令列程式（在 Terminal 裡執行），其他種類 app 的移植仍在進行中。
 3. **合成器（compositor）**：NeXTSTEP（1989）、Mac OS X 的 Quartz Compositor
    （2001）、iPhone 上的 Core Animation（2007），以及 Wayland（2008）。
