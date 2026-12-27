@@ -833,6 +833,13 @@ complete program of this kind (`README.md:35`); it was not read.
 3. Leave Ghostty the GTK app alone. Nothing in it beyond the core is
    worth the cost of GTK, and its terminal would be pixels.
 
+**Done**, on 2026-12-28: `linux-ports/ghostty` is a recipe with
+`files/` and no patches, at the tag `vt-1.1.0`; Zig is in its build
+image, not in `tools.lock`, and the Terminal is started from it
+([its README](https://github.com/wireos-dev/linux-ports/blob/main/ports/ghostty/README.md)).
+What was decided along the way, and is not yet confirmed, is
+[below](#proposed-for-linux-portsghostty-2026-12-28-not-yet-decided).
+
 ## What ViewWire must gain
 
 In the order the ports need it.
@@ -894,6 +901,198 @@ Each would be a document in [`experiments/`](experiments).
    size of the library, its memory for each terminal, and the time of a
    render state update, against `st.c`.
 
+## Proposed for linux-ports/ghostty (2026-12-28), not yet decided
+
+The port `linux-ports/ghostty` was written while the owner was away,
+and these choices were made to get it running. Each is a proposal: it
+is what the code does now, with the alternatives and why this one was
+taken. None is in [the design decisions](design-decisions.md) until it
+is confirmed. Numbers are from the port's image tests and a trial in
+headless Chromium with ViewWire's web display; the port's
+[README](https://github.com/wireos-dev/linux-ports/blob/main/ports/ghostty/README.md)
+says what it does.
+
+### 1. A front end in C over libghostty-vt's C API
+
+**Proposed:** the front end is C99, `files/wireos/` of the port, 2,200
+lines with its tests, linked statically to `libghostty-vt.a` and to
+`lib/viewwire-c`.
+
+**The evidence on the C API**, at `vt-1.1.0`: 31 headers under
+`include/ghostty/vt/`, about 16,000 lines with their documentation,
+and some 30 example programs in C (`example/c-vt-*`). Everything the
+front end needed is there, and nothing had to be patched:
+
+- the render state: a row iterator with each row's dirty flag and an
+  identity that stays with the row as it moves
+  (`GHOSTTY_RENDER_STATE_ROW_DATA_ID`), the cells' graphemes, style,
+  and resolved colors, the cursor's place, style, visibility, and
+  blinking, and the palette;
+- the key encoder, set from the terminal's modes, with the Kitty
+  keyboard protocol; the key names are the W3C codes that ViewWire's
+  `KeyEvent` carries;
+- the effects a front end gives: writing to the PTY, the size, the
+  answer to `XTVERSION`, synchronized output, title, and bell;
+- the default colors and the palette as options of the terminal.
+
+The static library needs `-DGHOSTTY_STATIC` and links with gcc and
+the C library alone. The one thing found wanting is that "every row is
+currently marked dirty after the viewport scrolls"
+(`include/ghostty/vt/render.h`): the front end compares what a row
+shows with what its layers have, so this costs CPU, not bytes.
+
+**Alternatives.** A Zig front end that imports the module and calls
+`libviewwire.a`: it would reach the terminal's internals, which the C
+API already exposes as much as a front end needs, and it would put Zig
+into the front end too, with nanopb's C reached through `translate-c`,
+and without the AddressSanitizer build that st's front end has. A Zig
+front end that speaks the protocol itself would carry a second copy of
+the protocol, which
+[design decision 20](design-decisions.md#20-a-port-in-c-speaks-the-protocol-in-generated-c)
+avoids. **Why C:** it keeps `lib/viewwire-c`, the discipline of st's
+port (C99, every warning an error, ASan and UBSan in the image tests),
+and the Zig toolchain confined to compiling upstream's library.
+
+### 2. Zig and its packages, downloaded by the build image
+
+**Proposed:** the `Containerfile`'s build stage downloads Zig 0.17.1
+from ziglang.org and `libghostty-vt-1.1.0-deps.tar.gz` from Ghostty's
+release, each checked against a SHA-256 written in the `Containerfile`,
+while `port.sh image` builds the image with the network. The recipe
+then compiles with `zig build --system`, with no network, from an
+empty Zig cache. The hashes were taken from ziglang.org's `index.json`
+(and match Ghostty's `flatpak/dependencies.yml`) and from the
+release's `SHA256SUMS`; the minisign signatures of Zig's archive, of
+`SHA256SUMS`, and of the deps archive were verified, with the keys
+published by Zig and by Ghostty, when the hashes were written down.
+
+This bends a rule of linux-ports, that the network is used for the
+source and for Debian's packages only; its `CLAUDE.md` and README now
+say so and point here.
+
+**Alternatives.** Zig in `tools.lock`, downloaded by
+`scripts/tools.sh` here and given to the container: it would make
+WireOS know how a port is built, which
+[design decision 10](design-decisions.md#10-every-repository-is-built-and-checked-through-three-scripts)
+keeps out. `zig build --fetch` in a stage with the network, over the
+source: the packages would come from their own hosts at the hashes in
+`build.zig.zon`, which Zig verifies, but upstream's build file would be
+read with the network on. Zig from Debian: trixie has none at 0.17.
+Building Zig from source: hours, for no gain in trust over a pinned
+hash. **Why this one:** each download is one file, pinned and
+verified before it is unpacked, and nothing of upstream runs while the
+network is on.
+
+### 3. The tag `vt-1.1.0`
+
+**Proposed:** `port.toml` pins commit
+`58deb5fb92503433c9da25047f9e7932b0ef1a2c`, the tag `vt-1.1.0` of
+2026-12-10, with the SHA-256 of its tree as every port has, not a
+commit of `main`. A released tag has a signed archive of its Zig
+packages, which `main` has not, and an API that upstream released.
+Moving on is `port.sh rebase ghostty COMMIT` and two new hashes in
+the `Containerfile`.
+
+### 4. st stays in linux-ports, and is not registered
+
+**Proposed:** the Terminal is `linux-ports/ghostty`. `linux-ports/st`
+is kept as the reference port, with its image tests, and the registry
+no longer names it: `make-world.sh` does not build it, and
+`make-ports.sh linux-ports/st` does.
+
+**Alternatives.** Both registered, st as a second terminal in the
+Demo folder: two terminals on the home screen that differ in ways a
+user cannot see, two images to build with the system, and the tests
+of the Terminal run twice. st as the Terminal and ghostty in a folder:
+the port with scrollback in its core, the Kitty keyboard protocol, and
+a blinking cursor would be the one users do not find. **Why:** one
+Terminal; st remains a smaller program to compare with and to try a
+change of the protocol on first. Its image, left in `out/images` by an
+earlier build, is not removed; that is the TODO on images no longer
+named.
+
+### 5. Rows keyed by libghostty-vt's identity, and scrolling by the container
+
+**Proposed:** as st's port, `content` holds the rows and moves when the
+screen scrolls; a row's frame is sent only when it moved otherwise.
+What differs from the guidance: the row that came in takes the layer
+of the row that left, which is then given the new text, instead of a
+new layer being created and the old one removed. Measured: a new layer
+for each row, from a pool of two for each row of the screen, cost 185
+bytes a scrolled line, since the content's list of children changes
+each time; reusing the layer that left costs 151, against 146 for st.
+No text of a row that stays on screen is sent again. The cost is that
+a row that comes back, as when a full-screen program exits, is drawn
+again: leaving vi is 465 bytes.
+
+### 6. The cell from the display's capabilities
+
+**Proposed:** the cell is the display's `monospace` advance of `0` and
+its line height at 15 logical pixels, the first rounded to a whole
+pixel of the screen and the second rounded up to one: 9 by 18 with the web display's Noto Mono (advance 0.600,
+line 1.170 em, ratio 2). The program waits for `Capabilities` after
+the first `Viewport`, at most 200 ms, then uses st's 0.6 by 1.2 em; a
+later `Capabilities` gives a new grid. Without the feature
+`fixed-pitch-text`, only ASCII joins a run. **Alternative:** whole
+logical pixels always, as st: the same with this font, and a row
+taller than the font's line where a ratio of 2 allows a half pixel.
+
+### 7. The cursor blinks on the display, and starts again when it moves
+
+**Proposed:** the cursor's opacity is an `Animate` from 1 to 0 over
+1,200 ms with keyframes that make it a step, repeated forever, which
+the display plays. It is sent again when the cursor moves, so that a
+cursor that moves shows at once, as Ghostty's does while one types.
+That is 54 bytes of the 150 a typed character costs; st's cursor does
+not blink, and a character costs it 96. **Alternatives:** not starting
+it again (about 96 bytes a character, and a cursor that may be hidden
+for up to 600 ms after a key); starting it again on keys only, not on
+output (the same cost for typing, less for programs that move the
+cursor); or a property in the protocol that restarts a layer's
+animations in fewer bytes.
+
+### 8. One built-in theme, and how Ghostty's could be read
+
+**Proposed:** Ghostty's default colors, background `#282c34` and
+foreground `#ffffff`, and libghostty-vt's palette, set as the
+terminal's defaults. A change of colors costs no text: when a program
+changes the palette and the background (OSC 4 and 11), the layers get
+their new colors only; the test's change, with the new line it
+prints, was 795 bytes. Ghostty's theme files are `key = value` lines
+(`background`, `foreground`, `cursor-color`, `palette = N=#rrggbb`,
+`selection-background`), which a front end can read in a few dozen
+lines and give to libghostty-vt as `GHOSTTY_TERMINAL_OPT_COLOR_*`.
+**Open:** where a theme would come from, a file in the image or a
+setting of the user passed by the launcher service; neither exists.
+
+### 9. What the protocol could gain for a terminal
+
+Proposed only; nothing was changed in ViewWire.
+
+- **Box drawing to the cell's edges.** Ghostty draws box-drawing and
+  block characters itself, to fill the cell. Here they are glyphs of
+  the display's font, and the vertical lines of a box show gaps where
+  the cell is taller than the glyph, as with st. A text layer with a
+  cell width could ask the display to draw U+2500 to U+259F as
+  shapes.
+- **A border on a layer**, for the hollow block cursor, which is now a
+  block.
+- **Underline styles** (double, curly, dotted, dashed), now all one
+  line.
+- The pointer's buttons, modifiers, and wheel, which scrolling back,
+  selection, and mouse reporting need, already in
+  [What ViewWire must gain](#what-viewwire-must-gain).
+
+### 10. Keys as Ghostty encodes them
+
+**Proposed:** the port gives libghostty-vt the key, the text, and the
+key unshifted, as Ghostty's GTK front end does, and sends what the
+encoder answers. So Ctrl+[, Ctrl+I, and Ctrl+M are `CSI 91;5u`,
+`CSI 105;5u`, and `CSI 109;5u`, and Ctrl+Shift and a letter is
+`CSI code;6u`, as in Ghostty, not `ESC`, `Tab`, `CR`, and the control
+character, as in st and xterm. **Alternative:** map those few keys to
+the legacy bytes in the front end, as a user of st would expect.
+
 ## Not verified
 
 Three of these are **answered** for `st` by its port, one in part, and are marked;
@@ -927,3 +1126,8 @@ the rest stand.
   table of node types are from the API as remembered, not from the
   lines of this commit.
 - Ghostling, and the WebAssembly builds of `libghostty-vt`.
+  **Answered in part:** the port of Ghostty builds libghostty-vt
+  1.1.0 and runs it; Ghostling was read as a model for the front end.
+  The image is 91 MB, as st's, most of it the base; the program is
+  2.8 MB stripped; a build from nothing takes about 6 minutes on 4
+  cores. Its memory use was not measured.
