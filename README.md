@@ -23,8 +23,8 @@ It is inspired by:
 2. **`make build` of 4.3BSD (1986)**, which FreeBSD calls
    `make world`, **and FreeBSD's ports (1994)**: the core of the system
    and its apps are built from source, by as simple a means as possible.
-   Ports are how WireOS is to run Linux command-line programs, GTK
-   apps, Node.js apps, and Android apps. A small research OS is
+   Ports are how WireOS is to run Linux command-line programs, Node.js
+   apps, and Android apps. A small research OS is
    usually limited to toy applications in its early stages; with its
    design of ports, WireOS can experiment with full-fledged apps from
    the start. Linux command-line programs are supported now, in the

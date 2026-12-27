@@ -21,7 +21,7 @@ WireOS 是一个研究项目，目标是快速进行“AI 与操作系统集成�
    想法，只是用此后 40 年里积累的经验重新做了一遍；下表比较两者。
 2. **4.3BSD 的 `make build`（1986）**，FreeBSD 称之为 `make world`，**以及
    FreeBSD 的 ports（1994）**：系统核心和 app 都从源代码构建，方法尽可能简单。
-   WireOS 要靠 ports 来运行 Linux 命令行程序、GTK app、Node.js app 和 Android
+   WireOS 要靠 ports 来运行 Linux 命令行程序、Node.js app 和 Android
    app。小型的研究型操作系统在初期通常只能拿玩具程序做实验；有了我们设计的 ports，WireOS
    从一开始就能拿功能完整的 app 做实验。
    目前已支持 Linux 命令行程序（在 Terminal 里运行），其他种类 app 的移植仍在进行中。
