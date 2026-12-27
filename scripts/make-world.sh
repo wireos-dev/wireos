@@ -174,12 +174,12 @@ mkdir -p "$stage/bin"
 echo "==> wireos"
 cargo build -p wireos-server -p wireos-launcher
 cp out/target/debug/wireos-server out/target/debug/wireos-launcher "$stage/bin/"
-# The home apps, the orchestrator and the launcher app, are in this
-# repository, and each is, as every app is, one executable that holds
-# Bun and its code.
+# The home apps, the orchestrator and the launcher app, and the system
+# UI are in this repository, and each is, as every app is, one
+# executable that holds Bun and its code.
 . scripts/typescript.sh
 link_viewwire
-for app in launcher orchestrator; do
+for app in launcher orchestrator system-ui; do
     (cd "apps/$app" && bun build --compile --minify src/main.ts --outfile "$stage/bin/$app") > /dev/null
 done
 # The images of ports are not staged: a repository of ports builds each

@@ -1,0 +1,396 @@
+// The system UI: what WireOS draws over every app. Today that is the
+// menu of the app in front.
+//
+// An app describes its menu as data, over its system channel, and the
+// launcher service keeps it. When the user taps the menu button in the
+// bar, the service shows this app's slot, which covers the whole
+// screen, and sends the menu; this app draws it as a panel under the
+// button, over a scrim. A tap on an item says which was picked, and a
+// tap on the scrim, or Escape, closes the menu. The service checks
+// what is picked against the menu before it tells the app, and hides
+// the slot again: this app never talks to another app, and it does not
+// decide when it is seen.
+//
+// The labels are the app's text. The panel says whose menu it is, with
+// the name and the color the registry gives the app, so that what an
+// app writes is read as the app's and not as the system's.
+//
+// While the menu is open this app has the keys: the arrows move a
+// highlight over the items that can be picked, Enter or Space picks
+// the one highlighted, and Escape closes the menu.
+
+import {
+  type App,
+  Button,
+  Column,
+  HorizontalAlignment,
+  Insets,
+  Keyed,
+  type KeyEvent,
+  Keys,
+  Label,
+  Row,
+  Sizing,
+  Stack,
+  type Transition,
+  type View,
+  type ViewportSize,
+  element,
+  hex,
+  rgba,
+  shadow,
+  unreachable,
+} from "viewwire";
+import {
+  type Icon,
+  type MenuEntry,
+  type MenuItem,
+  type MenuOwner,
+  type SystemUiArea,
+  type SystemUiEvent,
+  isGroup,
+} from "wireos";
+import { MenuRow, ROW_HEIGHT, type RowLooks } from "./row.ts";
+
+/** What the system UI's widgets and the system send it. */
+export type Msg =
+  | { readonly kind: "event"; readonly event: SystemUiEvent }
+  /** The user tapped an item that can be picked. */
+  | { readonly kind: "pick"; readonly id: string }
+  /** The user tapped the scrim, outside the panel. */
+  | { readonly kind: "dismiss" }
+  | { readonly kind: "key"; readonly event: KeyEvent };
+
+/** The width of the panel, and the space around it. */
+export const PANEL_WIDTH = 248;
+export const PANEL_MARGIN = 8;
+const PANEL_PADDING = 6;
+const PANEL_COLOR = rgba(0.11, 0.125, 0.155, 0.97);
+const PANEL_RADIUS = 12;
+const SCRIM_COLOR = rgba(0, 0, 0, 0.18);
+const TEXT_COLOR = hex(0xe6e9ef);
+const DIM_COLOR = hex(0x6b7280);
+const HEADING_COLOR = hex(0x8b93a1);
+const RULE_COLOR = rgba(1, 1, 1, 0.08);
+const HIGHLIGHT_COLOR = rgba(1, 1, 1, 0.12);
+const LOOKS: RowLooks = {
+  hover: rgba(1, 1, 1, 0.08),
+  pressed: rgba(1, 1, 1, 0.16),
+};
+const FONT_SIZE = 15;
+const HEADING_SIZE = 12;
+/** The mark of a checked item, and of the item of a radio group that is
+ * checked. */
+export const CHECK = "\u2713";
+export const DOT = "\u25cf";
+/** The panel fades in and grows a little from under the button. */
+const ENTER: Transition = {
+  durationMs: 140,
+  easing: { x1: 0.2, y1: 0.9, x2: 0.3, y2: 1 },
+};
+
+/** The menu that is open. */
+interface Open {
+  readonly app: MenuOwner;
+  readonly entries: readonly MenuEntry[];
+  readonly anchor: Icon;
+  /** How many menus were opened, counting this one: a new number is a
+   * panel that enters anew. */
+  readonly serial: number;
+}
+
+/** The items that can be picked, in the order they are drawn. */
+function pickable(entries: readonly MenuEntry[]): MenuItem[] {
+  const items = entries.flatMap((entry) =>
+    isGroup(entry) ? entry.items : [entry],
+  );
+  return items.filter((item) => item.enabled !== false);
+}
+
+/** The system UI, as a view of the menu that is open, if one is. */
+export class SystemUi implements App<Msg> {
+  private viewport: ViewportSize = [0, 0];
+  private open: Open | undefined;
+  private opened = 0;
+  /** The item the keys highlight, by its id. */
+  private highlighted: string | undefined;
+
+  /** A system UI that hears the menu from `area`, the area `systemUi`
+   * of the system channel, and says there what the user picked. */
+  constructor(private readonly area: SystemUiArea) {}
+
+  /** The menu that is open, if one is. */
+  get menu(): Open | undefined {
+    return this.open;
+  }
+
+  /** The id of the item the keys highlight, if any. */
+  get highlight(): string | undefined {
+    return this.highlighted;
+  }
+
+  connect(send: (message: Msg) => void): void {
+    this.area.onEvent((event) => send({ kind: "event", event }));
+  }
+
+  viewportChanged(viewport: ViewportSize): void {
+    this.viewport = viewport;
+  }
+
+  update(message: Msg): void {
+    switch (message.kind) {
+      case "event":
+        this.follow(message.event);
+        break;
+      case "pick":
+        this.pick(message.id);
+        break;
+      case "dismiss":
+        this.dismiss();
+        break;
+      case "key":
+        this.key(message.event);
+        break;
+      default:
+        unreachable(message);
+    }
+  }
+
+  private follow(event: SystemUiEvent): void {
+    switch (event.kind) {
+      case "opened":
+        this.opened += 1;
+        this.open = { ...event, serial: this.opened };
+        this.highlighted = undefined;
+        break;
+      case "changed":
+        if (this.open) {
+          this.open = {
+            ...this.open,
+            entries: event.entries,
+            anchor: event.anchor,
+          };
+          const ids = pickable(event.entries).map((item) => item.id);
+          if (this.highlighted && !ids.includes(this.highlighted)) {
+            this.highlighted = undefined;
+          }
+        }
+        break;
+      case "closed":
+        this.open = undefined;
+        break;
+      default:
+        unreachable(event);
+    }
+  }
+
+  /** The menu goes at once, before the service says so: the service
+   * closes it after a pick, and hides this app's slot. */
+  private pick(id: string): void {
+    if (!this.open) {
+      return;
+    }
+    this.open = undefined;
+    this.area.pick(id).catch(() => {
+      // The menu closed or changed meanwhile: nothing was picked.
+    });
+  }
+
+  private dismiss(): void {
+    if (!this.open) {
+      return;
+    }
+    this.open = undefined;
+    this.area.dismiss().catch(() => {});
+  }
+
+  private key(event: KeyEvent): void {
+    if (!this.open || event.phase !== "down") {
+      return;
+    }
+    const items = pickable(this.open.entries);
+    const at = items.findIndex((item) => item.id === this.highlighted);
+    switch (event.key) {
+      case "Escape":
+        this.dismiss();
+        break;
+      case "ArrowDown":
+        this.highlighted = items[at < 0 ? 0 : (at + 1) % items.length]?.id;
+        break;
+      case "ArrowUp":
+        this.highlighted = items[at <= 0 ? items.length - 1 : at - 1]?.id;
+        break;
+      case "Enter":
+      case " ":
+        if (this.highlighted !== undefined) {
+          this.pick(this.highlighted);
+        }
+        break;
+      default:
+        break;
+    }
+  }
+
+  private row(item: MenuItem, radio: boolean): View<Msg> {
+    const enabled = item.enabled !== false;
+    const mark = item.checked ? (radio ? DOT : CHECK) : "";
+    const color = enabled ? TEXT_COLOR : DIM_COLOR;
+    const font = { size: FONT_SIZE };
+    return element(
+      new MenuRow<Msg>(
+        enabled ? { kind: "pick", id: item.id } : undefined,
+        LOOKS,
+      ),
+      {
+        sizing: { width: "fill", height: ROW_HEIGHT },
+        style: {
+          cornerRadius: 6,
+          backgroundColor:
+            this.highlighted === item.id ? HIGHLIGHT_COLOR : rgba(0, 0, 0, 0),
+        },
+        children: element(new Row({ padding: Insets.symmetric(8, 0) }), {
+          sizing: Sizing.FILL,
+          style: { pointerTransparent: true },
+          children: [
+            element(
+              new Label(mark, {
+                font,
+                color,
+                alignment: HorizontalAlignment.CENTER,
+              }),
+              {
+                sizing: { width: 20, height: "fit" },
+                style: { pointerTransparent: true },
+              },
+            ),
+            element(new Label(item.label, { font, color }), {
+              sizing: { width: "fill", height: "fit" },
+              style: { pointerTransparent: true },
+            }),
+          ],
+        }),
+      },
+    );
+  }
+
+  private heading(text: string, color = HEADING_COLOR): View<Msg> {
+    return element(
+      new Label(text, { font: { size: HEADING_SIZE, weight: 600 }, color }),
+      {
+        sizing: { width: "fill", height: "fit" },
+        style: { pointerTransparent: true },
+      },
+    );
+  }
+
+  private rule(): View<Msg> {
+    return element(new Stack(), {
+      sizing: { width: "fill", height: 1 },
+      style: { backgroundColor: RULE_COLOR, pointerTransparent: true },
+    });
+  }
+
+  /** The panel: whose menu it is, then the entries, a group under its
+   * heading and between rules. */
+  private panel(open: Open): View<Msg> {
+    const children: View<Msg>[] = [
+      element(new Row({ gap: 8, padding: Insets.symmetric(10, 6) }), {
+        sizing: { width: "fill", height: "fit" },
+        style: { pointerTransparent: true },
+        children: [
+          element(new Stack(), {
+            sizing: { width: 10, height: 10 },
+            style: { backgroundColor: hex(open.app.color), cornerRadius: 5 },
+          }),
+          this.heading(open.app.name, TEXT_COLOR),
+        ],
+      }),
+    ];
+    for (const entry of open.entries) {
+      if (!isGroup(entry)) {
+        children.push(this.row(entry, false));
+        continue;
+      }
+      children.push(this.rule());
+      children.push(
+        element(
+          new Stack({ padding: Insets.symmetric(10, 4), horizontal: "start" }),
+          {
+            sizing: { width: "fill", height: "fit" },
+            style: { pointerTransparent: true },
+            children: this.heading(entry.label),
+          },
+        ),
+      );
+      for (const item of entry.items) {
+        children.push(this.row(item, entry.radio === true));
+      }
+    }
+    return element(
+      new Column({ padding: Insets.all(PANEL_PADDING), horizontal: "start" }),
+      {
+        sizing: { width: PANEL_WIDTH, height: "fit" },
+        style: {
+          backgroundColor: PANEL_COLOR,
+          cornerRadius: PANEL_RADIUS,
+          shadow: shadow(rgba(0, 0, 0, 0.45), 0, 10, 30),
+          opacity: 1,
+          transform: { scale: [1, 1], anchor: [1, 0] },
+        },
+        animate: ENTER,
+        enterFrom: {
+          opacity: 0,
+          transform: { scale: [0.96, 0.96], anchor: [1, 0] },
+        },
+        children,
+      },
+    );
+  }
+
+  view(): View<Msg> {
+    const open = this.open;
+    if (!open) {
+      return element(new Stack(), { sizing: Sizing.FILL });
+    }
+    const [width] = this.viewport;
+    const { anchor } = open;
+    // Under the button, its right edge at the button's, and on the
+    // screen.
+    const right = Math.max(
+      PANEL_MARGIN,
+      width - (anchor.x + anchor.width) + PANEL_MARGIN / 2,
+    );
+    const top = anchor.y + anchor.height + PANEL_MARGIN / 2;
+    // A tap anywhere but on the panel closes the menu.
+    const scrimStyle = {
+      background: SCRIM_COLOR,
+      pressedBackground: SCRIM_COLOR,
+      text: SCRIM_COLOR,
+    };
+    const scrim = element<Msg>(
+      new Button<Msg>("", scrimStyle, { onTap: { kind: "dismiss" } }),
+      {
+        sizing: Sizing.FILL,
+      },
+    );
+    const place = element<Msg>(
+      new Stack({
+        padding: { left: PANEL_MARGIN, top, right, bottom: PANEL_MARGIN },
+        horizontal: "end",
+        vertical: "start",
+      }),
+      {
+        sizing: Sizing.FILL,
+        style: { pointerTransparent: true },
+        children: new Keyed<Msg>([[String(open.serial), this.panel(open)]]),
+      },
+    );
+    return element(
+      new Keys<Msg>({ onKey: (event) => ({ kind: "key", event }) }),
+      {
+        sizing: Sizing.FILL,
+        children: [scrim, place],
+      },
+    );
+  }
+}

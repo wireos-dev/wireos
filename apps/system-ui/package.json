@@ -1,0 +1,15 @@
+{
+  "name": "system-ui",
+  "description": "The system UI: what WireOS draws over every app, such as the menu of the app in front.",
+  "version": "0.5.1",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "devDependencies": {
+    "@types/bun": "1.5.0",
+    "typescript": "7.1.2"
+  },
+  "scripts": {
+    "tsc": "tsc"
+  }
+}

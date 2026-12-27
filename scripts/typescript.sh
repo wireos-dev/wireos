@@ -9,7 +9,7 @@
 # brings Bun.
 
 # The packages in TypeScript: each a directory with a package.json.
-typescript_packages="ts apps/launcher apps/orchestrator"
+typescript_packages="ts apps/launcher apps/orchestrator apps/system-ui"
 
 # Makes ViewWire's library ready and links every package to it. With
 # --testing, what the packages' tests need of it is built too.
