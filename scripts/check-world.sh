@@ -3,6 +3,10 @@
 # that of each checkout under world/, as they are there. All of them use
 # the ViewWire in world/viewwire, so a change there is checked against
 # everything built with it before it is pushed.
+#
+# The checks of world/linux-ports are its fast ones, which use neither
+# podman nor the network. Its image tests, which build the images and
+# run the terminal in one, are run there with scripts/check.sh --images.
 set -eu
 
 cd "$(dirname "$0")/.."

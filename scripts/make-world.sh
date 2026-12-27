@@ -1,7 +1,8 @@
 #!/bin/sh
 # Builds the whole system from source into out/: the server, the launcher
 # service, the home apps, every app in the launcher service's registry,
-# and ViewWire's web display.
+# and ViewWire's web display. An app is a program in out/bin, or, for a
+# port of Linux software, a container image in out/images.
 #
 # The other repositories are checked out under world/, and are cloned
 # there if they are missing. They are ordinary checkouts, to work in. Each
@@ -22,6 +23,14 @@
 #                                   not committed, after asking; then
 #                                   build
 #
+# Of a repository of ports, world/linux-ports, the ports that the
+# registry names are built, and no other: scripts/make-ports.sh builds
+# any port. A port is built in container images, which needs podman and,
+# the first time, the network, and its image is left as it is when it is
+# up to date. With --without-ports, after any of the options above, no
+# port is built: the images in out/images stay as they are, and an app of
+# the registry whose image is not there, the Terminal, does not start.
+#
 # Then run it with:
 #
 #   out/bin/wireos-server --web-dir out/web
@@ -35,12 +44,15 @@ cd "$(dirname "$0")/.."
 . scripts/tools.sh
 
 mode=locked
-case "${1:-}" in
-    "") ;;
-    --local) mode=local ;;
-    --force) mode=forced ;;
-    *) echo "usage: $0 [--local | --force]" >&2; exit 2 ;;
-esac
+ports=true
+for option in "$@"; do
+    case "$option" in
+        --local) mode=local ;;
+        --force) mode=forced ;;
+        --without-ports) ports=false ;;
+        *) echo "usage: $0 [--local | --force] [--without-ports]" >&2; exit 2 ;;
+    esac
+done
 
 # Prints what keeps the checkout of repository $1 from being built as
 # revision $2, or nothing. Fast-forwards a checkout that is only behind.
@@ -121,6 +133,11 @@ $(locked | while read -r repository revision; do
     echo "$(basename "$dir") $(describe "$dir")"
 done)"
 echo "$built" | sed 1d
+if ! $ports; then
+    built="$built
+without ports"
+    echo "without ports: no port is built"
+fi
 
 # The version of the system, which the web display shows, and by which a
 # page left open knows that the server now runs another build and reloads:
@@ -142,10 +159,11 @@ echo "version $build_id"
 export VIEWWIRE_DIR="$root/world/viewwire"
 . scripts/viewwire.sh
 
-# Everything is built into a directory of its own before any of it is put
-# in out/bin and out/web, so that a build that fails leaves the last one
-# whole. Each of the other repositories has a scripts/build.sh that adds
-# what it provides: programs in bin, the web display in web.
+# Everything but the images is built into a directory of its own before
+# any of it is put in out/bin and out/web, so that a build that fails
+# leaves the last one whole. Each of the other repositories has a
+# scripts/build.sh that adds what it provides: programs in bin, the web
+# display in web.
 stage="$root/out/stage"
 rm -rf "$stage"
 mkdir -p "$stage/bin"
@@ -161,15 +179,66 @@ link_viewwire
 for app in launcher orchestrator; do
     (cd "apps/$app" && bun build --compile --minify src/main.ts --outfile "$stage/bin/$app") > /dev/null
 done
+# The images of ports are not staged: a repository of ports builds each
+# into out/images/REPOSITORY/NAME itself, in a directory beside it that
+# takes its place in one step, and leaves an image that is up to date
+# as it is. So an image that has not changed is not built or copied
+# again, an app that is open keeps the root file system it has mounted
+# unless its own image changed, and the ports that scripts/make-ports.sh
+# built stay. A build that fails later leaves the new images with the
+# programs of the build before, which start them the same way.
+#
+# Prints the names of the ports of the repository named $1 that the
+# registry names, as that repository knows them: st for linux-ports/st.
+wanted_ports() {
+    "$stage/bin/wireos-launcher" --list-apps | while read -r name repository kind port; do
+        case "$port" in
+            "$1"/*) printf '%s ' "${port#*/}" ;;
+        esac
+    done
+}
+
 locked | while read -r repository revision; do
     dir=$(checkout_of "$repository")
-    echo "==> $(basename "$dir")"
-    "$dir/scripts/build.sh" "$stage"
+    name=$(basename "$dir")
+    case "$name" in
+        *-ports) ;;
+        *)
+            echo "==> $name"
+            "$dir/scripts/build.sh" "$stage"
+            continue
+            ;;
+    esac
+    wanted=$(wanted_ports "$name")
+    if ! $ports; then
+        echo "==> $name: not built, as --without-ports asks"
+    elif [ -z "$wanted" ]; then
+        echo "==> $name: the registry names none of its ports"
+    else
+        echo "==> $name: $wanted"
+        # shellcheck disable=SC2086 # The names of ports have no space.
+        if ! PORTS_WORK_DIR=$(ports_work_dir "$name") "$dir/scripts/build.sh" "$root/out" $wanted; then
+            echo "The ports of $name were not built. They need podman, and the network" >&2
+            echo "the first time; --without-ports builds the system without them." >&2
+            exit 1
+        fi
+    fi
 done
 
-for program in $("$stage/bin/wireos-launcher" --list-apps | cut -d' ' -f1); do
-    if [ ! -x "$stage/bin/$program" ]; then
-        echo "no repository built $program, which the launcher's registry names" >&2
+# Every app of the registry was built: a program in bin, or an image,
+# which is known by its manifest, in out/images.
+"$stage/bin/wireos-launcher" --list-apps | while read -r name repository kind port; do
+    case "$kind" in
+        program) built_file="$stage/bin/$name" ;;
+        image) built_file="out/images/$port/manifest.toml" ;;
+        *) echo "the launcher's registry names $name as a $kind" >&2; exit 1 ;;
+    esac
+    if [ -f "$built_file" ]; then
+        :
+    elif [ "$kind" = image ] && ! $ports; then
+        echo "not built: the port $port, which the launcher's registry names; $name will not start"
+    else
+        echo "no repository built $built_file, which the launcher's registry names" >&2
         exit 1
     fi
 done

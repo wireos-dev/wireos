@@ -4,7 +4,8 @@
 # repositories. Those are worked in, so the script stops if one of them
 # holds something that is nowhere else: changes that are not committed,
 # files git does not track, stashes, or commits that are not pushed. It
-# also stops if a program from out/ is running, as make-clean.sh does.
+# also stops if a program from out/ is running, or a port's source in
+# out/linux-ports has work that is not saved, as make-clean.sh does.
 #
 #   scripts/make-distclean.sh           stop if anything would be lost or
 #                                       is running
@@ -39,12 +40,13 @@ only_in() {
     fi
 }
 
-found=$(for dir in world/viewwire world/apps/*/; do
+found=$(for dir in world/viewwire world/*-ports/ world/apps/*/; do
     if [ -e "$dir/.git" ]; then
         only_in "$dir"
     fi
 done)
 running=$(running_from_out)
+unsaved=$(unsaved_ports)
 if [ -n "$found" ]; then
     echo "Only in world/:"
     echo "$found"
@@ -53,9 +55,14 @@ if [ -n "$running" ]; then
     echo "Running from out/:"
     echo "$running"
 fi
-if [ -n "$found$running" ]; then
+if [ -n "$unsaved" ]; then
+    echo "Not saved, in the sources of the ports under out/:"
+    echo "$unsaved"
+fi
+if [ -n "$found$running$unsaved" ]; then
     if ! $force; then
-        echo "Push or commit what is only in world/ and stop what runs from out/," >&2
+        echo "Push or commit what is only in world/, stop what runs from out/, and" >&2
+        echo "save the work on a port with world/linux-ports/scripts/port.sh save NAME;" >&2
         echo "or use --force." >&2
         exit 1
     fi

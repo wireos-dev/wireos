@@ -2,7 +2,7 @@
 # Releases the whole system as one version: every repository gets that
 # version and the tag vVERSION, on the commits that world.lock names and
 # on the commit of this repository that holds that lock. So the same tag
-# in all four repositories is a system that was built and checked
+# in every repository is a system that was built and checked
 # together.
 #
 #   scripts/release-world.sh 0.3.0
@@ -10,7 +10,7 @@
 #
 # It sets the version in every repository under world/ and commits it,
 # checks and builds all repositories, and then, after asking, pushes them, moves
-# world.lock to those commits, sets the version here, tags all four, and
+# world.lock to those commits, sets the version here, tags them all, and
 # pushes this repository and the tags.
 #
 # Every repository must be on its main branch with nothing to commit and
@@ -107,7 +107,7 @@ done
 ./scripts/make-world.sh --local
 
 if [ -z "$yes" ]; then
-    confirm "Push all four repositories and tag them $tag?" || exit 1
+    confirm "Push every repository and tag them all $tag?" || exit 1
 fi
 
 for dir in $dirs; do

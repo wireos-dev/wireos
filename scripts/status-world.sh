@@ -1,5 +1,5 @@
 #!/bin/sh
-# Shows where all four repositories stand: for each, its branch, the
+# Shows where every repository stands: for each, its branch, the
 # commit it is at, how that compares with world.lock and with its branch
 # on GitHub, and the files that are changed or not tracked. Changes
 # nothing, and builds nothing.
