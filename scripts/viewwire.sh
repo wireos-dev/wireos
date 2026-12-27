@@ -22,8 +22,20 @@ if [ -n "${VIEWWIRE_DIR:-}" ]; then
     }
     trap restore_cargo_lock EXIT
     trap 'exit 1' INT TERM
+    # Cargo does not pass a --config before the subcommand on to an
+    # external one, so cargo-clippy's own cargo would build with the
+    # ViewWire that Cargo.toml pins; clippy takes it after. Not cargo-fmt
+    # or cargo-deny, whose own --config means something else.
     cargo() {
-        command cargo --config "$viewwire_tmp/config.toml" "$@"
+        case "$1" in
+        clippy)
+            shift
+            command cargo clippy --config "$viewwire_tmp/config.toml" "$@"
+            ;;
+        *)
+            command cargo --config "$viewwire_tmp/config.toml" "$@"
+            ;;
+        esac
     }
     # Cargo.lock names the ViewWire that was current when it was written.
     # Cargo keeps to it, and leaves the one in VIEWWIRE_DIR unused, if
