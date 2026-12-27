@@ -125,9 +125,11 @@ Work on a port itself is in
   pinned and not tried. (P3)
 - [ ] Measure the Terminal's memory and its time to update the render
   state, against st. (P3)
-- [ ] The experiments on GTK 4 before any port of it: what GTK draws
+- [x] ~~The experiments on GTK 4 before any port of it: what GTK draws
   through Broadway, and the same font on both sides
-  ([Ports of Linux software](docs/ports.md#experiments)). (P3)
+  ([Ports of Linux software](docs/ports.md#experiments)).~~ Not done,
+  and no longer pursued: the owner decided on 2026-12-28 that GTK apps
+  are not a goal. (P3)
 - [ ] Remove the images of ports that the registry no longer names
   from `out/images`, and podman's images that no recipe names. (P3)
 

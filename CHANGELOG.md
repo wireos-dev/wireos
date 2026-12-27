@@ -52,6 +52,8 @@ one-line summary.
   as in xterm, until a program asks for the Kitty keyboard protocol,
   and Ghostty's CSI u after: Ctrl+[ is the Escape of an iPad keyboard
   without one.
+- GTK apps are no longer a goal: what was read about GTK 4 in
+  docs/ports.md is kept as a record.
 
 ## [0.5.1] - 2026-12-28
 

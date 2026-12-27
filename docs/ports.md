@@ -21,6 +21,13 @@ rewritten. Where the port has settled something, a note marked
 **Done** or **Answered** says so; what the port does is in
 [its README](https://github.com/wireos-dev/linux-ports/blob/main/ports/st/README.md).
 
+**GTK is no longer pursued** (2026-12-28): the owner decided that
+porting GTK apps is not a goal, since few important apps need it and
+Android apps matter more. What was read about GTK 4 below is kept as a
+record; the plan, the experiments, and the rows of
+[What ViewWire must gain](#what-viewwire-must-gain) that name GTK are
+not work to do.
+
 Nothing here was built or run from the upstream sources: they were read.
 A claim about upstream is cited as `path:line` at the commit its section
 names. What could not be verified is marked **not verified** and
@@ -103,6 +110,7 @@ the software needs and ViewWire does not have yet
    nor opens a PTY, under the same kind of front end as `vw.c`. That is
    a new app, not a patch series against Ghostty.
 7. **GTK 4 is the riskiest of the three, and should not be second.**
+   (No longer pursued: GTK apps are not a goal, as said at the top.)
    Broadway exists and is the right model, but it is deprecated (the
    backend since 4.18, the renderer since 4.20, to be removed in GTK 5),
    it rasterizes 22 of the 38 render node types to PNG textures, and
@@ -534,6 +542,9 @@ lock.
 
 ## GTK 4
 
+**No longer pursued** (2026-12-28): porting GTK apps is not a goal.
+This section is kept as a record of what was read.
+
 Repository `https://gitlab.gnome.org/GNOME/gtk`, branch `main`, commit
 `9fae511e7704325280fa6e5a3ad2d48a6bb5ed52` (2026-12-22), version 4.25.2
 (`meson.build:2`).
@@ -887,13 +898,14 @@ Each would be a document in [`experiments/`](experiments).
    list what the shell lacks: the passwd entry, `HOME`, terminfo,
    `/tmp`, job control. Confirms [the table](#the-pty-and-the-sandbox),
    of which only the PTY rows were run.
-4. **What GTK draws.** Run `gtk4-demo`, a libadwaita app, and a text
+4. **What GTK draws.** (No longer pursued.) Run `gtk4-demo`, a libadwaita app, and a text
    editor with the Broadway backend as it is, and count, for each
    frame, the nodes of each type and the bytes of PNG against the bytes
    of nodes; then the transactions a second during an animation and a
    scroll. Shows how much of GTK would be a scene graph and how much
    pixels, before any line of a backend is written.
-5. **The same font on both sides.** Lay out paragraphs with Pango on
+5. **The same font on both sides.** (No longer pursued: it was for
+   GTK.) Lay out paragraphs with Pango on
    the server and draw them in a browser with the same font file;
    measure where glyphs differ. Decides whether way 2 for
    [GTK's text](#render-node-types) is open.
