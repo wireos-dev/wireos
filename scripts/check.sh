@@ -27,6 +27,8 @@ elif [ -n "${CI:-}" ]; then
 else
     echo "skipped: install it with cargo install --locked cargo-deny"
 fi
+echo "==> scripts"
+scripts/test-scripts.sh
 echo "==> TypeScript"
 . scripts/tools.sh
 . scripts/typescript.sh

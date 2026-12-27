@@ -33,7 +33,7 @@
 #
 # Then run it with:
 #
-#   systemd-run --user --scope -p Delegate=yes out/bin/wireos-server --web-dir out/web
+#   scripts/start-world.sh
 #
 # which gives the server the delegated cgroup it puts each app's limits
 # in; see docs/building-and-running.md.
@@ -272,4 +272,4 @@ rmdir "$stage"
 echo "$built" > out/built.txt
 
 echo "The system is in $root/out. Run it with:"
-echo "  systemd-run --user --scope -p Delegate=yes out/bin/wireos-server --web-dir out/web"
+echo "  scripts/start-world.sh"
