@@ -66,6 +66,14 @@ any directory as its rootfs, so an image may need no other runtime, only
 something that builds it and unpacks it. The steps after this one are in
 [Security](security.md#the-sandbox-step-by-step).
 
+That is how a port runs since 2026-12-27: podman builds its image, the
+image is exported to a directory, and bubblewrap starts the app with
+that directory as its rootfs
+([design decision 19](design-decisions.md#19-a-port-is-built-in-a-container-image-and-run-from-its-root-file-system)).
+No runtime and no daemon are needed, and the socket is inherited as
+before. Still open: the same for the apps written for WireOS, and an
+image built from source and not from Debian's packages.
+
 ## 4. How do several displays share one launcher process?
 
 **Raised:** 2026-12-25
@@ -111,6 +119,12 @@ decided with the first app that needs it, not before.
 An app in TypeScript is built into one executable
 ([design decision 14](design-decisions.md#14-typescript-apps-run-on-bun-each-built-into-one-executable)),
 so it needs none of this. The question stays for apps that cannot be.
+
+A port is the first that cannot: it puts a container image in
+`out/images`, and its registry entry says so
+([design decision 19](design-decisions.md#19-a-port-is-built-in-a-container-image-and-run-from-its-root-file-system)).
+Whether an app in Node or Python should come the same way is not
+decided.
 
 ## 7. How does an app show a web browser?
 
@@ -178,7 +192,14 @@ native display.
 
 ## 8. Does WireOS need ports, and ports of Android apps?
 
-**Raised:** 2026-12-26
+**Raised:** 2026-12-26\
+**Decided in part:** 2026-12-27. WireOS has ports of Linux software:
+the [linux-ports](https://github.com/wireos-dev/linux-ports)
+repository, whose first port, `st`, is the Terminal
+([design decision 18](design-decisions.md#18-ports-are-a-repository-of-recipes-and-their-sources-are-under-out)).
+A port is named with its repository, `linux-ports/st`, so that ports
+of another kind can be another repository. Ports of Android apps are
+still open, and what follows is about them.
 
 Everything in WireOS is built from source
 ([principle 3](philosophy.md#3-everything-is-built-from-source)), and

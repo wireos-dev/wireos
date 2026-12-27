@@ -134,6 +134,13 @@ layers, the size of the app's window. Its screen, from the bottom:
   the slot's coordinates; everything else goes to the launcher app. A
   pointer stays captured by whatever it went down on. Gesture events go to the app whose layer they name, with
   the app's own layer IDs. An app's viewport is its slot's size.
+- **Keys.** The app in front has the keyboard: the open app, from the
+  moment it is opened until Home is pressed, and the home app while no
+  app is open. An app asks for the keyboard focus on one of its layers;
+  the service asks the display for the focus of the app in front and
+  of no other, and passes each key to that app alone. An app that is
+  closing gets no key, though it is still drawn
+  ([design decision 21](design-decisions.md#21-the-launcher-service-gives-keys-and-the-keyboard-focus-to-the-app-in-front)).
 - **Lifetime.** Opening an app starts its process; closing it kills the
   process and removes its layers. If the process exits or its stream
   breaks, the app closes as if the user had pressed Home. The launcher
@@ -157,7 +164,8 @@ it. Each entry has:
 |---|---|
 | Name, color, and face | What the home screen shows for the app, and what the service draws the copy of its icon from. The launcher app gets them with `apps.list` |
 | Program | The file name of the app's binary, which is also the `id` the launcher app requests it by |
-| Repository | Where the binary is built from, in keeping with [building everything from source](philosophy.md#3-everything-is-built-from-source) |
+| Kind | How the app is started: as a program, the binary of that name beside the service's own; or from a container image, that of the port the entry names, such as `linux-ports/st` for the Terminal ([below](#an-app-from-a-container-image)) |
+| Repository | Where the binary or the port is built from, in keeping with [building everything from source](philosophy.md#3-everything-is-built-from-source) |
 | Folder | The folder the app's icon is kept in on the home screen, if any |
 | Permissions | The areas of [the system channel](system-channel.md#permissions) the app may use. None, for every app a user can open |
 
@@ -166,13 +174,23 @@ permission, and the orchestrator's, with none. They are not among the
 apps a user can open, so `apps.list` does not list them and `apps.open`
 rejects them.
 
-`wireos-launcher --list-apps` prints the program and the repository of
-each entry, the home apps' included, and `scripts/make-world.sh`
-builds every app in it: the home apps from this repository, and the
-others at the revision of their repository pinned in `world.lock`
+`wireos-launcher --list-apps` prints a line for each entry, the home
+apps' included: the program, the repository, and the kind, `program`
+or `image` with the port.
+
+```
+calculator https://github.com/wireos-dev/builtin-apps program
+st https://github.com/wireos-dev/linux-ports image linux-ports/st
+```
+
+`scripts/make-world.sh` builds every app in it: the home apps from this
+repository, and the others at the revision of their repository pinned
+in `world.lock`
 ([Building and running WireOS](building-and-running.md#revisions)). The
 service starts a binary from its own directory, or from
-`WIREOS_APPS_DIR`. Changing the list at runtime is planned.
+`WIREOS_APPS_DIR`, and an image from `images` beside that directory,
+`out/images`, or from `WIREOS_IMAGES_DIR`. Changing the list at runtime
+is planned.
 
 ## The sandbox
 
@@ -197,10 +215,33 @@ creates namespaces and starts the binary in them
 Starting an app this way takes about 5 ms longer than starting its
 binary directly.
 
+### An app from a container image
+
+A port, such as the Terminal, is not a binary that runs on the
+machine's libraries. It is a container image, exported to
+`out/images/REPOSITORY/NAME` as a root file system and a manifest
+([design decision 19](design-decisions.md#19-a-port-is-built-in-a-container-image-and-run-from-its-root-file-system)).
+bubblewrap starts it too, with the same namespaces, and these
+differences:
+
+| The app | In the sandbox of an image |
+|---|---|
+| Files | The image's `rootfs` as `/`, read-only: the port's program, its libraries, a shell and its tools. Nothing of the machine's `/usr`. The home directory that the manifest names is a tmpfs of at most 32 MiB, empty at each start, and the only place that is writable |
+| Users | The UID and GID that the manifest names, which the image has a passwd entry for, in a user namespace of its own. Never 0 |
+| Program | The path that the manifest names, inside the image |
+| Environment | Empty, as for every app. The port sets what its children need |
+
+The stream, the processes, the network, the capabilities, and the
+lifetime are as in the table above. The Terminal's shell and whatever
+runs in it are processes of that one sandbox, and are killed with it
+when the app is closed. What this sandbox leaves open is listed in
+[Security](security.md#an-app-from-a-container-image).
+
 `WIREOS_SANDBOX=none` starts apps without a sandbox, which is also what
 happens on systems other than Linux, where there is no bubblewrap. That
 is for development: such an app can read the files and the memory of
-every other process. `WIREOS_HOME` chooses which home app is started
+every other process. An app from an image is not started that way:
+opening it fails, with a message in the service's log. `WIREOS_HOME` chooses which home app is started
 and nothing else: an app's sandbox, and its empty environment, are the
 same with either.
 

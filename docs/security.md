@@ -36,8 +36,16 @@ principle behind both is
   system libraries, no process but itself, no network, and none of the
   service's environment variables. It cannot write a file anywhere, and
   cannot create namespaces of its own. It exits when its launcher
-  service does.
+  service does. Its host name is `wireos`, not the machine's.
   This is the first of [the steps below](#the-sandbox-step-by-step).
+- **An app from a container image sees the image and not the machine.**
+  The Terminal is one; [its section](#an-app-from-a-container-image)
+  says what its sandbox does and what it does not.
+- **Keys go to the app in front only.** The launcher service gives the
+  keyboard focus to the open app, or to the home app when none is
+  open, and passes a key to no other app. An app that is closing, or
+  behind another, gets none
+  ([design decision 21](design-decisions.md#21-the-launcher-service-gives-keys-and-the-keyboard-focus-to-the-app-in-front)).
 - **An app can only name its own layers.** The launcher service remaps
   every layer ID of an app to one it chooses and rewrites each
   operation, so an app cannot change the service's layers or another
@@ -97,6 +105,69 @@ principle behind both is
   on any known vulnerability, and on dependencies from any source but
   crates.io and ViewWire's repository.
 
+## An app from a container image
+
+A port of Linux software, which so far is the Terminal, runs in a
+container image of its own
+([design decision 19](design-decisions.md#19-a-port-is-built-in-a-container-image-and-run-from-its-root-file-system)).
+The launcher service starts it with bubblewrap, as every app, with
+these differences:
+
+- **Its `/` is the image's root file system**, bound read-only, and not
+  a tmpfs with the machine's `/usr`. It sees no file of the machine.
+- **It runs as the UID and GID that the image's manifest names**, 1000
+  for the Terminal, which have a passwd entry in the image. A manifest
+  that names UID or GID 0 is refused. The UID is one inside a user
+  namespace: outside, the process is the launcher service's user.
+- **It can write its home directory, and nothing else**: a tmpfs of at
+  most 32 MiB, empty at each start and gone when the app is closed. A
+  write beyond the limit fails.
+- **It has no network**, no capabilities, no user namespaces of its
+  own, and none of the service's environment, like every app. A setuid
+  bit means nothing in it, and the image is exported without any.
+- **It cannot be started without the sandbox**: with
+  `WIREOS_SANDBOX=none` the launcher service refuses, and says why.
+- **The manifest is read strictly.** It is written by the build, on the
+  same machine and by the same user as the launcher service, and is
+  trusted as `out/bin` is; a manifest with a line that is not `key = "value"`,
+  a key given twice, another image's name, a relative path, or a path
+  with `..` is still refused, and so is one that is a symbolic link, so
+  that a mistake in the build stops the app and does not start
+  something else.
+
+The Terminal runs a shell, so its user can run any program of the
+image, and so can whoever reaches the server, since there is no
+authentication. Known gaps, all of which apply to every app and matter
+more for a shell:
+
+1. **No cgroup and no rlimits.** A shell can start processes until the
+   machine has none left, allocate memory until the kernel's
+   out-of-memory killer chooses a victim, which may be another user's
+   launcher service or the server, and use every CPU. This is step 2
+   below.
+2. **`/proc` shows the machine.** It is a new `/proc` for the app's
+   PID namespace, so it lists only the app's processes, but
+   `/proc/cpuinfo`, `/proc/meminfo`, `/proc/loadavg`, `/proc/uptime`,
+   `/proc/version`, and the like are the machine's: its hardware, its
+   kernel, and how busy it is.
+3. **`/proc/self/mountinfo` shows the path of the image on the
+   machine**, which names the user who runs the launcher service and
+   the directory WireOS is in. `/proc/1/cmdline` is bubblewrap's
+   command line, with the same path.
+4. **Standard output and standard error are the launcher service's**,
+   which are the server's: what an app, or a program run in the shell
+   that finds those descriptors, writes there is in the server's log,
+   without limit and without a mark of which app wrote it.
+5. **No seccomp filter.** Every system call can be made; step 5 below.
+
+**The Terminal should not be offered to users who are not trusted until
+the first of these is fixed.** A public demo with the Terminal in it
+lets any visitor exhaust the machine.
+
+More on what a shell in this sandbox can and cannot reach, as it was
+tried, is in
+[st's README](https://github.com/wireos-dev/linux-ports/blob/main/ports/st/README.md#what-a-user-of-the-terminal-can-and-cannot-reach).
+
 ## What is not protected yet
 
 - **There is no authentication.** Anyone who can reach the server gets
@@ -127,6 +198,8 @@ principle behind both is
   of connections or processes, memory, CPU time, or message rate. The
   display's limit of 50,000 layers is shared by the launcher service,
   the launcher app, and the apps, with no quota for each. Step 2 below.
+  With the Terminal, a user has a shell to use them up with
+  ([above](#an-app-from-a-container-image)).
 - **An app has no network access at all**, where it should reach the
   hosts it is allowed and no others. Step 4 below.
 - **An app can make any syscall.** The sandbox restricts what an app
@@ -148,7 +221,7 @@ Each step is added around the apps, without changing them
 |---|---|---|
 | 1. Namespaces | An app sees only its own binary, the system libraries, and its own processes; it has no network and no writable filesystem | In place |
 | 2. Limits | Memory, process count, and CPU time of each app and of each user, with cgroups. Needs a delegated cgroup, as systemd gives a service | Planned (P1) |
-| 3. An image for each app | The app's rootfs comes from an image of its own, built from source, instead of the host's `/usr`: every app brings its libraries and its runtime, and sees no binary it did not bring ([design decision 7](design-decisions.md#7-containers-are-the-preferred-isolation), [open question 3](open-questions.md#3-how-are-apps-put-in-containers)) | Planned (P2) |
+| 3. An image for each app | The app's rootfs comes from an image of its own, built from source, instead of the host's `/usr`: every app brings its libraries and its runtime, and sees no binary it did not bring ([design decision 7](design-decisions.md#7-containers-are-the-preferred-isolation), [open question 3](open-questions.md#3-how-are-apps-put-in-containers)) | In place for a port, the Terminal, whose image is Debian's packages and not built from source ([above](#an-app-from-a-container-image)). Planned (P2) for the other apps |
 | 4. Rules for the network | An app reaches the hosts listed in its registry entry, and no others; needs a proxy or a firewall for each app's network namespace. With it, per-user storage that an app may write | Planned (P2) |
 | 5. A filter for system calls | With seccomp, an app can make only the syscalls an app needs | Planned (P2) |
 

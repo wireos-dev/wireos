@@ -181,11 +181,39 @@ and apps in other languages are planned
 Now every repository has `scripts/build.sh DIR`, `scripts/check.sh`, and
 `scripts/clean.sh`, and the scripts here call only those
 ([Building and running WireOS](building-and-running.md#what-every-repository-provides)).
-Two things are passed down, both as environment variables:
-`VIEWWIRE_DIR`, the ViewWire to build and check with, and
+Two things are passed down to every repository, both as environment
+variables: `VIEWWIRE_DIR`, the ViewWire to build and check with, and
 `VIEWWIRE_BUILD_ID`, the version of the system that is being built,
 which the web display shows. What a repository does with them is up to
 it; the apps ignore the second.
+
+**Changed 2026-12-27**, for a repository of ports
+([decision 18](#18-ports-are-a-repository-of-recipes-and-their-sources-are-under-out)).
+More is passed down to it, and more of it is called, and this list is
+all of it:
+
+- `PORTS_WORK_DIR`, an environment variable: where the repository
+  fetches and builds its sources, `out/linux-ports`.
+- `DIR` of `scripts/build.sh DIR` is `out/` itself, not the stage
+  directory that the other repositories build into: an image is
+  replaced by the repository, one at a time, and one that is up to date
+  is not built again
+  ([decision 19](#19-a-port-is-built-in-a-container-image-and-run-from-its-root-file-system)).
+- The names of the ports to build, as arguments after `DIR`:
+  `scripts/build.sh out st`. `make-world.sh` takes them from the
+  registry, `make-ports.sh` from its own arguments. With none, the
+  repository builds every port it has. Arguments and not a variable,
+  since a variable that is not set and one that is empty would have to
+  mean different things.
+- `scripts/build.sh --force DIR NAME...` builds ports that are up to
+  date, and `scripts/build.sh --list DIR` prints each port and whether
+  its image is built and up to date; `make-ports.sh` uses both.
+- `scripts/port.sh unsaved`, which `make-clean.sh` and
+  `make-distclean.sh` call before they remove `out/`, since only the
+  repository can tell which work in its sources is saved.
+
+`make-world.sh` still knows nothing of podman, of a recipe, or of what
+makes an image up to date.
 
 - **Cost:** the few lines that make Cargo use `VIEWWIRE_DIR` are
   repeated in each repository in Rust, as `scripts/viewwire.sh`.
@@ -592,3 +620,170 @@ is still built and tested, and is the home screen with
 | Replace the launcher app | The orchestrator cannot open an app yet, and the system must still be able to |
 | Cards inside the launcher app, as another screen of it | The launcher app has the permission `apps`; an experiment with fake data needs none, and is simpler to change, or to drop, as an app of its own |
 | Choose the home app with a request on the system channel, at runtime | Needs a permission and a UI for it; an environment variable is enough for an experiment |
+
+## 18. Ports are a repository of recipes, and their sources are under `out/`
+
+**Decided:** 2026-12-27
+
+Software written elsewhere becomes an app as a **port**
+([open question 8](open-questions.md#8-does-wireos-need-ports-and-ports-of-android-apps)):
+a directory in the
+[linux-ports](https://github.com/wireos-dev/linux-ports) repository that
+names an upstream repository and a commit, and holds the patches and the
+files that make the software a ViewWire app, as a port of FreeBSD does.
+The first is `st`, a terminal emulator, which the launcher app shows as
+**Terminal**.
+
+- **The repository holds recipes, not sources.** Upstream's source is
+  fetched at the commit the recipe names, verified against its SHA-256,
+  and patched, in a work directory. `world.lock` names the revision of
+  linux-ports as it names every other repository, so the lock still
+  fixes what the system is built from: the recipe fixes the rest.
+- **The work directory is `out/linux-ports`**, with a port's source in
+  `out/linux-ports/st/source`. Everything generated is under `out/`
+  ([decision 9](#9-the-other-repositories-are-checked-out-inside-this-one-once)),
+  and a source that is fetched and patched is generated. It is also
+  worked in: a patch is made by committing in the source and saving the
+  commits into the recipe. So `make-clean.sh` and `make-distclean.sh`
+  ask the repository for work that is not saved, and stop if there is
+  any.
+- **The checkout is `world/linux-ports`**, beside `world/viewwire`, and
+  not under `world/apps`: a repository whose name ends in `-ports` is a
+  repository of ports.
+- **A port is named `REPOSITORY/NAME` outside its repository**:
+  `linux-ports/st` in the registry, as the argument of
+  `scripts/make-ports.sh`, and in the paths `out/linux-ports/st` and
+  `out/images/linux-ports/st`. A bare `st` is an error. Ports of other
+  kinds, of Node or Android software, would be other repositories, each
+  with an `st` of its own if it wants one.
+- **Two scripts build ports.** `make-world.sh` builds the ports the
+  registry names, with the rest of the system. `make-ports.sh` builds
+  the ports it is given and nothing else, from the checkouts as they
+  are, which is what working on a port needs.
+
+**Costs.**
+
+- A fifth repository, with scripts of its own to learn.
+- The first build needs the network for more than the checkouts:
+  upstream's repository, and what
+  [decision 19](#19-a-port-is-built-in-a-container-image-and-run-from-its-root-file-system)
+  downloads.
+- `rm -rf out` removes work on a port that was not saved. Only the two
+  scripts look first.
+
+| Alternative | Why not |
+|---|---|
+| A fork of each upstream repository, in the organization | A fork hides what was changed in upstream's history, has to be rebased by hand for every release, and is one more repository for each port. A recipe shows the change as patches |
+| Upstream's source committed into linux-ports | The repository would be mostly code that is not ours, and its history the history of copying it |
+| The sources inside the checkout, in `world/linux-ports/work` | Generated files in a checkout that `make-distclean.sh` removes, and two places to clean. The scripts of linux-ports still use `work/` when the repository is not inside a WireOS tree |
+| A bare name for a port, with the repository guessed | Stops being right with the second repository of ports, and every script and document would then change |
+
+## 19. A port is built in a container image and run from its root file system
+
+**Decided:** 2026-12-27
+
+Each port has a container image of its own, built with podman from a
+`Containerfile` in the recipe, on a base image that all ports share and
+that pins Debian by digest and by a snapshot's date. The image holds the
+libraries the software needs, which the machine that runs WireOS then
+need not have. podman is a build tool only: the image is exported to a
+directory, `out/images/linux-ports/st`, with `rootfs/` and a
+`manifest.toml`, and the launcher service starts the app with
+bubblewrap, as it starts every app
+([decision 12](#12-each-apps-process-starts-in-a-sandbox-made-by-bubblewrap)),
+with `rootfs/` as the app's `/`, read-only, in place of the machine's
+`/usr`. The image's layout and the arguments are in
+[linux-ports' docs/images.md](https://github.com/wireos-dev/linux-ports/blob/main/docs/images.md);
+what the sandbox of such an app does and does not protect is in
+[Security](security.md#an-app-from-a-container-image).
+
+The registry says which of the two an app is: a program in `out/bin`,
+or a port. This is the first answer to
+[open question 6](open-questions.md#6-what-does-an-app-that-is-not-one-file-put-in-the-system)
+and a step toward
+[decision 7](#7-containers-are-the-preferred-isolation): the app's file
+system is an image's, and its isolation is still bubblewrap's.
+
+- **Images are built in place, not staged.** `make-world.sh` builds its
+  programs into a stage directory and moves them over `out/bin` at the
+  end. Images are not part of that: linux-ports replaces each image's
+  directory by a rename, and leaves an image alone when the digest of
+  its inputs, recorded in its manifest, has not changed. A build that
+  changes nothing about a port takes a fraction of a second for it, and
+  does not disturb a Terminal that is open.
+- **An app from an image needs the sandbox.** With
+  `WIREOS_SANDBOX=none` it is refused, with a message: without
+  bubblewrap there is nothing to make the image the app's root.
+- **The manifest is parsed strictly**: a line that is not
+  `key = "value"`, a repeated key, a UID of 0, or a path that is not
+  absolute is an error, and the app does not start.
+
+**Costs.**
+
+- Building a port needs podman, rootless, and the network the first
+  time. `make-world.sh --without-ports` builds the system without
+  ports; the Terminal then does not start.
+- This is the one place where WireOS runs binaries it did not build
+  from source
+  ([principle 3](philosophy.md#3-everything-is-built-from-source)):
+  the base image is Debian's packages, pinned.
+- An app that is open keeps the files it has mapped when its image is
+  replaced, and loses what it opens next.
+- podman's storage, in the user's home directory, is not under `out/`
+  and is not removed with it.
+
+| Alternative | Why not |
+|---|---|
+| Build the port on the machine, against its libraries | The build would depend on what the machine has installed, and so would the app at runtime |
+| Run the app with podman | A second sandbox with rules of its own, a daemonless runtime in the trusted path, and a start that takes several times as long. The launcher service already has one way to start an app |
+| A static binary in `out/bin` | Works for `st`; a shell, its tools, and terminfo are files all the same, and GTK cannot be linked statically |
+| Stage the images and swap them with `out/bin` | Every build would replace every image, and the files under every open Terminal |
+
+## 20. A port in C speaks the protocol in generated C
+
+**Decided:** 2026-12-27
+
+A port written in C encodes and decodes ViewWire's messages itself,
+with code generated from ViewWire's `.proto` files when the port is
+built, by nanopb. There is no C ABI over the Rust library, and no
+widgets in C: `st` draws with layers, a layer for each row and a text
+layer for each run of cells
+([the experiment](experiments/terminal-grid.md)). The reasons, and what
+a port needs of the protocol, are in
+[Ports of Linux software](ports.md#how-a-program-in-c-speaks-the-protocol);
+the library is `lib/viewwire-c` of linux-ports.
+
+- **Cost:** what the Rust library checks and the launcher service
+  validates, a port in C has to get right by itself, and a change to
+  the protocol can break a port without any compiler saying so until
+  the port is built again. The `.proto` files are an input of every
+  port's build, so it is.
+- **Cost:** no widgets. A port draws what its toolkit draws.
+
+| Alternative | Why not |
+|---|---|
+| A C ABI over `viewwire-sdk` | One more layer, a Rust toolchain in the build of every port, and written again for the next language |
+| The port in a process of its own behind a proxy in Rust | Two processes for each app, and a second protocol between them |
+
+## 21. The launcher service gives keys and the keyboard focus to the app in front
+
+**Decided:** 2026-12-27
+
+ViewWire sends a key to the app whose layer has the keyboard focus, and
+an embedded app can only ask for the focus: the app that embeds it
+decides. The launcher service embeds every app, so it decides, and its
+rule is one line: **the app in front gets the keys**. That is the open
+app, from the moment it is opened until Home is tapped, and the home
+app while no app is open. The service asks the display for the focus
+that the app in front asks for, and for none if it asks for none; a key
+that arrives is passed to that app and to no other.
+
+- An app that is closing gets no keys, though it is still drawn while
+  it shrinks: what is typed after Home does not reach a shell.
+- The launcher service keeps no key for itself. There is no shortcut
+  for Home yet.
+
+| Alternative | Why not |
+|---|---|
+| Send keys to every app that asked for the focus | A terminal behind the home screen would take what is typed |
+| Let the display decide, by where the pointer last was | The app in front fills the screen below the bar; the bar takes no keys |
