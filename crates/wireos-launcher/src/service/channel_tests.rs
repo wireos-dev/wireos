@@ -18,6 +18,7 @@ static WITHOUT_PERMISSION: RegisteredApp = RegisteredApp {
     face: Face::Glyph(""),
     color: 0x161a21,
     program: "launcher",
+    kind: crate::registry::Kind::Program,
     repository: "",
     folder: None,
     permissions: &[],

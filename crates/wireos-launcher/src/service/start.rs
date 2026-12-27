@@ -2,11 +2,13 @@
 
 use std::io;
 use std::path::PathBuf;
+use std::process::Command;
 
 use viewwire_sdk::{RemoteApp, SceneGraphApp};
 
+use crate::image::Image;
 use crate::process::ProcessLink;
-use crate::registry::{RegisteredApp, apps_dir};
+use crate::registry::{Kind, RegisteredApp, apps_dir, images_beside, images_dir};
 use crate::sandbox::Sandbox;
 use crate::system_channel::SystemLink;
 
@@ -29,19 +31,46 @@ pub trait Start: Send {
 pub struct Processes {
     /// The directory the apps' programs are in.
     dir: PathBuf,
+    /// The directory the apps' images are in.
+    images: PathBuf,
     sandbox: Sandbox,
 }
 
 impl Processes {
-    /// Starts the programs in `dir` in `sandbox`.
+    /// Starts the programs in `dir`, and the images in `images` beside
+    /// it, in `sandbox`.
     pub fn new(dir: PathBuf, sandbox: Sandbox) -> Processes {
-        Processes { dir, sandbox }
+        let images = images_beside(&dir);
+        Processes {
+            dir,
+            images,
+            sandbox,
+        }
     }
 
     /// Starts the programs in `WIREOS_APPS_DIR`, or else in the directory
-    /// of this program, in the sandbox that `WIREOS_SANDBOX` names.
+    /// of this program, and the images in `WIREOS_IMAGES_DIR`, or else in
+    /// `images` beside that directory, in the sandbox that
+    /// `WIREOS_SANDBOX` names.
     pub fn from_env() -> io::Result<Processes> {
-        Ok(Processes::new(apps_dir()?, Sandbox::from_env()?))
+        let dir = apps_dir()?;
+        Ok(Processes {
+            images: images_dir(&dir),
+            dir,
+            sandbox: Sandbox::from_env()?,
+        })
+    }
+
+    /// The command that starts the app of `entry` in the sandbox. An
+    /// image whose manifest is not as expected starts nothing.
+    fn command(&self, entry: &RegisteredApp) -> io::Result<Command> {
+        match entry.kind {
+            Kind::Program => self.sandbox.command(&self.dir.join(entry.program)),
+            Kind::Image => {
+                let image = Image::find(&self.images, entry.program)?;
+                self.sandbox.image_command(&image)
+            }
+        }
     }
 }
 
@@ -49,7 +78,7 @@ impl Start for Processes {
     /// An app whose entry has no permission gets no system channel: its
     /// descriptor 3 is closed.
     fn start(&mut self, entry: &RegisteredApp) -> io::Result<Started> {
-        let mut command = self.sandbox.command(&self.dir.join(entry.program))?;
+        let mut command = self.command(entry)?;
         let explain = |error| self.sandbox.explain(error);
         if entry.permissions.is_empty() {
             let link = ProcessLink::spawn(&mut command).map_err(explain)?;

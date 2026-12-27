@@ -7,6 +7,10 @@
 //! no network. Its standard input is still the socket to the launcher, so
 //! the app itself does not change.
 //!
+//! An app that comes as a container image sees the image's root file
+//! system in place of the system's libraries, and a home directory in
+//! memory that it can write; see [`Sandbox::image_command`].
+//!
 //! This keeps an app from the files and the memory of other processes. It
 //! does not limit the memory or the processor time an app uses; see
 //! `docs/security.md`.
@@ -15,6 +19,8 @@ use std::ffi::OsStr;
 use std::io;
 use std::path::Path;
 use std::process::Command;
+
+use crate::image::Image;
 
 /// The variable that chooses the sandbox: `bwrap` or `none`.
 pub const SANDBOX_VARIABLE: &str = "WIREOS_SANDBOX";
@@ -36,6 +42,11 @@ const SYSTEM_PATHS: [&str; 6] = [
     "/sbin",
     "/etc/ld.so.cache",
 ];
+
+/// How many bytes the home directory of an app in an image can hold. The
+/// directory is in memory, which no cgroup counts, so this is what each
+/// such app that is open can take from the machine that way.
+pub const IMAGE_HOME_BYTES: u64 = 32 * 1024 * 1024;
 
 /// How an app's process is kept from the rest of the machine.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -76,6 +87,26 @@ impl Sandbox {
         }
     }
 
+    /// The command that starts the program of `image` in this sandbox,
+    /// with the image's root file system as `/`.
+    ///
+    /// Without a sandbox there is no such command: the program is linked
+    /// against the image's libraries, not the machine's, and the root of
+    /// a process cannot be changed without the namespaces that bubblewrap
+    /// makes.
+    pub fn image_command(self, image: &Image) -> io::Result<Command> {
+        match self {
+            Sandbox::None => Err(io::Error::new(
+                io::ErrorKind::Unsupported,
+                format!(
+                    "an app in a container image cannot be started without a \
+                     sandbox: it needs bubblewrap, and {SANDBOX_VARIABLE}=bwrap"
+                ),
+            )),
+            Sandbox::Bubblewrap => Ok(bubblewrap_image(image)),
+        }
+    }
+
     /// Says what to do about `error`, which starting [`Sandbox::command`]
     /// gave. The program itself was found when the command was made, so
     /// with bubblewrap, what was not found is bubblewrap.
@@ -103,6 +134,26 @@ fn bubblewrap(program: &Path) -> io::Result<Command> {
     let program = program.canonicalize()?;
     let inside = Path::new(APP_DIR).join(name);
 
+    let mut command = isolated();
+    for path in SYSTEM_PATHS {
+        command.args(["--ro-bind-try", path, path]);
+    }
+    command
+        .args(["--proc", "/proc", "--dev", "/dev"])
+        .arg("--ro-bind")
+        .arg(&program)
+        .arg(&inside)
+        // What bubblewrap made is in memory: writable, it would let the
+        // app fill the machine's memory with files.
+        .args(["--remount-ro", "/dev", "--remount-ro", "/"])
+        .args(["--chdir", "/", "--"])
+        .arg(&inside);
+    Ok(command)
+}
+
+/// bubblewrap with what every app's sandbox has, whatever its file
+/// system.
+fn isolated() -> Command {
     let mut command = Command::new("bwrap");
     command
         // Namespaces of its own for users, processes, the network, IPC,
@@ -120,25 +171,85 @@ fn bubblewrap(program: &Path) -> io::Result<Command> {
         .arg("--new-session")
         // Nothing of the launcher's environment, which may hold secrets.
         .arg("--clearenv");
-    for path in SYSTEM_PATHS {
-        command.args(["--ro-bind-try", path, path]);
-    }
     command
-        .args(["--proc", "/proc", "--dev", "/dev"])
+}
+
+/// The arguments are the contract of `docs/images.md` in the
+/// `linux-ports` repository, whose `tests/run-image.sh` starts an image
+/// the same way: change the three together.
+fn bubblewrap_image(image: &Image) -> Command {
+    let manifest = &image.manifest;
+    let mut command = isolated();
+    command
+        // The user of the image's own /etc/passwd, on every machine,
+        // whoever runs the launcher service.
+        .args(["--uid", &manifest.uid.to_string()])
+        .args(["--gid", &manifest.gid.to_string()])
+        // The image is all of the file system: no file of the machine
+        // is in the sandbox. A read-only bind mount, so nothing of it
+        // can be written.
         .arg("--ro-bind")
-        .arg(&program)
-        .arg(&inside)
-        // What bubblewrap made is in memory: writable, it would let the
-        // app fill the machine's memory with files.
-        .args(["--remount-ro", "/dev", "--remount-ro", "/"])
+        .arg(&image.rootfs)
+        .arg("/")
+        .args(["--proc", "/proc", "--dev", "/dev"])
+        .args(["--remount-ro", "/dev"])
+        // All that the app can write: empty at each start, gone at the
+        // end, and limited, since it is in memory.
+        .args(["--size", &IMAGE_HOME_BYTES.to_string()])
+        .args(["--tmpfs", &manifest.home])
+        // The program is looked up in the sandbox, after the root has
+        // changed: a symbolic link of the image leads into the image.
         .args(["--chdir", "/", "--"])
-        .arg(&inside);
-    Ok(command)
+        .arg(&manifest.program);
+    command
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::image::Manifest;
+
+    fn image() -> Image {
+        Image {
+            rootfs: "/images/st/rootfs".into(),
+            manifest: Manifest {
+                program: "/usr/bin/st".to_owned(),
+                uid: 1000,
+                gid: 1001,
+                home: "/home/app".to_owned(),
+            },
+        }
+    }
+
+    #[test]
+    fn an_image_is_started_with_its_root_its_user_and_a_home_in_memory() {
+        let command = Sandbox::Bubblewrap.image_command(&image()).unwrap();
+        assert_eq!(command.get_program(), "bwrap");
+        let arguments: Vec<&str> = command
+            .get_args()
+            .map(|argument| argument.to_str().unwrap())
+            .collect();
+        // As tests/run-image.sh of linux-ports has them.
+        let expected = "--unshare-all --unshare-user --hostname wireos \
+            --disable-userns --cap-drop ALL --die-with-parent --new-session \
+            --clearenv --uid 1000 --gid 1001 --ro-bind /images/st/rootfs / \
+            --proc /proc --dev /dev --remount-ro /dev \
+            --size 33554432 --tmpfs /home/app --chdir / -- /usr/bin/st";
+        assert_eq!(arguments.join(" "), expected);
+        // Nothing of the machine is bound.
+        assert!(!arguments.contains(&"/usr") && !arguments.contains(&"--ro-bind-try"));
+    }
+
+    #[test]
+    fn an_image_cannot_be_started_without_a_sandbox() {
+        let error = Sandbox::None.image_command(&image()).unwrap_err();
+        assert_eq!(error.kind(), io::ErrorKind::Unsupported);
+        let said = error.to_string();
+        assert!(
+            said.contains("cannot be started without a sandbox"),
+            "{said}"
+        );
+    }
 
     #[test]
     fn the_variable_names_the_sandbox() {

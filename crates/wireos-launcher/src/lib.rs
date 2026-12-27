@@ -11,6 +11,7 @@
 //! over the app's system channel.
 
 mod descriptors;
+mod image;
 mod process;
 mod registry;
 mod sandbox;
@@ -18,9 +19,11 @@ pub mod service;
 pub mod system_channel;
 
 pub use descriptors::{KernelTooOld, Missing, check_kernel, only_standard_descriptors};
+pub use image::{Image, Manifest};
 pub use process::ProcessLink;
+pub use registry::Kind;
 pub use registry::{
     APPS, BACKGROUND_IMAGE, Face, HOME_APPS, HOME_VARIABLE, LAUNCHER_APP, ORCHESTRATOR_APP,
     Permission, RegisteredApp, home_app_from_env,
 };
-pub use sandbox::{SANDBOX_VARIABLE, Sandbox};
+pub use sandbox::{IMAGE_HOME_BYTES, SANDBOX_VARIABLE, Sandbox};

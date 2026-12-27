@@ -3,8 +3,8 @@
 //!
 //! The registry is compiled into the launcher service for now. An app is
 //! known by its repository, from which `scripts/make-world.sh` builds its
-//! program at the revision `world.lock` names; changing the registry
-//! while the system runs is planned.
+//! program, or its container image, at the revision `world.lock` names;
+//! changing the registry while the system runs is planned.
 
 /// The Andromeda galaxy behind the home screen, which the display
 /// downloads from the server. The launcher app names it, in
@@ -21,14 +21,28 @@ pub enum Face {
     Quad([&'static str; 4]),
 }
 
+/// What an app is started from.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Kind {
+    /// A program in the directory of apps, which runs on the machine's
+    /// own libraries.
+    Program,
+    /// A container image in the directory of images, with a root file
+    /// system of its own: a port of existing Linux software.
+    Image,
+}
+
 /// An app in the registry: what is shown for it and where it comes from.
 pub struct RegisteredApp {
     pub name: &'static str,
     /// What the icon shows.
     pub face: Face,
     pub color: u32,
-    /// The file name of the app's program, in the directory of apps.
+    /// What the app is known by: the file name of its program in the
+    /// directory of apps, or the name of its image in the directory of
+    /// images.
     pub program: &'static str,
+    pub kind: Kind,
     /// The git repository the program is built from.
     pub repository: &'static str,
     /// The folder the app's icon is kept in, if it is not on the home
@@ -70,6 +84,7 @@ pub const LAUNCHER_APP: RegisteredApp = RegisteredApp {
     face: Face::Glyph(""),
     color: 0x161a21,
     program: "launcher",
+    kind: Kind::Program,
     repository: WIREOS,
     folder: None,
     permissions: &[Permission::Apps],
@@ -84,6 +99,7 @@ pub const ORCHESTRATOR_APP: RegisteredApp = RegisteredApp {
     face: Face::Glyph(""),
     color: 0x0d1017,
     program: "orchestrator",
+    kind: Kind::Program,
     repository: WIREOS,
     folder: None,
     permissions: &[],
@@ -124,6 +140,7 @@ pub const APPS: &[RegisteredApp] = &[
         face: Face::Quad(["+", "\u{2212}", "\u{d7}", "\u{f7}"]),
         color: 0xff9f0a,
         program: "calculator",
+        kind: Kind::Program,
         repository: BUILTIN_APPS,
         folder: None,
         permissions: &[],
@@ -133,6 +150,7 @@ pub const APPS: &[RegisteredApp] = &[
         face: Face::Glyph("3D"),
         color: 0x3d5a80,
         program: "cards",
+        kind: Kind::Program,
         repository: DEMO_APPS,
         folder: Some(FOLDER_NAME),
         permissions: &[],
@@ -142,6 +160,7 @@ pub const APPS: &[RegisteredApp] = &[
         face: Face::Glyph("\u{2261}"),
         color: 0x5e5ce6,
         program: "controls",
+        kind: Kind::Program,
         repository: DEMO_APPS,
         folder: Some(FOLDER_NAME),
         permissions: &[],
@@ -151,6 +170,7 @@ pub const APPS: &[RegisteredApp] = &[
         face: Face::Glyph("\u{2195}"),
         color: 0x30a2c7,
         program: "list",
+        kind: Kind::Program,
         repository: DEMO_APPS,
         folder: Some(FOLDER_NAME),
         permissions: &[],
@@ -168,6 +188,21 @@ pub(crate) fn apps_dir() -> std::io::Result<std::path::PathBuf> {
     }
     let program = std::env::current_exe()?;
     Ok(program.parent().unwrap_or(&program).to_owned())
+}
+
+/// The directory the apps' images are in: `WIREOS_IMAGES_DIR`, or else
+/// `images` beside `apps_dir`, the directory of apps, as
+/// `scripts/make-world.sh` builds them: `out/images` beside `out/bin`.
+pub(crate) fn images_dir(apps_dir: &std::path::Path) -> std::path::PathBuf {
+    match std::env::var_os("WIREOS_IMAGES_DIR") {
+        Some(dir) => dir.into(),
+        None => images_beside(apps_dir),
+    }
+}
+
+/// `images` beside the directory `apps_dir`.
+pub(crate) fn images_beside(apps_dir: &std::path::Path) -> std::path::PathBuf {
+    apps_dir.join("..").join("images")
 }
 
 #[cfg(test)]
