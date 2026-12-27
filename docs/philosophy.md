@@ -206,9 +206,9 @@ toolkit it draws with, the libraries it links, and the runtime it runs
 on. WireOS is to run apps of several platforms, each in a process of its
 own:
 
-- **Node.js.** Apps written for WireOS, in TypeScript on ViewWire's
-  widgets, and built today with Bun, which provides Node's APIs. This
-  is the only platform today.
+- **Native.** An app written for WireOS is written in TypeScript, on
+  ViewWire's widgets, and runs on Node.js's APIs; it is built today
+  with Bun, which provides them. This is the only platform today.
 - **Linux.** Existing software written for X11 or GTK, brought over as
   ports: the upstream source at a named commit, with patches that make
   it send a scene graph. The ports are in the

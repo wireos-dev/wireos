@@ -36,10 +36,12 @@ collected [at the end](#not-verified).
    app that draws fake terminal contents. Its result decides what `vw.c`
    draws, and whether the protocol needs fixed-pitch text or a grid
    layer.
-4. **A C ABI over the Rust library (`libviewwire`) is the way for a C
-   program to speak the protocol.** There is none today. A hand-written
-   encoder is about 500 lines and is enough for `st`, but GTK would need
-   most of the protocol, and the protocol is not versioned yet.
+4. **A C program speaks the protocol directly, in C, with the protobuf
+   code generated from ViewWire's `.proto` files.** There is no C ABI
+   today, and a port does not get one: a C ABI over the Rust library
+   would be one more layer, would put a Rust toolchain into the build of
+   every port, and would be written again for the next language. The
+   widgets are in TypeScript and are not reused by a port either way.
 5. **A terminal needs more from the sandbox than from the protocol.** A
    PTY can be allocated in today's sandbox, but `st` exits at startup
    because the UID has no passwd entry, and the shell it would start has
@@ -62,7 +64,7 @@ collected [at the end](#not-verified).
    scene graph.
 
 Recommended order: keyboard events in ViewWire; the grid experiment;
-`libviewwire`; the `st` port; a terminal on `libghostty-vt` that reuses
+the protocol in C; the `st` port; a terminal on `libghostty-vt` that reuses
 its front end; GTK only after
 [the experiments](#experiments) on it.
 
@@ -444,16 +446,42 @@ the key event: varints, fixed 32-bit floats, and length-delimited
 fields, with the framing, in an estimated 400 to 600 lines of C with no
 dependency.
 
-**Recommendation: `libviewwire`.** The hand-written encoder is smaller
-for `st` alone, and it would be written a second time for GTK, which
-needs transforms, gradients, shadows, clipping, and opacity. It also
-copies the protocol into each port, and the protocol has no version
-yet
-([ViewWire's open question 10](https://github.com/wireos-dev/viewwire/blob/main/docs/open-questions.md#10-how-is-the-protocol-versioned)):
-a port would go on sending what a newer display reads differently. The
-library carries the checks that keep an app from being stopped by the
-launcher service for an invalid transaction. Its cost is a Rust
-toolchain in the build of a C port, which WireOS has anyway.
+**Decided (2026-12-27): the wire format in C, generated.** The first
+recommendation here was `libviewwire`, and it was overruled for these
+reasons:
+
+- **It is one more layer.** A port would depend on a Rust library behind
+  a C header, and a defect could be in either. The protocol itself is
+  small: a length prefix and protobuf messages.
+- **It does not save the next language the work.** A port in Zig, Go, or
+  Kotlin would bind the C ABI or write the protocol in its own language;
+  protobuf has a generator for each of them, so the second is no more
+  work than the first.
+- **Nothing above the layers is reused in any case.** The widgets are in
+  TypeScript, and a port does not use them: it has a toolkit of its own.
+  What a C ABI would share is the copy of the tree and the checks, not
+  the widgets.
+- **Each port is built in a container image of its own.** A Rust
+  `staticlib` would have to be built in that image, or against its libc,
+  for every port.
+
+To keep a port from carrying a copy of the protocol that goes stale, the
+messages are not encoded by hand: the C code is generated from
+ViewWire's `.proto` files, at the revision `world.lock` names, when the
+port is built. [nanopb](https://jpa.kapsi.fi/nanopb/) is the likely
+generator: plain C with no allocation of its own, under the zlib
+license. Not verified: that nanopb handles every construct the `.proto`
+files use. What the port still writes itself is the framing, layer IDs,
+and its copy of the tree, an estimated 200 to 300 lines of C, shared by
+the ports that are in C.
+
+What is given up: the checks of `SceneProxy`. A port that sends an
+invalid transaction is stopped by the launcher service, which validates
+everything an app sends; the port finds its mistakes there, in tests.
+The protocol still has no version
+([ViewWire's open question 10](https://github.com/wireos-dev/viewwire/blob/main/docs/open-questions.md#10-how-is-the-protocol-versioned)),
+which matters less while every port is built with the system from one
+lock.
 
 ## GTK 4
 
@@ -745,7 +773,7 @@ complete program of this kind (`README.md:35`); it was not read.
 ### The realistic path
 
 1. Do the `st` port first. It settles the grid of layers, the key
-   event, the PTY, and `libviewwire`, on 2,712 lines of C that need no
+   event, the PTY, and the protocol in C, on 2,712 lines of C that need no
    toolchain but a C compiler.
 2. Put the same front end over `libghostty-vt` at a `vt-` tag. This
    brings scrollback, the Kitty keyboard protocol, selection, and
@@ -764,7 +792,7 @@ In the order the ports need it.
 |---|---|---|---|
 | 1 | Key events: phase, named key, physical key, modifiers, text | st, libghostty-vt, GTK | [Keyboard](#keyboard). The web display must take focus and keep keys from the browser |
 | 2 | Which app gets the keys | st, all | In WireOS: the app in front. Inside an app, the app decides. Focus in and out as an event, for focus reporting (`x.c:1778-1798` in st) |
-| 3 | `libviewwire`, a C ABI over the Rust library | st, GTK | [Above](#how-a-program-in-c-speaks-the-protocol) |
+| 3 | The protocol in C, generated from the `.proto` files | st, GTK | [Above](#how-a-program-in-c-speaks-the-protocol) |
 | 4 | The on-screen keyboard: a way for an app to request it on a device without keys | st on a phone or tablet | Broadway has it: `BROADWAY_OP_SET_SHOW_KEYBOARD` (`gdk/broadway/broadway-protocol.h:83` in GTK) |
 | 5 | Fixed-pitch text, or text metrics reported to the app | st, libghostty-vt | Only if [experiment 1](#experiments) shows drift. Metrics are [ViewWire's open question 5](https://github.com/wireos-dev/viewwire/blob/main/docs/open-questions.md#5-how-does-the-app-ask-the-display-what-it-has) |
 | 6 | The clipboard, both ways | st (selection, paste, OSC 52), libghostty-vt, GTK | |
