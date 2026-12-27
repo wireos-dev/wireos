@@ -418,9 +418,10 @@ mod inside {
 }
 
 /// What a program of an image can reach from inside the sandbox, with
-/// the image of the port of st, whose base has a shell. These run only
-/// where the image was built, by `scripts/make-world.sh`: without
-/// `out/images/linux-ports/st` they are skipped.
+/// the image of the Terminal's port, `linux-ports/ghostty`, whose base
+/// has a shell. These run only where the image was built, by
+/// `scripts/make-world.sh` or `scripts/make-ports.sh`: without it in
+/// `out/images` they are skipped.
 #[cfg(all(test, target_os = "linux"))]
 mod inside_image {
     use std::process::Stdio;
@@ -432,12 +433,16 @@ mod inside_image {
     /// with a note, where the image is not built.
     fn run(script: &str) -> Option<(String, bool)> {
         let images = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../out/images");
-        if !images.join("linux-ports/st/manifest.toml").exists() {
-            eprintln!("skipped: the image of linux-ports/st is not built");
+        let port = crate::registry::terminal_port();
+        if !images.join(port).join("manifest.toml").exists() {
+            eprintln!("skipped: the image of {port} is not built");
             return None;
         }
-        let mut image = Image::find(&images, "linux-ports/st").unwrap();
-        image.manifest.program = "/bin/sh".to_owned();
+        let mut image = Image::find(&images, port).unwrap();
+        // The program of the port, which the script may look for.
+        let program = std::mem::replace(&mut image.manifest.program, "/bin/sh".to_owned());
+        let script = script.replace("$PROGRAM", &program);
+        let script = script.as_str();
         let mut command = Sandbox::Bubblewrap.image_command(&image).unwrap();
         let output = command
             .args(["-c", script])
@@ -469,7 +474,7 @@ mod inside_image {
         }
         // The file system is the image's: the program of the port is
         // there, and the users are the image's.
-        let (users, _) = run("test -x /usr/bin/st && cut -d: -f1 /etc/passwd").unwrap();
+        let (users, _) = run("test -x $PROGRAM && cut -d: -f1 /etc/passwd").unwrap();
         assert!(users.lines().any(|user| user == "app"), "{users}");
         let user = std::env::var("USER").unwrap_or_default();
         assert!(user == "app" || !users.lines().any(|other| other == user));

@@ -65,7 +65,7 @@ fn the_list_has_the_registrys_apps_in_order() {
              "folder": "Demo"},
             {"id": "list", "name": "List", "color": "#30a2c7", "face": ["\u{2195}"],
              "folder": "Demo"},
-            {"id": "st", "name": "Terminal", "color": "#3b4252", "face": [">_"]},
+            {"id": "ghostty", "name": "Terminal", "color": "#3b4252", "face": [">_"]},
         ])
     );
     // No app is open, and the list says so by saying nothing.

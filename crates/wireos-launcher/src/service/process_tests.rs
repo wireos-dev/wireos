@@ -204,7 +204,7 @@ impl Live {
     }
 }
 
-/// The port of st from its image, in the sandbox of an image: it asks
+/// The Terminal's port from its image, in the sandbox of an image: it asks
 /// for the keyboard focus and is given it, what is typed reaches the
 /// shell in its sandbox, and what the shell prints is drawn. Skipped
 /// where the image is not built.
@@ -212,14 +212,15 @@ impl Live {
 #[test]
 fn the_terminal_from_its_image_takes_the_focus_and_runs_what_is_typed() {
     let images = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../out/images");
-    if !images.join("linux-ports/st/manifest.toml").exists() {
-        eprintln!("skipped: the image of linux-ports/st is not built");
+    let port = crate::registry::terminal_port();
+    if !images.join(port).join("manifest.toml").exists() {
+        eprintln!("skipped: the image of {port} is not built");
         return;
     }
     let Some(mut live) = Live::start(&[LAUNCHER_APP.program]) else {
         return;
     };
-    let terminal = APPS.iter().find(|app| app.program == "st").unwrap();
+    let terminal = APPS.iter().find(|app| app.name == "Terminal").unwrap();
     live.until("the icon is drawn", |live| live.drawn(terminal.name) == 1);
     // The launcher app asks for no focus, so no key is reported yet.
     assert_eq!(live.display.scene.keyboard_focus(), None);
@@ -279,8 +280,9 @@ fn the_terminal_from_its_image_takes_the_focus_and_runs_what_is_typed() {
 fn the_terminal_is_closed_when_a_command_takes_more_than_its_memory() {
     use crate::limits::{APP_MEMORY_BYTES, Cgroups, testing::in_delegated_scope};
     let images = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../out/images");
-    if !images.join("linux-ports/st/manifest.toml").exists() {
-        eprintln!("skipped: the image of linux-ports/st is not built");
+    let port = crate::registry::terminal_port();
+    if !images.join(port).join("manifest.toml").exists() {
+        eprintln!("skipped: the image of {port} is not built");
         return;
     }
     let name = "service::process_tests::\
@@ -294,7 +296,7 @@ fn the_terminal_is_closed_when_a_command_takes_more_than_its_memory() {
     }) else {
         return;
     };
-    let terminal = APPS.iter().find(|app| app.program == "st").unwrap();
+    let terminal = APPS.iter().find(|app| app.name == "Terminal").unwrap();
     live.until("the icon is drawn", |live| live.drawn(terminal.name) == 1);
     let icon = live.display.find_text(terminal.name)[0];
     live.tap(icon);

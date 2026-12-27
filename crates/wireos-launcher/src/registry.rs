@@ -178,14 +178,16 @@ pub const APPS: &[RegisteredApp] = &[
         folder: Some(FOLDER_NAME),
         permissions: &[],
     },
-    // The port of st, a terminal emulator, with a shell in its sandbox.
+    // The port of Ghostty's terminal core, libghostty-vt, under a front
+    // end of layers, with a shell in its sandbox. The port of st stays
+    // in linux-ports, as the reference, and is not registered.
     RegisteredApp {
         name: "Terminal",
         face: Face::Glyph(">_"),
         color: 0x3b4252,
-        program: "st",
+        program: "ghostty",
         kind: Kind::Image {
-            port: "linux-ports/st",
+            port: "linux-ports/ghostty",
         },
         repository: LINUX_PORTS,
         folder: None,
@@ -195,6 +197,17 @@ pub const APPS: &[RegisteredApp] = &[
 
 /// The folder the demos are kept in.
 const FOLDER_NAME: &str = "Demo";
+
+/// The port the Terminal is started from, which the tests that need an
+/// image with a shell use: `linux-ports/ghostty`.
+#[cfg(test)]
+pub(crate) fn terminal_port() -> &'static str {
+    let terminal = APPS.iter().find(|app| app.name == "Terminal");
+    match terminal.map(|app| app.kind) {
+        Some(Kind::Image { port }) => port,
+        _ => unreachable!("the Terminal is the image of a port"),
+    }
+}
 
 /// The directory the apps' programs are in: `WIREOS_APPS_DIR`, or else the
 /// directory of this program.
@@ -268,8 +281,9 @@ mod tests {
             Kind::Program => None,
         };
         let ports: Vec<&str> = APPS.iter().filter_map(port).collect();
-        assert_eq!(ports, ["linux-ports/st"]);
-        let terminal = APPS.iter().find(|app| app.program == "st").unwrap();
+        assert_eq!(ports, ["linux-ports/ghostty"]);
+        assert_eq!(terminal_port(), "linux-ports/ghostty");
+        let terminal = APPS.iter().find(|app| app.program == "ghostty").unwrap();
         assert_eq!(terminal.name, "Terminal");
         // A port is named for its repository, never by its name alone.
         for app in APPS {

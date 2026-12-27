@@ -260,9 +260,11 @@ SCENES = {
         Wheel(0, 250),
         Wait(500),
     ],
-    # The port of st, started from its container image: a shell's prompt,
-    # a command typed on the keyboard, and what the command printed.
-    # Nothing in it depends on the time or the machine.
+    # The Terminal, the port of Ghostty's core, started from its
+    # container image: a shell's prompt, a command typed on the
+    # keyboard, and what the command printed. Nothing in it depends on
+    # the machine, and the cursor's blinking is on the page's clock,
+    # which the scenes move by hand.
     "terminal": [
         Wait(500),
         Click(*TERMINAL_ICON),

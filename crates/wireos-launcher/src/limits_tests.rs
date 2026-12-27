@@ -196,15 +196,16 @@ fn closing_an_app_kills_what_it_left_in_the_background() {
 #[test]
 fn the_home_directory_of_an_image_counts_against_the_apps_memory() {
     let images = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../out/images");
-    if !images.join("linux-ports/st/manifest.toml").exists() {
-        eprintln!("skipped: the image of linux-ports/st is not built");
+    let port = crate::registry::terminal_port();
+    if !images.join(port).join("manifest.toml").exists() {
+        eprintln!("skipped: the image of {port} is not built");
         return;
     }
     let Some(cgroups) = delegated("the_home_directory_of_an_image_counts_against_the_apps_memory")
     else {
         return;
     };
-    let mut image = crate::image::Image::find(&images, "linux-ports/st").unwrap();
+    let mut image = crate::image::Image::find(&images, port).unwrap();
     image.manifest.program = "/bin/sh".to_owned();
     let cgroup = cgroups.create_app("app-1").unwrap();
     let written = crate::sandbox::IMAGE_HOME_BYTES - 1024 * 1024;
