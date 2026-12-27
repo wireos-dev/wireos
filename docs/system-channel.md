@@ -134,6 +134,79 @@ is not lost: it applies such events after it has applied `open`. Those
 sent before the list lead to what the list says, and those sent after
 it are newer.
 
+## The area `menu`
+
+For an app that has a menu, which the system draws: the app describes
+it as data, and when the user picks an item, the service says which.
+The rationale is in
+[design decision 23](design-decisions.md#23-an-apps-menu-is-data-and-the-system-ui-draws-it).
+Of the apps of the registry, the Terminal has this permission.
+
+| Method | Parameters | Result |
+|---|---|---|
+| `menu.set` | `items`: the whole menu, in place of the one the app had. An empty list takes it away | Nothing. Error -32602, with what is wrong, if the menu breaks a rule below; the menu the app had then stays |
+
+An entry of `items` is an **item** or a **group**:
+
+- An item has an `id`, a `label`, and, optionally, `checked` and
+  `enabled`, booleans, which are `false` and `true` when they are left
+  out.
+- A group has a `label`, which is drawn as a heading over its items;
+  `radio`, a boolean, `false` when it is left out, which says that its
+  items are choices of one, drawn with a dot, of which at most one is
+  checked; and `items`, a list of items. A group holds no group.
+- An id is 1 to 64 ASCII letters, digits, `.`, `_`, and `-`, and no two
+  items have the same one. A label is 1 to 64 characters, with no
+  control character and no bidirectional formatting character, such as
+  U+202E, so that it cannot reorder what is drawn after it.
+- A menu has at most 64 items, those in groups included, and at most 16
+  groups. A field that is not one of these is an error.
+
+```json
+{"jsonrpc": "2.0", "id": 4, "method": "menu.set", "params": {"items": [
+  {"label": "Font Size: 15", "items": [
+    {"id": "font.larger", "label": "Larger"},
+    {"id": "font.default", "label": "Default", "enabled": false}]},
+  {"label": "Theme", "radio": true, "items": [
+    {"id": "theme.ghostty", "label": "Ghostty", "checked": true},
+    {"id": "theme.dracula", "label": "Dracula"}]}]}}
+```
+
+| Event | Parameters | When |
+|---|---|---|
+| `menu.picked` | `id` | The user picked the item: one of the menu the app set last, and enabled |
+
+The service keeps the menu of the open app only, shows the bar's menu
+button while it has one, and forgets it when the app closes or exits.
+An app opened again has no menu until it sets one. The app changes its
+menu by setting it again, as after a pick that changed what is
+checked; the menu that is open on the screen is then drawn again.
+
+## The area `systemUi`
+
+For the system UI alone, which draws the menu of the app in front. It
+is told the menu, and says which item was picked; it never talks to the
+app, and the service decides when its slot is seen.
+
+| Method | Parameters | Result |
+|---|---|---|
+| `systemUi.pick` | `id`: the item the user picked | Nothing. The menu closes, and the app is sent `menu.picked`. Error -32000 if no menu is open; error -32001 if the open menu has no such item, or it is disabled |
+| `systemUi.dismiss` | None | Nothing. The menu closes, if it is open |
+
+| Event | Parameters | When |
+|---|---|---|
+| `systemUi.menuOpened` | `app`: the `name` and the `color` of the app whose menu it is, from the registry, not from the app; `items`, as in `menu.set`, with every field written out; and `anchor`, the menu button's rectangle in the system UI's viewport, which begins below the bar, so its `y` is negative | The user tapped the menu button. The slot is shown with it |
+| `systemUi.menuChanged` | `items` and `anchor` | The app set its menu again while it was open, or the screen was resized: one event for each pass of the service, however many changes there were |
+| `systemUi.menuClosed` | None | The menu closed: the app closed or took its menu away, the user tapped the menu button again or Home, or the system UI asked. The slot is hidden with it |
+
+While the menu is open the system UI has the keys: the service asks the
+display for the focus that the system UI asks for, and gives the app in
+front the focus again when the menu closes. A request that the system
+UI sent before a menu opened is answered before the menu is sent, so
+that a late `systemUi.dismiss` cannot close the menu that opens next.
+A system UI that is started again was told nothing, and the menu that
+was open is closed.
+
 ## Later
 
 Areas that are planned, none of them implemented: per-user storage and

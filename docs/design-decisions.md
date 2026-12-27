@@ -839,3 +839,83 @@ cgroup file system for each app: no process is added, and no IPC.
 | `RLIMIT_AS` against memory | The apps in TypeScript reserve far more address space than they use, and it counts nothing that is not in the process, such as a tmpfs |
 | `clone3` with `CLONE_INTO_CGROUP` | Puts the child in its cgroup atomically, but the standard library does not use it, and calling it directly would be much more unsafe code than one `write` before exec |
 | Start apps without limits when no cgroup is delegated, with a warning | A deployment would run without limits for want of a unit setting, which a warning in a log does not catch |
+
+## 23. An app's menu is data, and the system UI draws it
+
+**Proposed (2026-12-28), not yet confirmed by the owner**
+
+The Terminal needs settings, a font size and a theme, and other apps
+will need menus of their own. **An app describes its menu as data, and
+the system draws it.** The app sets its whole menu with one request,
+`menu.set`, which needs the permission `menu`; the launcher service
+validates it, keeps it, and shows a menu button in the bar while the
+app in front has one. When the user taps the button, the menu is drawn
+by a new app, the **system UI** (`apps/system-ui`), which picks an item
+by a request of its own; the service checks the pick and tells the app
+the item's id, with the event `menu.picked`
+([the system channel](system-channel.md#the-area-menu)).
+
+The owner chose that the system draws, and why: the drawing lives
+today in a TypeScript app that the launcher service starts, and if
+another app later takes over the whole screen, as the Dock and the
+menu bar do on macOS, that code moves there. What an app sends stays
+the same.
+
+- **The system UI is an app, made of widgets.** The launcher service
+  draws with layers only, never with widgets
+  ([design decision 15](#15-the-launcher-is-a-service-and-an-app)),
+  and a menu is what widgets are for: rows, hover and pressed looks,
+  check marks, keys. `make-world.sh` builds it like the home apps. The
+  service starts it in a slot of its own, above every other slot and
+  below the bar, before the home app, and never closes it; it is
+  restarted if it exits.
+- **The service decides what is on top, not the system UI.** The slot
+  is hidden, with opacity 0, until the menu is opened, so a system UI
+  that draws when it should not is neither seen nor given a pointer
+  event. The service shows it when the menu button is tapped and hides
+  it when the menu closes, whatever the system UI does.
+- **The bar stays in the service.** The bar holds Home, which is what
+  the user relies on to leave any app, and the service draws it with
+  layers above the system UI's slot, which covers only the screen below
+  it. While the menu is open, Home closes the app and its menu, and the
+  menu button closes the menu. Moving the bar into the system UI is the
+  larger step that the owner's reason points to, and is not taken.
+- **The system UI never talks to an app.** It has one permission,
+  `systemUi`: it is sent the menu of the app in front, as an event,
+  with the app's name and color from the registry, and may say only
+  which item was picked or that the menu was dismissed. A pick names an
+  id that the service looks up in the menu it holds; an item that is
+  disabled, or that is not there, is refused.
+- **Only the app in front has a menu.** That is the open app. No home
+  app has the permission, and the menu of one that had it would be
+  dropped, since the home screen has no bar. An app that closes, or exits, loses its menu at once, and
+  an open menu closes with it. An empty menu is no menu.
+- **While the menu is open, the system UI has the keys**, as the app
+  in front ([design decision 21](#21-the-launcher-service-gives-keys-and-the-keyboard-focus-to-the-app-in-front)):
+  the arrows, Enter, and Escape work in the menu, and nothing typed
+  reaches the app. The app gets the keyboard focus back when the menu
+  closes. A pick closes the menu, as on macOS.
+- **A menu is small and plain.** At most 64 items in at most 16
+  groups, two levels deep; labels of at most 64 characters with no
+  control and no bidirectional formatting characters; ids of ASCII
+  letters, digits, `.`, `_`, and `-`. A group is a heading over its
+  items, or a radio group, of which at most one is checked. There are
+  no icons, no shortcuts, and no submenus yet.
+- **A port speaks it in C.** linux-ports has `lib/wireos-c`, a client
+  of the system channel with a JSON parser of bounded depth, as it has
+  `lib/viewwire-c` for the protocol
+  ([design decision 20](#20-a-port-in-c-speaks-the-protocol-in-generated-c)).
+  The channel reaches an app from an image as it reaches any app:
+  bubblewrap keeps the descriptors it inherits.
+- **Nothing is kept.** The Terminal's font size and theme are lost when
+  it closes: an app has no storage yet, and its home is a tmpfs
+  ([open question 9](open-questions.md#9-how-do-apps-share-a-users-home-directory)).
+
+| Alternative | Why not |
+|---|---|
+| Each app, or each port, draws its own settings | Rejected by the owner. Every app would draw a menu of its own, in its own way, and a port of a Linux program would need a UI toolkit it does not have; the drawing could not move to another app later |
+| A TypeScript host that embeds the port with `RemoteApp` and draws the menu over it | Rejected. It adds a process and a hop to every frame of the Terminal, and makes a host that is trusted with another app's stream; the menu would be the host's, not the system's |
+| The launcher service draws the menu with layers | The service is written with layers only, and a menu with hover, keys, and radio groups is what widgets are for; it would also keep the drawing in the trusted service, where moving it to another app is harder |
+| The system UI as one app that also draws the bar | The larger step: Home must keep working whatever an app does, and today the service draws it. It can be taken when the system UI takes the whole screen |
+| The app sends a change to its menu, an item at a time | The whole menu is small, and a whole menu cannot be left half changed: the service keeps one value, and the system UI draws it again |
+| The system UI talks to the app directly | Each would have to trust the other. Through the service, the system UI sees only the app in front's menu, and the app sees only the ids of its own items |
