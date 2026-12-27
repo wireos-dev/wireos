@@ -176,6 +176,10 @@ limits add up to the machine's.
 More on what a shell in this sandbox can and cannot reach, as it was
 tried, is in
 [st's README](https://github.com/wireos-dev/linux-ports/blob/main/ports/st/README.md#what-a-user-of-the-terminal-can-and-cannot-reach).
+The Terminal is now the port of Ghostty's core, `linux-ports/ghostty`,
+in the same sandbox, from an image of the same base and packages, so
+the same holds; its image tests try the home, the files that cannot
+be written, and the names of the user and the host again.
 
 ## Resource limits
 

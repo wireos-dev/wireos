@@ -7,8 +7,8 @@
 | `world/` | The other repositories, each an ordinary git checkout to work in: `world/viewwire`, `world/apps/builtin-apps`, `world/apps/demo-apps`, and `world/linux-ports`. `scripts/make-world.sh` clones the ones that are missing |
 | `world.lock` | The pinned commit of each of those repositories, which the system is built from |
 | `out/` | All build artifacts: the built system in `out/bin`, `out/web`, and `out/images`, the commits it was built from in `out/built.txt`, and Cargo's output for the repositories in Rust in `out/target` |
-| `out/images/linux-ports/` | The container image of each port, exported: `st/rootfs`, the root file system the Terminal runs in, and `st/manifest.toml`; and `base/`, what the ports' images share |
-| `out/linux-ports/` | The work directory of the ports: `st/source`, upstream's source as a git repository with the port's patches applied, `st/build`, and `st/install` |
+| `out/images/linux-ports/` | The container image of each port, exported: `ghostty/rootfs`, the root file system the Terminal runs in, and `ghostty/manifest.toml`; and `base/`, what the ports' images share |
+| `out/linux-ports/` | The work directory of the ports: `ghostty/source`, upstream's source as a git repository with the port's patches applied, `ghostty/build`, and `ghostty/install` |
 
 Neither `world/` nor `out/` is part of this repository. `world/` holds
 work in progress. `out/` can be removed at any time, with one
@@ -90,7 +90,7 @@ linux-ports it runs the fast checks only, which need neither podman
 nor the network; the tests that build a port's image and start it are
 `world/linux-ports/scripts/check.sh --images`, and take minutes. The
 tests here that start the Terminal from its image are skipped, with a
-note, when `out/images/linux-ports/st` is not built.
+note, when `out/images/linux-ports/ghostty` is not built.
 
 Nothing is put in `out/bin` or `out/web` until everything is built, and
 then each is replaced as a whole. A failed build leaves the last one
@@ -129,20 +129,22 @@ they ask linux-ports for, with its `scripts/port.sh unsaved`. With
 A **port** is software written elsewhere, made a ViewWire app by a
 recipe in a repository of ports
 ([design decision 18](design-decisions.md#18-ports-are-a-repository-of-recipes-and-their-sources-are-under-out)).
-There is one such repository, linux-ports, and one port in it, `st`,
-the Terminal. Outside its repository a port is named with it:
-`linux-ports/st`.
+There is one such repository, linux-ports, with two ports in it:
+`ghostty`, the Terminal, which is Ghostty's terminal core,
+libghostty-vt, under a front end of layers; and `st`, the first port,
+kept as the reference and not registered. Outside its repository a
+port is named with it: `linux-ports/ghostty`.
 
 | What | Where |
 |---|---|
-| The recipe: the upstream commit, the patches, the files, the `Containerfile` | `world/linux-ports/ports/st`, in git |
-| Upstream's source, fetched and patched, and the build | `out/linux-ports/st/source`, `build`, and `install` |
+| The recipe: the upstream commit, the patches, the files, the `Containerfile` | `world/linux-ports/ports/ghostty`, in git |
+| Upstream's source, fetched and patched, and the build | `out/linux-ports/ghostty/source`, `build`, and `install` |
 | The images podman builds | podman's own storage, in `~/.local/share/containers`, named `localhost/linux-ports/…`. Not under `out/`, and not removed with it: `podman image prune` and `podman rmi` remove them |
-| The exported image, which the launcher service starts | `out/images/linux-ports/st`, and `out/images/linux-ports/base` |
+| The exported image, which the launcher service starts | `out/images/linux-ports/ghostty`, and `out/images/linux-ports/base` |
 
 Two scripts build ports:
 
-| | `scripts/make-world.sh` | `scripts/make-ports.sh linux-ports/st` |
+| | `scripts/make-world.sh` | `scripts/make-ports.sh linux-ports/ghostty` |
 |---|---|---|
 | Builds | The whole system, and the ports that the registry names | The ports it is given, and nothing else |
 | From | What `world.lock` pins, or the checkouts as they are with `--local` | The checkouts as they are, always |
@@ -153,10 +155,10 @@ same recipe, base image, shared library, `.proto` files of ViewWire,
 and build scripts, which linux-ports decides and records in the image's
 manifest
 ([its README](https://github.com/wireos-dev/linux-ports#what-is-up-to-date)).
-`scripts/make-ports.sh --force linux-ports/st` builds it all the same,
+`scripts/make-ports.sh --force linux-ports/ghostty` builds it all the same,
 and `scripts/make-ports.sh --list` prints every port and whether its
 image is not built, out of date, or up to date. A name without its
-repository, `st`, is an error that shows the form.
+repository, `ghostty`, is an error that shows the form.
 
 A new image takes the place of the old one in one step. A Terminal
 that is opened afterwards runs the new one, with the server that is
@@ -169,17 +171,22 @@ upstream's repository; later builds use podman's cache and need no
 network. On this project's machine, with a fast connection, the first
 build of `st`, with nothing fetched and nothing in podman's storage,
 takes 37 seconds; a build with the images in podman's cache takes 11
-seconds, and a port that is up to date a tenth of a second.
+seconds, and a port that is up to date a tenth of a second. `ghostty`
+also downloads Zig, 57 MB, and the Zig packages of libghostty-vt, and
+compiles libghostty-vt with Zig: about 6 minutes from nothing on 4
+cores, of which 5 are the library, and seconds once Zig's cache in
+`out/linux-ports/ghostty/build` has it.
 
 Working on a port, in short; the whole of it is in
 [linux-ports' README](https://github.com/wireos-dev/linux-ports#readme):
 
 ```sh
 world/linux-ports/scripts/port.sh status      # where the work directory is, and each port's state
-world/linux-ports/scripts/port.sh fetch st    # then: patch st
-# edit and commit in out/linux-ports/st/source
-scripts/make-ports.sh linux-ports/st          # builds the source as it is
-world/linux-ports/scripts/port.sh save st     # the commits become the port's patches
+world/linux-ports/scripts/port.sh fetch ghostty    # then: patch ghostty
+# edit world/linux-ports/ports/ghostty/files, then patch ghostty again;
+# or edit and commit in out/linux-ports/ghostty/source
+scripts/make-ports.sh linux-ports/ghostty          # builds the source as it is
+world/linux-ports/scripts/port.sh save ghostty     # the commits become the port's patches and files
 ```
 
 Inside a WireOS tree the scripts of linux-ports use `out/linux-ports`
@@ -370,7 +377,7 @@ app process 2100053 stopped: it closed its socket; it ran out of memory, peak me
 | `orchestrator`, the home app by default | The launcher service, at startup, and again if it exits | |
 | `launcher`, the launcher app | The same, in place of the orchestrator, with `WIREOS_HOME=launcher` | |
 | An app, such as `calculator` | The launcher service, when the launcher app requests it because the user tapped its icon | |
-| The Terminal, `/usr/bin/st` of the image `out/images/linux-ports/st` | The same | The shell that the image's passwd entry names, `/bin/bash`, in the same sandbox |
+| The Terminal, `/usr/bin/ghostty-vw` of the image `out/images/linux-ports/ghostty` | The same | The shell that the image's passwd entry names, `/bin/bash`, in the same sandbox |
 
 The server prints what the launcher services and the apps write to their
 standard error, such as why an app was stopped. If the screen says that
@@ -381,9 +388,9 @@ On Linux the launcher service starts each app in a sandbox, with `bwrap`
 app does not open, check the server's output:
 
 - `bwrap was not found`: install bubblewrap.
-- `…/out/images/linux-ports/st/manifest.toml: No such file or
+- `…/out/images/linux-ports/ghostty/manifest.toml: No such file or
   directory`: the Terminal's image is not built. Run
-  `scripts/make-ports.sh linux-ports/st`.
+  `scripts/make-ports.sh linux-ports/ghostty`.
 - `an app in a container image cannot be started without a sandbox`:
   the Terminal needs bubblewrap, and does not start with
   `WIREOS_SANDBOX=none`.

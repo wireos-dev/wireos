@@ -40,7 +40,7 @@ Their names carry no `viewwire-` or `wireos-` prefix.
 | `wireos` | This one: the server, the launcher service, the launcher app, the documents about the whole system, and the main CI. Security features and AI features of the system belong here |
 | `builtin-apps` | Apps that come with the system: the calculator |
 | `demo-apps` | Apps that show what ViewWire can do: 3D cards, controls, list |
-| `linux-ports` | Ports of existing Linux software, after the ports of FreeBSD: for each, the upstream commit and the patches that make it a ViewWire app. Checked out at `world/linux-ports`, and named in `world.lock`. Its one port, `ports/st`, is the Terminal. `node-ports` and `android-ports` may follow: a repository whose name ends in `-ports` is a repository of ports |
+| `linux-ports` | Ports of existing Linux software, after the ports of FreeBSD: for each, the upstream commit and the patches that make it a ViewWire app. Checked out at `world/linux-ports`, and named in `world.lock`. Its port `ports/ghostty`, Ghostty's terminal core under a front end of layers, is the Terminal; `ports/st`, the first port, is kept as the reference and is not registered. `node-ports` and `android-ports` may follow: a repository whose name ends in `-ports` is a repository of ports |
 | `media` | Clips and pictures that the documents link to, kept apart from the code so that a clone stays small. Not part of the system: `world.lock` does not name it, and it has no version or tag |
 
 A repository may hold several apps. Only a large app needs one of its own.
@@ -65,8 +65,8 @@ takes the plain name.
 | `tools.lock` | The version of Bun that apps in TypeScript are built with, and the hashes of its archives; `scripts/tools.sh` downloads it into `out/tools` and puts it on `PATH` for the scripts here |
 | `world/` | Not part of this repository: the checkouts of `viewwire`, `builtin-apps`, `demo-apps` (under `world/apps`), and `linux-ports`, to work in |
 | `out/` | Not part of this repository: everything generated, Cargo's output (`out/target`) included |
-| `out/images/linux-ports/` | The exported container image of each port, `st/rootfs` and `st/manifest.toml`, which the launcher service starts the Terminal from, and `base/`, what the images share. Built in place, one image at a time, not staged with `out/bin` |
-| `out/linux-ports/` | The work directory of the ports: `st/source` is upstream's source with the port's patches as commits, where a port is worked on. The one thing under `out/` that can hold work: `make-clean.sh` asks linux-ports whether any is unsaved |
+| `out/images/linux-ports/` | The exported container image of each port, `ghostty/rootfs` and `ghostty/manifest.toml`, which the launcher service starts the Terminal from, and `base/`, what the images share. Built in place, one image at a time, not staged with `out/bin` |
+| `out/linux-ports/` | The work directory of the ports: `ghostty/source` is upstream's source with the port's patches as commits, where a port is worked on. The one thing under `out/` that can hold work: `make-clean.sh` asks linux-ports whether any is unsaved |
 | `scripts/make-world.sh` | Builds the server, the launcher service, the orchestrator, the launcher app, every app in the registry, the ports the registry names, and the web display into `out/`. `--without-ports` leaves the ports out |
 | `scripts/make-ports.sh` | Builds the ports it is given, as `linux-ports/st`, and nothing else, from the checkouts as they are; `--list` shows each port and whether its image is up to date. For working on a port; `make-world.sh` is for a system to run |
 | `scripts/start-world.sh` | Starts the server that `make-world.sh` built, in a cgroup delegated to it; `--demo` starts it as the public demo runs, with the launcher app as the home screen |
@@ -106,11 +106,11 @@ that is allowed to fail, since podman on the runner is not verified,
 and says so in the run's summary.
 
 While working on a port, build it with
-`./scripts/make-ports.sh linux-ports/st`, which takes seconds and
+`./scripts/make-ports.sh linux-ports/ghostty`, which takes seconds and
 builds nothing else; `make-world.sh` builds it too, with the system. A
 port whose image is up to date is skipped by both. The tests that
 start the Terminal from its image skip themselves, with a note, when
-`out/images/linux-ports/st` is not built, so build it before relying
+`out/images/linux-ports/ghostty` is not built, so build it before relying
 on `check.sh` for a change to the sandbox or to keys.
 
 The scripts here call each repository's `scripts/build.sh DIR`,

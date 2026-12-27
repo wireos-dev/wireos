@@ -170,7 +170,7 @@ it. Each entry has:
 |---|---|
 | Name, color, and face | What the home screen shows for the app, and what the service draws the copy of its icon from. The launcher app gets them with `apps.list` |
 | Program | The file name of the app's binary, which is also the `id` the launcher app requests it by |
-| Kind | How the app is started: as a program, the binary of that name beside the service's own; or from a container image, that of the port the entry names, such as `linux-ports/st` for the Terminal ([below](#an-app-from-a-container-image)) |
+| Kind | How the app is started: as a program, the binary of that name beside the service's own; or from a container image, that of the port the entry names, such as `linux-ports/ghostty` for the Terminal ([below](#an-app-from-a-container-image)) |
 | Repository | Where the binary or the port is built from, in keeping with [building everything from source](philosophy.md#3-everything-is-built-from-source) |
 | Folder | The folder the app's icon is kept in on the home screen, if any |
 | Permissions | The areas of [the system channel](system-channel.md#permissions) the app may use. None, for every app a user can open |
@@ -186,7 +186,7 @@ or `image` with the port.
 
 ```
 calculator https://github.com/wireos-dev/builtin-apps program
-st https://github.com/wireos-dev/linux-ports image linux-ports/st
+ghostty https://github.com/wireos-dev/linux-ports image linux-ports/ghostty
 ```
 
 `scripts/make-world.sh` builds every app in it: the home apps from this

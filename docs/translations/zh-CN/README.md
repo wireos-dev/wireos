@@ -223,7 +223,7 @@ macOS 上没有 bubblewrap，所以 app 在那里运行时没有沙箱。用于�
 | `./scripts/make-world.sh --local` | 按 `world/` 下各个检出当前的样子构建，包含你的改动 |
 | `./scripts/make-world.sh --force` | 先询问，再把各个检出重置为 lock 锁定的版本，然后构建 |
 | `./scripts/make-world.sh --without-ports` | 不构建 ports，用于没有 podman 的机器。这样 Terminal 就打不开 |
-| `./scripts/make-ports.sh linux-ports/st` | 只构建一个 port，这里是 Terminal，不构建其他内容。`--list` 会显示每个 port，以及它的 image 是否 up to date |
+| `./scripts/make-ports.sh linux-ports/ghostty` | 只构建一个 port，这里是 Terminal，不构建其他内容。`--list` 会显示每个 port，以及它的 image 是否 up to date |
 | `./scripts/status-world.sh` | 显示每个仓库的状态：分支、提交、是否与 lock 一致，以及有改动的文件。加上 `--fetch` 会先从 GitHub 拉取（fetch） |
 | `./scripts/check-world.sh` | 运行每个仓库的全部检查。需要先 `cargo install --locked cargo-deny` |
 | `./scripts/bump-world.sh` | 把 `world.lock` 更新到 GitHub 上最新的提交，运行检查，然后提交 |

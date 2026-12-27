@@ -225,7 +225,7 @@ macOS 上沒有 bubblewrap，所以 app 在那裡執行時沒有沙箱。拿來�
 | `./scripts/make-world.sh --local` | 照 `world/` 底下各個 checkout 目前的樣子建置，包含你的修改 |
 | `./scripts/make-world.sh --force` | 先詢問，再把各個 checkout 重設為 lock 所鎖定的版本，然後建置 |
 | `./scripts/make-world.sh --without-ports` | 不建置 ports，用於沒有 podman 的機器。這樣 Terminal 就打不開 |
-| `./scripts/make-ports.sh linux-ports/st` | 只建置一個 port，這裡是 Terminal，不建置其他東西。`--list` 會顯示每個 port，以及它的 image 是否 up to date |
+| `./scripts/make-ports.sh linux-ports/ghostty` | 只建置一個 port，這裡是 Terminal，不建置其他東西。`--list` 會顯示每個 port，以及它的 image 是否 up to date |
 | `./scripts/status-world.sh` | 顯示每個 repository 的狀態：分支、commit、是否與 lock 一致，以及有變更的檔案。加上 `--fetch` 會先從 GitHub fetch |
 | `./scripts/check-world.sh` | 執行每個 repository 的所有檢查。需要先 `cargo install --locked cargo-deny` |
 | `./scripts/bump-world.sh` | 把 `world.lock` 更新到 GitHub 上最新的 commit，執行檢查，然後 commit |

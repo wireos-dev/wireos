@@ -269,7 +269,7 @@ it is not built there and does not open.
 | `./scripts/make-world.sh --local` | Builds the checkouts under `world/` as they are, with your changes |
 | `./scripts/make-world.sh --force` | Resets the checkouts to the pinned revisions, after asking, and builds |
 | `./scripts/make-world.sh --without-ports` | Builds without the ports, on a machine without podman. The Terminal then does not open |
-| `./scripts/make-ports.sh linux-ports/st` | Builds one port, here the Terminal, and nothing else. `--list` shows every port and whether its image is up to date |
+| `./scripts/make-ports.sh linux-ports/ghostty` | Builds one port, here the Terminal, and nothing else. `--list` shows every port and whether its image is up to date |
 | `./scripts/status-world.sh` | Shows the status of every repository: branch, commit, whether it matches the lock, and changed files. `--fetch` fetches from GitHub first |
 | `./scripts/check-world.sh` | Runs the checks of every repository. Needs `cargo install --locked cargo-deny` |
 | `./scripts/bump-world.sh` | Updates `world.lock` to the latest commits on GitHub, runs the checks, and commits |
