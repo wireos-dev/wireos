@@ -29,6 +29,9 @@ each experiment, in [`experiments/`](experiments):
 - [Apps and widgets in TypeScript](experiments/typescript-apps.md):
   memory, startup time, and time per message on Node and on Bun,
   compared with Rust
+- [A terminal's character grid as layers](experiments/terminal-grid.md):
+  layers, bytes, time, and alignment of text layers for runs of cells,
+  for the port of `st`, compared with a grid layer on paper
 
 ## Elsewhere
 
