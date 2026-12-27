@@ -8,10 +8,9 @@
 
 [![A tour of WireOS 0.4.0: the home screen, the calculator, and a card flipped in 3D](https://raw.githubusercontent.com/wireos-dev/media/main/tour-small-v0_4_0.webp)](https://demo.wireos.dev)
 
-WireOS is a small system for fast experiments in the UX of AI
-integration. Every app runs on a server in the cloud, and the browser of
-a phone, a tablet, or a computer is its remote display, which renders
-with the GPU.
+WireOS is a research project for fast experiments in the UX of AI
+integration with the OS. Every app runs on a server in the cloud, and
+the browser of a phone, a tablet, or a computer is its remote display.
 
 It is inspired by:
 
@@ -19,14 +18,14 @@ It is inspired by:
    display on your device draws them and sends your input back. X11 got
    this right in 1987. WireOS is that idea again, rebuilt with what has
    been learned in the 40 years since; the table below compares the two.
-2. **`make build` of 4.3BSD (1986)**, which FreeBSD calls `make world`,
-   **and FreeBSD's ports**: the core of the system and its apps are
-   built from source, by as simple a means as possible.
+2. **`make build` of 4.3BSD (1986)**, which FreeBSD calls
+   `make world`, **and FreeBSD's ports (1994)**: the core of the system
+   and its apps are built from source, by as simple a means as possible.
 3. **Compositors**: the Commodore Amiga (1985), NeXTSTEP (1989), the
    Quartz Compositor of Mac OS X (2001), Core Animation on the iPhone
    (2007), and Wayland (2008).
-4. **The Elm Architecture**: the native widgets of WireOS are
-   implemented with the Model-View-Update architecture.
+4. **The Elm Architecture (2015)**: the native apps of WireOS follow
+   the Model-View-Update pattern.
 5. **Apps in sandboxes**: we use [Bubblewrap](https://github.com/containers/bubblewrap),
    which has many historical roots that can be traced back to `chroot`
    in Version 7 Unix (1979).
@@ -39,18 +38,19 @@ It is inspired by:
 | Language | C | Rust for the core. Widgets and apps are in TypeScript |
 | Writing an app | Callbacks that change widgets | As in Elm and React: `update` changes the state, and `view` describes the widgets for that state. Each new description is reconciled with the widgets on screen, so only the layers that changed are sent |
 | Isolation | Any app can read another app's windows and input | Each app runs as its own process in a sandbox, and the system validates every message it sends |
-| The display | An X server installed on the device | A web page of about 145 KB, the same for every app |
+| The display | An X server installed on the device | A web page: a WebAssembly module and its JavaScript glue, about 170 KB compressed, the same for every app |
 
 It is not remote desktop. VNC and RDP capture the screen of an existing
 desktop and send it as compressed images or video, so text blurs on a
 poor connection and every animation costs bandwidth. WireOS sends layers,
 not pixels: your device renders them at its native resolution, and
-nothing is blurred. The trade-off is that apps must be written for it:
-existing software runs only as a port that is changed to send layers,
-as the Terminal is.
+nothing is blurred.
 
 WireOS is at an early stage. See the [documentation](docs/overview.md) for
 what it is meant to become.
+
+> The apps and the display can also run on the same machine, as X11
+> does on a Linux desktop.
 
 ## Why do this?
 
@@ -62,12 +62,19 @@ decades of design rules, and compatibility to keep. Even with the full
 source of Windows, iOS, or Android in hand, getting it to build and run
 is a project, and a deep change is a daunting one.
 
-WireOS is a small system made to try things quickly. It bets on a kind
-of computing that the mainstream moved away from: every app and all of
-its data run in the cloud, and the device only renders and forwards input.
-That is a mainframe and its terminals, as in the days of X11, with
-today's microservices behind it: one process and one sandbox for each
-app.
+WireOS is a research project made to try things quickly. It bets on a
+kind of computing that the mainstream moved away from: every app and
+all of its data run in the cloud, and the device only renders and
+forwards input. That is a mainframe and its terminals, as in the days
+of X11, with today's microservices behind it: one process and one
+sandbox for each app.
+
+**AI integration.** Suppose every app is also a Model Context Protocol
+(MCP) server, so that an assistant can call it. On a phone, each app
+then needs an MCP server of its own in the cloud, or must be installed
+on the device before the assistant can call it. In WireOS the apps
+already run side by side on the server, where a model can reach them.
+And a UI described as data is one a model can generate: generative UI.
 
 **Security.** Putting an assistant inside a monolithic JavaScript program
 would be the quick way, and would leave no isolation between its parts.
@@ -85,13 +92,6 @@ this. But it makes it more approachable:
 - Fine-grained permissions can be tried with no backward compatibility
   to keep: let an assistant read the papers in my Zotero library, but
   not my notebook.
-
-**AI across apps.** Suppose every app is also a Model Context Protocol
-(MCP) server, so that an assistant can call it. On a phone, each app
-then needs an MCP server of its own in the cloud, or must be installed
-on the device before the assistant can call it. In WireOS the apps
-already run side by side on the server, where a model can reach them.
-And a UI described as data is one a model can generate: generative UI.
 
 **The same session everywhere.** I work in tmux on a cloud machine, and
 attach to the same session from a phone, a tablet, or a laptop. WireOS

@@ -10,9 +10,8 @@
 
 [![WireOS 0.4.0 導覽：主畫面、計算機，以及一張以 3D 翻轉的卡片](https://raw.githubusercontent.com/wireos-dev/media/main/tour-small-v0_4_0.webp)](https://demo.wireos.dev)
 
-WireOS 的目標是用一個很小的系統，快速進行 AI 整合 UX 的實驗。所有 app 都在雲端
-伺服器上執行，手機、平板或電腦上的瀏覽器則是它的遠端顯示端（display），並以 GPU
-加速算繪。
+WireOS 是一個研究專案，目標是快速進行「AI 與作業系統整合」的 UX 實驗。所有 app
+都在雲端伺服器上執行，手機、平板或電腦上的瀏覽器則是它的遠端顯示端（display）。
 
 它的靈感來自：
 
@@ -20,11 +19,11 @@ WireOS 的目標是用一個很小的系統，快速進行 AI 整合 UX 的實�
    把它們畫出來，再把你的輸入送回去。X11 在 1987 年就把這件事做對了。WireOS 是
    同一個想法，用其後 40 年學到的東西重新打造；下表比較兩者。
 2. **4.3BSD 的 `make build`（1986）**，FreeBSD 稱之為 `make world`，**以及
-   FreeBSD 的 ports**：系統核心和 app 都從原始碼建置，方法盡可能簡單。
+   FreeBSD 的 ports（1994）**：系統核心和 app 都從原始碼建置，方法盡可能簡單。
 3. **合成器（compositor）**：Commodore Amiga（1985）、NeXTSTEP（1989）、Mac OS X
    的 Quartz Compositor（2001）、iPhone 上的 Core Animation（2007），以及
    Wayland（2008）。
-4. **The Elm Architecture**：WireOS 的原生 widget 以 Model-View-Update 架構實作。
+4. **The Elm Architecture（2015）**：WireOS 的原生 app 遵循 Model-View-Update 模式。
 5. **在沙箱中執行的 app**：我們使用 [Bubblewrap](https://github.com/containers/bubblewrap)，
    它的歷史淵源很多，可以追溯到 Version 7 Unix 的 `chroot`（1979）。
 
@@ -36,14 +35,15 @@ WireOS 的目標是用一個很小的系統，快速進行 AI 整合 UX 的實�
 | 語言 | C | 核心用 Rust。Widget（介面元件）和 app 用 TypeScript |
 | 寫一個 app | 用 callback 去改 widget | 和 Elm、React 一樣：`update` 改變狀態，`view` 描述該狀態下的 widget。每次新的描述都會和螢幕上的 widget 調和（reconcile），所以只送出有變動的圖層 |
 | 隔離 | 任何 app 都能讀取其他 app 的視窗和輸入 | 每個 app 各自是一個行程（process），在沙箱裡執行，它送出的每一則訊息都由系統驗證 |
-| 顯示端 | 安裝在裝置上的 X server | 一個約 145 KB 的網頁，所有 app 共用同一個 |
+| 顯示端 | 安裝在裝置上的 X server | 一個網頁：一個 WebAssembly 模組加上它的 JavaScript glue，壓縮後約 170 KB，所有 app 共用同一個 |
 
 它不是遠端桌面。VNC 和 RDP 擷取既有桌面的螢幕畫面，再以壓縮過的影像或影片送出，
 所以連線品質差時文字會糊掉，每個動畫也都要耗頻寬。WireOS 送的是圖層，不是像素：
-你的裝置以原生解析度算繪這些圖層，什麼都不會糊。代價是 app 必須專門為它而寫：
-既有的軟體只能以 port 的形式執行，也就是修改成送出圖層，Terminal 就是一例。
+你的裝置以原生解析度算繪這些圖層，什麼都不會糊。
 
 WireOS 還在早期階段。它打算成為什麼樣子，請看[文件](../../overview.md)。
+
+> App 和顯示端也可以在同一台機器上執行，就像 X11 在 Linux 桌面上那樣。
 
 ## 為什麼要做這件事？
 
@@ -52,10 +52,16 @@ WireOS 還在早期階段。它打算成為什麼樣子，請看[文件](../../o
 累積幾十年的設計規範，還有必須維持的相容性。就算手上有 Windows、iOS 或 Android
 的完整原始碼，光是讓它能建置、能跑起來就是一項工程，要做深層的修改更是令人卻步。
 
-WireOS 是一個小系統，為了能快速嘗試各種做法而做。它押注在一種主流早已離開的運算
+WireOS 是一個研究專案，為了能快速嘗試各種做法而做。它押注在一種主流早已離開的運算
 方式上：每個 app 和它所有的資料都在雲端執行，裝置只負責算繪和轉送輸入。這就是
 X11 那個年代的大型主機和它的終端機，只是背後換成了今天的微服務：每個 app 一個
 行程、一個沙箱。
+
+**AI 整合。** 假設每個 app 同時也是一個 Model Context Protocol（MCP）server，
+讓助理可以呼叫它。那麼在手機上，每個 app 不是得在雲端有自己的 MCP server，就是得
+先安裝在裝置上，助理才能呼叫它。在 WireOS 裡，app 本來就並排跑在伺服器上，模型可以
+直接接觸到它們。而且，以資料來描述的 UI，也正是模型能夠產生的 UI，也就是
+generative UI（生成式 UI）。
 
 **安全。** 把助理塞進一個 monolithic（單體式）的 JavaScript 程式裡是最快的做法，但這樣一來，各部分
 之間沒有任何隔離。Chrome 把不受信任的網頁放在沙箱化的 renderer 行程裡，並驗證它們送出的
@@ -69,12 +75,6 @@ X11 那個年代的大型主機和它的終端機，只是背後換成了今天�
   裝置端的記錄檔。
 - 可以嘗試細粒度的權限，而且不必顧及回溯相容性：讓助理讀我 Zotero 文獻庫裡的論文，但不能讀
   我的筆記本。
-
-**跨 app 的 AI。** 假設每個 app 同時也是一個 Model Context Protocol（MCP）server，
-讓助理可以呼叫它。那麼在手機上，每個 app 不是得在雲端有自己的 MCP server，就是得
-先安裝在裝置上，助理才能呼叫它。在 WireOS 裡，app 本來就並排跑在伺服器上，模型可以
-直接接觸到它們。而且，以資料來描述的 UI，也正是模型能夠產生的 UI，也就是
-generative UI（生成式 UI）。
 
 **到處都是同一個工作階段。** 我平常在一台雲端機器上用 tmux 工作，換到手機、平板或
 筆電都能 attach 回同一個 session。WireOS 想讓不是整天待在終端機裡的人也能這樣。這也是
