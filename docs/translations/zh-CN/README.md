@@ -6,8 +6,8 @@
 
 > 本文译自英文版 README。内容以英文版为准，译文可能落后于英文版。
 
-**试用演示：<https://demo.wireos.dev>**。里面有功能完整的终端、计算器，以及几个带实时动画的
-演示 app。
+**试用演示：<https://demo.wireos.dev>**。里面有功能完整的终端（Linux port）、计算器（WireOS 原生 app），
+以及几个带实时动画的演示 app（WireOS 原生 app）。
 
 [![WireOS 0.4.0 导览：主屏幕、计算器，以及一张做 3D 翻转的卡片](https://raw.githubusercontent.com/wireos-dev/media/main/tour-small-v0_4_0.webp)](https://demo.wireos.dev)
 

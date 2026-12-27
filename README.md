@@ -5,7 +5,8 @@
 [繁體中文](docs/translations/zh-TW/README.md) · [简体中文](docs/translations/zh-CN/README.md)
 
 **Try the demo: <https://demo.wireos.dev>**. It has a fully functional
-terminal, a calculator, and a few demo apps with live animations.
+terminal (a Linux port), a calculator (a native WireOS app), and a few
+demo apps with live animations (native WireOS apps).
 
 [![A tour of WireOS 0.4.0: the home screen, the calculator, and a card flipped in 3D](https://raw.githubusercontent.com/wireos-dev/media/main/tour-small-v0_4_0.webp)](https://demo.wireos.dev)
 
