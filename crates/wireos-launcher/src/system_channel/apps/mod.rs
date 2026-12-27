@@ -10,7 +10,9 @@ use std::time::{Duration, Instant};
 use serde_json::{Map, Value, json};
 use viewwire_sdk::{Rect, rect};
 
-use super::{Failure, INVALID_PARAMS, METHOD_NOT_FOUND, REFUSED, Rate, TOO_OFTEN, event};
+use super::{
+    Action, Failure, INVALID_PARAMS, Outcome, REFUSED, Rate, TOO_OFTEN, event, no_such_method,
+};
 use crate::registry::{Face, RegisteredApp};
 
 /// How far from zero an icon's `x` and `y` may be, and how large its
@@ -24,36 +26,6 @@ pub const MIN_ICON_SIZE: f64 = 1.0;
 /// is refused beyond it.
 pub const MAX_OPENS: u32 = 30;
 pub const OPENS_WINDOW: Duration = Duration::from_secs(10);
-
-/// What the service is to do for a request that was answered with a
-/// result.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub enum Action {
-    /// Start app `index` of the registry and let it grow out of `icon`,
-    /// after removing at once an app that is still closing.
-    Open { index: usize, icon: Rect },
-    /// The icon of the app in the slot, app `index`, is at `icon` now.
-    SetIcon { index: usize, icon: Rect },
-}
-
-/// A request answered with a result.
-#[derive(Clone, Debug, PartialEq)]
-pub struct Outcome {
-    pub result: Value,
-    pub action: Option<Action>,
-    /// The events to send after the response, in order.
-    pub events: Vec<Vec<u8>>,
-}
-
-impl Outcome {
-    fn of(result: Value) -> Outcome {
-        Outcome {
-            result,
-            action: None,
-            events: Vec::new(),
-        }
-    }
-}
 
 /// The area's state: the registry, and the app in the slot.
 pub struct Apps {
@@ -102,7 +74,7 @@ impl Apps {
             }
             "open" => self.open(params),
             "setIcon" => self.set_icon(params),
-            _ => Err(Failure::new(METHOD_NOT_FOUND, super::NO_SUCH_METHOD)),
+            _ => Err(no_such_method()),
         }
     }
 
@@ -137,10 +109,7 @@ impl Apps {
             // before it heard. Nothing is started; the icon is where the
             // launcher app says.
             Some((open, false)) if open == index => {
-                return Ok(Outcome {
-                    action: Some(Action::SetIcon { index, icon }),
-                    ..Outcome::of(json!({}))
-                });
+                return Ok(Outcome::doing(Action::SetIcon { index, icon }));
             }
             Some((_, false)) => {
                 return Err(Failure::new(REFUSED, "apps.open: another app is open"));
@@ -166,10 +135,7 @@ impl Apps {
         if self.slot.map(|(open, _)| open) != Some(index) {
             return Err(Failure::new(REFUSED, "apps.setIcon: the app is not open"));
         }
-        Ok(Outcome {
-            action: Some(Action::SetIcon { index, icon }),
-            ..Outcome::of(json!({}))
-        })
+        Ok(Outcome::doing(Action::SetIcon { index, icon }))
     }
 
     /// The parameters `id`, as an index of the registry, and `icon`.

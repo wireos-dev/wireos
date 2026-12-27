@@ -359,7 +359,10 @@ impl Service {
             let Some(request) = system.receive() else {
                 return;
             };
-            let answer = answer(permissions, &mut self.apps, &request);
+            let apps = &mut self.apps;
+            let answer = answer(permissions, &request, |_, action, params| {
+                apps.handle(action, params)
+            });
             self.respond(&answer.response);
             // Only the area `apps` has events.
             for event in &answer.events {
@@ -368,7 +371,8 @@ impl Service {
             match answer.action {
                 Some(Action::Open { index, icon }) => self.open(ui, index, icon),
                 Some(Action::SetIcon { icon, .. }) => self.set_icon(ui, icon),
-                None => {}
+                // The other areas are not answered on this channel.
+                _ => {}
             }
         }
     }

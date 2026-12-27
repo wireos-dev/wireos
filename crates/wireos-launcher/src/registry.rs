@@ -61,6 +61,12 @@ pub struct RegisteredApp {
 pub enum Permission {
     /// Listing the apps and opening one, for the launcher app.
     Apps,
+    /// Setting the app's menu, which the system UI draws, and hearing
+    /// which item the user picked.
+    Menu,
+    /// Drawing the menu of the app in front and saying what the user
+    /// picked from it, for the system UI alone.
+    SystemUi,
 }
 
 impl Permission {
@@ -68,6 +74,8 @@ impl Permission {
     pub fn area(self) -> &'static str {
         match self {
             Permission::Apps => "apps",
+            Permission::Menu => "menu",
+            Permission::SystemUi => "systemUi",
         }
     }
 }
@@ -106,6 +114,22 @@ pub const ORCHESTRATOR_APP: RegisteredApp = RegisteredApp {
     repository: WIREOS,
     folder: None,
     permissions: &[],
+};
+
+/// The system UI's entry in the registry: the app that draws what the
+/// system shows over every app, today the menu of the app in front. The
+/// launcher service starts it with the home app, in a slot above every
+/// other, which it shows only while the menu is open, and never closes
+/// it. It is built from this repository, and a user does not open it.
+pub const SYSTEM_UI_APP: RegisteredApp = RegisteredApp {
+    name: "System UI",
+    face: Face::Glyph(""),
+    color: 0x000000,
+    program: "system-ui",
+    kind: Kind::Program,
+    repository: WIREOS,
+    folder: None,
+    permissions: &[Permission::SystemUi],
 };
 
 /// The home apps: each can be the home screen, and one of them is, for
@@ -191,7 +215,8 @@ pub const APPS: &[RegisteredApp] = &[
         },
         repository: LINUX_PORTS,
         folder: None,
-        permissions: &[],
+        // Its menu sets the font size and the theme.
+        permissions: &[Permission::Menu],
     },
 ];
 
@@ -270,8 +295,15 @@ mod tests {
             APPS.iter()
                 .all(|app| app.folder.is_none_or(|folder| folder == FOLDER_NAME))
         );
-        // No app a user opens has a system channel.
-        assert!(APPS.iter().all(|app| app.permissions.is_empty()));
+        // No app a user opens has a system channel but the Terminal,
+        // which has a menu, and none may open an app or draw the menu.
+        for app in APPS {
+            let expected: &[Permission] = match app.program {
+                "ghostty" => &[Permission::Menu],
+                _ => &[],
+            };
+            assert_eq!(app.permissions, expected, "{}", app.name);
+        }
     }
 
     #[test]
@@ -296,8 +328,10 @@ mod tests {
                 assert!(repository.ends_with("-ports") && name == app.program);
             }
         }
-        // A shell is given no way to ask the system for anything.
-        assert!(terminal.permissions.is_empty() && terminal.folder.is_none());
+        // A shell is given no way to ask the system for anything but to
+        // set the Terminal's menu.
+        assert_eq!(terminal.permissions, [Permission::Menu]);
+        assert!(terminal.folder.is_none());
         // The home apps are programs of this repository.
         assert!(HOME_APPS.iter().all(|app| app.kind == Kind::Program));
     }
@@ -311,6 +345,20 @@ mod tests {
         // It is built from this repository, which no lock names.
         assert_eq!(LAUNCHER_APP.repository, env!("CARGO_PKG_REPOSITORY"));
         assert_eq!(locked(LAUNCHER_APP.repository), None);
+    }
+
+    #[test]
+    fn the_system_ui_alone_has_its_permission_and_a_user_does_not_open_it() {
+        assert_eq!(SYSTEM_UI_APP.permissions, [Permission::SystemUi]);
+        assert_eq!(Permission::SystemUi.area(), "systemUi");
+        assert_eq!(Permission::Menu.area(), "menu");
+        let others = APPS.iter().chain(HOME_APPS.iter().copied());
+        for app in others {
+            assert!(!app.permissions.contains(&Permission::SystemUi));
+            assert_ne!(app.program, SYSTEM_UI_APP.program);
+        }
+        assert_eq!(SYSTEM_UI_APP.kind, Kind::Program);
+        assert_eq!(SYSTEM_UI_APP.repository, env!("CARGO_PKG_REPOSITORY"));
     }
 
     #[test]

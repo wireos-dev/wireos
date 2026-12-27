@@ -11,14 +11,17 @@
 //! is answered with an error and changes nothing.
 
 use serde_json::{Map, Value, json};
+use viewwire_sdk::Rect;
 
 use crate::registry::Permission;
 
 pub mod apps;
 mod link;
+pub mod menu;
 mod rate;
+pub mod system_ui;
 
-pub use apps::{Action, Apps};
+pub use apps::Apps;
 pub use link::{MAX_REQUESTS, REQUESTS_WINDOW, SystemLink};
 pub use rate::Rate;
 
@@ -142,6 +145,57 @@ pub fn event(method: &str, params: Value) -> Vec<u8> {
     encode(json!({"jsonrpc": "2.0", "method": method, "params": params}))
 }
 
+/// What the service is to do for a request that was answered with a
+/// result.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Action {
+    /// Start app `index` of the registry and let it grow out of `icon`,
+    /// after removing at once an app that is still closing.
+    Open { index: usize, icon: Rect },
+    /// The icon of the app in the slot, app `index`, is at `icon` now.
+    SetIcon { index: usize, icon: Rect },
+    /// The app that asked has this menu now, in place of the one it had.
+    SetMenu(menu::Menu),
+    /// The user picked the item `id` of the menu of the app in front.
+    Pick(String),
+    /// The user closed the menu without picking anything.
+    Dismiss,
+}
+
+/// A request answered with a result.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Outcome {
+    pub result: Value,
+    pub action: Option<Action>,
+    /// The events to send after the response, in order.
+    pub events: Vec<Vec<u8>>,
+}
+
+impl Outcome {
+    /// An empty result, and `action`.
+    pub fn doing(action: Action) -> Outcome {
+        Outcome {
+            action: Some(action),
+            ..Outcome::of(json!({}))
+        }
+    }
+
+    /// `result`, and nothing to do.
+    pub fn of(result: Value) -> Outcome {
+        Outcome {
+            result,
+            action: None,
+            events: Vec::new(),
+        }
+    }
+}
+
+/// The failure of a method that does not exist, or that the app has no
+/// permission for: the two are told apart nowhere.
+pub fn no_such_method() -> Failure {
+    Failure::new(METHOD_NOT_FOUND, NO_SUCH_METHOD)
+}
+
 /// What the service does about one message from an app.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Answer {
@@ -155,8 +209,14 @@ pub struct Answer {
 
 /// Answers one `message` from an app whose entry in the registry has
 /// `permissions`. A method of an area that the app has no permission for
-/// is answered like one that does not exist.
-pub fn answer(permissions: &[Permission], apps: &mut Apps, message: &[u8]) -> Answer {
+/// is answered like one that does not exist; one of an area it has is
+/// answered by `handle`, with the area's permission, the part of the
+/// method's name after the area, and the parameters.
+pub fn answer(
+    permissions: &[Permission],
+    message: &[u8],
+    handle: impl FnOnce(Permission, &str, &Map<String, Value>) -> Result<Outcome, Failure>,
+) -> Answer {
     let failed = |id, failure: &Failure| Answer {
         response: error(id, failure),
         action: None,
@@ -168,8 +228,8 @@ pub fn answer(permissions: &[Permission], apps: &mut Apps, message: &[u8]) -> An
     };
     let (area, action) = request.method.split_once('.').unwrap_or(("", ""));
     let outcome = match permissions.iter().find(|held| held.area() == area) {
-        Some(Permission::Apps) => apps.handle(action, &request.params),
-        None => Err(Failure::new(METHOD_NOT_FOUND, NO_SUCH_METHOD)),
+        Some(&permission) => handle(permission, action, &request.params),
+        None => Err(no_such_method()),
     };
     match outcome {
         Ok(outcome) => Answer {

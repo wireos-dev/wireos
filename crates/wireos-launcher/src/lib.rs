@@ -31,6 +31,6 @@ pub use process::ProcessLink;
 pub use registry::Kind;
 pub use registry::{
     APPS, BACKGROUND_IMAGE, Face, HOME_APPS, HOME_VARIABLE, LAUNCHER_APP, ORCHESTRATOR_APP,
-    Permission, RegisteredApp, home_app_from_env,
+    Permission, RegisteredApp, SYSTEM_UI_APP, home_app_from_env,
 };
 pub use sandbox::{IMAGE_HOME_BYTES, SANDBOX_VARIABLE, Sandbox};

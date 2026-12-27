@@ -3,7 +3,7 @@
 
 use viewwire_sdk::SceneGraphApp;
 use wireos_launcher::service::{Processes, Service};
-use wireos_launcher::{APPS, HOME_APPS, Kind, home_app_from_env};
+use wireos_launcher::{APPS, HOME_APPS, Kind, SYSTEM_UI_APP, home_app_from_env};
 
 const USAGE: &str = "\
 Usage: wireos-launcher [--list-apps]
@@ -14,8 +14,8 @@ starts the home app, which is the home screen, and each app the user
 opens.
 
   --list-apps   Print the name, the repository, and the kind of each
-                app in the registry, the home apps included, one app
-                per line, and exit. The kind is program, for a program
+                app in the registry, the home apps and the system UI
+                included, one app per line, and exit. The kind is program, for a program
                 of that name in the directory of apps, or image, for a
                 container image in the directory of images; after
                 image comes the port it is the image of, as
@@ -43,7 +43,8 @@ fn main() {
     match std::env::args().nth(1).as_deref() {
         None => {}
         Some("--list-apps") => {
-            for app in APPS.iter().chain(HOME_APPS.iter().copied()) {
+            let system = [&SYSTEM_UI_APP];
+            for app in APPS.iter().chain(HOME_APPS.iter().copied()).chain(system) {
                 let (program, repository) = (app.program, app.repository);
                 match app.kind {
                     Kind::Program => println!("{program} {repository} program"),

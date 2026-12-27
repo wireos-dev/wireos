@@ -1,15 +1,23 @@
 use super::*;
 use crate::registry::APPS;
-use crate::system_channel::{Answer, Permission, answer};
+use crate::system_channel::{Action, Answer, Permission, answer};
 
 fn decoded(message: &[u8]) -> Value {
     serde_json::from_slice(message).unwrap()
 }
 
+/// Answers `message` from an app with `permissions`, as the service
+/// does for the launcher app.
+fn answered(permissions: &[Permission], apps: &mut Apps, message: &[u8]) -> Answer {
+    answer(permissions, message, |_, action, params| {
+        apps.handle(action, params)
+    })
+}
+
 /// Sends `method` with `params` as the launcher app would.
 fn ask(apps: &mut Apps, method: &str, params: Value) -> Answer {
     let request = json!({"jsonrpc": "2.0", "id": 1, "method": method, "params": params});
-    answer(&[Permission::Apps], apps, request.to_string().as_bytes())
+    answered(&[Permission::Apps], apps, request.to_string().as_bytes())
 }
 
 /// The code of the error that `method` with `params` is answered with.
@@ -263,7 +271,7 @@ fn a_method_that_does_not_exist_and_one_not_permitted_are_not_told_apart() {
     let mut apps = Apps::new(APPS);
     let mut refusals = Vec::new();
     for method in ["apps.open", "apps.list", "apps.setIcon"] {
-        let answer = answer(&[], &mut apps, request(method).as_bytes());
+        let answer = answered(&[], &mut apps, request(method).as_bytes());
         assert_eq!((answer.action, apps.slot()), (None, None), "{method}");
         refusals.push(answer.response);
     }
@@ -280,7 +288,7 @@ fn a_method_that_does_not_exist_and_one_not_permitted_are_not_told_apart() {
         "",
         ".",
     ] {
-        let answer = answer(&[Permission::Apps], &mut apps, request(method).as_bytes());
+        let answer = answered(&[Permission::Apps], &mut apps, request(method).as_bytes());
         assert_eq!((answer.action, apps.slot()), (None, None), "{method}");
         refusals.push(answer.response);
     }
@@ -294,7 +302,7 @@ fn a_method_that_does_not_exist_and_one_not_permitted_are_not_told_apart() {
 fn garbage_is_answered_and_changes_nothing() {
     let mut apps = Apps::new(APPS);
     for message in [&b"\xff\xfe"[..], b"", b"[]", b"{\"id\": 1}", b"null"] {
-        let answer = answer(&[Permission::Apps], &mut apps, message);
+        let answer = answered(&[Permission::Apps], &mut apps, message);
         let response = decoded(&answer.response);
         assert!(response["error"]["code"].is_i64(), "{response}");
         assert_eq!((answer.action, apps.slot()), (None, None));
