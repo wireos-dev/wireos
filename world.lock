@@ -1,7 +1,7 @@
 # The revision of every other repository the system is built from. Written
 # by scripts/bump-world.sh; read by scripts/make-world.sh. Each line is a git
 # repository and a commit.
-https://github.com/wireos-dev/viewwire ad922d308b4ae6cba11688d78b3cb71ae12f4e46
+https://github.com/wireos-dev/viewwire 976b78359a8faece53de332b5969c3d02af2425b
 https://github.com/wireos-dev/builtin-apps e97e306347bd16985342f168e26db0c10a708aae
 https://github.com/wireos-dev/demo-apps 5e2f269447b2c218bb8df5f31ed196de05640eb7
 https://github.com/wireos-dev/linux-ports 3c6b6bc1f25610a830cf30e7790fcfd9934fa1c0
