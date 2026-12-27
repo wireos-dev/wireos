@@ -2,8 +2,9 @@
 //!
 //! The display says which layer a pointer is over; hit testing is the
 //! display's. From that the service knows the part: the bar and the copy
-//! of an icon are its own, the open app's slot gets what is inside it,
-//! and everything else goes to the launcher app.
+//! of an icon are its own, the system UI's slot and the open app's slot
+//! get what is inside them, and everything else goes to the launcher
+//! app.
 
 use std::collections::HashMap;
 
@@ -21,6 +22,8 @@ pub enum Target {
     App(u64),
     /// The launcher app's slot.
     Home,
+    /// The system UI's slot, while the menu is open.
+    SystemUi,
 }
 
 /// Where each pointer's events go.

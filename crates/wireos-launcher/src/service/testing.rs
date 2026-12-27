@@ -292,8 +292,9 @@ impl Channel {
 pub struct StandIns {
     /// The program of each app started, and its stand-in.
     started: Arc<Mutex<Vec<(&'static str, StandIn)>>>,
-    /// The app's end of each system channel, in the order they were made.
-    channels: Arc<Mutex<Vec<Channel>>>,
+    /// The app's end of each system channel, in the order they were
+    /// made, with the program of the app.
+    channels: Arc<Mutex<Vec<(&'static str, Channel)>>>,
     /// Whether starting fails.
     pub failing: Arc<AtomicBool>,
     /// Whether an app gets a system channel whatever its entry says, to
@@ -311,9 +312,22 @@ impl StandIns {
         of.map(|(_, app)| app.clone()).collect()
     }
 
-    /// Takes the app's end of the system channel made last.
+    /// Takes the app's end of the system channel made last for an app
+    /// other than the system UI: the launcher app's, in most tests.
     pub fn channel(&self) -> Channel {
-        self.channels.lock().unwrap().pop().expect("a channel")
+        let mut channels = self.channels.lock().unwrap();
+        let last = channels
+            .iter()
+            .rposition(|(program, _)| *program != "system-ui");
+        channels.remove(last.expect("a channel")).1
+    }
+
+    /// Takes the app's end of the system channel made last for the app
+    /// `program`.
+    pub fn channel_of(&self, program: &str) -> Channel {
+        let mut channels = self.channels.lock().unwrap();
+        let last = channels.iter().rposition(|(made, _)| *made == program);
+        channels.remove(last.expect("a channel")).1
     }
 }
 
@@ -338,12 +352,15 @@ impl Start for StandIns {
         } else {
             let (ours, theirs) = UnixStream::pair()?;
             let (viewwire_ours, viewwire_theirs) = UnixStream::pair()?;
-            self.channels.lock().unwrap().push(Channel {
-                stream: theirs,
-                viewwire: viewwire_theirs,
-                received: Vec::new(),
-                requests: 0,
-            });
+            self.channels.lock().unwrap().push((
+                entry.program,
+                Channel {
+                    stream: theirs,
+                    viewwire: viewwire_theirs,
+                    received: Vec::new(),
+                    requests: 0,
+                },
+            ));
             Some(SystemLink::new(ours, viewwire_ours)?)
         };
         Ok(Started {

@@ -1,15 +1,21 @@
-//! The home app's slot: the home screen, below everything else.
+//! The slot of an app that the service starts first and never closes: a
+//! resident app. There are two.
 //!
-//! The home app is the orchestrator or the launcher app, whichever
-//! `WIREOS_HOME` names; what is said of the launcher app here holds for
-//! either. The service starts it first, like any app, in a sandbox, and
-//! never closes it. The launcher app is the one app with the permission
-//! `apps`, so its system channel is kept here, beside what shows it; the
-//! orchestrator has no permission and so no channel.
+//! - The home app's slot: the home screen, below everything else. The
+//!   home app is the orchestrator or the launcher app, whichever
+//!   `WIREOS_HOME` names; what is said of the launcher app here holds
+//!   for either. The launcher app has the permission `apps`, so its
+//!   system channel is kept here, beside what shows it; the
+//!   orchestrator has no permission and so no channel.
+//! - The system UI's slot, above everything else, which is hidden but
+//!   while the menu of the app in front is open. The system UI has the
+//!   permission `systemUi`.
 //!
-//! A launcher app that ends, or whose system channel closes, is stopped
-//! and started again. One that keeps ending is given up on, and a plain
-//! message is shown in its place; an app that is open keeps running.
+//! Each is started like any app, in a sandbox. One that ends, or whose
+//! system channel closes, is stopped and started again. One that keeps
+//! ending is given up on: for the home app a plain message is shown in
+//! its place, for the system UI nothing; an app that is open keeps
+//! running.
 
 use std::time::{Duration, Instant};
 
@@ -21,47 +27,86 @@ use super::start::Start;
 use crate::registry::RegisteredApp;
 use crate::system_channel::SystemLink;
 
-/// How many times the launcher app is started again within
+/// How many times a resident app is started again within
 /// [`RESTART_WINDOW`] before the service gives up on it.
 pub const MAX_RESTARTS: usize = 3;
 const RESTART_WINDOW: Duration = Duration::from_secs(10);
 
-/// What is shown when the launcher app cannot be kept running.
+/// What is shown when the home app cannot be kept running.
 pub const GIVEN_UP: &str = "The home screen cannot be started.";
 const MESSAGE_COLOR: u32 = 0xc4cad4;
 
-/// The launcher app while it runs.
+/// The app while it runs.
 struct Running {
     app: Embedded,
     system: Option<SystemLink>,
 }
 
-/// The launcher app's slot, and the launcher app in it.
-pub struct Home {
+/// A resident app's slot, and the app in it.
+pub struct Resident {
     slot: LayerId,
     frame: Rect,
     running: Option<Running>,
-    /// When the launcher app was started, within the last
-    /// [`RESTART_WINDOW`].
+    /// When the app was started, within the last [`RESTART_WINDOW`].
     starts: Vec<Instant>,
-    /// The message shown once the launcher app is given up on.
+    /// How many times the app was started.
+    generation: usize,
+    /// What is shown once the app is given up on, if anything.
+    given_up: Option<&'static str>,
+    /// Whether the app was given up on.
+    gave_up: bool,
+    /// The layer of the message, once it is shown.
     message: Option<LayerId>,
 }
 
-impl Home {
-    /// The slot, with frame `frame`, the whole viewport, and no parent
-    /// yet. Nothing runs in it until [`Home::keep_running`]. It is
+impl Resident {
+    /// The home app's slot, with frame `frame`, the whole viewport, and
+    /// no parent yet. Nothing runs in it until
+    /// [`Resident::keep_running`]. It is
     /// filled with `color`, the color of the launcher app's entry, so
     /// that the screen is not blank while the launcher app starts.
-    pub fn new(ui: &mut SceneProxy, frame: Rect, color: u32) -> Home {
+    pub fn home(ui: &mut SceneProxy, frame: Rect, color: u32) -> Resident {
         let filled = Props::new().frame(frame).background_color(hex(color));
-        Home {
+        Resident {
             slot: ui.create_layer(filled),
             frame,
             running: None,
             starts: Vec::new(),
+            generation: 0,
+            given_up: Some(GIVEN_UP),
+            gave_up: false,
             message: None,
         }
+    }
+
+    /// The system UI's slot, with frame `frame`, the whole viewport, and
+    /// no parent yet: empty, and hidden until [`Resident::show`]. A
+    /// system UI that cannot be kept running is given up on with no
+    /// message: there is then no menu.
+    pub fn system_ui(ui: &mut SceneProxy, frame: Rect) -> Resident {
+        Resident {
+            slot: ui.create_layer(Props::new().frame(frame).opacity(0.0)),
+            frame,
+            running: None,
+            starts: Vec::new(),
+            generation: 0,
+            given_up: None,
+            gave_up: false,
+            message: None,
+        }
+    }
+
+    /// Shows the slot, or hides it: a hidden layer is not drawn and not
+    /// hit, so what is in it takes no press.
+    pub fn show(&mut self, ui: &mut SceneProxy, shown: bool) {
+        let opacity = if shown { 1.0 } else { 0.0 };
+        ui.set(self.slot, Props::new().opacity(opacity));
+    }
+
+    /// How many times the app was started: a new number is a new
+    /// process, which knows nothing of what the last one was told.
+    pub fn generation(&self) -> usize {
+        self.generation
     }
 
     /// The layer to put on the screen.
@@ -69,17 +114,17 @@ impl Home {
         self.slot
     }
 
-    /// The launcher app, to pass events and ticks to, if it runs.
+    /// The app, to pass events and ticks to, if it runs.
     pub fn app(&mut self) -> Option<&mut Embedded> {
         self.running.as_mut().map(|running| &mut running.app)
     }
 
-    /// The launcher app's system channel, if it runs and has one.
+    /// The app's system channel, if it runs and has one.
     pub fn system(&mut self) -> Option<&mut SystemLink> {
         self.running.as_mut()?.system.as_mut()
     }
 
-    /// Whether the launcher app runs and has a system channel, which is
+    /// Whether the app runs and has a system channel, which is
     /// to be looked at for requests.
     pub fn has_system(&self) -> bool {
         self.running
@@ -87,12 +132,12 @@ impl Home {
             .is_some_and(|running| running.system.is_some())
     }
 
-    /// How often the launcher app wants its tick, if it runs.
+    /// How often the app wants its tick, if it runs.
     pub fn tick_interval(&self) -> Option<Duration> {
         self.running.as_ref()?.app.tick_interval()
     }
 
-    /// Gives the slot a new frame, and the launcher app its viewport.
+    /// Gives the slot a new frame, and the app its viewport.
     pub fn set_frame(&mut self, ui: &mut SceneProxy, frame: Rect) {
         self.frame = frame;
         ui.set(self.slot, Props::new().frame(frame));
@@ -104,7 +149,7 @@ impl Home {
         }
     }
 
-    /// Stops the launcher app if it has ended or its system channel is
+    /// Stops the app if it has ended or its system channel is
     /// closed, whichever end closed it, and starts the app of `entry`
     /// with `start` if none runs, unless it was given up on.
     pub fn keep_running(
@@ -122,7 +167,7 @@ impl Home {
             // Dropping what showed it stops its process.
             running.app.stop(ui);
         }
-        while self.running.is_none() && self.message.is_none() {
+        while self.running.is_none() && !self.gave_up {
             let now = Instant::now();
             self.starts
                 .retain(|&at| now.duration_since(at) < RESTART_WINDOW);
@@ -132,6 +177,7 @@ impl Home {
                 return;
             }
             self.starts.push(now);
+            self.generation += 1;
             match start.start(entry) {
                 Ok(started) => {
                     let app = Embedded::start(started.app, ui, self.slot, self.frame);
@@ -143,9 +189,14 @@ impl Home {
         }
     }
 
-    /// Shows the message in the slot, on the slot's color.
+    /// Shows the message in the slot, on the slot's color, if there is
+    /// one.
     fn give_up(&mut self, ui: &mut SceneProxy) {
-        let text = Text::new(GIVEN_UP)
+        self.gave_up = true;
+        let Some(given_up) = self.given_up else {
+            return;
+        };
+        let text = Text::new(given_up)
             .font(Font::new("sans-serif", 17.0))
             .align(HorizontalAlignment::Center);
         let message = ui.create_layer(
@@ -179,14 +230,14 @@ mod tests {
     struct Screen {
         display: Display,
         ui: SceneProxy,
-        home: Home,
+        home: Resident,
         start: StandIns,
     }
 
     impl Screen {
         fn new() -> Screen {
             let mut ui = SceneProxy::new();
-            let home = Home::new(&mut ui, FRAME, LAUNCHER_APP.color);
+            let home = Resident::home(&mut ui, FRAME, LAUNCHER_APP.color);
             ui.set_root(home.layer());
             let (display, start) = (Display::new(), StandIns::default());
             let mut screen = Screen {
@@ -255,7 +306,7 @@ mod tests {
     fn a_home_app_without_a_permission_has_no_channel_and_is_started_again_when_it_ends() {
         use crate::registry::ORCHESTRATOR_APP;
         let mut ui = SceneProxy::new();
-        let mut home = Home::new(&mut ui, FRAME, ORCHESTRATOR_APP.color);
+        let mut home = Resident::home(&mut ui, FRAME, ORCHESTRATOR_APP.color);
         ui.set_root(home.layer());
         let mut start = StandIns::default();
         home.keep_running(&mut ui, &mut start, &ORCHESTRATOR_APP);
@@ -274,7 +325,7 @@ mod tests {
             home.keep_running(&mut ui, &mut start, &ORCHESTRATOR_APP);
         }
         assert_eq!(start.of("orchestrator").len(), 1 + MAX_RESTARTS);
-        assert!(home.message.is_some() && home.app().is_none());
+        assert!(home.gave_up && home.app().is_none());
     }
 
     #[test]
@@ -302,12 +353,12 @@ mod tests {
     #[test]
     fn a_launcher_app_that_cannot_be_started_is_given_up_on() {
         let mut ui = SceneProxy::new();
-        let mut home = Home::new(&mut ui, FRAME, LAUNCHER_APP.color);
+        let mut home = Resident::home(&mut ui, FRAME, LAUNCHER_APP.color);
         ui.set_root(home.layer());
         let mut start = StandIns::default();
         start.failing.store(true, Ordering::Relaxed);
         home.keep_running(&mut ui, &mut start, &LAUNCHER_APP);
-        assert!(home.message.is_some() && home.app().is_none());
+        assert!(home.gave_up && home.app().is_none());
         // The slot has the launcher app's color, whatever is in it.
         let mut display = Display::new();
         display.apply(&mut ui);

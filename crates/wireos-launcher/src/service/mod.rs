@@ -10,7 +10,12 @@
 //!    shrinks with a closing one, so that the icon's color fills the
 //!    space while the app fades in or out.
 //! 3. The slot of the app that is open, below the bar.
-//! 4. The bar, with the app's name and the Home button.
+//! 4. The bar, with the app's name, the Home button, and the menu button
+//!    of an app that has a menu.
+//! 5. The system UI's slot, the whole viewport, which is shown only
+//!    while the menu of the app in front is open. The system UI draws
+//!    the menu; the service decides when it shows, so that no app can
+//!    draw over the menu or open it.
 //!
 //! The launcher app asks for an app over the system channel, and says
 //! where the app's icon is; see `docs/system-channel.md`. The
@@ -18,8 +23,15 @@
 //! is asked, no event is sent, and the copy, the slot, and the bar are
 //! never used.
 //!
-//! Keys go to the app in front and to no other: the open app, or the
-//! home app while none is open. An app only asks for the keyboard focus;
+//! An app with the permission `menu` sets its menu over its system
+//! channel. The service keeps it, shows the menu button for it, and
+//! passes it to the system UI when the button is tapped; the system UI
+//! says which item the user picked, and the service checks that it is an
+//! item of that menu before it tells the app. The system UI never talks
+//! to an app.
+//!
+//! Keys go to the app in front and to no other: the system UI while the
+//! menu is open, else the open app, or the home app while none is open. An app only asks for the keyboard focus;
 //! the service gives it to the app in front, and takes it from an app as
 //! soon as it starts closing.
 //!
@@ -35,23 +47,25 @@ use viewwire_sdk::{
     Rect, SceneGraphApp, SceneProxy, TextSizeEvent, Transform, rect,
 };
 
-use crate::registry::{APPS, Permission, RegisteredApp};
-use crate::system_channel::{Action, Apps, answer};
+use crate::registry::{APPS, Permission, RegisteredApp, SYSTEM_UI_APP};
+use crate::system_channel::menu::{self, Menu};
+use crate::system_channel::{Action, Apps, SystemLink, answer, system_ui};
+use bar::{Tapped, menu_button_frame};
 use pointers::{Pointers, Target};
 
 mod bar;
 mod capabilities_log;
-mod home;
 mod icon_copy;
 mod pointers;
+mod resident;
 mod slot;
 mod start;
 #[cfg(test)]
 mod testing;
 
 pub use bar::Bar;
-pub use home::{GIVEN_UP, Home, MAX_RESTARTS};
 pub use icon_copy::IconCopy;
+pub use resident::{GIVEN_UP, MAX_RESTARTS, Resident};
 pub use slot::AppSlot;
 pub use start::{Nothing, Processes, Start, Started};
 
@@ -97,7 +111,7 @@ pub fn fit(from: Rect, to: Rect) -> Transform {
 /// are looked for.
 const POLL_INTERVAL: Duration = Duration::from_millis(8);
 
-/// How many requests of the launcher app are answered in one pass. The
+/// How many requests of each app are answered in one pass. The
 /// rest wait for the next, a few milliseconds later, so that an app that
 /// keeps sending does not keep the service from its apps and its input.
 pub const MAX_REQUESTS_PER_PASS: usize = 32;
@@ -105,9 +119,10 @@ pub const MAX_REQUESTS_PER_PASS: usize = 32;
 /// The service's own layers.
 struct Screen {
     root: LayerId,
-    home: Home,
+    home: Resident,
     copy: IconCopy,
     bar: Bar,
+    system_ui: Resident,
 }
 
 /// The app in the slot.
@@ -123,6 +138,28 @@ struct Open {
     /// display does not report finished animations, so this is the
     /// service's own estimate.
     closes_at: Option<Instant>,
+    /// Its system channel, if its entry has a permission.
+    system: Option<SystemLink>,
+    /// Its menu, if it set one that is not empty.
+    menu: Option<Menu>,
+}
+
+/// The menu of the open app, while the system UI shows it.
+struct MenuShown {
+    /// The system UI that was told: one started since knows nothing of
+    /// it.
+    generation: usize,
+    /// Whether the menu or its button changed since the system UI was
+    /// last told.
+    changed: bool,
+}
+
+/// An app whose system channel a request came on.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Asker {
+    Home,
+    Open,
+    SystemUi,
 }
 
 /// The launcher service's screen, as a ViewWire app: to the server it is
@@ -134,6 +171,8 @@ pub struct Service {
     registry: &'static [RegisteredApp],
     /// The launcher app's entry.
     launcher_app: &'static RegisteredApp,
+    /// The system UI's entry.
+    system_ui_app: &'static RegisteredApp,
     /// Which app is open, as the launcher app is told.
     apps: Apps,
     /// The layers, once started.
@@ -142,6 +181,8 @@ pub struct Service {
     /// How many apps have been opened.
     openings: u64,
     pointers: Pointers,
+    /// Whether the menu is open, and what the system UI was told of it.
+    menu_shown: Option<MenuShown>,
 }
 
 impl Service {
@@ -162,11 +203,13 @@ impl Service {
             start: Box::new(start),
             registry,
             launcher_app,
+            system_ui_app: &SYSTEM_UI_APP,
             apps: Apps::new(registry),
             screen: None,
             open: None,
             openings: 0,
             pointers: Pointers::default(),
+            menu_shown: None,
         }
     }
 
@@ -191,7 +234,7 @@ impl Service {
         let layers: Vec<LayerId> = below
             .into_iter()
             .chain(slot)
-            .chain([screen.bar.layer()])
+            .chain([screen.bar.layer(), screen.system_ui.layer()])
             .collect();
         ui.set_children(screen.root, &layers);
     }
@@ -220,13 +263,11 @@ impl Service {
             closing.slot.remove(ui);
         }
         let entry = &self.registry[index];
-        let app = match self.start.start(entry) {
-            // No app a user can open has a permission yet, so the system
-            // channel of one is not looked at: only the launcher app's.
-            Ok(started) => started.app,
+        let (app, system) = match self.start.start(entry) {
+            Ok(started) => (started.app, started.system),
             Err(error) => {
                 eprintln!("cannot start {}: {error}", entry.name);
-                Box::new(Nothing)
+                (Box::new(Nothing) as Box<dyn SceneGraphApp>, None)
             }
         };
         let frame = slot_frame(ui.viewport());
@@ -234,6 +275,7 @@ impl Service {
         let screen = self.screen();
         screen.copy.grow(ui, entry, icon, frame);
         screen.bar.show(ui, entry.name);
+        screen.bar.show_menu(ui, false);
         self.openings += 1;
         self.open = Some(Open {
             index,
@@ -241,6 +283,8 @@ impl Service {
             slot,
             opening: self.openings,
             closes_at: None,
+            system,
+            menu: None,
         });
         self.arrange(ui);
     }
@@ -258,8 +302,11 @@ impl Service {
         };
         open.slot.close(ui, frame, open.icon);
         open.closes_at = Some(Instant::now() + Duration::from_millis(CLOSE_MS.into()));
+        // A closing app has no menu: it is not in front.
+        open.menu = None;
         screen.copy.shrink(ui, &entry[open.index], open.icon, frame);
         screen.bar.hide(ui);
+        self.close_menu(ui);
         self.send_event(Permission::Apps, &event);
     }
 
@@ -313,6 +360,7 @@ impl Service {
         };
         let within = |part: LayerId| ui.is_within(layer, part);
         match &self.open {
+            _ if within(screen.system_ui.layer()) => Target::SystemUi,
             _ if within(screen.bar.layer()) => Target::Bar,
             _ if within(screen.copy.layer()) => Target::Copy,
             Some(open) if within(open.slot.layer()) => Target::App(open.opening),
@@ -324,9 +372,14 @@ impl Service {
     fn deliver(&mut self, ui: &mut SceneProxy, target: Target, event: &PointerEvent) {
         let screen = self.screen.as_mut().expect("started");
         match target {
-            Target::Bar => {
-                if screen.bar.pointer(ui, event) {
-                    self.close(ui);
+            Target::Bar => match screen.bar.pointer(ui, event) {
+                Tapped::Home => self.close(ui),
+                Tapped::Menu => self.open_menu(ui),
+                Tapped::Nothing => {}
+            },
+            Target::SystemUi => {
+                if let Some(app) = screen.system_ui.app() {
+                    app.pointer(ui, event);
                 }
             }
             Target::Copy => {
@@ -347,41 +400,208 @@ impl Service {
         }
     }
 
-    /// Answers the requests that have arrived from the launcher app, at
-    /// most [`MAX_REQUESTS_PER_PASS`] of them, and does what they asked
-    /// for.
-    fn answer_requests(&mut self, ui: &mut SceneProxy) {
-        let permissions = self.launcher_app.permissions;
-        for _ in 0..MAX_REQUESTS_PER_PASS {
-            let Some(system) = self.screen().home.system() else {
-                return;
-            };
-            let Some(request) = system.receive() else {
-                return;
-            };
-            let apps = &mut self.apps;
-            let answer = answer(permissions, &request, |_, action, params| {
-                apps.handle(action, params)
-            });
-            self.respond(&answer.response);
-            // Only the area `apps` has events.
-            for event in &answer.events {
-                self.send_event(Permission::Apps, event);
-            }
-            match answer.action {
-                Some(Action::Open { index, icon }) => self.open(ui, index, icon),
-                Some(Action::SetIcon { icon, .. }) => self.set_icon(ui, icon),
-                // The other areas are not answered on this channel.
-                _ => {}
-            }
+    /// The system channel of `asker`, if it runs and has one.
+    fn link(&mut self, asker: Asker) -> Option<&mut SystemLink> {
+        match asker {
+            Asker::Home => self.screen.as_mut()?.home.system(),
+            Asker::SystemUi => self.screen.as_mut()?.system_ui.system(),
+            // A closing app is not listened to: it is not in front, and
+            // it is about to be stopped.
+            Asker::Open => self
+                .open
+                .as_mut()
+                .filter(|open| open.closes_at.is_none())?
+                .system
+                .as_mut(),
         }
     }
 
-    /// The app in front, which the user types into: the open app, or
-    /// with none open the home app. An app that is closing is not in
+    /// The permissions of `asker`'s entry.
+    fn permissions(&self, asker: Asker) -> &'static [Permission] {
+        match asker {
+            Asker::Home => self.launcher_app.permissions,
+            Asker::SystemUi => self.system_ui_app.permissions,
+            Asker::Open => match &self.open {
+                Some(open) => self.registry[open.index].permissions,
+                None => &[],
+            },
+        }
+    }
+
+    /// Answers the requests that have arrived from the home app, the
+    /// open app, and the system UI, at most [`MAX_REQUESTS_PER_PASS`]
+    /// of each, and does what they asked for.
+    fn answer_requests(&mut self, ui: &mut SceneProxy) {
+        for asker in [Asker::Home, Asker::Open, Asker::SystemUi] {
+            self.answer_requests_of(ui, asker);
+        }
+    }
+
+    /// Answers the requests of `asker`, at most [`MAX_REQUESTS_PER_PASS`].
+    fn answer_requests_of(&mut self, ui: &mut SceneProxy, asker: Asker) {
+        for _ in 0..MAX_REQUESTS_PER_PASS {
+            let Some(request) = self.link(asker).and_then(SystemLink::receive) else {
+                break;
+            };
+            self.answer_one(ui, asker, &request);
+        }
+    }
+
+    /// Answers one request of `asker`, and does what it asked for.
+    fn answer_one(&mut self, ui: &mut SceneProxy, asker: Asker, request: &[u8]) {
+        let permissions = self.permissions(asker);
+        let apps = &mut self.apps;
+        let shown = self.menu_shown.is_some();
+        let menu = self.open.as_ref().and_then(|open| open.menu.as_ref());
+        let menu = menu.filter(|_| shown);
+        let answer = answer(
+            permissions,
+            request,
+            |permission, action, params| match permission {
+                Permission::Apps => apps.handle(action, params),
+                Permission::Menu => menu::handle(action, params),
+                Permission::SystemUi => system_ui::handle(action, params, menu),
+            },
+        );
+        if let Some(link) = self.link(asker) {
+            link.send(&answer.response);
+        }
+        // Only the area `apps` has events that answer a request.
+        for event in &answer.events {
+            self.send_event(Permission::Apps, event);
+        }
+        match answer.action {
+            Some(Action::Open { index, icon }) => self.open(ui, index, icon),
+            Some(Action::SetIcon { icon, .. }) => self.set_icon(ui, icon),
+            // The menu of an app that is open: no home app has the
+            // permission yet, and the menu of one would be dropped.
+            Some(Action::SetMenu(menu)) if asker == Asker::Open => self.set_menu(ui, menu),
+            Some(Action::SetMenu(_)) => {}
+            Some(Action::Pick(id)) => self.pick(ui, &id),
+            Some(Action::Dismiss) => self.close_menu(ui),
+            None => {}
+        }
+    }
+
+    /// The open app has `menu` now, in place of the one it had: the menu
+    /// button shows if it is not empty, and a menu that is open shows
+    /// the new one, or closes if there is none.
+    fn set_menu(&mut self, ui: &mut SceneProxy, menu: Menu) {
+        let menu = (!menu.is_empty()).then_some(menu);
+        let has = menu.is_some();
+        let (Some(open), Some(screen)) = (&mut self.open, &mut self.screen) else {
+            return;
+        };
+        open.menu = menu;
+        screen.bar.show_menu(ui, has);
+        match &mut self.menu_shown {
+            Some(shown) if has => shown.changed = true,
+            Some(_) => self.close_menu(ui),
+            None => {}
+        }
+    }
+
+    /// Opens the menu of the open app, which the user asked for with the
+    /// menu button: the system UI is shown, and told what to draw. Not
+    /// without a menu, or a system UI to draw it.
+    fn open_menu(&mut self, ui: &mut SceneProxy) {
+        if self.menu_shown.is_some() {
+            return;
+        }
+        // What the system UI asked while no menu was open is answered
+        // first, so that it cannot close the menu that opens now.
+        self.answer_requests_of(ui, Asker::SystemUi);
+        let width = ui.viewport().0;
+        let (Some(open), Some(screen)) = (&self.open, &mut self.screen) else {
+            return;
+        };
+        // A closing app has no menu, nor does one that never set one.
+        let Some(menu) = open.menu.as_ref() else {
+            return;
+        };
+        let entry = &self.registry[open.index];
+        let event = system_ui::opened(&system_ui::Opened {
+            app: entry.name,
+            color: entry.color,
+            menu,
+            anchor: menu_button_frame(width),
+        });
+        let generation = screen.system_ui.generation();
+        let Some(link) = screen.system_ui.system() else {
+            return;
+        };
+        link.send(&event);
+        screen.system_ui.show(ui, true);
+        self.menu_shown = Some(MenuShown {
+            generation,
+            changed: false,
+        });
+    }
+
+    /// Closes the menu, if it is open, and tells the system UI.
+    fn close_menu(&mut self, ui: &mut SceneProxy) {
+        if self.menu_shown.take().is_none() {
+            return;
+        }
+        let screen = self.screen.as_mut().expect("started");
+        screen.system_ui.show(ui, false);
+        if let Some(link) = screen.system_ui.system() {
+            link.send(&system_ui::closed());
+        }
+    }
+
+    /// The user picked item `id` of the open menu, which the system UI
+    /// asked for and the service checked: the app is told, and the menu
+    /// closes.
+    fn pick(&mut self, ui: &mut SceneProxy, id: &str) {
+        if let Some(link) = self.link(Asker::Open) {
+            link.send(&menu::picked(id));
+        }
+        self.close_menu(ui);
+    }
+
+    /// Keeps what the system UI was told of the menu true: a system UI
+    /// started since is not shown, and one that is shown is told of a
+    /// new menu, once for all that changed since it was last told.
+    fn update_menu(&mut self, ui: &mut SceneProxy) {
+        let Some(shown) = &self.menu_shown else {
+            return;
+        };
+        let width = ui.viewport().0;
+        let screen = self.screen.as_mut().expect("started");
+        let current =
+            screen.system_ui.has_system() && screen.system_ui.generation() == shown.generation;
+        let menu = self.open.as_ref().and_then(|open| open.menu.as_ref());
+        match menu {
+            Some(_) if !current => {
+                // A new process, which was told nothing: no menu shows.
+                self.menu_shown = None;
+                screen.system_ui.show(ui, false);
+            }
+            Some(menu) if shown.changed => {
+                let event = system_ui::changed(menu, menu_button_frame(width));
+                if let Some(link) = screen.system_ui.system() {
+                    link.send(&event);
+                }
+                self.menu_shown = Some(MenuShown {
+                    generation: shown.generation,
+                    changed: false,
+                });
+            }
+            Some(_) => {}
+            None => self.close_menu(ui),
+        }
+    }
+
+    /// The app in front, which the user types into: the system UI while
+    /// the menu is open, else the open app, or with none open the home
+    /// app. An app that is closing is not in
     /// front, and neither is the home app under it, which is covered
     /// until the closing app is removed.
     fn front(&mut self) -> Option<&mut Embedded> {
+        if self.menu_shown.is_some() {
+            return self.screen.as_mut()?.system_ui.app();
+        }
         match &mut self.open {
             Some(open) if open.closes_at.is_some() => None,
             Some(open) => Some(open.slot.app()),
@@ -389,11 +609,13 @@ impl Service {
         }
     }
 
-    /// Starts the launcher app if it does not run, or has ended.
+    /// Starts the system UI and the launcher app if they do not run, or
+    /// have ended.
     fn keep_home_running(&mut self, ui: &mut SceneProxy) {
-        let (start, entry) = (&mut *self.start, self.launcher_app);
+        let start = &mut *self.start;
         let screen = self.screen.as_mut().expect("started");
-        screen.home.keep_running(ui, start, entry);
+        screen.system_ui.keep_running(ui, start, self.system_ui_app);
+        screen.home.keep_running(ui, start, self.launcher_app);
     }
 
     /// What every call ends with, so that nothing waits for input: keeps
@@ -414,6 +636,7 @@ impl Service {
         if closes_at.is_some_and(|at| Instant::now() >= at) {
             self.closed(ui);
         }
+        self.update_menu(ui);
         let wanted = self.front().and_then(|app| app.keyboard_focus(ui));
         ui.set_keyboard_focus(wanted);
     }
@@ -424,15 +647,17 @@ impl SceneGraphApp for Service {
         let (width, height) = ui.viewport();
         let whole = rect(0.0, 0.0, width, height);
         let root = ui.create_layer(Props::new().frame(whole));
-        let home = Home::new(ui, whole, self.launcher_app.color);
+        let home = Resident::home(ui, whole, self.launcher_app.color);
         let copy = IconCopy::new(ui);
         let bar = Bar::new(ui, width);
+        let system_ui = Resident::system_ui(ui, whole);
         ui.set_root(root);
         self.screen = Some(Screen {
             root,
             home,
             copy,
             bar,
+            system_ui,
         });
         self.arrange(ui);
         self.settle(ui);
@@ -445,7 +670,12 @@ impl SceneGraphApp for Service {
         let screen = self.screen.as_mut().expect("started");
         ui.set(screen.root, Props::new().frame(whole));
         screen.home.set_frame(ui, whole);
+        screen.system_ui.set_frame(ui, whole);
         screen.bar.resize(ui, width);
+        // The menu button moved with the bar's end.
+        if let Some(shown) = &mut self.menu_shown {
+            shown.changed = true;
+        }
         if let Some(open) = &mut self.open {
             open.slot.set_frame(ui, frame);
             if open.closes_at.is_some() {
@@ -457,7 +687,8 @@ impl SceneGraphApp for Service {
     }
 
     /// They are written to the server's log, and every running app is
-    /// told, the home app and the open one, even one that is closing; an app started later is sent them as it
+    /// told, the home app, the system UI, and the open one, even one that
+    /// is closing; an app started later is sent them as it
     /// starts, by the `RemoteApp` that stands in for it.
     fn capabilities_changed(&mut self, ui: &mut SceneProxy) {
         if let Some(capabilities) = ui.capabilities() {
@@ -468,6 +699,9 @@ impl SceneGraphApp for Service {
             );
         }
         if let Some(app) = self.screen().home.app() {
+            app.capabilities_changed(ui);
+        }
+        if let Some(app) = self.screen().system_ui.app() {
             app.capabilities_changed(ui);
         }
         if let Some(open) = &mut self.open {
@@ -494,10 +728,12 @@ impl SceneGraphApp for Service {
     }
 
     fn gesture(&mut self, ui: &mut SceneProxy, event: &GestureEvent) {
-        let taken = self
-            .open
-            .as_mut()
-            .is_some_and(|open| open.slot.app().gesture(ui, event));
+        let system_ui = self.screen().system_ui.app();
+        let taken = system_ui.is_some_and(|app| app.gesture(ui, event))
+            || self
+                .open
+                .as_mut()
+                .is_some_and(|open| open.slot.app().gesture(ui, event));
         if !taken && let Some(app) = self.screen().home.app() {
             app.gesture(ui, event);
         }
@@ -517,10 +753,12 @@ impl SceneGraphApp for Service {
     /// A text's size is the app's whose layer it is: `Embedded` passes
     /// it on only for one of the app's own layers.
     fn text_size(&mut self, ui: &mut SceneProxy, event: &TextSizeEvent) {
-        let taken = self
-            .open
-            .as_mut()
-            .is_some_and(|open| open.slot.app().text_size(ui, event));
+        let system_ui = self.screen().system_ui.app();
+        let taken = system_ui.is_some_and(|app| app.text_size(ui, event))
+            || self
+                .open
+                .as_mut()
+                .is_some_and(|open| open.slot.app().text_size(ui, event));
         if !taken && let Some(app) = self.screen().home.app() {
             app.text_size(ui, event);
         }
@@ -529,9 +767,13 @@ impl SceneGraphApp for Service {
 
     fn tick_interval(&self) -> Option<Duration> {
         let screen = self.screen.as_ref()?;
-        let waiting = screen.home.has_system() || self.open.is_some();
+        // The system UI asks for something only while the menu shows:
+        // otherwise what it sends is answered with the next event.
+        let shown = self.menu_shown.is_some() && screen.system_ui.has_system();
+        let waiting = screen.home.has_system() || shown || self.open.is_some();
         [
             screen.home.tick_interval(),
+            screen.system_ui.tick_interval(),
             self.open
                 .as_ref()
                 .and_then(|open| open.slot.tick_interval()),
@@ -546,6 +788,9 @@ impl SceneGraphApp for Service {
         if let Some(app) = self.screen().home.app() {
             app.tick(ui);
         }
+        if let Some(app) = self.screen().system_ui.app() {
+            app.tick(ui);
+        }
         if let Some(open) = &mut self.open {
             open.slot.app().tick(ui);
         }
@@ -557,6 +802,8 @@ impl SceneGraphApp for Service {
 mod channel_tests;
 #[cfg(test)]
 mod key_tests;
+#[cfg(test)]
+mod menu_tests;
 #[cfg(test)]
 mod process_tests;
 #[cfg(test)]

@@ -1,8 +1,10 @@
 //! The bar across the top of the screen while an app is open, with the
-//! app's name and the Home button. No app can draw on it.
+//! app's name, the Home button, and, for an app that has a menu, the menu
+//! button. No app can draw on it. The menu itself is the system UI's to
+//! draw; the service opens it when the menu button is tapped.
 
 use viewwire_sdk::{
-    Font, HorizontalAlignment, LayerId, PointerEvent, PointerPhase, Props, SceneProxy, Text,
+    Font, HorizontalAlignment, LayerId, PointerEvent, PointerPhase, Props, Rect, SceneProxy, Text,
     Transition, easing, hex, rect,
 };
 
@@ -11,7 +13,28 @@ use super::{BAR_HEIGHT, CLOSE_MS, OPEN_MS, PRESSED_OPACITY};
 const BAR_COLOR: u32 = 0x0d1015;
 const BAR_TEXT_COLOR: u32 = 0xe6e9ef;
 const HOME_BUTTON_WIDTH: f32 = 112.0;
+/// The menu button, at the right end of the bar.
+pub const MENU_BUTTON_WIDTH: f32 = 64.0;
+const MENU_BUTTON_TEXT: &str = "\u{2022}\u{2022}\u{2022}";
 const FONT_SIZE: f32 = 17.0;
+
+/// What a pointer event on the bar did.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Tapped {
+    Nothing,
+    Home,
+    Menu,
+}
+
+/// Where the menu button is in a viewport `width` wide.
+pub fn menu_button_frame(width: f32) -> Rect {
+    rect(
+        (width - MENU_BUTTON_WIDTH).max(0.0),
+        0.0,
+        MENU_BUTTON_WIDTH,
+        BAR_HEIGHT,
+    )
+}
 
 /// The bar's layers. It is hidden until an app opens, and a hidden layer
 /// is not hit, so it takes no presses then.
@@ -19,8 +42,11 @@ pub struct Bar {
     bar: LayerId,
     title: LayerId,
     home: LayerId,
-    /// The pointer that is pressing the Home button.
-    pressed: Option<u32>,
+    /// The menu button, hidden unless the app has a menu.
+    menu: LayerId,
+    menu_shown: bool,
+    /// The pointer that is pressing a button, and which button.
+    pressed: Option<(u32, Tapped)>,
 }
 
 impl Bar {
@@ -47,11 +73,24 @@ impl Bar {
                 )
                 .text_color(hex(BAR_TEXT_COLOR)),
         );
-        ui.set_children(bar, &[title, home]);
+        let menu = ui.create_layer(
+            Props::new()
+                .frame(menu_button_frame(width))
+                .text(
+                    Text::new(MENU_BUTTON_TEXT)
+                        .font(Font::new("sans-serif", FONT_SIZE))
+                        .align(HorizontalAlignment::Center),
+                )
+                .text_color(hex(BAR_TEXT_COLOR))
+                .opacity(0.0),
+        );
+        ui.set_children(bar, &[title, home, menu]);
         Bar {
             bar,
             title,
             home,
+            menu,
+            menu_shown: false,
             pressed: None,
         }
     }
@@ -65,6 +104,19 @@ impl Bar {
     /// The Home button's layer.
     pub fn home(&self) -> LayerId {
         self.home
+    }
+
+    /// The menu button's layer.
+    pub fn menu(&self) -> LayerId {
+        self.menu
+    }
+
+    /// Shows the menu button, for an app that has a menu, or hides it. A
+    /// hidden button is not hit.
+    pub fn show_menu(&mut self, ui: &mut SceneProxy, shown: bool) {
+        self.menu_shown = shown;
+        let opacity = if shown { 1.0 } else { 0.0 };
+        ui.set(self.menu, Props::new().opacity(opacity));
     }
 
     /// Fades the bar in, with `name` on it, as an app opens.
@@ -88,27 +140,60 @@ impl Bar {
         let frame = rect(0.0, 0.0, width, BAR_HEIGHT);
         ui.set(self.bar, Props::new().frame(frame));
         ui.set(self.title, Props::new().frame(frame));
+        ui.set(self.menu, Props::new().frame(menu_button_frame(width)));
+    }
+
+    /// The button a pointer event is over, if any.
+    fn button(&self, ui: &SceneProxy, event: &PointerEvent) -> Tapped {
+        let over = |button| event.layer.is_some_and(|layer| ui.is_within(layer, button));
+        if over(self.home) {
+            Tapped::Home
+        } else if over(self.menu) {
+            Tapped::Menu
+        } else {
+            Tapped::Nothing
+        }
+    }
+
+    fn layer_of(&self, button: Tapped) -> Option<LayerId> {
+        match button {
+            Tapped::Home => Some(self.home),
+            Tapped::Menu => Some(self.menu),
+            Tapped::Nothing => None,
+        }
     }
 
     /// Follows a pointer event that is the bar's: one on it, or of a
-    /// pointer that went down on it. Returns whether the Home button was
-    /// tapped: pressed, and released over it.
-    pub fn pointer(&mut self, ui: &mut SceneProxy, event: &PointerEvent) -> bool {
-        let over = event
-            .layer
-            .is_some_and(|layer| ui.is_within(layer, self.home));
+    /// pointer that went down on it. Returns which button was tapped:
+    /// pressed, and released over it.
+    pub fn pointer(&mut self, ui: &mut SceneProxy, event: &PointerEvent) -> Tapped {
+        let over = self.button(ui, event);
         match event.phase {
-            PointerPhase::Down if self.pressed.is_none() && over => {
-                self.pressed = Some(event.pointer_id);
-                ui.set(self.home, Props::new().opacity(PRESSED_OPACITY));
-                false
+            PointerPhase::Down if self.pressed.is_none() && over != Tapped::Nothing => {
+                self.pressed = Some((event.pointer_id, over));
+                if let Some(layer) = self.layer_of(over) {
+                    ui.set(layer, Props::new().opacity(PRESSED_OPACITY));
+                }
+                Tapped::Nothing
             }
-            PointerPhase::Up | PointerPhase::Cancel if self.pressed == Some(event.pointer_id) => {
-                self.pressed = None;
-                ui.set(self.home, Props::new().opacity(1.0));
-                event.phase == PointerPhase::Up && over
+            PointerPhase::Up | PointerPhase::Cancel
+                if self
+                    .pressed
+                    .is_some_and(|(pointer, _)| pointer == event.pointer_id) =>
+            {
+                let (_, pressed) = self.pressed.take().expect("pressed");
+                if let Some(layer) = self.layer_of(pressed) {
+                    // A button that was hidden meanwhile stays so.
+                    let shown = pressed == Tapped::Home || self.menu_shown;
+                    ui.set(layer, Props::new().opacity(if shown { 1.0 } else { 0.0 }));
+                }
+                if event.phase == PointerPhase::Up && over == pressed {
+                    pressed
+                } else {
+                    Tapped::Nothing
+                }
             }
-            _ => false,
+            _ => Tapped::Nothing,
         }
     }
 }
@@ -136,7 +221,7 @@ mod tests {
         bar: &mut Bar,
         phase: PointerPhase,
         x: f32,
-    ) -> bool {
+    ) -> Tapped {
         let event = PointerEvent {
             phase,
             pointer_id: 1,
@@ -179,15 +264,56 @@ mod tests {
         display.apply(&mut ui);
         display.now += 1000.0;
         use PointerPhase::{Cancel, Down, Up};
-        assert!(!send(&display, &mut ui, &mut bar, Down, 40.0));
-        assert!(send(&display, &mut ui, &mut bar, Up, 40.0));
+        let mut send = |phase, x| send(&display, &mut ui, &mut bar, phase, x);
+        assert_eq!(send(Down, 40.0), Tapped::Nothing);
+        assert_eq!(send(Up, 40.0), Tapped::Home);
         // Released elsewhere, cancelled, or pressed elsewhere: no tap.
-        assert!(!send(&display, &mut ui, &mut bar, Down, 40.0));
-        assert!(!send(&display, &mut ui, &mut bar, Up, 400.0));
-        assert!(!send(&display, &mut ui, &mut bar, Down, 40.0));
-        assert!(!send(&display, &mut ui, &mut bar, Cancel, 40.0));
-        assert!(!send(&display, &mut ui, &mut bar, Down, 400.0));
-        assert!(!send(&display, &mut ui, &mut bar, Up, 40.0));
+        for (pressed, released, phase) in
+            [(40.0, 400.0, Up), (40.0, 40.0, Cancel), (400.0, 40.0, Up)]
+        {
+            assert_eq!(send(Down, pressed), Tapped::Nothing);
+            assert_eq!(send(phase, released), Tapped::Nothing);
+        }
+        // The menu button is hidden, and not hit: a press there is the
+        // bar's, and taps nothing.
+        assert_eq!(send(Down, 780.0), Tapped::Nothing);
+        assert_eq!(send(Up, 780.0), Tapped::Nothing);
+    }
+
+    #[test]
+    fn the_menu_button_shows_at_the_right_end_for_an_app_with_a_menu() {
+        let (mut display, mut ui, mut bar) = screen();
+        bar.show(&mut ui, "Terminal");
         display.apply(&mut ui);
+        display.now += 1000.0;
+        assert!(display.find_text(MENU_BUTTON_TEXT).is_empty());
+        bar.show_menu(&mut ui, true);
+        display.apply(&mut ui);
+        assert_eq!(display.find_text(MENU_BUTTON_TEXT), [(768.0, 24.0)]);
+        assert_eq!(display.hit(780.0, 20.0), Some(bar.menu()));
+        use PointerPhase::{Down, Up};
+        assert_eq!(
+            send(&display, &mut ui, &mut bar, Down, 780.0),
+            Tapped::Nothing
+        );
+        // Released over Home, it taps neither.
+        assert_eq!(send(&display, &mut ui, &mut bar, Up, 40.0), Tapped::Nothing);
+        assert_eq!(
+            send(&display, &mut ui, &mut bar, Down, 780.0),
+            Tapped::Nothing
+        );
+        assert_eq!(send(&display, &mut ui, &mut bar, Up, 780.0), Tapped::Menu);
+        // It follows the end of the bar, and goes with the menu.
+        bar.resize(&mut ui, 1000.0);
+        display.apply(&mut ui);
+        assert_eq!(display.find_text(MENU_BUTTON_TEXT), [(968.0, 24.0)]);
+        assert_eq!(
+            menu_button_frame(1000.0),
+            rect(936.0, 0.0, 64.0, BAR_HEIGHT)
+        );
+        bar.show_menu(&mut ui, false);
+        display.apply(&mut ui);
+        assert!(display.find_text(MENU_BUTTON_TEXT).is_empty());
+        assert_ne!(display.hit(980.0, 20.0), Some(bar.menu()));
     }
 }
