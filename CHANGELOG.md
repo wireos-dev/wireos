@@ -35,9 +35,9 @@ one-line summary.
   [linux-ports](https://github.com/wireos-dev/linux-ports) repository,
   with a shell in the app's sandbox
   ([design decision 18](docs/design-decisions.md#18-ports-are-a-repository-of-recipes-and-their-sources-are-under-out)).
-  It has no selection, clipboard, mouse, or scrollback yet, and no
-  resource limits: it should not be offered to users who are not
-  trusted ([Security](docs/security.md#an-app-from-a-container-image)).
+  It has no selection, clipboard, mouse, or scrollback yet, and should
+  not be offered to users who are not trusted
+  ([Security](docs/security.md#an-app-from-a-container-image)).
 - A second way to start an app: from a container image, exported to
   `out/images/REPOSITORY/NAME`, whose root file system is the app's
   `/` in the sandbox
@@ -57,9 +57,22 @@ one-line summary.
   script.
 - A scene of the Terminal in `scripts/screenshots.py`, which can now
   type.
+- Resource limits for every app: each runs in a cgroup of its own with
+  at most 256 MiB of memory and no swap, 128 tasks, and one core of CPU
+  time, and gets no core file and at most 1024 open files
+  ([design decision 22](docs/design-decisions.md#22-each-app-runs-in-a-cgroup-of-its-own-with-limits)).
+  An app that exceeds its memory is killed whole and closed; closing
+  an app kills everything left in its cgroup. The server's output says
+  what each app used when it stopped.
 
 ### Changed
 
+- **The server must be started in a cgroup delegated to it**, as with
+  `systemd-run --user --scope -p Delegate=yes out/bin/wireos-server
+  ...`; without one, it and the launcher service refuse to start
+  unless `WIREOS_LIMITS=none` says to run apps without limits
+  ([Building and running](docs/building-and-running.md#resource-limits)).
+  `scripts/screenshots.py` and `scripts/record.py` start it so.
 - The home screen that is started by default is the orchestrator, not
   the launcher app, so by default no app can be opened.
   `WIREOS_HOME=launcher` starts the launcher app, which is unchanged.

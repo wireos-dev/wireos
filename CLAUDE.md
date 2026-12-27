@@ -84,8 +84,14 @@ takes the plain name.
 
 ```sh
 ./scripts/make-world.sh            # or --local, to build the checkouts under world/ as they are
-out/bin/wireos-server --listen 127.0.0.1:8080 --web-dir out/web
+systemd-run --user --scope -p Delegate=yes \
+    out/bin/wireos-server --listen 127.0.0.1:8080 --web-dir out/web
 ```
+
+The server must run in a cgroup delegated to it, where it limits each
+app ([design decision 22](docs/design-decisions.md#22-each-app-runs-in-a-cgroup-of-its-own-with-limits));
+`systemd-run` gives it one. Without it the server refuses to start
+unless `WIREOS_LIMITS=none`.
 
 See [docs/building-and-running.md](docs/building-and-running.md).
 `./scripts/check.sh` runs rustfmt, clippy with warnings as errors, the
@@ -171,6 +177,11 @@ sudo apt install bubblewrap chromium fonts-noto-core fonts-noto-color-emoji podm
 
 - **bubblewrap** is what the launcher service starts apps in; the tests
   need it.
+- **The user's systemd manager**, with `XDG_RUNTIME_DIR` set, which a
+  login gives, makes the delegated scope that the server runs in, with
+  `systemd-run --user`. The tests of the resource limits run in such a
+  scope and skip themselves without it. Nothing needs to be installed
+  or enabled for it.
 - **podman** builds the container image of each port of Linux software,
   rootless and without a daemon. It is not used to run apps.
 - **Chromium and fonts** are for headless drawing. A server has no fonts

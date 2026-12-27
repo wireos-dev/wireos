@@ -66,11 +66,16 @@ Work on a port itself is in
 - [x] Build ports with the system, `scripts/make-world.sh`, and one at
   a time, `scripts/make-ports.sh`; skip a port whose image is up to
   date; keep `out/` from being removed with unsaved work on a port. (P1)
-- [ ] Resource limits for the Terminal before it is offered to anyone
-  who is not trusted: a shell can use up the machine's processes,
-  memory, and CPU time
-  ([Security](docs/security.md#an-app-from-a-container-image)). Step 2
-  under [Isolation](#isolation). (P1)
+- [x] Resource limits for the Terminal, and every app: memory, tasks,
+  and CPU time, in a cgroup of each app's own
+  ([design decision 22](docs/design-decisions.md#22-each-app-runs-in-a-cgroup-of-its-own-with-limits)). (P1)
+- [ ] Limits for each user, and on the number of connections, before
+  the Terminal is offered to anyone who is not trusted: a visitor can
+  open sessions until their apps' limits add up to the machine's
+  ([Security](docs/security.md#an-app-from-a-container-image)). (P1)
+- [ ] See that the tests of the resource limits run in CI, where a
+  systemd manager for the runner's user is started with lingering: the
+  step is allowed to fail, and the tests skip themselves without it. (P2)
 - [ ] Build the ports in CI and fail the job when they do not build:
   the step is allowed to fail until it has been seen to pass on the
   runner's podman. (P1)
@@ -194,9 +199,12 @@ and run on Bun, each built into one executable
   no files but its own program and the system's libraries, no other
   process, no network
   ([design decision 12](docs/design-decisions.md#12-each-apps-process-starts-in-a-sandbox-made-by-bubblewrap)). (P1)
-- [ ] Step 2: limit the memory, the processes, and the processor time
-  of each app and each user, with cgroups
-  ([Security](docs/security.md#the-sandbox-step-by-step)). (P1)
+- [x] Step 2, for each app: limit its memory, its tasks, and its
+  processor time, with a cgroup of its own
+  ([Security](docs/security.md#resource-limits)). (P1)
+- [ ] Step 2, for each user: limit what all of a user's apps and the
+  launcher service take together, with the cgroup the server makes for
+  each launcher service. (P2)
 - [ ] Step 3: run each app from an image of its own, built from
   source. A port, the Terminal, runs from an image already, whose
   base is Debian's packages

@@ -30,14 +30,18 @@ On Linux, running the system and its tests also needs
 [bubblewrap](https://github.com/containers/bubblewrap)
 (`sudo apt install bubblewrap`), which the launcher service sandboxes
 every app with, and Linux 5.11 or newer: on an older kernel the server
-prints the reason and exits ([Programs](#programs)). Building the
+prints the reason and exits ([Programs](#programs)). The server needs
+a cgroup v2 delegated to it, where it puts each app's resource limits;
+on a machine with systemd, the user's systemd manager gives it one, as
+below ([Resource limits](#resource-limits)). Building the
 ports, which so far is the Terminal, needs
 [podman](https://podman.io), rootless (`sudo apt install podman`), and
 the network the first time ([Ports](#ports)).
 
 ```sh
 ./scripts/make-world.sh
-out/bin/wireos-server --listen 127.0.0.1:8080 --web-dir out/web
+systemd-run --user --scope -p Delegate=yes \
+    out/bin/wireos-server --listen 127.0.0.1:8080 --web-dir out/web
 ```
 
 Then open `http://localhost:8080/`.
@@ -302,12 +306,62 @@ Choose the version by [Semantic Versioning](https://semver.org/);
 before 1.0, a breaking change for apps bumps the minor version. Never
 set a version or create a tag by hand.
 
+## Resource limits
+
+Each app runs in a cgroup of its own, with limits of memory, tasks, and
+CPU time ([Security](security.md#resource-limits)). The server makes
+those cgroups beneath the cgroup it was started in, which must be
+delegated to it. On a machine with systemd, the user's manager makes
+one, a transient scope, for as long as the server runs:
+
+```sh
+systemd-run --user --scope -p Delegate=yes \
+    out/bin/wireos-server --listen 127.0.0.1:8080 --web-dir out/web
+```
+
+`systemd-run` becomes the server, with the same process ID, so a
+signal to it reaches the server, and the scope is gone when the server
+exits. It needs the user's systemd manager, which a login on the
+console or over SSH starts, and `XDG_RUNTIME_DIR`, which such a login
+sets, `/run/user/UID`; it reaches the manager on
+`$XDG_RUNTIME_DIR/systemd/private` and needs no D-Bus session bus. A
+server started from a shell with `setsid nohup` keeps both. A server
+that must keep running after its user logs out needs lingering
+(`loginctl enable-linger`), or a unit of its own: a user service with
+`Delegate=yes`, or a system service with `User=` and `Delegate=yes`.
+A container needs a cgroup namespace of its own that it may write.
+
+Without a delegated cgroup the server prints why and exits with status
+1, before it listens, for example:
+
+```
+wireos-server: resource limits cannot be applied: /sys/fs/cgroup/user.slice/user-1000.slice/session-2.scope: no cgroup can be made in it, so it is not delegated to this process: Permission denied (os error 13). Start wireos-server in a cgroup delegated to it, with `systemd-run --user --scope -p Delegate=yes`; see docs/building-and-running.md. Or set WIREOS_LIMITS=none to run apps without limits
+```
+
+`WIREOS_LIMITS=none`, in the server's environment, runs apps without
+limits instead, and the server says so once, as a warning. It is the
+default on systems other than Linux. The rlimits, no core file and at
+most 1024 open files, are set either way. `scripts/screenshots.py` and
+`scripts/record.py` start the server with `systemd-run` as above,
+unless `WIREOS_LIMITS=none` is set.
+
+The tests of the limits run themselves again in such a scope, and are
+skipped, with a note, where `systemd-run --user` cannot make one.
+
+When an app stopped, the server's output says what it used, and
+whether it reached a limit:
+
+```
+app process 2106025 stopped: its app was closed; it reached its limit of tasks, peak memory 27684 KiB, peak tasks 128
+app process 2100053 stopped: it closed its socket; it ran out of memory, peak memory 262144 KiB, peak tasks 6
+```
+
 ## Programs
 
 | Program | Started by | Finds what it starts |
 |---|---|---|
 | `wireos-server` | You | `wireos-launcher` in its own directory, or `--launcher PATH` |
-| `wireos-launcher`, the launcher service | The server, once for each connection | The home app and the apps in its own directory, or in `WIREOS_APPS_DIR`; the image of an app that is a port in `images` beside that directory, `out/images`, or in `WIREOS_IMAGES_DIR` |
+| `wireos-launcher`, the launcher service | The server, once for each connection, in a cgroup of its own | The home app and the apps in its own directory, or in `WIREOS_APPS_DIR`; the image of an app that is a port in `images` beside that directory, `out/images`, or in `WIREOS_IMAGES_DIR` |
 | `orchestrator`, the home app by default | The launcher service, at startup, and again if it exits | |
 | `launcher`, the launcher app | The same, in place of the orchestrator, with `WIREOS_HOME=launcher` | |
 | An app, such as `calculator` | The launcher service, when the launcher app requests it because the user tapped its icon | |
@@ -363,7 +417,8 @@ each launcher service starts
 | `launcher` | The launcher app: the grid of icons, which opens the calculator, the demo apps, and the Terminal |
 
 ```sh
-WIREOS_HOME=launcher out/bin/wireos-server --listen 127.0.0.1:8080 --web-dir out/web
+WIREOS_HOME=launcher systemd-run --user --scope -p Delegate=yes \
+    out/bin/wireos-server --listen 127.0.0.1:8080 --web-dir out/web
 ```
 
 The server passes its environment to the launcher services it starts,
@@ -424,7 +479,8 @@ certificate from Let's Encrypt by itself, on Debian or Ubuntu:
    through the proxy alone:
 
    ```sh
-   out/bin/wireos-server --listen 127.0.0.1:8080 --web-dir out/web
+   systemd-run --user --scope -p Delegate=yes \
+       out/bin/wireos-server --listen 127.0.0.1:8080 --web-dir out/web
    ```
 
 5. Reload Caddy: `sudo systemctl reload caddy`. Its log

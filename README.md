@@ -136,7 +136,7 @@ flowchart LR
 
     end
 
-    planned("To be added:<br/>limits on memory,<br/>an image for each app,<br/>rules for the network,<br/>a filter for system calls,<br/>login")
+    planned("To be added:<br/>limits for each user,<br/>an image for each app,<br/>rules for the network,<br/>a filter for system calls,<br/>login")
 
     display <-- "WebSocket" --> server
     server <-- "socket" --> service
@@ -167,7 +167,8 @@ mounted read-only, and nothing else: no files of other apps or users, no
 other process, and no network. An app that is a port of Linux
 software, which so far is the Terminal, sees the container image it
 was built in, in place of the system libraries, and can write its home
-directory, which is empty each time it starts. More hardening is planned, and some
+directory, which is empty each time it starts. Each app has limits of
+memory, tasks, and CPU time. More hardening is planned, and some
 things are not protected yet; [Security](docs/security.md) lists what is
 in place, what is not, and
 [what comes next](docs/security.md#the-sandbox-step-by-step).
@@ -205,10 +206,13 @@ Then build and run:
 git clone https://github.com/wireos-dev/wireos
 cd wireos
 ./scripts/make-world.sh
-out/bin/wireos-server --listen 127.0.0.1:8080 --web-dir out/web
+systemd-run --user --scope -p Delegate=yes \
+    out/bin/wireos-server --listen 127.0.0.1:8080 --web-dir out/web
 ```
 
-and open <http://localhost:8080/>. The first build downloads a Debian
+and open <http://localhost:8080/>. `systemd-run` gives the server a
+cgroup of its own, in which it limits each app
+([Building and running](docs/building-and-running.md#resource-limits)). The first build downloads a Debian
 base image and packages for the Terminal's image. Without podman,
 `./scripts/make-world.sh --without-ports` builds everything but the
 Terminal.

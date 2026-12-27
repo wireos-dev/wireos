@@ -114,7 +114,7 @@ flowchart LR
 
     end
 
-    planned("尚待加入：<br/>記憶體上限、<br/>每個 app 各自的映像檔、<br/>網路規則、<br/>系統呼叫過濾器、<br/>登入")
+    planned("尚待加入：<br/>每位使用者的上限、<br/>每個 app 各自的映像檔、<br/>網路規則、<br/>系統呼叫過濾器、<br/>登入")
 
     display <-- "WebSocket" --> server
     server <-- "socket" --> service
@@ -143,7 +143,8 @@ flowchart LR
 在沙箱裡，app 只看得到自己的執行檔和系統函式庫，都以唯讀方式掛載，除此之外什麼都
 看不到：沒有其他 app 或其他使用者的檔案，沒有其他行程，也沒有網路。如果 app 是
 Linux 軟體的 port（目前只有 Terminal），它看到的不是系統函式庫，而是建置它的
-container image，並且可以寫入自己的家目錄，每次啟動時家目錄都是空的。之後還會再做
+container image，並且可以寫入自己的家目錄，每次啟動時家目錄都是空的。每個 app 都有
+記憶體、task 數量和 CPU 時間的上限。之後還會再做
 更多強化（hardening），也有些東西目前尚未受到保護；[安全性](../../security.md)列出了
 哪些已經就位、哪些還沒有，以及[接下來要做什麼](../../security.md#the-sandbox-step-by-step)。
 
@@ -178,10 +179,12 @@ cargo install --locked wasm-bindgen-cli --version 0.2.130
 git clone https://github.com/wireos-dev/wireos
 cd wireos
 ./scripts/make-world.sh
-out/bin/wireos-server --listen 127.0.0.1:8080 --web-dir out/web
+systemd-run --user --scope -p Delegate=yes \
+    out/bin/wireos-server --listen 127.0.0.1:8080 --web-dir out/web
 ```
 
-然後開啟 <http://localhost:8080/>。第一次建置會為 Terminal 的 image 下載 Debian 的
+然後開啟 <http://localhost:8080/>。`systemd-run` 會給伺服器一個自己的 cgroup，伺服器在
+其中限制每個 app 的資源（[建置與執行](../../building-and-running.md#resource-limits)）。第一次建置會為 Terminal 的 image 下載 Debian 的
 base image 和套件。沒有 podman 時，`./scripts/make-world.sh --without-ports` 會建置
 Terminal 以外的所有東西。
 
