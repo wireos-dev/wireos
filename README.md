@@ -46,9 +46,15 @@ It is inspired by:
 
 It is not remote desktop. VNC and RDP capture the screen of an existing
 desktop and send it as compressed images or video, so text blurs on a
-poor connection and every animation costs bandwidth. WireOS sends layers,
-not pixels: your device renders them at its native resolution, and
-nothing is blurred.
+poor connection and every animation costs bandwidth. Latency has a
+physical floor, too: light in fiber covers about 200 km in a
+millisecond, and a round trip from the east coast of the US to the west
+takes 55 to 80 ms. Every frame of a remote desktop's animation, and
+every response to a drag, crosses that distance, and arrives late and
+unevenly. WireOS sends layers, not pixels: your device renders them at
+its native resolution, and nothing is blurred. An animation is sent
+once and played by the display on its own clock, and a drag or a scroll
+moves layers on the device without waiting for the server.
 
 WireOS is at an early stage. See the [documentation](docs/overview.md) for
 what it is meant to become.
