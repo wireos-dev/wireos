@@ -3,7 +3,7 @@
 
 use viewwire_sdk::SceneGraphApp;
 use wireos_launcher::service::{Processes, Service};
-use wireos_launcher::{APPS, HOME_APPS, home_app_from_env};
+use wireos_launcher::{APPS, HOME_APPS, Kind, home_app_from_env};
 
 const USAGE: &str = "\
 Usage: wireos-launcher [--list-apps]
@@ -13,25 +13,36 @@ Unix domain socket as standard input, as wireos-server does. The service
 starts the home app, which is the home screen, and each app the user
 opens.
 
-  --list-apps   Print the program and the repository of each app in the
-                registry, the home apps included, one app per line, and
-                exit
+  --list-apps   Print the name, the repository, and the kind of each
+                app in the registry, the home apps included, one app
+                per line, and exit. The kind is program, for a program
+                of that name in the directory of apps, or image, for a
+                container image in the directory of images; after
+                image comes the port it is the image of, as
+                REPOSITORY/NAME, which is its place in that directory
 
 The home app is the one WIREOS_HOME names: orchestrator, the default,
 whose cards show fake data and open no app, or launcher, the grid of
 icons that opens the apps.
 
 Apps are started from the directory in WIREOS_APPS_DIR, or the one this
-program is in. Each is started in a sandbox made by bubblewrap (bwrap),
+program is in. An app that comes as a container image is started from
+the directory in WIREOS_IMAGES_DIR, or from images beside the directory
+of apps. Each is started in a sandbox made by bubblewrap (bwrap),
 which must be installed; WIREOS_SANDBOX=none starts apps without one, and
-is the default where there is no bubblewrap, on systems other than Linux.";
+is the default where there is no bubblewrap, on systems other than Linux.
+An app in a container image cannot be started without a sandbox.";
 
 fn main() {
     match std::env::args().nth(1).as_deref() {
         None => {}
         Some("--list-apps") => {
             for app in APPS.iter().chain(HOME_APPS.iter().copied()) {
-                println!("{} {}", app.program, app.repository);
+                let (program, repository) = (app.program, app.repository);
+                match app.kind {
+                    Kind::Program => println!("{program} {repository} program"),
+                    Kind::Image { port } => println!("{program} {repository} image {port}"),
+                }
             }
             return;
         }

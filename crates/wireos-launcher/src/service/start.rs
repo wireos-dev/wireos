@@ -66,8 +66,8 @@ impl Processes {
     fn command(&self, entry: &RegisteredApp) -> io::Result<Command> {
         match entry.kind {
             Kind::Program => self.sandbox.command(&self.dir.join(entry.program)),
-            Kind::Image => {
-                let image = Image::find(&self.images, entry.program)?;
+            Kind::Image { port } => {
+                let image = Image::find(&self.images, port)?;
                 self.sandbox.image_command(&image)
             }
         }

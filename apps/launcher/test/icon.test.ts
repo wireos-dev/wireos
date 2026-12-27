@@ -58,13 +58,13 @@ test("each finger presses its own icon", () => {
   bench.pointer("up", ...calculator, 1);
   expect(sent).toEqual([{ kind: "open", id: "calculator" }]);
   // No icon is left pressed.
-  expect(icons.opacities()).toEqual([ICON_OPACITY, ICON_OPACITY]);
+  expect(icons.opacities()).toEqual([ICON_OPACITY, ICON_OPACITY, ICON_OPACITY]);
 });
 
 test("icons let the background show through", () => {
   const icons = new Icons();
   const { bench } = icons;
-  const usual = [ICON_OPACITY, ICON_OPACITY];
+  const usual = [ICON_OPACITY, ICON_OPACITY, ICON_OPACITY];
   expect(icons.opacities()).toEqual(usual);
   // A pressed icon is dimmer still, and comes back when the press is
   // taken away, which opens nothing.

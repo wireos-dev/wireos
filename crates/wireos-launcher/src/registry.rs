@@ -28,8 +28,11 @@ pub enum Kind {
     /// own libraries.
     Program,
     /// A container image in the directory of images, with a root file
-    /// system of its own: a port of existing Linux software.
-    Image,
+    /// system of its own: a port of existing software. It is named as
+    /// a port is named outside its repository, `REPOSITORY/NAME`, such
+    /// as `linux-ports/st`, which is also where its image is in the
+    /// directory of images.
+    Image { port: &'static str },
 }
 
 /// An app in the registry: what is shown for it and where it comes from.
@@ -38,9 +41,8 @@ pub struct RegisteredApp {
     /// What the icon shows.
     pub face: Face,
     pub color: u32,
-    /// What the app is known by: the file name of its program in the
-    /// directory of apps, or the name of its image in the directory of
-    /// images.
+    /// What the app is known by, and for an app that is a program, the
+    /// file name of the program in the directory of apps.
     pub program: &'static str,
     pub kind: Kind,
     /// The git repository the program is built from.
@@ -73,6 +75,7 @@ impl Permission {
 const WIREOS: &str = "https://github.com/wireos-dev/wireos";
 const BUILTIN_APPS: &str = "https://github.com/wireos-dev/builtin-apps";
 const DEMO_APPS: &str = "https://github.com/wireos-dev/demo-apps";
+const LINUX_PORTS: &str = "https://github.com/wireos-dev/linux-ports";
 
 /// The launcher app's entry in the registry: the home screen with the
 /// grid of icons, which the launcher service starts first and never
@@ -175,6 +178,19 @@ pub const APPS: &[RegisteredApp] = &[
         folder: Some(FOLDER_NAME),
         permissions: &[],
     },
+    // The port of st, a terminal emulator, with a shell in its sandbox.
+    RegisteredApp {
+        name: "Terminal",
+        face: Face::Glyph(">_"),
+        color: 0x3b4252,
+        program: "st",
+        kind: Kind::Image {
+            port: "linux-ports/st",
+        },
+        repository: LINUX_PORTS,
+        folder: None,
+        permissions: &[],
+    },
 ];
 
 /// The folder the demos are kept in.
@@ -243,6 +259,33 @@ mod tests {
         );
         // No app a user opens has a system channel.
         assert!(APPS.iter().all(|app| app.permissions.is_empty()));
+    }
+
+    #[test]
+    fn the_terminal_is_the_one_app_that_comes_as_an_image() {
+        let port = |app: &RegisteredApp| match app.kind {
+            Kind::Image { port } => Some(port),
+            Kind::Program => None,
+        };
+        let ports: Vec<&str> = APPS.iter().filter_map(port).collect();
+        assert_eq!(ports, ["linux-ports/st"]);
+        let terminal = APPS.iter().find(|app| app.program == "st").unwrap();
+        assert_eq!(terminal.name, "Terminal");
+        // A port is named for its repository, never by its name alone.
+        for app in APPS {
+            if let Some(port) = port(app) {
+                let (repository, name) = port.split_once('/').expect(port);
+                assert_eq!(
+                    app.repository,
+                    format!("https://github.com/wireos-dev/{repository}")
+                );
+                assert!(repository.ends_with("-ports") && name == app.program);
+            }
+        }
+        // A shell is given no way to ask the system for anything.
+        assert!(terminal.permissions.is_empty() && terminal.folder.is_none());
+        // The home apps are programs of this repository.
+        assert!(HOME_APPS.iter().all(|app| app.kind == Kind::Program));
     }
 
     #[test]

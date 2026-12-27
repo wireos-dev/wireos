@@ -25,5 +25,11 @@
     "color": "#30a2c7",
     "face": ["↕"],
     "folder": "Demo"
+  },
+  {
+    "id": "st",
+    "name": "Terminal",
+    "color": "#3b4252",
+    "face": [">_"]
   }
 ]

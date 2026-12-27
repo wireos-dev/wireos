@@ -2,9 +2,13 @@
 //! system of its own, which the `linux-ports` repository exports.
 //!
 //! ```text
-//! images/NAME/rootfs/          the root file system, read-only
-//! images/NAME/manifest.toml    the program, and the user it runs as
+//! images/REPOSITORY/NAME/rootfs/          the root file system, read-only
+//! images/REPOSITORY/NAME/manifest.toml    the program, and the user it runs as
 //! ```
+//!
+//! `REPOSITORY/NAME` is how a port is named outside its repository, such
+//! as `linux-ports/st`, so that two repositories can each have a port of
+//! one name.
 //!
 //! The launcher service starts the program of such an app with that root
 //! file system as `/`, in place of the machine's `/usr`; see
@@ -160,18 +164,32 @@ pub struct Image {
 }
 
 impl Image {
-    /// Finds the image `name` in `images`, the directory of images.
+    /// Finds the image of the port `port`, named `REPOSITORY/NAME`, in
+    /// `images`, the directory of images.
     ///
     /// The image's directory is made absolute and resolved, so that the
     /// sandbox has the same root whatever happens to a symbolic link
     /// later. `rootfs` in it must be a directory itself, not a symbolic
     /// link: an image must not be able to name another directory of the
     /// machine as its root.
-    pub fn find(images: &Path, name: &str) -> io::Result<Image> {
+    pub fn find(images: &Path, port: &str) -> io::Result<Image> {
+        let part_ok = |part: &str| {
+            let plain = |byte: u8| byte.is_ascii_alphanumeric() || b"+._-".contains(&byte);
+            part.bytes().all(plain) && !part.is_empty() && !part.starts_with('.')
+        };
+        let Some((repository, name)) = port
+            .split_once('/')
+            .filter(|(repository, name)| part_ok(repository) && part_ok(name))
+        else {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidInput,
+                format!("{port} does not name a port as REPOSITORY/NAME"),
+            ));
+        };
         let described = |error: io::Error, path: &Path| {
             io::Error::new(error.kind(), format!("{}: {error}", path.display()))
         };
-        let dir = images.join(name);
+        let dir = images.join(repository).join(name);
         let dir = dir.canonicalize().map_err(|error| described(error, &dir))?;
         let manifest = Manifest::read(&dir, name)?;
         let rootfs = dir.join("rootfs");
@@ -317,8 +335,8 @@ snapshot = \"20261218T000000Z\"
             let dir =
                 std::env::temp_dir().join(format!("wireos-launcher-{}-{test}", std::process::id()));
             let _ = fs::remove_dir_all(&dir);
-            fs::create_dir_all(dir.join("st/rootfs")).unwrap();
-            fs::write(dir.join("st/manifest.toml"), WRITTEN).unwrap();
+            fs::create_dir_all(dir.join("ports/st/rootfs")).unwrap();
+            fs::write(dir.join("ports/st/manifest.toml"), WRITTEN).unwrap();
             Images(dir)
         }
     }
@@ -332,32 +350,54 @@ snapshot = \"20261218T000000Z\"
     #[test]
     fn an_image_is_found_by_its_name_with_its_root_resolved() {
         let images = Images::new("found");
-        let image = Image::find(&images.0, "st").unwrap();
+        let image = Image::find(&images.0, "ports/st").unwrap();
         assert_eq!(image.manifest.program, "/usr/bin/st");
         assert_eq!(
             image.rootfs,
-            images.0.canonicalize().unwrap().join("st/rootfs")
+            images.0.canonicalize().unwrap().join("ports/st/rootfs")
         );
         // By a relative path too.
-        let relative = images.0.join("st/..");
-        assert_eq!(Image::find(&relative, "st").unwrap().rootfs, image.rootfs);
+        let relative = images.0.join("ports/..");
+        let found = Image::find(&relative, "ports/st").unwrap();
+        assert_eq!(found.rootfs, image.rootfs);
+    }
+
+    #[test]
+    fn a_port_is_named_with_its_repository() {
+        let images = Images::new("named");
+        for port in [
+            "st",
+            "ports",
+            "/st",
+            "ports/",
+            "ports/st/rootfs",
+            "../st",
+            "ports/..",
+        ] {
+            let error = Image::find(&images.0, port).expect_err(port);
+            assert_eq!(error.kind(), io::ErrorKind::InvalidInput);
+            assert_eq!(
+                error.to_string(),
+                format!("{port} does not name a port as REPOSITORY/NAME")
+            );
+        }
     }
 
     #[test]
     fn an_image_that_is_missing_or_incomplete_is_an_error_that_names_the_file() {
         let images = Images::new("incomplete");
-        let error = Image::find(&images.0, "none").unwrap_err();
+        let error = Image::find(&images.0, "ports/none").unwrap_err();
         assert_eq!(error.kind(), io::ErrorKind::NotFound);
-        assert!(error.to_string().contains("/none"), "{error}");
+        assert!(error.to_string().contains("ports/none"), "{error}");
 
-        fs::write(images.0.join("st/manifest.toml"), "name = \"st\"\n").unwrap();
-        let error = Image::find(&images.0, "st").unwrap_err();
+        fs::write(images.0.join("ports/st/manifest.toml"), "name = \"st\"\n").unwrap();
+        let error = Image::find(&images.0, "ports/st").unwrap_err();
         assert_eq!(error.kind(), io::ErrorKind::InvalidData);
         let said = error.to_string();
         assert!(said.ends_with("st/manifest.toml: no program"), "{said}");
 
-        fs::remove_file(images.0.join("st/manifest.toml")).unwrap();
-        let error = Image::find(&images.0, "st").unwrap_err();
+        fs::remove_file(images.0.join("ports/st/manifest.toml")).unwrap();
+        let error = Image::find(&images.0, "ports/st").unwrap_err();
         assert_eq!(error.kind(), io::ErrorKind::NotFound);
         assert!(error.to_string().contains("manifest.toml"), "{error}");
     }
@@ -366,10 +406,10 @@ snapshot = \"20261218T000000Z\"
     fn a_manifest_or_a_root_that_is_a_symbolic_link_is_refused() {
         use std::os::unix::fs::symlink;
         let images = Images::new("links");
-        let dir = images.0.join("st");
+        let dir = images.0.join("ports/st");
         fs::rename(dir.join("manifest.toml"), dir.join("real.toml")).unwrap();
         symlink(dir.join("real.toml"), dir.join("manifest.toml")).unwrap();
-        let error = Image::find(&images.0, "st").unwrap_err().to_string();
+        let error = Image::find(&images.0, "ports/st").unwrap_err().to_string();
         assert!(
             error.ends_with("manifest.toml: not a regular file"),
             "{error}"
@@ -379,7 +419,7 @@ snapshot = \"20261218T000000Z\"
         fs::rename(dir.join("real.toml"), dir.join("manifest.toml")).unwrap();
         fs::remove_dir(dir.join("rootfs")).unwrap();
         symlink("/", dir.join("rootfs")).unwrap();
-        let error = Image::find(&images.0, "st").unwrap_err().to_string();
+        let error = Image::find(&images.0, "ports/st").unwrap_err().to_string();
         assert!(error.ends_with("rootfs: not a directory"), "{error}");
     }
 }
