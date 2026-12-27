@@ -112,8 +112,13 @@ Work on a port itself is in
 - [ ] Draw box-drawing and block characters to the edges of their
   cells, as Ghostty does, so that the lines of a box join between
   rows; a proposal for the protocol. (P2)
-- [ ] Ghostty's themes in the Terminal: read a theme file and give it
-  to libghostty-vt; decide where a user's choice is kept. (P3)
+- [x] A menu for the Terminal that sets its font size and its theme,
+  of five built in, and Ctrl+=, Ctrl+-, and Ctrl+0 for the size. (P2)
+- [ ] Ghostty's theme files in the Terminal: read one and give it to
+  libghostty-vt, in place of the five built in. (P3)
+- [ ] Keep the Terminal's font size and theme when it closes: needs
+  storage for an app
+  ([open question 9](docs/open-questions.md#9-how-do-apps-share-a-users-home-directory)). (P2)
 - [ ] Build `linux-ports/ghostty` for arm64, whose hash of Zig is
   pinned and not tried. (P3)
 - [ ] Measure the Terminal's memory and its time to update the render
@@ -171,6 +176,21 @@ The home screen of cards
   service's own animations. (P2)
 - [x] Take the size of the copy of an icon's glyphs and corners from the
   rectangle the launcher app sends, instead of a tile of 88 pixels. (P3)
+- [x] An app's menu, as data on the system channel, drawn by the system
+  UI when the bar's menu button is tapped
+  ([design decision 23](docs/design-decisions.md#23-an-apps-menu-is-data-and-the-system-ui-draws-it)). (P1)
+- [ ] Confirm or change
+  [design decision 23](docs/design-decisions.md#23-an-apps-menu-is-data-and-the-system-ui-draws-it),
+  which is proposed: the system UI as an app, the bar kept in the
+  service, the bounds of a menu. (P1)
+- [ ] A screenshot scene of the Terminal's menu in
+  `scripts/screenshots.py`. (P2)
+- [ ] Menus for the other apps, and for the home app, which has no bar
+  to put the menu button in. (P3)
+- [ ] Shortcuts, submenus, and icons in a menu; a shortcut shown is one
+  the app takes itself. (P3)
+- [ ] Move the bar into the system UI, if the system UI takes the whole
+  screen as the Dock and the menu bar do on macOS. (P3)
 
 ## TypeScript apps
 

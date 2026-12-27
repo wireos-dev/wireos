@@ -13,6 +13,24 @@ one-line summary.
 
 ## [Unreleased]
 
+### Added
+
+- An app's menu. An app with the permission `menu` sets its menu as
+  data over the system channel, with `menu.set`, and is told the id of
+  the item the user picked, with `menu.picked`. The bar shows a menu
+  button while the open app has a menu; tapping it opens the menu,
+  drawn over the app by the system UI, a new app in TypeScript that the
+  launcher service starts with the home app and keeps running. The
+  menu has the keys while it is open. The `wireos` package has the
+  areas `menu` and `systemUi`
+  ([design decision 23](docs/design-decisions.md#23-an-apps-menu-is-data-and-the-system-ui-draws-it),
+  proposed).
+- The Terminal's menu: Font Size, larger, smaller, or the default, and
+  Theme, one of Ghostty's default, Dracula, Nord, Solarized Dark, and
+  Solarized Light. Ctrl+=, Ctrl+-, and Ctrl+0 set the font size too.
+  Neither is kept when the Terminal closes.
+- `lib/wireos-c` in linux-ports: the system channel for a port in C.
+
 ### Changed
 
 - The Terminal is `linux-ports/ghostty`: Ghostty's terminal core,

@@ -21,8 +21,8 @@ looks first; `rm -rf out` does not.
 
 `scripts/make-world.sh` builds the whole system from source into `out/`:
 the server, the launcher service, the two home apps (the orchestrator
-and the launcher app), every app in the registry, and ViewWire's web
-display. It needs Rust with the
+and the launcher app), the system UI, every app in the registry, and
+ViewWire's web display. It needs Rust with the
 `wasm32-unknown-unknown` target and the `wasm-bindgen` CLI that
 ViewWire's web display requires; see
 [ViewWire's README](https://github.com/wireos-dev/viewwire#readme).
@@ -239,7 +239,8 @@ follows the same rule.
 This repository has TypeScript packages too: `ts/`, the library an
 app talks to the system with, `apps/launcher`, the launcher app,
 which uses that library through a symlink as well,
-`node_modules/wireos`, and `apps/orchestrator`, the orchestrator. They pin no ViewWire, as the apps' repositories
+`node_modules/wireos`, `apps/orchestrator`, the orchestrator, and
+`apps/system-ui`, the system UI, which uses the library too. They pin no ViewWire, as the apps' repositories
 do not, and import its library through a symlink,
 `node_modules/viewwire`, that `scripts/typescript.sh` creates. So
 `scripts/check.sh` here checks them with the ViewWire in `VIEWWIRE_DIR`,

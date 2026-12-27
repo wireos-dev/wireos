@@ -278,3 +278,9 @@ What is not known:
   is the directory each sandbox is given, not a UID.
 - **Quotas and backup.** A disk quota for each user, which cgroups do
   not give, and what is backed up.
+- **Where an app's settings go.** The Terminal's menu sets its font
+  size and theme, which are lost when it closes
+  ([design decision 23](design-decisions.md#23-an-apps-menu-is-data-and-the-system-ui-draws-it)).
+  They could be a file in the home, which a shared home would let
+  other apps change, or storage of the app's own that the system
+  keeps apart.
