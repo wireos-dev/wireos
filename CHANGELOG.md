@@ -26,9 +26,12 @@ one-line summary.
   ([design decision 23](docs/design-decisions.md#23-an-apps-menu-is-data-and-the-system-ui-draws-it),
   proposed).
 - The Terminal's menu: Font Size, larger, smaller, or the default, and
-  Theme, one of Ghostty's default, Dracula, Nord, Solarized Dark, and
-  Solarized Light. Ctrl+=, Ctrl+-, and Ctrl+0 set the font size too.
-  Neither is kept when the Terminal closes.
+  Theme, any of the 1,243 themes that Ghostty ships, from
+  iTerm2-Color-Schemes, with eight popular ones listed and Next,
+  Previous, Next Letter, and Previous Letter stepping through all.
+  Ctrl+=, Ctrl+-, and Ctrl+0 set the font size too. Neither is kept
+  when the Terminal closes.
+- `fastfetch` and `btop` in the Terminal.
 - `lib/wireos-c` in linux-ports: the system channel for a port in C.
 
 ### Changed
@@ -41,10 +44,14 @@ one-line summary.
   blinking cursor, Ghostty's key encoding with the Kitty keyboard
   protocol, synchronized output, and cells sized from the display's
   monospace metrics, with box drawing and wide characters on the grid.
-  Its first build downloads Zig and takes about 6 minutes. What was
-  decided for it is
-  [proposed in docs/ports.md](docs/ports.md#proposed-for-linux-portsghostty-2026-12-28-not-yet-decided),
-  not yet decided.
+  Its first build downloads Zig and takes about 6 minutes. The owner
+  decided what was proposed for it
+  ([docs/ports.md](docs/ports.md#what-was-decided-for-linux-portsghostty-2026-12-28),
+  [design decision 24](docs/design-decisions.md#24-the-terminal-is-linux-portsghostty-and-st-stays-unregistered)).
+- In the Terminal, Ctrl+[, Ctrl+I, and Ctrl+M send Escape, Tab, and CR,
+  as in xterm, until a program asks for the Kitty keyboard protocol,
+  and Ghostty's CSI u after: Ctrl+[ is the Escape of an iPad keyboard
+  without one.
 
 ## [0.5.1] - 2026-12-28
 

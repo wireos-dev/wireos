@@ -104,18 +104,20 @@ Work on a port itself is in
 - [x] A terminal on `libghostty-vt`, under the same kind of front end
   as the port of `st`: `linux-ports/ghostty`, now the Terminal
   ([Ports of Linux software](docs/ports.md#the-realistic-path)). (P3)
-- [ ] Confirm or change what was
-  [proposed for linux-ports/ghostty](docs/ports.md#proposed-for-linux-portsghostty-2026-12-28-not-yet-decided),
-  and record what is kept in the design decisions: C over the C API,
-  Zig downloaded by the build image, st kept and not registered, the
-  cursor's blinking. (P1)
+- [x] Confirm or change what was proposed for linux-ports/ghostty, and
+  record it: the owner decided on 2026-12-28; see
+  [docs/ports.md](docs/ports.md#what-was-decided-for-linux-portsghostty-2026-12-28). (P1)
 - [ ] Draw box-drawing and block characters to the edges of their
   cells, as Ghostty does, so that the lines of a box join between
   rows; a proposal for the protocol. (P2)
 - [x] A menu for the Terminal that sets its font size and its theme,
   of five built in, and Ctrl+=, Ctrl+-, and Ctrl+0 for the size. (P2)
-- [ ] Ghostty's theme files in the Terminal: read one and give it to
-  libghostty-vt, in place of the five built in. (P3)
+- [x] Ghostty's theme files in the Terminal: the 1,243 that Ghostty
+  ships, in its image, with eight in the menu and steps through all,
+  in place of the five built in. (P3)
+- [ ] Let the system UI scroll a menu taller than the screen, and end a
+  label too long for the menu with an ellipsis: the Terminal's menu is
+  some 590 logical pixels high, and some themes' names are cut. (P3)
 - [ ] Keep the Terminal's font size and theme when it closes: needs
   storage for an app
   ([open question 9](docs/open-questions.md#9-how-do-apps-share-a-users-home-directory)). (P2)

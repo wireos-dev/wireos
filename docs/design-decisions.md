@@ -919,3 +919,31 @@ the same.
 | The system UI as one app that also draws the bar | The larger step: Home must keep working whatever an app does, and today the service draws it. It can be taken when the system UI takes the whole screen |
 | The app sends a change to its menu, an item at a time | The whole menu is small, and a whole menu cannot be left half changed: the service keeps one value, and the system UI draws it again |
 | The system UI talks to the app directly | Each would have to trust the other. Through the service, the system UI sees only the app in front's menu, and the app sees only the ids of its own items |
+
+## 24. The Terminal is linux-ports/ghostty, and st stays unregistered
+
+**Decided:** 2026-12-28
+
+The Terminal is `linux-ports/ghostty`: Ghostty's terminal core,
+libghostty-vt, under a front end of layers of the port's own. The
+registry names it and no other terminal. **`linux-ports/st` stays in
+linux-ports**, with its image tests, as the reference port: a smaller
+program to compare with, and to try a change of the protocol on first.
+The registry does not name it, so `make-world.sh` does not build it;
+`make-ports.sh linux-ports/st` does.
+
+- An image of st that an earlier build left in `out/images` is not
+  removed; that is the item on images that the registry no longer
+  names in [TODO.md](../TODO.md).
+- What concerns the port alone, such as its front end in C, its keys,
+  and its themes, is in its own
+  [decisions.md](https://github.com/wireos-dev/linux-ports/blob/main/ports/ghostty/decisions.md);
+  that an image's build may download what Debian does not have, pinned
+  and verified, is a rule of linux-ports, in its
+  [docs/images.md](https://github.com/wireos-dev/linux-ports/blob/main/docs/images.md#what-uses-the-network).
+
+| Alternative | Why not |
+|---|---|
+| Both registered, st as a second terminal in the Demo folder | Two terminals on the home screen that differ in ways a user cannot see, two images built with the system, and the tests of the Terminal run twice |
+| st as the Terminal, and ghostty in a folder | The port with scrollback in its core, the Kitty keyboard protocol, and a blinking cursor would be the one users do not find |
+| st removed from linux-ports | The reference port, and the smaller of the two to try a change of the protocol on, would be lost with its tests |
