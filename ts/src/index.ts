@@ -21,3 +21,22 @@ export {
   SystemChannel,
   connectSystemChannel,
 } from "./system-channel.ts";
+export {
+  MAX_ID_LENGTH,
+  MAX_LABEL_CHARS,
+  MAX_MENU_GROUPS,
+  MAX_MENU_ITEMS,
+  Menu,
+  type MenuArea,
+  type MenuEntry,
+  type MenuGroup,
+  type MenuItem,
+  isGroup,
+} from "./menu.ts";
+export {
+  type MenuOwner,
+  SystemUi,
+  type SystemUiArea,
+  type SystemUiEvent,
+  systemUiEvent,
+} from "./system-ui.ts";
