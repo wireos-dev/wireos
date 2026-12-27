@@ -178,12 +178,11 @@ cargo install --locked wasm-bindgen-cli --version 0.2.130
 git clone https://github.com/wireos-dev/wireos
 cd wireos
 ./scripts/make-world.sh
-systemd-run --user --scope -p Delegate=yes \
-    out/bin/wireos-server --listen 127.0.0.1:8080 --web-dir out/web
+./scripts/start-world.sh
 ```
 
-然後開啟 <http://localhost:8080/>。`systemd-run` 會給伺服器一個自己的 cgroup，伺服器在
-其中限制每個 app 的資源（[建置與執行](../../building-and-running.md#resource-limits)）。第一次建置會為 Terminal 的 image 下載 Debian 的
+然後開啟 <http://localhost:8080/>。`start-world.sh` 會在 `systemd-run` 給的
+cgroup 裡啟動伺服器，伺服器在其中限制每個 app 的資源（[建置與執行](../../building-and-running.md#resource-limits)）。第一次建置會為 Terminal 的 image 下載 Debian 的
 base image 和套件。沒有 podman 時，`./scripts/make-world.sh --without-ports` 會建置
 Terminal 以外的所有東西。
 

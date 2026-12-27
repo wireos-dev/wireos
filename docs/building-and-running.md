@@ -40,11 +40,15 @@ the network the first time ([Ports](#ports)).
 
 ```sh
 ./scripts/make-world.sh
-systemd-run --user --scope -p Delegate=yes \
-    out/bin/wireos-server --listen 127.0.0.1:8080 --web-dir out/web
+./scripts/start-world.sh
 ```
 
-Then open `http://localhost:8080/`.
+Then open `http://localhost:8080/`. `scripts/start-world.sh` runs the
+server in the foreground, on `127.0.0.1:8080` unless `--listen` names
+another address, in a cgroup delegated to it as below; `--print` shows
+the command it runs. `--demo` starts the system as a public demo runs
+it, with the launcher app as the home screen; later it is also to leave
+out registration and login.
 
 The script first prints the commit each repository is at. What it builds
 depends on how it is called:
@@ -312,7 +316,8 @@ Each app runs in a cgroup of its own, with limits of memory, tasks, and
 CPU time ([Security](security.md#resource-limits)). The server makes
 those cgroups beneath the cgroup it was started in, which must be
 delegated to it. On a machine with systemd, the user's manager makes
-one, a transient scope, for as long as the server runs:
+one, a transient scope, for as long as the server runs, which
+`scripts/start-world.sh` asks for:
 
 ```sh
 systemd-run --user --scope -p Delegate=yes \
@@ -417,8 +422,7 @@ each launcher service starts
 | `launcher` | The launcher app: the grid of icons, which opens the calculator, the demo apps, and the Terminal |
 
 ```sh
-WIREOS_HOME=launcher systemd-run --user --scope -p Delegate=yes \
-    out/bin/wireos-server --listen 127.0.0.1:8080 --web-dir out/web
+WIREOS_HOME=launcher ./scripts/start-world.sh    # or ./scripts/start-world.sh --demo
 ```
 
 The server passes its environment to the launcher services it starts,
@@ -479,9 +483,11 @@ certificate from Let's Encrypt by itself, on Debian or Ubuntu:
    through the proxy alone:
 
    ```sh
-   systemd-run --user --scope -p Delegate=yes \
-       out/bin/wireos-server --listen 127.0.0.1:8080 --web-dir out/web
+   setsid nohup ./scripts/start-world.sh --demo >> out/server.log 2>&1 &
    ```
+
+   `--demo` makes the launcher app the home screen, so that visitors
+   can open the apps.
 
 5. Reload Caddy: `sudo systemctl reload caddy`. Its log
    (`journalctl -u caddy`) says `certificate obtained successfully` once

@@ -69,6 +69,7 @@ takes the plain name.
 | `out/linux-ports/` | The work directory of the ports: `st/source` is upstream's source with the port's patches as commits, where a port is worked on. The one thing under `out/` that can hold work: `make-clean.sh` asks linux-ports whether any is unsaved |
 | `scripts/make-world.sh` | Builds the server, the launcher service, the orchestrator, the launcher app, every app in the registry, the ports the registry names, and the web display into `out/`. `--without-ports` leaves the ports out |
 | `scripts/make-ports.sh` | Builds the ports it is given, as `linux-ports/st`, and nothing else, from the checkouts as they are; `--list` shows each port and whether its image is up to date. For working on a port; `make-world.sh` is for a system to run |
+| `scripts/start-world.sh` | Starts the server that `make-world.sh` built, in a cgroup delegated to it; `--demo` starts it as the public demo runs, with the launcher app as the home screen |
 | `scripts/bump-world.sh` | Moves `world.lock` forward to the newest commits on GitHub, checks, and commits |
 | `scripts/status-world.sh` | Shows the branch, the commit, and the changed files of every repository, and whether each is at what `world.lock` names |
 | `scripts/check-world.sh` | Runs the checks of every repository, with the ViewWire in `world/viewwire`. Of linux-ports only the fast ones: its image tests are `world/linux-ports/scripts/check.sh --images` |
@@ -84,14 +85,13 @@ takes the plain name.
 
 ```sh
 ./scripts/make-world.sh            # or --local, to build the checkouts under world/ as they are
-systemd-run --user --scope -p Delegate=yes \
-    out/bin/wireos-server --listen 127.0.0.1:8080 --web-dir out/web
+./scripts/start-world.sh           # or --demo, as demo.wireos.dev runs
 ```
 
 The server must run in a cgroup delegated to it, where it limits each
 app ([design decision 22](docs/design-decisions.md#22-each-app-runs-in-a-cgroup-of-its-own-with-limits));
-`systemd-run` gives it one. Without it the server refuses to start
-unless `WIREOS_LIMITS=none`.
+`start-world.sh` starts it in one that `systemd-run` gives it. Without
+it the server refuses to start unless `WIREOS_LIMITS=none`.
 
 See [docs/building-and-running.md](docs/building-and-running.md).
 `./scripts/check.sh` runs rustfmt, clippy with warnings as errors, the

@@ -205,12 +205,12 @@ Then build and run:
 git clone https://github.com/wireos-dev/wireos
 cd wireos
 ./scripts/make-world.sh
-systemd-run --user --scope -p Delegate=yes \
-    out/bin/wireos-server --listen 127.0.0.1:8080 --web-dir out/web
+./scripts/start-world.sh
 ```
 
-and open <http://localhost:8080/>. `systemd-run` gives the server a
-cgroup of its own, in which it limits each app
+and open <http://localhost:8080/>. `start-world.sh` starts the server
+in a cgroup of its own, given by `systemd-run`, in which it limits each
+app
 ([Building and running](docs/building-and-running.md#resource-limits)). The first build downloads a Debian
 base image and packages for the Terminal's image. Without podman,
 `./scripts/make-world.sh --without-ports` builds everything but the
