@@ -40,6 +40,7 @@ Their names carry no `viewwire-` or `wireos-` prefix.
 | `wireos` | This one: the server, the launcher service, the launcher app, the documents about the whole system, and the main CI. Security features and AI features of the system belong here |
 | `builtin-apps` | Apps that come with the system: the calculator |
 | `demo-apps` | Apps that show what ViewWire can do: 3D cards, controls, list |
+| `linux-ports` | Ports of existing Linux software, after the ports of FreeBSD: for each, the upstream commit and the patches that make it a ViewWire app. Checked out at `world/linux-ports`. Not yet in `world.lock`: it has no port and no scripts. `node-ports` and `android-ports` are to follow |
 | `media` | Clips and pictures that the documents link to, kept apart from the code so that a clone stays small. Not part of the system: `world.lock` does not name it, and it has no version or tag |
 
 A repository may hold several apps. Only a large app needs one of its own.

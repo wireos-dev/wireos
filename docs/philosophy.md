@@ -186,16 +186,27 @@ ports, which fetch software written elsewhere, patch it for the system,
 and build it, and whether there should be ports of Android apps
 ([open question 8](open-questions.md#8-does-wireos-need-ports-and-ports-of-android-apps)).
 
-### 4. Apps in any language, a small core in Rust (TBD)
+### 4. Apps from any platform, a small core in Rust (TBD)
 
 The core of WireOS is written in Rust. Apps need not be: the protocols
 between processes are specified independently of any language, and an
 app is any program that speaks them.
 
-For now there is one language to write an app in, TypeScript, since that
-is what ViewWire's widgets are written in. Others may follow. Kotlin and
-Java would be the ones if Android apps are brought over
-([open question 8](open-questions.md#8-does-wireos-need-ports-and-ports-of-android-apps)).
+What an app is written for is a platform, not only a language: the
+toolkit it draws with, the libraries it links, and the runtime it runs
+on. WireOS is to run apps of several platforms, each in a process of its
+own:
+
+- **Node.js.** Apps written for WireOS, in TypeScript on ViewWire's
+  widgets, and built today with Bun, which provides Node's APIs. This
+  is the only platform today.
+- **Linux.** Existing software written for X11 or GTK, brought over as
+  ports: the upstream source at a named commit, with patches that make
+  it send a scene graph. The ports are in the
+  [linux-ports](https://github.com/wireos-dev/linux-ports) repository,
+  which has no port yet.
+- **Android.** Apps in Kotlin and Java. Not started
+  ([open question 8](open-questions.md#8-does-wireos-need-ports-and-ports-of-android-apps)).
 
 ### 5. A user's session outlives a connection
 
