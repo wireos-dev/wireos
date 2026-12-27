@@ -16,6 +16,7 @@ use axum::extract::ws::{Message, WebSocket};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::UnixStream;
 use viewwire_sdk::stream::{Frames, frame};
+use wireos_launcher::Cgroup;
 
 /// How long a message may wait for the display to take it before the
 /// session ends, so that a display that stops reading does not hold its
@@ -30,16 +31,30 @@ pub struct Process {
     child: Child,
     stream: UnixStream,
     frames: Frames,
+    /// The cgroup the child was started in. Everything left in it, the
+    /// apps of the launcher service included, is killed once the child
+    /// is gone.
+    cgroup: Option<Cgroup>,
 }
 
 impl Process {
     /// Starts `command` with a socket as its standard input. The child
     /// has the descriptors 0, 1, and 2 and no other, whatever the server
     /// holds or was started with. Call it inside the Tokio runtime.
+    #[cfg(test)]
     pub fn spawn(command: &mut Command) -> io::Result<Process> {
+        Process::spawn_in(command, None)
+    }
+
+    /// Starts `command` like [`Process::spawn`], in `cgroup` if there is
+    /// one, which goes with the process.
+    pub fn spawn_in(command: &mut Command, cgroup: Option<Cgroup>) -> io::Result<Process> {
         let (ours, theirs) = std::os::unix::net::UnixStream::pair()?;
         ours.set_nonblocking(true)?;
         let stream = UnixStream::from_std(ours)?;
+        if let Some(cgroup) = &cgroup {
+            cgroup.place(command);
+        }
         let child = wireos_launcher::only_standard_descriptors(command)
             .stdin(Stdio::from(OwnedFd::from(theirs)))
             .spawn()?;
@@ -47,6 +62,7 @@ impl Process {
             child,
             stream,
             frames: Frames::new(),
+            cgroup,
         })
     }
 
@@ -78,10 +94,15 @@ impl Process {
     /// it has not within [`EXIT_TIMEOUT`]. Returns once the child is gone.
     pub async fn stop(self) {
         let Process {
-            mut child, stream, ..
+            mut child,
+            stream,
+            cgroup,
+            ..
         } = self;
         drop(stream);
         let reap = move || {
+            // Dropping the cgroup at the end kills what is left in it.
+            let _cgroup = cgroup;
             let deadline = std::time::Instant::now() + EXIT_TIMEOUT;
             while let Ok(None) = child.try_wait() {
                 if std::time::Instant::now() >= deadline {
@@ -227,5 +248,60 @@ mod tests {
         let mut process = Process::spawn(Command::new("sh").args(["-c", script])).unwrap();
         assert_eq!(process.receive().await.unwrap().unwrap(), b"ok");
         process.stop().await;
+    }
+
+    /// The test process is started once more in a transient scope of the
+    /// user's systemd manager, with its cgroup delegated, as the server
+    /// is run. Skipped where there is no user manager.
+    #[cfg(target_os = "linux")]
+    #[tokio::test]
+    async fn stopping_kills_what_the_child_left_in_its_cgroup() {
+        const VARIABLE: &str = "WIREOS_TEST_DELEGATED";
+        if std::env::var_os(VARIABLE).is_none() {
+            let scope = || {
+                let mut command = Command::new("systemd-run");
+                command.args([
+                    "--user",
+                    "--scope",
+                    "--quiet",
+                    "--collect",
+                    "-p",
+                    "Delegate=yes",
+                ]);
+                command
+            };
+            let probed = scope()
+                .arg("true")
+                .stderr(std::process::Stdio::null())
+                .status();
+            if !probed.is_ok_and(|status| status.success()) {
+                eprintln!("skipped: systemd-run cannot make a delegated scope");
+                return;
+            }
+            let name = "relay::tests::stopping_kills_what_the_child_left_in_its_cgroup";
+            let status = scope()
+                .arg(std::env::current_exe().unwrap())
+                .args(["--exact", name, "--nocapture"])
+                .env(VARIABLE, "1")
+                .status()
+                .unwrap();
+            assert!(status.success(), "it failed in a delegated scope");
+            return;
+        }
+        let cgroups = wireos_launcher::Cgroups::take("server").unwrap();
+        let cgroup = cgroups.create("launcher-1").unwrap();
+        let dir = cgroup.dir().to_owned();
+        // A process in a session of its own, whose parent has exited.
+        let script = "sh -c 'setsid sleep 300 </dev/null >/dev/null 2>&1 &'; exec cat";
+        let mut command = Command::new("sh");
+        let process = Process::spawn_in(command.args(["-c", script]), Some(cgroup)).unwrap();
+        let procs = || std::fs::read_to_string(dir.join("cgroup.procs")).unwrap_or_default();
+        while procs().lines().count() < 2 {
+            tokio::time::sleep(Duration::from_millis(5)).await;
+        }
+        let started: Vec<u32> = procs().lines().map(|pid| pid.parse().unwrap()).collect();
+        process.stop().await;
+        assert!(!dir.exists());
+        assert!(!started.iter().any(|pid| exists(*pid)), "{started:?}");
     }
 }

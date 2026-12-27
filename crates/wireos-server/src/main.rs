@@ -14,6 +14,7 @@ use std::net::SocketAddr;
 use std::path::PathBuf;
 use std::process::Command;
 use std::sync::Arc;
+use std::sync::atomic::{AtomicU64, Ordering};
 
 use axum::Router;
 use axum::extract::State;
@@ -26,6 +27,7 @@ use tower_http::services::ServeDir;
 use tower_http::set_header::SetResponseHeader;
 
 use remote_images::{IMAGES, RemoteImages};
+use wireos_launcher::{Cgroups, Limits};
 
 const USAGE: &str = "\
 Usage: wireos-server [--listen ADDRESS] [--web-dir PATH] [--launcher PATH]
@@ -36,7 +38,27 @@ Usage: wireos-server [--listen ADDRESS] [--web-dir PATH] [--launcher PATH]
   --launcher PATH    The launcher's program (default wireos-launcher in
                      the directory of this program)
 
-Open / for the launcher, which opens the apps.";
+Open / for the launcher, which opens the apps.
+
+Each launcher service, and each app it starts, runs in a cgroup of its
+own beneath the cgroup this server is started in, which must be
+delegated to it, as with
+
+  systemd-run --user --scope -p Delegate=yes wireos-server ...
+
+Each app has limits of memory, tasks, and CPU time there. Without such
+a cgroup the server does not start, unless WIREOS_LIMITS=none says to
+run apps without limits.";
+
+/// How a launcher service is started for each connection.
+struct Launchers {
+    program: PathBuf,
+    /// Where each gets a cgroup of its own, unless apps run without
+    /// limits.
+    cgroups: Option<Cgroups>,
+    /// The number of the last one started.
+    started: AtomicU64,
+}
 
 struct Config {
     listen: SocketAddr,
@@ -90,6 +112,24 @@ async fn main() {
         eprintln!("wireos-server: {error}");
         std::process::exit(1);
     }
+    // Before anything is started too: without a delegated cgroup, the
+    // apps could not be limited, which is said once, here.
+    let cgroups = match Limits::from_env().and_then(|limits| match limits {
+        Limits::Cgroup => Cgroups::take("server").map(Some),
+        Limits::None => Ok(None),
+    }) {
+        Ok(cgroups) => cgroups,
+        Err(error) => {
+            eprintln!("wireos-server: {error}");
+            std::process::exit(1);
+        }
+    };
+    if cgroups.is_none() {
+        eprintln!(
+            "warning: apps run without resource limits, as {}=none says",
+            wireos_launcher::LIMITS_VARIABLE
+        );
+    }
     if !config.web_dir.join("pkg").is_dir() {
         eprintln!(
             "warning: {} has no pkg/ directory; build ViewWire's web display first",
@@ -108,7 +148,11 @@ async fn main() {
     remote_images.prefetch(IMAGES);
     let app = Router::new()
         .route("/ws", get(upgrade))
-        .with_state(Arc::new(config.launcher.clone()))
+        .with_state(Arc::new(Launchers {
+            program: config.launcher.clone(),
+            cgroups,
+            started: AtomicU64::new(0),
+        }))
         .merge(remote_images.routes(IMAGES))
         .fallback_service(static_files);
 
@@ -131,18 +175,25 @@ async fn main() {
 }
 
 async fn upgrade(
-    State(launcher): State<Arc<PathBuf>>,
+    State(launchers): State<Arc<Launchers>>,
     headers: HeaderMap,
     socket: WebSocketUpgrade,
 ) -> Response {
     if !origin::allowed(&headers) {
         return StatusCode::FORBIDDEN.into_response();
     }
-    // A launcher for this connection alone.
-    match Process::spawn(&mut Command::new(&*launcher)) {
+    // A launcher for this connection alone, in a cgroup of its own.
+    let program = &launchers.program;
+    let started = launchers.started.fetch_add(1, Ordering::Relaxed) + 1;
+    let cgroup = launchers
+        .cgroups
+        .as_ref()
+        .map(|cgroups| cgroups.create(&format!("launcher-{started}")))
+        .transpose();
+    match cgroup.and_then(|cgroup| Process::spawn_in(&mut Command::new(program), cgroup)) {
         Ok(launcher) => socket.on_upgrade(|socket| relay::run(socket, launcher)),
         Err(error) => {
-            eprintln!("cannot start {}: {error}", launcher.display());
+            eprintln!("cannot start {}: {error}", program.display());
             StatusCode::SERVICE_UNAVAILABLE.into_response()
         }
     }
