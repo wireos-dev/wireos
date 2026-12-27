@@ -181,10 +181,19 @@ Most Linux distributions go the other way and install packages that
 somebody else built. WireOS prefers the source for security and
 customizability.
 
-It also raises a question: whether WireOS needs something like FreeBSD's
-ports, which fetch software written elsewhere, patch it for the system,
-and build it, and whether there should be ports of Android apps
+Software written elsewhere is brought over the way FreeBSD does it, as
+ports: a port fetches the upstream source at a named commit, patches it
+for the system, and builds it
+([linux-ports](https://github.com/wireos-dev/linux-ports)). Whether
+there should be ports of Android apps is open
 ([open question 8](open-questions.md#8-does-wireos-need-ports-and-ports-of-android-apps)).
+
+> **Exception: the container image of a Linux app.** A port of Linux
+> software is built and run in a container image of its own, which
+> holds the libraries it depends on. The base of that image is Debian's
+> binary packages, pinned by digest, not built from source. The image is
+> the system image an app uses, not part of WireOS itself: the port's
+> own source, and everything in WireOS, is still built from source.
 
 ### 4. Apps from any platform, a small core in Rust (TBD)
 

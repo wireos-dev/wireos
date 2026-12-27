@@ -142,11 +142,13 @@ What a machine needs beyond the build, on Debian or Ubuntu. None of it
 is part of the system.
 
 ```sh
-sudo apt install bubblewrap chromium fonts-noto-core fonts-noto-color-emoji
+sudo apt install bubblewrap chromium fonts-noto-core fonts-noto-color-emoji podman
 ```
 
 - **bubblewrap** is what the launcher service starts apps in; the tests
   need it.
+- **podman** builds the container image of each port of Linux software,
+  rootless and without a daemon. It is not used to run apps.
 - **Chromium and fonts** are for headless drawing. A server has no fonts
   of its own, and without them text is drawn as boxes.
 - **Python tools run with [uv](https://docs.astral.sh/uv/)**, which
