@@ -1065,6 +1065,12 @@ lines and give to libghostty-vt as `GHOSTTY_TERMINAL_OPT_COLOR_*`.
 **Open:** where a theme would come from, a file in the image or a
 setting of the user passed by the launcher service; neither exists.
 
+Since then (2026-12-28): the Terminal's menu chooses one of five
+themes built in, Ghostty's default, Dracula, Nord, Solarized Dark, and
+Solarized Light, and sets its font size, through the system UI
+([design decision 23](design-decisions.md#23-an-apps-menu-is-data-and-the-system-ui-draws-it),
+proposed). Neither is kept when the Terminal closes.
+
 ### 9. What the protocol could gain for a terminal
 
 Proposed only; nothing was changed in ViewWire.
