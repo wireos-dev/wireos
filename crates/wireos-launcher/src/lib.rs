@@ -12,6 +12,9 @@
 
 mod descriptors;
 mod image;
+mod limits;
+#[cfg(all(test, target_os = "linux"))]
+mod limits_tests;
 mod process;
 mod registry;
 mod sandbox;
@@ -20,6 +23,10 @@ pub mod system_channel;
 
 pub use descriptors::{KernelTooOld, Missing, check_kernel, only_standard_descriptors};
 pub use image::{Image, Manifest};
+pub use limits::{
+    APP_CPU_MAX, APP_MEMORY_BYTES, APP_OPEN_FILES, APP_SWAP_BYTES, APP_TASKS, Cgroup, Cgroups,
+    LIMITS_VARIABLE, Limits, Usage, app_rlimits,
+};
 pub use process::ProcessLink;
 pub use registry::Kind;
 pub use registry::{

@@ -26,6 +26,7 @@ use viewwire_sdk::stream::{Frames, frame};
 use viewwire_sdk::{Link, RemoteError};
 
 use crate::descriptors::only_standard_descriptors;
+use crate::limits::{Cgroup, app_rlimits};
 use crate::system_channel::SystemLink;
 
 /// How many bytes may wait for a child that is not reading before it is
@@ -49,6 +50,9 @@ pub struct ProcessLink {
     handed_on: usize,
     closed: bool,
     checker: Checker,
+    /// The cgroup the child was started in, with its limits. Everything
+    /// left in it is killed when the child is stopped.
+    cgroup: Option<Cgroup>,
 }
 
 /// Decides whether a display would accept what an app sends, by applying
@@ -81,22 +85,35 @@ impl Checker {
 impl ProcessLink {
     /// Starts `command` with a socket as its standard input. The child
     /// has the descriptors 0, 1, and 2 and no other: not its siblings'
-    /// sockets, and nothing this process was itself started with.
+    /// sockets, and nothing this process was itself started with. It has
+    /// the rlimits of an app, and no cgroup of its own.
     pub fn spawn(command: &mut Command) -> io::Result<ProcessLink> {
+        ProcessLink::spawn_in(command, None)
+    }
+
+    /// Starts `command` like [`ProcessLink::spawn`], in `cgroup` if there
+    /// is one, which goes with the link.
+    pub fn spawn_in(command: &mut Command, cgroup: Option<Cgroup>) -> io::Result<ProcessLink> {
         let (ours, theirs) = UnixStream::pair()?;
         ours.set_nonblocking(true)?;
+        confine(command, cgroup.as_ref());
         let child = only_standard_descriptors(command)
             .stdin(Stdio::from(OwnedFd::from(theirs)))
             .spawn()?;
-        Ok(ProcessLink {
+        Ok(ProcessLink::new(child, ours, cgroup))
+    }
+
+    fn new(child: Child, stream: UnixStream, cgroup: Option<Cgroup>) -> ProcessLink {
+        ProcessLink {
             child,
-            stream: ours,
+            stream,
             frames: Frames::new(),
             pending: Vec::new(),
             handed_on: 0,
             closed: false,
             checker: Checker::new(),
-        })
+            cgroup,
+        }
     }
 
     /// Starts `command` like [`ProcessLink::spawn`], with a second socket
@@ -106,6 +123,15 @@ impl ProcessLink {
     ///
     /// A child started with [`ProcessLink::spawn`] has no descriptor 3.
     pub fn spawn_with_system_channel(command: &Command) -> io::Result<(ProcessLink, SystemLink)> {
+        ProcessLink::spawn_with_system_channel_in(command, None)
+    }
+
+    /// Starts `command` like [`ProcessLink::spawn_with_system_channel`],
+    /// in `cgroup` if there is one, which goes with the link.
+    pub fn spawn_with_system_channel_in(
+        command: &Command,
+        cgroup: Option<Cgroup>,
+    ) -> io::Result<(ProcessLink, SystemLink)> {
         let (ours, theirs) = UnixStream::pair()?;
         let (system_ours, system_theirs) = UnixStream::pair()?;
         ours.set_nonblocking(true)?;
@@ -119,6 +145,7 @@ impl ProcessLink {
         // the shell made. The program and its arguments are passed as
         // arguments, not as part of the script.
         let mut shell = Command::new("/bin/sh");
+        confine(&mut shell, cgroup.as_ref());
         only_standard_descriptors(&mut shell)
             .args(["-c", r#"exec "$@" 3<&1 1>&2"#, "sh"])
             .arg(command.get_program())
@@ -126,16 +153,7 @@ impl ProcessLink {
             .stdin(Stdio::from(OwnedFd::from(theirs)))
             .stdout(Stdio::from(OwnedFd::from(system_theirs)));
         let child = shell.spawn()?;
-        let link = ProcessLink {
-            child,
-            stream: ours,
-            frames: Frames::new(),
-            pending: Vec::new(),
-            handed_on: 0,
-            closed: false,
-            checker: Checker::new(),
-        };
-        Ok((link, system))
+        Ok((ProcessLink::new(child, ours, cgroup), system))
     }
 
     /// Stops the child, if it still runs.
@@ -144,11 +162,19 @@ impl ProcessLink {
             return;
         }
         self.closed = true;
-        eprintln!("app process {} stopped: {why}", self.child.id());
         // Fails if the child has exited already, which is as good.
         let _ = self.child.kill();
         // Collects the child, so that it does not stay as a zombie.
         let _ = self.child.wait();
+        match self.cgroup.take() {
+            // What the child left behind is killed when the cgroup is
+            // dropped, before it is removed.
+            Some(cgroup) => {
+                let usage = cgroup.usage();
+                eprintln!("app process {} stopped: {why}; {usage}", self.child.id());
+            }
+            None => eprintln!("app process {} stopped: {why}", self.child.id()),
+        }
     }
 
     /// Writes as much of what is pending as the socket takes now.
@@ -216,6 +242,15 @@ impl ProcessLink {
             }
         }
     }
+}
+
+/// Has `command` start its program with the rlimits of an app, and in
+/// `cgroup` if there is one.
+fn confine<'a>(command: &'a mut Command, cgroup: Option<&Cgroup>) -> &'a mut Command {
+    if let Some(cgroup) = cgroup {
+        cgroup.place(command);
+    }
+    app_rlimits(command)
 }
 
 impl Link for ProcessLink {
