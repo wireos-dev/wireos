@@ -417,3 +417,29 @@ fn while_the_menu_is_open_the_system_ui_has_the_pointer_and_the_keys() {
     menus.harness.tap(IN_THE_APP);
     assert!(terminal.log().last().unwrap().starts_with("Up"));
 }
+
+#[test]
+fn while_the_menu_is_open_the_system_ui_has_the_wheel() {
+    let mut menus = Menus::new();
+    let terminal = menus.harness.app("ghostty");
+    let system_ui = menus.harness.app("system-ui");
+    let app_layer = menus.harness.display.hit(IN_THE_APP.0, IN_THE_APP.1);
+    menus.open_menu();
+    let menu_layer = menus.harness.display.hit(IN_THE_APP.0, IN_THE_APP.1);
+    assert_ne!(menu_layer, app_layer);
+    menus.harness.wheel(menu_layer.unwrap(), IN_THE_APP, 2.0);
+    // One that names the Terminal's layer goes nowhere.
+    menus.harness.wheel(app_layer.unwrap(), IN_THE_APP, 3.0);
+    assert_eq!(
+        system_ui.log().last().unwrap(),
+        "wheel 400 252 by 2 on itself"
+    );
+    assert!(!terminal.log().iter().any(|line| line.starts_with("wheel")));
+
+    menus.system_ui_asks("systemUi.dismiss", json!({}));
+    menus.harness.wheel(app_layer.unwrap(), IN_THE_APP, 3.0);
+    assert_eq!(
+        terminal.log().last().unwrap(),
+        "wheel 400 252 by 3 on itself"
+    );
+}

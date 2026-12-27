@@ -33,7 +33,8 @@
 //! Keys go to the app in front and to no other: the system UI while the
 //! menu is open, else the open app, or the home app while none is open. An app only asks for the keyboard focus;
 //! the service gives it to the app in front, and takes it from an app as
-//! soon as it starts closing.
+//! soon as it starts closing. Wheels go where keys go, and only over
+//! a layer of that app's that asked for them.
 //!
 //! Every app sees the display's capabilities: an app's process is sent
 //! them when it starts, and every running app when they change. The size
@@ -44,7 +45,7 @@ use std::time::{Duration, Instant};
 
 use viewwire_sdk::{
     CubicBezier, Embedded, GestureEvent, KeyEvent, LayerId, PointerEvent, PointerPhase, Props,
-    Rect, SceneGraphApp, SceneProxy, TextSizeEvent, Transform, rect,
+    Rect, SceneGraphApp, SceneProxy, TextSizeEvent, Transform, WheelEvent, rect,
 };
 
 use crate::registry::{APPS, Permission, RegisteredApp, SYSTEM_UI_APP};
@@ -728,6 +729,7 @@ impl SceneGraphApp for Service {
             // gone, as it is when one leaves the screen.
             let leave = PointerEvent {
                 phase: PointerPhase::Leave,
+                button: viewwire_sdk::button::PRIMARY,
                 layer: None,
                 ..*event
             };
@@ -756,6 +758,17 @@ impl SceneGraphApp for Service {
     fn key(&mut self, ui: &mut SceneProxy, event: &KeyEvent) {
         if let Some(app) = self.front() {
             app.key(ui, event);
+        }
+        self.settle(ui);
+    }
+
+    /// A wheel is the app's in front, as a key is, if the layer that
+    /// asked for it is that app's: the system UI's while the menu is
+    /// open, else the open app's, or the home app's with no app open.
+    /// The service's own layers ask for none.
+    fn wheel(&mut self, ui: &mut SceneProxy, event: &WheelEvent) {
+        if let Some(app) = self.front() {
+            app.wheel(ui, event);
         }
         self.settle(ui);
     }
@@ -820,6 +833,8 @@ mod process_tests;
 mod report_tests;
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod wheel_tests;
 
 #[cfg(test)]
 mod fit_tests {

@@ -222,13 +222,7 @@ mod tests {
         phase: PointerPhase,
         x: f32,
     ) -> Tapped {
-        let event = PointerEvent {
-            phase,
-            pointer_id: 1,
-            x,
-            y: 20.0,
-            layer: display.hit(x, 20.0),
-        };
+        let event = PointerEvent::new(phase, 1, x, 20.0, display.hit(x, 20.0));
         bar.pointer(ui, &event)
     }
 

@@ -219,13 +219,7 @@ fn a_home_app_without_a_system_channel_fills_the_screen_and_nothing_is_polled() 
     // The whole screen is the home app's, the place of the bar included.
     for phase in [PointerPhase::Down, PointerPhase::Up] {
         let layer = display.hit(40.0, 20.0);
-        let event = PointerEvent {
-            phase,
-            pointer_id: 1,
-            x: 40.0,
-            y: 20.0,
-            layer,
-        };
+        let event = PointerEvent::new(phase, 1, 40.0, 20.0, layer);
         service.pointer(&mut ui, &event);
         display.apply(&mut ui);
     }

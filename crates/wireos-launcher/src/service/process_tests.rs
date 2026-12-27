@@ -145,13 +145,7 @@ impl Live {
         for phase in [PointerPhase::Down, PointerPhase::Up] {
             let layer = self.display.hit(x, y);
             assert!(layer.is_some(), "nothing is at {x} {y}");
-            let event = PointerEvent {
-                phase,
-                pointer_id: 1,
-                x,
-                y,
-                layer,
-            };
+            let event = PointerEvent::new(phase, 1, x, y, layer);
             self.service.pointer(&mut self.ui, &event);
             self.show();
         }

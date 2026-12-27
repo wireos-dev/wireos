@@ -169,13 +169,8 @@ mod tests {
         let (mut display, mut ui, mut slot, app) = open();
         display.now += 1000.0;
         // The app gets positions in its own coordinates.
-        let event = PointerEvent {
-            phase: PointerPhase::Down,
-            pointer_id: 1,
-            x: 10.0,
-            y: 58.0,
-            layer: display.hit(10.0, 58.0),
-        };
+        let layer = display.hit(10.0, 58.0);
+        let event = PointerEvent::new(PointerPhase::Down, 1, 10.0, 58.0, layer);
         slot.app().pointer(&mut ui, &event);
         assert_eq!(app.log()[1], "Down 10 10 on itself");
 

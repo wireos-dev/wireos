@@ -33,6 +33,12 @@ one-line summary.
   when the Terminal closes.
 - `fastfetch` and `btop` in the Terminal.
 - `lib/wireos-c` in linux-ports: the system channel for a port in C.
+- The launcher service passes the buttons other than the primary, the
+  modifiers held with a pointer, and wheels on to the apps: a button
+  press goes where a press goes, to the app it went down on until the
+  last button is up, and the bar answers only the primary button; a
+  wheel goes to the app in front, as a key does, over a layer of its
+  own that asked for it.
 
 ### Changed
 

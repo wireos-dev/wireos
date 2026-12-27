@@ -86,13 +86,7 @@ impl Harness {
     /// the display finds there.
     fn pointer(&mut self, phase: PointerPhase, pointer_id: u32, (x, y): (f32, f32)) {
         let layer = self.display.hit(x, y);
-        let event = PointerEvent {
-            phase,
-            pointer_id,
-            x,
-            y,
-            layer,
-        };
+        let event = PointerEvent::new(phase, pointer_id, x, y, layer);
         self.service.pointer(&mut self.ui, &event);
         self.display.apply(&mut self.ui);
     }

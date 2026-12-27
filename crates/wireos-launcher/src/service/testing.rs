@@ -10,7 +10,7 @@ use serde_json::{Value, json};
 use viewwire_display::{DrawCommand, Scene};
 use viewwire_sdk::{
     GestureEvent, KeyEvent, LayerId, PointerEvent, Props, Rect, SceneGraphApp, SceneProxy,
-    TextSizeEvent, hex, rect,
+    TextSizeEvent, WheelEvent, hex, rect,
 };
 
 use super::start::{Start, Started};
@@ -209,6 +209,17 @@ impl SceneGraphApp for StandIn {
         };
         let mut log = self.log.lock().unwrap();
         log.push(format!("{phase:?} {x} {y} on {on}"));
+    }
+
+    fn wheel(&mut self, _ui: &mut SceneProxy, event: &WheelEvent) {
+        let WheelEvent { x, y, delta_y, .. } = *event;
+        let on = if Some(event.layer) == self.root {
+            "itself"
+        } else {
+            "another"
+        };
+        let mut log = self.log.lock().unwrap();
+        log.push(format!("wheel {x} {y} by {delta_y} on {on}"));
     }
 
     /// A key named `unfocus` gives the focus up.
