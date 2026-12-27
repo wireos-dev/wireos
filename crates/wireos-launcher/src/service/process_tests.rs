@@ -11,7 +11,7 @@ use viewwire_sdk::{
 
 use super::testing::Display;
 use super::*;
-use crate::registry::LAUNCHER_APP;
+use crate::registry::{LAUNCHER_APP, SYSTEM_UI_APP};
 use crate::sandbox::Sandbox;
 
 #[cfg(target_os = "linux")]
@@ -267,6 +267,69 @@ fn the_terminal_from_its_image_takes_the_focus_and_runs_what_is_typed() {
         live.focus_of_the_open_app().is_some()
     });
     assert!(!live.display.draws_text_with("42-app-wireos"));
+    assert!(live.display.find_text(GIVEN_UP).is_empty());
+}
+
+/// The Terminal's menu, with nothing standing in: the port sets it
+/// over its system channel, from inside the sandbox of its image; the
+/// built system UI draws it when the menu button is tapped, and has the
+/// keys while it is open; a tap on an item reaches the port, which
+/// changes its font size and sends its menu again. Skipped where the
+/// image or the system UI is not built.
+#[cfg(target_os = "linux")]
+#[test]
+fn the_terminal_s_menu_is_drawn_by_the_built_system_ui_and_a_pick_reaches_the_terminal() {
+    const MENU_BUTTON: &str = "\u{2022}\u{2022}\u{2022}";
+    let images = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../out/images");
+    let port = crate::registry::terminal_port();
+    if !images.join(port).join("manifest.toml").exists() {
+        eprintln!("skipped: the image of {port} is not built");
+        return;
+    }
+    let Some(mut live) = Live::start(&[LAUNCHER_APP.program, SYSTEM_UI_APP.program]) else {
+        return;
+    };
+    let terminal = APPS.iter().find(|app| app.name == "Terminal").unwrap();
+    live.until("the icon is drawn", |live| live.drawn(terminal.name) == 1);
+    let icon = live.display.find_text(terminal.name)[0];
+    live.tap(icon);
+    live.until("the shell shows its prompt and the menu button", |live| {
+        live.focus_of_the_open_app().is_some()
+            && live.display.draws_text_with("app@wireos")
+            && live.drawn(MENU_BUTTON) == 1
+    });
+    let button = live.display.find_text(MENU_BUTTON)[0];
+    live.until("the bar has faded in", |live| {
+        let on_bar = live.display.hit(button.0, button.1);
+        on_bar == live.service.screen.as_ref().map(|screen| screen.bar.menu())
+    });
+
+    live.tap(button);
+    live.until("the system UI draws the Terminal's menu", |live| {
+        live.drawn("Font Size: 15") == 1 && live.drawn("Dracula") == 1
+    });
+    // The keys go to the menu, not to the shell.
+    assert_eq!(live.focus_of_the_open_app(), None);
+    let larger = live.display.find_text("Larger")[0];
+    live.until("the panel has entered", |live| {
+        live.display.hit(larger.0, larger.1).is_some()
+    });
+    live.tap(larger);
+    live.until("the menu is closed and the keys are back", |live| {
+        live.drawn("Larger") == 0 && live.focus_of_the_open_app().is_some()
+    });
+
+    // The Terminal took the pick, and its menu says so.
+    live.tap(button);
+    live.until("the menu says the new size", |live| {
+        live.drawn("Font Size: 16") == 1
+    });
+    // A tap outside the panel closes it, and picks nothing.
+    live.tap((40.0, 300.0));
+    live.until("the menu is closed", |live| {
+        live.drawn("Font Size: 16") == 0
+    });
+    assert!(live.focus_of_the_open_app().is_some());
     assert!(live.display.find_text(GIVEN_UP).is_empty());
 }
 
