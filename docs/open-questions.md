@@ -245,3 +245,36 @@ What is not known:
   widget library, which
   [design decision 11](design-decisions.md#11-widgets-and-everything-above-them-are-written-in-typescript)
   decided against for now.
+
+## 9. How do apps share a user's home directory?
+
+**Raised:** 2026-12-28
+
+Today every app's home is its own: the Terminal's `/home/app` is a
+tmpfs of 32 MiB in its sandbox, empty when it opens and gone when it
+closes, and the server writes nothing to disk. A user will want files
+that outlive an app and that several apps work on: a file edited in a
+GUI vim and compiled in the Terminal. Where is that home, and which
+apps see it?
+
+What is likely: one directory for each user on the server, such as
+`/var/lib/wireos/users/ID/home` made by systemd's `StateDirectory=`,
+bound into the sandbox of each app that may use it, once users can log
+in. The server runs as the user `wireos`, which has no home of its own.
+
+What is not known:
+
+- **Which apps get it.** A permission in the registry, as the system
+  channel's areas are, or every port of Linux software, which expects
+  a home, and no native app unless it asks.
+- **What sharing does to isolation.** Two apps that share a home share
+  what is in it: one that is compromised can write `.bashrc` or
+  `.vimrc`, and code runs in the other. Sharing is a hole in the
+  boundary between apps that the user opens on purpose, and the system
+  has to show it as one.
+- **Which UID owns the files.** Inside every sandbox the app runs as
+  UID 1000, which is the user `wireos` outside; files of all users
+  would be owned by one UID on the host, so the boundary between users
+  is the directory each sandbox is given, not a UID.
+- **Quotas and backup.** A disk quota for each user, which cgroups do
+  not give, and what is backed up.
