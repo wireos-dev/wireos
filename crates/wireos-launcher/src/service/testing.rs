@@ -93,6 +93,15 @@ impl Display {
         self.drawn().iter().filter_map(text).collect()
     }
 
+    /// Whether a text is drawn now that has `part` in it.
+    pub fn draws_text_with(&self, part: &str) -> bool {
+        let has = |command: &DrawCommand| match command {
+            DrawCommand::Text { text, .. } => text.content.contains(part),
+            _ => false,
+        };
+        self.drawn().iter().any(has)
+    }
+
     /// The layer a pointer at (`x`, `y`) is over now.
     pub fn hit(&self, x: f32, y: f32) -> Option<LayerId> {
         self.scene

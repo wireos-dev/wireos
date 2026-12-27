@@ -416,3 +416,102 @@ mod inside {
         assert!(rest.is_empty());
     }
 }
+
+/// What a program of an image can reach from inside the sandbox, with
+/// the image of the port of st, whose base has a shell. These run only
+/// where the image was built, by `scripts/make-world.sh`: without
+/// `out/images/linux-ports/st` they are skipped.
+#[cfg(all(test, target_os = "linux"))]
+mod inside_image {
+    use std::process::Stdio;
+
+    use super::*;
+
+    /// Runs `script` with the image's `sh` in the sandbox of the image
+    /// and returns what it printed and whether it succeeded, or `None`,
+    /// with a note, where the image is not built.
+    fn run(script: &str) -> Option<(String, bool)> {
+        let images = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../out/images");
+        if !images.join("linux-ports/st/manifest.toml").exists() {
+            eprintln!("skipped: the image of linux-ports/st is not built");
+            return None;
+        }
+        let mut image = Image::find(&images, "linux-ports/st").unwrap();
+        image.manifest.program = "/bin/sh".to_owned();
+        let mut command = Sandbox::Bubblewrap.image_command(&image).unwrap();
+        let output = command
+            .args(["-c", script])
+            .stdin(Stdio::null())
+            .stderr(Stdio::inherit())
+            .output()
+            .expect("bubblewrap is not installed; see docs/building-and-running.md");
+        let printed = String::from_utf8(output.stdout).unwrap();
+        Some((printed.trim().to_owned(), output.status.success()))
+    }
+
+    #[test]
+    fn it_is_the_user_of_the_image_on_a_host_of_the_sandbox() {
+        let Some((said, _)) = run("id -u; id -g; id -un; uname -n; echo ~app") else {
+            return;
+        };
+        assert_eq!(said, "1000\n1000\napp\nwireos\n/home/app");
+    }
+
+    #[test]
+    fn it_sees_the_image_and_none_of_the_machines_files() {
+        let home = std::env::var("HOME").unwrap();
+        let here = std::env::current_dir().unwrap();
+        for hidden in [&*home, here.to_str().unwrap(), "/app", "/run/user"] {
+            let Some((_, found)) = run(&format!("test -e '{hidden}'")) else {
+                return;
+            };
+            assert!(!found, "{hidden} is in the sandbox");
+        }
+        // The file system is the image's: the program of the port is
+        // there, and the users are the image's.
+        let (users, _) = run("test -x /usr/bin/st && cut -d: -f1 /etc/passwd").unwrap();
+        assert!(users.lines().any(|user| user == "app"), "{users}");
+        let user = std::env::var("USER").unwrap_or_default();
+        assert!(user == "app" || !users.lines().any(|other| other == user));
+    }
+
+    #[test]
+    fn it_can_write_its_home_directory_and_nothing_else() {
+        for place in ["/x", "/usr/x", "/tmp/x", "/dev/x", "/dev/shm/x", "/etc/x"] {
+            let Some((_, written)) = run(&format!("echo data 2>/dev/null >{place}")) else {
+                return;
+            };
+            assert!(!written, "{place} was written");
+        }
+        let (read, written) = run("echo data >/home/app/x && cat /home/app/x").unwrap();
+        assert!(written && read == "data");
+        // It is empty at each start.
+        assert_eq!(run("ls -A /home/app").unwrap().0, "");
+    }
+
+    #[test]
+    fn its_home_directory_holds_no_more_than_its_limit() {
+        let under = IMAGE_HOME_BYTES - 1024 * 1024;
+        let fill = |bytes: u64| format!("head -c {bytes} /dev/zero 2>/dev/null >/home/app/x");
+        let Some((_, fits)) = run(&fill(under)) else {
+            return;
+        };
+        assert!(fits);
+        assert!(!run(&fill(IMAGE_HOME_BYTES + 1024 * 1024)).unwrap().1);
+    }
+
+    #[test]
+    fn it_has_no_network_no_environment_and_no_other_process() {
+        let Some((interfaces, _)) = run("wc -l </proc/net/dev") else {
+            return;
+        };
+        // The header's two lines and the loopback interface.
+        assert_eq!(interfaces, "3");
+        assert_eq!(run("env").unwrap().0, "PWD=/");
+        let (processes, _) = run("ls /proc | grep -c '^[0-9]'").unwrap();
+        assert!(processes.parse::<u32>().unwrap() <= 4, "{processes}");
+        let launcher = std::process::id();
+        assert!(!run(&format!("kill -0 {launcher} 2>/dev/null")).unwrap().1);
+        assert!(!run("unshare --user true 2>/dev/null").unwrap().1);
+    }
+}

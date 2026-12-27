@@ -5,7 +5,9 @@
 use std::path::Path;
 use std::time::{Duration, Instant};
 
-use viewwire_sdk::{PointerEvent, PointerPhase, SceneGraphApp, SceneProxy};
+use viewwire_sdk::{
+    KeyEvent, KeyPhase, LayerId, PointerEvent, PointerPhase, SceneGraphApp, SceneProxy,
+};
 
 use super::testing::Display;
 use super::*;
@@ -151,6 +153,113 @@ impl Live {
     fn drawn(&self, text: &str) -> usize {
         self.display.find_text(text).len()
     }
+
+    /// The layer that has the keyboard focus on the display, if it is
+    /// in the open app's slot.
+    fn focus_of_the_open_app(&self) -> Option<LayerId> {
+        let focused = LayerId::from_wire(self.display.scene.keyboard_focus()?)?;
+        let slot = self.service.open.as_ref()?.slot.layer();
+        self.ui.is_within(focused, slot).then_some(focused)
+    }
+
+    /// Reports the key `key`, which enters `text`, going down and up
+    /// while `layer` has the focus.
+    fn press(&mut self, layer: LayerId, key: &str, text: &str) {
+        for phase in [KeyPhase::Down, KeyPhase::Up] {
+            let event = KeyEvent {
+                phase,
+                layer,
+                code: String::new(),
+                key: key.to_owned(),
+                shift: false,
+                control: false,
+                alt: false,
+                meta: false,
+                repeat: false,
+                text: if phase == KeyPhase::Down {
+                    text.to_owned()
+                } else {
+                    String::new()
+                },
+            };
+            self.service.key(&mut self.ui, &event);
+            self.show();
+        }
+    }
+
+    /// Types `line` and Enter.
+    fn type_line(&mut self, layer: LayerId, line: &str) {
+        for character in line.chars() {
+            let key = character.to_string();
+            self.press(layer, &key, &key);
+        }
+        self.press(layer, "Enter", "");
+    }
+}
+
+/// The port of st from its image, in the sandbox of an image: it asks
+/// for the keyboard focus and is given it, what is typed reaches the
+/// shell in its sandbox, and what the shell prints is drawn. Skipped
+/// where the image is not built.
+#[cfg(target_os = "linux")]
+#[test]
+fn the_terminal_from_its_image_takes_the_focus_and_runs_what_is_typed() {
+    let images = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../out/images");
+    if !images.join("linux-ports/st/manifest.toml").exists() {
+        eprintln!("skipped: the image of linux-ports/st is not built");
+        return;
+    }
+    let Some(mut live) = Live::start(&[LAUNCHER_APP.program]) else {
+        return;
+    };
+    let terminal = APPS.iter().find(|app| app.program == "st").unwrap();
+    live.until("the icon is drawn", |live| live.drawn(terminal.name) == 1);
+    // The launcher app asks for no focus, so no key is reported yet.
+    assert_eq!(live.display.scene.keyboard_focus(), None);
+    let icon = live.display.find_text(terminal.name)[0];
+    live.tap(icon);
+    live.until("the terminal has the focus", |live| {
+        live.focus_of_the_open_app().is_some()
+    });
+    let focused = live.focus_of_the_open_app().unwrap();
+    live.until("the shell shows its prompt", |live| {
+        live.display.draws_text_with("app@wireos")
+    });
+
+    // The shell does the arithmetic, so what is looked for is its
+    // output and not the echo of what was typed.
+    live.type_line(focused, "echo $((6*7))-$(id -un)-$(uname -n)");
+    live.until("the shell printed the line", |live| {
+        live.display.draws_text_with("42-app-wireos")
+    });
+
+    // Home closes it, and it loses the focus at once: a key that is
+    // still on its way is dropped.
+    let home_button = (40.0, 20.0);
+    live.until("the bar has faded in", |live| {
+        let on_bar = live.display.hit(home_button.0, home_button.1);
+        on_bar == live.service.screen.as_ref().map(|screen| screen.bar.home())
+    });
+    live.tap(home_button);
+    assert_eq!(live.display.scene.keyboard_focus(), None);
+    live.type_line(focused, "echo $((7*7))-late");
+    live.until("the home screen is back", |live| {
+        live.service.open.is_none() && live.drawn("‹ Home") == 0
+    });
+    assert!(!live.display.draws_text_with("49-late"));
+    assert_eq!(live.display.scene.keyboard_focus(), None);
+
+    // Opened again, it is a new shell with a new home directory.
+    live.until("the icon is drawn again", |live| {
+        live.drawn(terminal.name) == 1 && !live.display.draws_text_with("42-app-wireos")
+    });
+    let icon = live.display.find_text(terminal.name)[0];
+    live.tap(icon);
+    live.until("the terminal has the focus again", |live| {
+        live.focus_of_the_open_app().is_some()
+    });
+    assert!(!live.display.draws_text_with("42-app-wireos"));
+    assert!(live.display.find_text(GIVEN_UP).is_empty());
 }
 
 /// The whole of opening an app, with nothing standing in: the launcher
