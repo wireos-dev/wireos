@@ -40,6 +40,7 @@ use crate::system_channel::{Action, Apps, answer};
 use pointers::{Pointers, Target};
 
 mod bar;
+mod capabilities_log;
 mod home;
 mod icon_copy;
 mod pointers;
@@ -451,10 +452,17 @@ impl SceneGraphApp for Service {
         self.settle(ui);
     }
 
-    /// Every running app is told, the home app and the open one, even
-    /// one that is closing; an app started later is sent them as it
+    /// They are written to the server's log, and every running app is
+    /// told, the home app and the open one, even one that is closing; an app started later is sent them as it
     /// starts, by the `RemoteApp` that stands in for it.
     fn capabilities_changed(&mut self, ui: &mut SceneProxy) {
+        if let Some(capabilities) = ui.capabilities() {
+            eprintln!(
+                "launcher service {}: display: {}",
+                std::process::id(),
+                capabilities_log::describe(capabilities)
+            );
+        }
         if let Some(app) = self.screen().home.app() {
             app.capabilities_changed(ui);
         }

@@ -15,6 +15,9 @@ one-line summary.
 
 ### Added
 
+- The launcher service writes the display's capabilities to the
+  server's log: its features, its pixel ratio, and the metrics of its
+  generic font families.
 - `scripts/start-world.sh` starts the system that `make-world.sh`
   built, in the delegated cgroup the server needs; `--demo` starts it
   as the public demo runs, with the launcher app as the home screen.
