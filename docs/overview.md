@@ -17,6 +17,9 @@
   revisions it is built from, running it, and serving it over HTTPS
 - [Design decisions](design-decisions.md), with their rationale, and
   [open questions](open-questions.md), not decided yet
+- [Ports of Linux software](ports.md): what the sources of `st`, GTK 4,
+  and Ghostty say about porting them, what ViewWire lacks for it, and
+  the experiments to run first
 
 ## Experiments
 
