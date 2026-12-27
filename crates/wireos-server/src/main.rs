@@ -125,10 +125,12 @@ async fn main() {
         }
     };
     if cgroups.is_none() {
-        eprintln!(
-            "warning: apps run without resource limits, as {}=none says",
-            wireos_launcher::LIMITS_VARIABLE
-        );
+        let variable = wireos_launcher::LIMITS_VARIABLE;
+        let why = match std::env::var_os(variable) {
+            Some(_) => format!("as {variable}=none says"),
+            None => "since this system has no cgroups".to_owned(),
+        };
+        eprintln!("warning: apps run without resource limits, {why}");
     }
     if !config.web_dir.join("pkg").is_dir() {
         eprintln!(

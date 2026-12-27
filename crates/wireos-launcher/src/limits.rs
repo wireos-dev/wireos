@@ -141,9 +141,9 @@ impl Cgroups {
     /// [`Cgroups::take`] of the cgroup `dir`, which this process is in.
     fn take_at(dir: PathBuf, leaf: &str) -> io::Result<Cgroups> {
         let at =
-            |what: &str, error: io::Error| refused(format!("{what} of {}: {error}", dir.display()));
+            |what: &str, error: io::Error| refused(format!("{}: {what}: {error}", dir.display()));
         let available = fs::read_to_string(dir.join("cgroup.controllers"))
-            .map_err(|error| at("cgroup.controllers cannot be read", error))?;
+            .map_err(|error| at("its cgroup.controllers cannot be read", error))?;
         let missing: Vec<&str> = CONTROLLERS
             .into_iter()
             .filter(|controller| !available.split_whitespace().any(|one| one == *controller))
@@ -158,19 +158,22 @@ impl Cgroups {
         let own = dir.join(leaf);
         match fs::create_dir(&own) {
             Err(error) if error.kind() != io::ErrorKind::AlreadyExists => {
-                return Err(at("a cgroup cannot be made in it", error));
+                return Err(at(
+                    "no cgroup can be made in it, so it is not delegated to this process",
+                    error,
+                ));
             }
             _ => {}
         }
         write(&own.join("cgroup.procs"), "0")
-            .map_err(|error| at("this process cannot be moved into a child", error))?;
+            .map_err(|error| at("this process cannot be moved into a child of it", error))?;
         let enable = CONTROLLERS
             .map(|controller| format!("+{controller}"))
             .join(" ");
         write(&dir.join("cgroup.subtree_control"), &enable).map_err(|error| {
             at(
-                "the controllers cannot be enabled for the children, as when another \
-                 process is in it,",
+                "the controllers cannot be enabled for its children, as when another \
+                 process is in it",
                 error,
             )
         })?;
