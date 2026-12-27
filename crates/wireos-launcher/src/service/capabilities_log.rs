@@ -8,18 +8,18 @@ use std::fmt::Write;
 use viewwire_sdk::Capabilities;
 
 /// One line that describes `capabilities`, such as
-/// `features keys, fixed-pitch-text; device pixel ratio 2; screen density
-/// unknown; monospace advance 0.600 ascent 0.930 descent 0.240 line 1.170
-/// em`.
+/// `features keys, fixed-pitch-text; screen pixels per logical pixel 2;
+/// screen density unknown; monospace advance 0.600 ascent 0.930 descent
+/// 0.240 line 1.170 em`.
 pub fn describe(capabilities: &Capabilities) -> String {
     let mut line = format!(
-        "features {}; device pixel ratio {}; ",
+        "features {}; screen pixels per logical pixel {}; ",
         if capabilities.features.is_empty() {
             "none".to_owned()
         } else {
             capabilities.features.join(", ")
         },
-        capabilities.device_pixel_ratio,
+        capabilities.screen_pixels_per_logical_pixel,
     );
     match capabilities.screen_pixels_per_inch {
         Some(ppi) => write!(line, "screen density {ppi} ppi").unwrap(),
@@ -46,7 +46,7 @@ mod tests {
     fn a_web_display_is_described_in_one_line() {
         let capabilities = Capabilities {
             features: vec![feature::KEYS.into(), feature::FIXED_PITCH_TEXT.into()],
-            device_pixel_ratio: 2.0,
+            screen_pixels_per_logical_pixel: 2.0,
             screen_pixels_per_inch: None,
             fonts: vec![FontMetrics {
                 family: "monospace".into(),
@@ -58,7 +58,7 @@ mod tests {
         };
         assert_eq!(
             describe(&capabilities),
-            "features keys, fixed-pitch-text; device pixel ratio 2; screen density unknown; \
+            "features keys, fixed-pitch-text; screen pixels per logical pixel 2; screen density unknown; \
              monospace advance 0.600 ascent 0.930 descent 0.240 line 1.170 em"
         );
     }
@@ -67,13 +67,13 @@ mod tests {
     fn a_known_density_and_no_features_are_described() {
         let capabilities = Capabilities {
             features: vec![],
-            device_pixel_ratio: 1.5,
+            screen_pixels_per_logical_pixel: 1.5,
             screen_pixels_per_inch: Some(326.0),
             fonts: vec![],
         };
         assert_eq!(
             describe(&capabilities),
-            "features none; device pixel ratio 1.5; screen density 326 ppi"
+            "features none; screen pixels per logical pixel 1.5; screen density 326 ppi"
         );
     }
 }

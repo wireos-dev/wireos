@@ -14,7 +14,7 @@ const MIDDLE: (f32, f32) = (400.0, 300.0);
 fn capabilities(features: &[&str]) -> Capabilities {
     Capabilities {
         features: features.iter().map(|&name| name.to_owned()).collect(),
-        device_pixel_ratio: 2.0,
+        screen_pixels_per_logical_pixel: 2.0,
         screen_pixels_per_inch: None,
         fonts: Vec::new(),
     }
