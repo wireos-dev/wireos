@@ -33,7 +33,10 @@
 #
 # Then run it with:
 #
-#   out/bin/wireos-server --web-dir out/web
+#   systemd-run --user --scope -p Delegate=yes out/bin/wireos-server --web-dir out/web
+#
+# which gives the server the delegated cgroup it puts each app's limits
+# in; see docs/building-and-running.md.
 #
 # Building the web display needs the wasm32-unknown-unknown target and a
 # matching wasm-bindgen CLI; see ViewWire's README.
@@ -269,4 +272,4 @@ rmdir "$stage"
 echo "$built" > out/built.txt
 
 echo "The system is in $root/out. Run it with:"
-echo "  out/bin/wireos-server --web-dir out/web"
+echo "  systemd-run --user --scope -p Delegate=yes out/bin/wireos-server --web-dir out/web"

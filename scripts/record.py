@@ -182,18 +182,26 @@ def record(args, out):
 def server(faketime, rate, home):
     """The system in out/, with `home` as its home app, without a sandbox,
     which would keep libfaketime out of the apps, and with a clock that
-    runs at `rate` of the real one."""
+    runs at `rate` of the real one. The apps keep their resource limits,
+    as `shots.delegated` gives them."""
     port = shots.free_port()
     built = ROOT / "out"
-    environment = {
-        **os.environ,
-        "LD_PRELOAD": str(faketime),
-        "FAKETIME": f"+0 x{rate:.9f}",
-        "WIREOS_SANDBOX": "none",
-        "WIREOS_HOME": home,
-    }
-    command = [str(built / "bin" / "wireos-server"), "--listen", f"127.0.0.1:{port}", "--web-dir", str(built / "web")]
-    process = subprocess.Popen(command, env=environment, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    environment = {**os.environ, "WIREOS_SANDBOX": "none", "WIREOS_HOME": home}
+    # libfaketime is preloaded by `env`, after systemd-run, whose own
+    # clock it would slow too.
+    command = [
+        "env",
+        f"LD_PRELOAD={faketime}",
+        f"FAKETIME=+0 x{rate:.9f}",
+        str(built / "bin" / "wireos-server"),
+        "--listen",
+        f"127.0.0.1:{port}",
+        "--web-dir",
+        str(built / "web"),
+    ]
+    process = subprocess.Popen(
+        shots.delegated(command), env=environment, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL
+    )
     url = f"http://127.0.0.1:{port}"
     try:
         shots.wait_until_served(url + "/")

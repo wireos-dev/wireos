@@ -408,7 +408,7 @@ def server(tree, home=LAUNCHER):
         str(built / "web"),
     ]
     environment = {**os.environ, "WIREOS_HOME": home}
-    process = subprocess.Popen(command, env=environment, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    process = subprocess.Popen(delegated(command), env=environment, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     url = f"http://127.0.0.1:{port}"
     try:
         wait_until_served(url + "/")
@@ -419,6 +419,17 @@ def server(tree, home=LAUNCHER):
     finally:
         process.terminate()
         process.wait()
+
+
+def delegated(command):
+    """`command`, run in a transient scope of the user's systemd manager
+    with its cgroup delegated, where the server puts each app in a cgroup
+    with its limits; or as it is, where WIREOS_LIMITS=none says to run the
+    apps without limits. systemd-run becomes the command, which keeps its
+    process ID."""
+    if os.environ.get("WIREOS_LIMITS") == "none":
+        return command
+    return ["systemd-run", "--user", "--scope", "--quiet", "--collect", "-p", "Delegate=yes", *command]
 
 
 def free_port():

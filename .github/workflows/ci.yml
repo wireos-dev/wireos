@@ -49,6 +49,24 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y bubblewrap
           sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+      # NOT VERIFIED ON THIS RUNNER. The tests of the resource limits
+      # run in a transient scope of the user's systemd manager, with its
+      # cgroup delegated, as wireos-server is run; a runner's user has no
+      # manager until lingering starts one. Where this does not work,
+      # those tests skip themselves and say so, and nothing else needs
+      # the manager: no test starts wireos-server or the launcher
+      # service as a program.
+      - name: Start a systemd manager for the runner's user (allowed to fail)
+        continue-on-error: true
+        run: |
+          sudo loginctl enable-linger "$USER"
+          echo "XDG_RUNTIME_DIR=/run/user/$(id -u)" >> "$GITHUB_ENV"
+          for _ in $(seq 50); do
+            [ -S "/run/user/$(id -u)/systemd/private" ] && break
+            sleep 0.2
+          done
+          XDG_RUNTIME_DIR=/run/user/$(id -u) systemd-run --user --scope --quiet -p Delegate=yes \
+            sh -c 'cat /proc/self/cgroup; cat /sys/fs/cgroup$(cut -d: -f3 /proc/self/cgroup)/cgroup.controllers'
       # The ports are built in the steps after the checks, which may
       # fail: see there. Until they are built, the tests that start the
       # Terminal from its image skip themselves, and say so.
