@@ -81,20 +81,23 @@ Work on a port itself is in
   runner's podman. (P1)
 - [ ] Keep an app's standard output and standard error out of the
   server's log, or mark and limit them: a shell can write there. (P2)
-- [ ] The clipboard: copy from the Terminal and paste into it. Needs a
-  selection in the port and a way to reach the device's clipboard. (P2)
-- [ ] The mouse and the wheel in the Terminal: selection, mouse
-  reporting, and scrolling. The protocol's pointer events carry no
-  button and no modifiers, and it has no wheel event. (P2)
+- [ ] The clipboard: copy from the Terminal and paste into it. The
+  Terminal selects now, but the protocol has no way to reach the
+  device's clipboard. (P2)
+- [x] The mouse and the wheel in the Terminal: selection, mouse
+  reporting, and scrolling, with ViewWire's pointer buttons, modifiers,
+  and wheel events. (P2)
+- [ ] Autoscroll while a selection is dragged past the Terminal's edge,
+  and Shift+PageUp and the other keys that scroll Ghostty's scrollback.
+  (P3)
 - [ ] An IME in the Terminal, and a phone's on-screen keyboard. Needs
   text input in ViewWire's protocol. (P2)
 - [ ] Fixed-pitch text in ViewWire's protocol, so that characters from
   a fallback font, box-drawing characters and CJK among them, keep
   their columns
   ([the experiment](docs/experiments/terminal-grid.md#what-viewwire-should-gain)). (P2)
-- [ ] Scrolling back in the Terminal: libghostty-vt keeps 10,000
-  lines, and nothing reaches them without the wheel or a key binding
-  for it. (P2)
+- [x] Scrolling back in the Terminal: libghostty-vt keeps 10,000
+  lines, and the wheel reaches them. (P2)
 - [ ] Hide the machine in the Terminal's `/proc`: its hardware, its
   load, and the path of the image
   ([Security](docs/security.md#an-app-from-a-container-image)). (P2)

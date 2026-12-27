@@ -39,6 +39,16 @@ one-line summary.
   last button is up, and the bar answers only the primary button; a
   wheel goes to the app in front, as a key does, over a layer of its
   own that asked for it.
+- The mouse and the wheel in the Terminal, as in Ghostty: a program
+  that asks for mouse reports gets the buttons, drags, motion, and the
+  wheel, with the modifiers; otherwise the primary button selects, by a
+  drag, a double click for a word, or a triple for a line, in the
+  theme's selection colors, and the wheel scrolls back through the
+  scrollback, or sends the cursor keys in the alternate screen. The
+  secondary button no longer opens the browser's menu over it. The
+  selection cannot be copied yet: the protocol has no clipboard.
+  Decided by the agent and proposed for the owner in
+  `linux-ports/ghostty`'s decisions.md, 8 and 9.
 
 ### Changed
 
@@ -46,10 +56,12 @@ one-line summary.
   libghostty-vt 1.1.0, under a front end of layers of the port's own,
   in place of `linux-ports/st`, which stays in linux-ports as the
   reference port and is no longer registered or built with the system.
-  The Terminal now has scrollback in its core (not yet reachable), a
+  The Terminal now has scrollback in its core, a
   blinking cursor, Ghostty's key encoding with the Kitty keyboard
   protocol, synchronized output, and cells sized from the display's
-  monospace metrics, with box drawing and wide characters on the grid.
+  monospace metrics, with box drawing and wide characters on the grid,
+  and box drawing and Braille drawn to the cell's edges, so that they
+  meet across rows.
   Its first build downloads Zig and takes about 6 minutes. The owner
   decided what was proposed for it
   ([docs/ports.md](docs/ports.md#what-was-decided-for-linux-portsghostty-2026-12-28),
