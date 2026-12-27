@@ -10,9 +10,23 @@
 
 [![WireOS 0.4.0 導覽：主畫面、計算機，以及一張以 3D 翻轉的卡片](https://raw.githubusercontent.com/wireos-dev/media/main/tour-small-v0_4_0.webp)](https://demo.wireos.dev)
 
-WireOS 是一套為網路而生的視窗系統。App 在伺服器上執行；你裝置上的顯示端（display）
-負責把它們畫出來，再把你的輸入送回去。X11 在 1987 年就把這件事做對了。WireOS
-是同一個想法，用其後 40 年學到的東西重新打造。
+WireOS 的目標是用一個很小的系統，快速進行 AI 整合 UX 的實驗。所有 app 都在雲端
+伺服器上執行，手機、平板或電腦上的瀏覽器則是它的遠端顯示端（display），並以 GPU
+加速算繪。
+
+它的靈感來自：
+
+1. **X11**，一套為網路而生的視窗系統。App 在伺服器上執行；你裝置上的顯示端負責
+   把它們畫出來，再把你的輸入送回去。X11 在 1987 年就把這件事做對了。WireOS 是
+   同一個想法，用其後 40 年學到的東西重新打造；下表比較兩者。
+2. **4.3BSD 的 `make build`（1986）**，FreeBSD 稱之為 `make world`，**以及
+   FreeBSD 的 ports**：系統核心和 app 都從原始碼建置，方法盡可能簡單。
+3. **合成器（compositor）**：Commodore Amiga（1985）、NeXTSTEP（1989）、Mac OS X
+   的 Quartz Compositor（2001）、iPhone 上的 Core Animation（2007），以及
+   Wayland（2008）。
+4. **The Elm Architecture**：WireOS 的原生 widget 以 Model-View-Update 架構實作。
+5. **在沙箱中執行的 app**：我們使用 [Bubblewrap](https://github.com/containers/bubblewrap)，
+   它的歷史淵源很多，可以追溯到 Version 7 Unix 的 `chroot`（1979）。
 
 | | X11（1987） | WireOS |
 |---|---|---|
@@ -26,8 +40,8 @@ WireOS 是一套為網路而生的視窗系統。App 在伺服器上執行；你
 
 它不是遠端桌面。VNC 和 RDP 擷取既有桌面的螢幕畫面，再以壓縮過的影像或影片送出，
 所以連線品質差時文字會糊掉，每個動畫也都要耗頻寬。WireOS 送的是圖層，不是像素：
-你的裝置以原生解析度算繪這些圖層，什麼都不會糊。代價是 app 必須專門為它而寫；
-它無法顯示既有的桌面軟體。
+你的裝置以原生解析度算繪這些圖層，什麼都不會糊。代價是 app 必須專門為它而寫：
+既有的軟體只能以 port 的形式執行，也就是修改成送出圖層，Terminal 就是一例。
 
 WireOS 還在早期階段。它打算成為什麼樣子，請看[文件](../../overview.md)。
 

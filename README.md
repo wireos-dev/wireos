@@ -8,10 +8,28 @@
 
 [![A tour of WireOS 0.4.0: the home screen, the calculator, and a card flipped in 3D](https://raw.githubusercontent.com/wireos-dev/media/main/tour-small-v0_4_0.webp)](https://demo.wireos.dev)
 
-WireOS is a window system for the network. Apps run on a server; a
-display on your device draws them and sends your input back. X11 got
-this right in 1987. WireOS is that idea again, rebuilt with what has
-been learned in the 40 years since.
+WireOS is a small system for fast experiments in the UX of AI
+integration. Every app runs on a server in the cloud, and the browser of
+a phone, a tablet, or a computer is its remote display, which renders
+with the GPU.
+
+It is inspired by:
+
+1. **X11**, a window system for the network. Apps run on a server; a
+   display on your device draws them and sends your input back. X11 got
+   this right in 1987. WireOS is that idea again, rebuilt with what has
+   been learned in the 40 years since; the table below compares the two.
+2. **`make build` of 4.3BSD (1986)**, which FreeBSD calls `make world`,
+   **and FreeBSD's ports**: the core of the system and its apps are
+   built from source, by as simple a means as possible.
+3. **Compositors**: the Commodore Amiga (1985), NeXTSTEP (1989), the
+   Quartz Compositor of Mac OS X (2001), Core Animation on the iPhone
+   (2007), and Wayland (2008).
+4. **The Elm Architecture**: the native widgets of WireOS are
+   implemented with the Model-View-Update architecture.
+5. **Apps in sandboxes**: we use [Bubblewrap](https://github.com/containers/bubblewrap),
+   which has many historical roots that can be traced back to `chroot`
+   in Version 7 Unix (1979).
 
 | | X11 (1987) | WireOS |
 |---|---|---|
@@ -27,8 +45,9 @@ It is not remote desktop. VNC and RDP capture the screen of an existing
 desktop and send it as compressed images or video, so text blurs on a
 poor connection and every animation costs bandwidth. WireOS sends layers,
 not pixels: your device renders them at its native resolution, and
-nothing is blurred. The trade-off is that apps must be written for it;
-it does not show existing desktop software.
+nothing is blurred. The trade-off is that apps must be written for it:
+existing software runs only as a port that is changed to send layers,
+as the Terminal is.
 
 WireOS is at an early stage. See the [documentation](docs/overview.md) for
 what it is meant to become.

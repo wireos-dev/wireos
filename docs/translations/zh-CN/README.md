@@ -10,9 +10,23 @@
 
 [![WireOS 0.4.0 导览：主屏幕、计算器，以及一张做 3D 翻转的卡片](https://raw.githubusercontent.com/wireos-dev/media/main/tour-small-v0_4_0.webp)](https://demo.wireos.dev)
 
-WireOS 是一个面向网络的窗口系统。App 运行在服务器上；你设备上的显示端（display）
-把它们画出来，并把你的输入传回去。X11 早在 1987 年就把这件事做对了。WireOS
-还是那个想法，只是用此后 40 年里积累的经验重新做了一遍。
+WireOS 的目标是用一个很小的系统，快速进行 AI 集成 UX 的实验。所有 app 都运行在
+云端服务器上，手机、平板或电脑上的浏览器则是它的远程显示端（display），并用 GPU
+加速渲染。
+
+它的灵感来自：
+
+1. **X11**，一个面向网络的窗口系统。App 运行在服务器上；你设备上的显示端把它们
+   画出来，并把你的输入传回去。X11 早在 1987 年就把这件事做对了。WireOS 还是那个
+   想法，只是用此后 40 年里积累的经验重新做了一遍；下表比较两者。
+2. **4.3BSD 的 `make build`（1986）**，FreeBSD 称之为 `make world`，**以及
+   FreeBSD 的 ports**：系统核心和 app 都从源代码构建，方法尽可能简单。
+3. **合成器（compositor）**：Commodore Amiga（1985）、NeXTSTEP（1989）、Mac OS X
+   的 Quartz Compositor（2001）、iPhone 上的 Core Animation（2007），以及
+   Wayland（2008）。
+4. **The Elm Architecture**：WireOS 的原生 widget 用 Model-View-Update 架构实现。
+5. **在沙箱中运行的 app**：我们使用 [Bubblewrap](https://github.com/containers/bubblewrap)，
+   它的历史渊源很多，可以追溯到 Version 7 Unix 的 `chroot`（1979）。
 
 | | X11（1987） | WireOS |
 |---|---|---|
@@ -26,8 +40,8 @@ WireOS 是一个面向网络的窗口系统。App 运行在服务器上；你设
 
 它不是远程桌面。VNC 和 RDP 抓取现有桌面的屏幕画面，再以压缩后的图像或视频发送出去，
 所以连接不好时文字会变糊，每个动画也都要消耗带宽。WireOS 发送的是图层，而不是像素：
-你的设备按原生分辨率渲染这些图层，什么都不会糊。代价是 app 必须专门为它编写；
-它不能显示现有的桌面软件。
+你的设备按原生分辨率渲染这些图层，什么都不会糊。代价是 app 必须专门为它编写：
+现有的软件只能以 port 的形式运行，也就是修改成发送图层，Terminal 就是一例。
 
 WireOS 还处在早期阶段。它打算做成什么样，请看[文档](../../overview.md)。
 
