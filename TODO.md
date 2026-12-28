@@ -47,6 +47,18 @@ Priorities: `(P1)` next, `(P2)` later, `(P3)` only if time allows.
   native display, which can read the page. Needs a native display
   first. (P3)
 
+- [ ] Alarms of an app that is not in front, or not running, such as a
+  reminder's: the launcher service keeps them and the display shows
+  them with the Web Notifications API. Until then Reminders alerts
+  only while it runs. (P3)
+- [ ] An SSH client, held back until an app can be given outbound
+  network that cannot reach the server's own services: a sandbox with
+  pasta still reaches the cloud's metadata server, 169.254.169.254,
+  and the server's loopback, as was tried on 2026-12-29. Needs a
+  filter of egress, such as nftables in the app's network namespace or
+  a proxy with an allowlist, and is not to be offered by a public
+  demo. (P3)
+
 ## Ports
 
 Software written elsewhere, as apps
