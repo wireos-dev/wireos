@@ -55,6 +55,7 @@ mod tests {
                 descent: 0.24,
                 line_height: 1.17,
             }],
+            shortcut_modifier: Default::default(),
         };
         assert_eq!(
             describe(&capabilities),
@@ -70,6 +71,7 @@ mod tests {
             screen_pixels_per_logical_pixel: 1.5,
             screen_pixels_per_inch: Some(326.0),
             fonts: vec![],
+            shortcut_modifier: Default::default(),
         };
         assert_eq!(
             describe(&capabilities),

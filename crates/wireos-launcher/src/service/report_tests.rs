@@ -17,6 +17,7 @@ fn capabilities(features: &[&str]) -> Capabilities {
         screen_pixels_per_logical_pixel: 2.0,
         screen_pixels_per_inch: None,
         fonts: Vec::new(),
+        shortcut_modifier: Default::default(),
     }
 }
 
