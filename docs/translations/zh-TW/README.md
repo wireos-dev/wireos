@@ -41,7 +41,7 @@ WireOS 是一個研究專案，目標是快速進行「AI 與作業系統整合�
 | 線路上傳的內容 | 繪圖指令 | 由圖層（layer）組成的場景圖（scene graph），以 [ViewWire](https://github.com/wireos-dev/viewwire) 傳送。一次變更只花幾個位元組 |
 | 算繪 | 由 X server 算繪，大多靠軟體 | 用 WebGPU 在 GPU 上合成：3D 變換、模糊、玻璃效果、HDR |
 | 動畫 | App 自己畫每一個影格 | App 只宣告一次動畫。顯示端依自己的時鐘播放，所以網路慢的時候依然流暢 |
-| 語言 | C | 核心用 Rust。Widget（介面元件）和 app 用 TypeScript |
+| 語言 | C | 核心用 Rust。Widget（介面元件）和 app 用 TypeScript，也可以移植其他語言寫的 app：Terminal 就是用 C 移植的 Ghostty |
 | 寫一個 app | 用 callback 去改 widget | 和 Elm、React 一樣：`update` 改變狀態，`view` 描述該狀態下的 widget。每次新的描述都會和螢幕上的 widget 調和（reconcile），所以只送出有變動的圖層 |
 | 隔離 | 任何 app 都能讀取其他 app 的視窗和輸入 | 每個 app 各自是一個行程（process），在沙箱裡執行，它送出的每一則訊息都由系統驗證 |
 | 顯示端 | 安裝在裝置上的 X server | 一個網頁：一個 WebAssembly 模組加上它的 JavaScript glue，壓縮後約 170 KB，所有 app 共用同一個 |

@@ -47,7 +47,7 @@ It is inspired by:
 | On the wire | Drawing commands | A scene graph of layers, carried by [ViewWire](https://github.com/wireos-dev/viewwire). A change costs a few bytes |
 | Rendering | Rendered by the X server, mostly in software | Composited on the GPU with WebGPU: 3D transforms, blur, glass, HDR |
 | Animation | The app draws every frame | The app declares an animation once. The display plays it on its own clock, so it stays smooth on a slow network |
-| Language | C | Rust for the core. Widgets and apps are in TypeScript |
+| Language | C | Rust for the core. Widgets and apps are in TypeScript, and apps in other languages can be ported too: the Terminal is Ghostty, ported in C |
 | Writing an app | Callbacks that change widgets | As in Elm and React: `update` changes the state, and `view` describes the widgets for that state. Each new description is reconciled with the widgets on screen, so only the layers that changed are sent |
 | Isolation | Any app can read another app's windows and input | Each app runs as its own process in a sandbox, and the system validates every message it sends |
 | The display | An X server installed on the device | A web page: a WebAssembly module and its JavaScript glue, about 170 KB compressed, the same for every app |
