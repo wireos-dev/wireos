@@ -20,6 +20,24 @@ pub struct AppSlot {
     ended: bool,
 }
 
+/// Fades `fade` in and grows `zoom`, which fills it, out of `icon`.
+fn grow(ui: &mut SceneProxy, fade: LayerId, zoom: LayerId, frame: Rect, icon: Rect) {
+    ui.set(fade, Props::new().opacity(1.0));
+    ui.animate_from(
+        fade,
+        Props::new().opacity(0.0),
+        Props::new().opacity(1.0),
+        Transition::new(OPEN_MS / 2, easing::EASE_OUT).delay(OPEN_MS / 6),
+    );
+    ui.set(zoom, Props::new().transform(Transform::IDENTITY));
+    ui.animate_from(
+        zoom,
+        Props::new().transform(fit(frame, icon)),
+        Props::new().transform(Transform::IDENTITY),
+        Transition::new(OPEN_MS, ZOOM_EASING),
+    );
+}
+
 /// The frame of the layer inside one with frame `frame`, which it fills.
 fn inside(frame: Rect) -> Rect {
     rect(0.0, 0.0, frame.width, frame.height)
@@ -34,25 +52,10 @@ impl AppSlot {
         frame: Rect,
         icon: Rect,
     ) -> AppSlot {
-        let fade = ui.create_layer(Props::new().frame(frame).opacity(1.0));
-        ui.animate_from(
-            fade,
-            Props::new().opacity(0.0),
-            Props::new().opacity(1.0),
-            Transition::new(OPEN_MS / 2, easing::EASE_OUT).delay(OPEN_MS / 6),
-        );
-        let zoom = ui.create_layer(
-            Props::new()
-                .frame(inside(frame))
-                .transform(Transform::IDENTITY),
-        );
-        ui.animate_from(
-            zoom,
-            Props::new().transform(fit(frame, icon)),
-            Props::new().transform(Transform::IDENTITY),
-            Transition::new(OPEN_MS, ZOOM_EASING),
-        );
+        let fade = ui.create_layer(Props::new().frame(frame));
+        let zoom = ui.create_layer(Props::new().frame(inside(frame)));
         ui.set_children(fade, &[zoom]);
+        grow(ui, fade, zoom, frame, icon);
         // The app's viewport is the slot's size, and it gets positions
         // in the slot's coordinates.
         let app = Embedded::start(app, ui, zoom, frame);
@@ -62,6 +65,14 @@ impl AppSlot {
             app,
             ended: false,
         }
+    }
+
+    /// Grows the slot, with the app it holds, out of `icon` again, for an
+    /// app that kept running while it was closed. The slot takes `frame`,
+    /// and the app the viewport, which may have changed meanwhile.
+    pub fn reopen(&mut self, ui: &mut SceneProxy, frame: Rect, icon: Rect) {
+        self.set_frame(ui, frame);
+        grow(ui, self.fade, self.zoom, frame, icon);
     }
 
     /// The layer to put on the screen. A pointer within it is the app's.
@@ -79,6 +90,11 @@ impl AppSlot {
     /// How often the app wants its tick.
     pub fn tick_interval(&self) -> Option<Duration> {
         self.app.tick_interval()
+    }
+
+    /// Whether the app has ended by itself.
+    pub fn finished(&self) -> bool {
+        self.app.finished()
     }
 
     /// Whether the app has ended by itself since this was last asked.
@@ -194,5 +210,25 @@ mod tests {
         slot.remove(&mut ui);
         display.apply(&mut ui);
         assert_eq!((ui.layer_count(), display.scene.layer_count()), (1, 1));
+    }
+
+    #[test]
+    fn a_closed_slot_grows_out_of_its_icon_again_with_the_same_app() {
+        let (mut display, mut ui, mut slot, app) = open();
+        display.now += 1000.0;
+        slot.close(&mut ui, FRAME, ICON);
+        display.apply(&mut ui);
+        display.now += 2.0 * f64::from(CLOSE_MS);
+        assert!(display.fills(COLOR).is_empty());
+        let wide = rect(0.0, 48.0, 1000.0, 552.0);
+        slot.reopen(&mut ui, wide, ICON);
+        display.apply(&mut ui);
+        display.now += f64::from(OPEN_MS) / 2.0;
+        let growing = display.fills(COLOR)[0];
+        assert!(growing[2] > ICON.width && growing[2] < wide.width);
+        display.now += f64::from(OPEN_MS);
+        assert!(close_to(display.fills(COLOR)[0], wide));
+        // Started once, and told of the new viewport.
+        assert_eq!(app.log(), ["viewport 800 552", "viewport 1000 552"]);
     }
 }

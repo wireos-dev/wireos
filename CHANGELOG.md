@@ -13,6 +13,17 @@ one-line summary.
 
 ## [Unreleased]
 
+### Added
+
+- An app's registry entry can keep it running when it is closed:
+  hidden, without keys or pointer events, until the launcher service
+  ends, and shown again, the same process with its menu, when it is
+  opened. For apps that keep their data in memory, as a workaround
+  until there is storage for each user.
+- `wireos/mcp`, an MCP server for apps, of MCP's revision 2026-07-28:
+  tools whose arguments are checked against their JSON Schemas, for the
+  AI agents that are to reach apps through the system.
+
 ### Changed
 
 - The home screen that is started by default is the launcher app

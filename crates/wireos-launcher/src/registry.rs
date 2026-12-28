@@ -53,6 +53,11 @@ pub struct RegisteredApp {
     /// What the app may ask the system for. An app without permissions
     /// has no system channel.
     pub permissions: &'static [Permission],
+    /// Whether the app keeps running when it is closed, hidden, until the
+    /// launcher service ends, and is shown again when it is opened: for
+    /// an app that keeps its data in memory, which would otherwise be
+    /// lost (design decision 27).
+    pub keeps_running: bool,
 }
 
 /// An area of the system channel that an app's entry lets it use: the
@@ -99,6 +104,7 @@ pub const LAUNCHER_APP: RegisteredApp = RegisteredApp {
     repository: WIREOS,
     folder: None,
     permissions: &[Permission::Apps],
+    keeps_running: false,
 };
 
 /// The orchestrator's entry in the registry: the home screen that is
@@ -114,6 +120,7 @@ pub const ORCHESTRATOR_APP: RegisteredApp = RegisteredApp {
     repository: WIREOS,
     folder: None,
     permissions: &[],
+    keeps_running: false,
 };
 
 /// The system UI's entry in the registry: the app that draws what the
@@ -130,6 +137,7 @@ pub const SYSTEM_UI_APP: RegisteredApp = RegisteredApp {
     repository: WIREOS,
     folder: None,
     permissions: &[Permission::SystemUi],
+    keeps_running: false,
 };
 
 /// The home apps: each can be the home screen, and one of them is, for
@@ -171,6 +179,7 @@ pub const APPS: &[RegisteredApp] = &[
         repository: BUILTIN_APPS,
         folder: None,
         permissions: &[],
+        keeps_running: false,
     },
     RegisteredApp {
         name: "Cards",
@@ -181,6 +190,7 @@ pub const APPS: &[RegisteredApp] = &[
         repository: DEMO_APPS,
         folder: Some(FOLDER_NAME),
         permissions: &[],
+        keeps_running: false,
     },
     RegisteredApp {
         name: "Controls",
@@ -191,6 +201,7 @@ pub const APPS: &[RegisteredApp] = &[
         repository: DEMO_APPS,
         folder: Some(FOLDER_NAME),
         permissions: &[],
+        keeps_running: false,
     },
     RegisteredApp {
         name: "List",
@@ -201,6 +212,7 @@ pub const APPS: &[RegisteredApp] = &[
         repository: DEMO_APPS,
         folder: Some(FOLDER_NAME),
         permissions: &[],
+        keeps_running: false,
     },
     // The port of Ghostty's terminal core, libghostty-vt, under a front
     // end of layers, with a shell in its sandbox. The port of st stays
@@ -217,6 +229,7 @@ pub const APPS: &[RegisteredApp] = &[
         folder: None,
         // Its menu sets the font size and the theme.
         permissions: &[Permission::Menu],
+        keeps_running: false,
     },
 ];
 

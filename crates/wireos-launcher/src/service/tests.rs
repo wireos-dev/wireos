@@ -34,7 +34,16 @@ impl Harness {
     }
 
     pub(super) fn with(start: StandIns, launcher_app: &'static RegisteredApp) -> Harness {
-        let mut service = Service::of(start.clone(), APPS, launcher_app);
+        Harness::of(start, APPS, launcher_app)
+    }
+
+    /// A harness for the apps of `registry`.
+    pub(super) fn of(
+        start: StandIns,
+        registry: &'static [RegisteredApp],
+        launcher_app: &'static RegisteredApp,
+    ) -> Harness {
+        let mut service = Service::of(start.clone(), registry, launcher_app);
         let mut ui = SceneProxy::new();
         service.start(&mut ui);
         let mut display = Display::new();

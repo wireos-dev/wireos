@@ -159,6 +159,19 @@ struct Open {
     system: Option<SystemLink>,
     /// Its menu, if it set one that is not empty.
     menu: Option<Menu>,
+    /// The menu it had when it began to close, which it has again if it
+    /// is kept.
+    kept_menu: Option<Menu>,
+}
+
+/// An app that keeps running while it is closed (design decision 27):
+/// its slot, hidden and out of the screen's layers, with what it had.
+struct Kept {
+    index: usize,
+    slot: AppSlot,
+    system: Option<SystemLink>,
+    /// The menu it had set, which it has again when it is opened.
+    menu: Option<Menu>,
 }
 
 /// The menu of the open app, while the system UI shows it.
@@ -195,6 +208,8 @@ pub struct Service {
     /// The layers, once started.
     screen: Option<Screen>,
     open: Option<Open>,
+    /// The apps that were closed but keep running, hidden.
+    kept: Vec<Kept>,
     /// How many apps have been opened.
     openings: u64,
     pointers: Pointers,
@@ -224,6 +239,7 @@ impl Service {
             apps: Apps::new(registry),
             screen: None,
             open: None,
+            kept: Vec::new(),
             openings: 0,
             pointers: Pointers::default(),
             menu_shown: None,
@@ -277,22 +293,36 @@ impl Service {
     /// the slot holds one app.
     fn open(&mut self, ui: &mut SceneProxy, index: usize, icon: Rect) {
         if let Some(closing) = self.open.take() {
-            closing.slot.remove(ui);
+            self.put_away(ui, closing);
         }
         let entry = &self.registry[index];
-        let (app, system) = match self.start.start(entry) {
-            Ok(started) => (started.app, started.system),
-            Err(error) => {
-                eprintln!("cannot start {}: {error}", entry.name);
-                (Box::new(Nothing) as Box<dyn SceneGraphApp>, None)
+        let frame = slot_frame(ui.viewport());
+        let (slot, system, menu) = match self.kept.iter().position(|kept| kept.index == index) {
+            Some(at) => {
+                let Kept {
+                    mut slot,
+                    system,
+                    menu,
+                    ..
+                } = self.kept.remove(at);
+                slot.reopen(ui, frame, icon);
+                (slot, system, menu)
+            }
+            None => {
+                let (app, system) = match self.start.start(entry) {
+                    Ok(started) => (started.app, started.system),
+                    Err(error) => {
+                        eprintln!("cannot start {}: {error}", entry.name);
+                        (Box::new(Nothing) as Box<dyn SceneGraphApp>, None)
+                    }
+                };
+                (AppSlot::open(ui, app, frame, icon), system, None)
             }
         };
-        let frame = slot_frame(ui.viewport());
-        let slot = AppSlot::open(ui, app, frame, icon);
         let screen = self.screen();
         screen.copy.grow(ui, entry, icon, frame);
         screen.bar.show(ui, entry.name);
-        screen.bar.show_menu(ui, false);
+        screen.bar.show_menu(ui, menu.is_some());
         self.openings += 1;
         self.open = Some(Open {
             index,
@@ -301,9 +331,38 @@ impl Service {
             opening: self.openings,
             closes_at: None,
             system,
-            menu: None,
+            menu,
+            kept_menu: None,
         });
         self.arrange(ui);
+    }
+
+    /// Takes a closed app off the screen: an app whose entry keeps it
+    /// running is kept, hidden, with its menu, unless it has ended, and
+    /// any other is stopped.
+    fn put_away(&mut self, ui: &mut SceneProxy, mut closed: Open) {
+        let ended = closed.slot.finished();
+        if self.registry[closed.index].keeps_running && !ended {
+            self.kept.push(Kept {
+                index: closed.index,
+                slot: closed.slot,
+                system: closed.system,
+                menu: closed.kept_menu.take(),
+            });
+        } else {
+            closed.slot.remove(ui);
+        }
+    }
+
+    /// Stops the kept apps that have ended by themselves.
+    fn drop_ended(&mut self, ui: &mut SceneProxy) {
+        let (ended, kept) = std::mem::take(&mut self.kept)
+            .into_iter()
+            .partition(|kept| kept.slot.finished());
+        self.kept = kept;
+        for gone in ended {
+            gone.slot.remove(ui);
+        }
     }
 
     /// Starts shrinking the open app back into its icon, if one is open,
@@ -319,8 +378,9 @@ impl Service {
         };
         open.slot.close(ui, frame, open.icon);
         open.closes_at = Some(Instant::now() + Duration::from_millis(CLOSE_MS.into()));
-        // A closing app has no menu: it is not in front.
-        open.menu = None;
+        // A closing app has no menu: it is not in front. One that is kept
+        // has it again when it opens.
+        open.kept_menu = open.menu.take();
         screen.copy.shrink(ui, &entry[open.index], open.icon, frame);
         screen.bar.hide(ui);
         self.close_menu(ui);
@@ -347,7 +407,7 @@ impl Service {
             return;
         };
         if let Some(open) = self.open.take() {
-            open.slot.remove(ui);
+            self.put_away(ui, open);
         }
         self.screen().copy.hide(ui);
         self.arrange(ui);
@@ -686,6 +746,7 @@ impl Service {
             // An app whose process exits closes like Home.
             self.close(ui);
         }
+        self.drop_ended(ui);
         let closes_at = self.open.as_ref().and_then(|open| open.closes_at);
         if closes_at.is_some_and(|at| Instant::now() >= at) {
             self.closed(ui);
@@ -761,6 +822,9 @@ impl SceneGraphApp for Service {
         if let Some(open) = &mut self.open {
             open.slot.app().capabilities_changed(ui);
         }
+        for kept in &mut self.kept {
+            kept.slot.app().capabilities_changed(ui);
+        }
         // A menu that is open shows the shortcuts with the modifier.
         if let Some(shown) = &mut self.menu_shown {
             shown.changed = true;
@@ -831,7 +895,11 @@ impl SceneGraphApp for Service {
             || self
                 .open
                 .as_mut()
-                .is_some_and(|open| open.slot.app().text_size(ui, event));
+                .is_some_and(|open| open.slot.app().text_size(ui, event))
+            || self
+                .kept
+                .iter_mut()
+                .any(|kept| kept.slot.app().text_size(ui, event));
         if !taken && let Some(app) = self.screen().home.app() {
             app.text_size(ui, event);
         }
@@ -850,6 +918,10 @@ impl SceneGraphApp for Service {
             self.open
                 .as_ref()
                 .and_then(|open| open.slot.tick_interval()),
+            self.kept
+                .iter()
+                .filter_map(|kept| kept.slot.tick_interval())
+                .min(),
             waiting.then_some(POLL_INTERVAL),
         ]
         .into_iter()
@@ -867,12 +939,17 @@ impl SceneGraphApp for Service {
         if let Some(open) = &mut self.open {
             open.slot.app().tick(ui);
         }
+        for kept in &mut self.kept {
+            kept.slot.app().tick(ui);
+        }
         self.settle(ui);
     }
 }
 
 #[cfg(test)]
 mod channel_tests;
+#[cfg(test)]
+mod keep_tests;
 #[cfg(test)]
 mod key_tests;
 #[cfg(test)]

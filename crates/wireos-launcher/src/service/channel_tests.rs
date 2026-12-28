@@ -22,6 +22,7 @@ static WITHOUT_PERMISSION: RegisteredApp = RegisteredApp {
     repository: "",
     folder: None,
     permissions: &[],
+    keeps_running: false,
 };
 
 #[test]
