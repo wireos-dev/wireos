@@ -157,7 +157,11 @@ layers, the size of the app's window. Its screen, from the bottom:
   with the app's own layer ID, and to no other, as a gesture event does
   ([ViewWire's design decisions 26 and 28](https://github.com/wireos-dev/viewwire/blob/main/docs/design-decisions.md#26-the-display-sends-what-it-has-unasked-and-names-its-features)).
 - **Lifetime.** Opening an app starts its process; closing it kills the
-  process and removes its layers. If the process exits or its stream
+  process and removes its layers, unless the app's registry entry keeps
+  it running: then it is hidden, gets no key or pointer event, and the
+  same process is shown again when it is opened, until the service
+  ends ([design decision 27](design-decisions.md#27-an-app-that-keeps-data-in-memory-runs-until-the-launcher-service-ends)).
+  If the process exits or its stream
   breaks, the app closes as if the user had pressed Home. The launcher
   app is started with the service and never closed: if it exits, or its
   system channel closes, the service restarts it, and after three
@@ -165,6 +169,22 @@ layers, the size of the app's window. Its screen, from the bottom:
   system UI is restarted the same way, without the message; a menu
   that was open closes. An app that is open keeps running through all
   of it. An app that closes takes its menu with it.
+
+### No process is left behind
+
+Every process that the server or a launcher service starts is stopped
+and collected when what started it is done with it, so that neither a
+process nor a zombie is left, however the service ends:
+
+| How it ends | What stops the apps |
+|---|---|
+| An app is closed, ends, or is stopped for what it did | Its process is killed and waited for, so that it is reaped, and everything left in its cgroup is killed with `cgroup.kill` |
+| The display goes | The server closes its socket to the launcher service, which then ends by itself: it drops every app it holds, the open one, the kept ones, the home app, and the system UI, and each is stopped as above. The server waits up to two seconds for it, kills it if it has not ended, reaps it, and kills everything left in its cgroup |
+| The launcher service is killed, and drops nothing | Each app's bubblewrap is started with `--die-with-parent`, so the kernel kills it with the service, and with it the app's PID namespace; and the server reaps the service and kills everything left in its cgroup |
+| The server ends | Each launcher service reads its display's end of the stream, which closes, and ends as above; a server that is killed leaves them to the same `--die-with-parent` and to the cgroup it was given, which systemd stops with the unit or the scope |
+
+The tests see that a kept app is stopped with the service, and that a
+process link reaps the process it stops.
 
 One more process on the path adds a hop to every event. Scrolling and
 dragging are unaffected, since the display moves the layers locally
