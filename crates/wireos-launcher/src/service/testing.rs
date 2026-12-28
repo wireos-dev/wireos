@@ -10,7 +10,7 @@ use serde_json::{Value, json};
 use viewwire_display::{DrawCommand, Scene};
 use viewwire_sdk::{
     GestureEvent, KeyEvent, LayerId, PointerEvent, Props, Rect, SceneGraphApp, SceneProxy,
-    TextSizeEvent, WheelEvent, hex, rect,
+    TextFieldEvent, TextSizeEvent, WheelEvent, hex, rect,
 };
 
 use super::start::{Start, Started};
@@ -191,6 +191,11 @@ impl SceneGraphApp for StandIn {
         let features = ui.capabilities().map(|told| told.features.join(" "));
         let mut log = self.log.lock().unwrap();
         log.push(format!("capabilities {}", features.unwrap_or_default()));
+    }
+
+    fn text_field(&mut self, _ui: &mut SceneProxy, event: &TextFieldEvent) {
+        let mut log = self.log.lock().unwrap();
+        log.push(format!("text field {:?}", event.kind));
     }
 
     fn text_size(&mut self, _ui: &mut SceneProxy, event: &TextSizeEvent) {

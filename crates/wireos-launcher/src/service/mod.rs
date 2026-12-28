@@ -45,8 +45,8 @@ use std::time::{Duration, Instant};
 
 use viewwire_sdk::{
     CubicBezier, Embedded, GestureEvent, KeyEvent, KeyPhase, LayerId, PointerEvent, PointerPhase,
-    Props, Rect, SceneGraphApp, SceneProxy, ShortcutModifier, TextSizeEvent, Transform, WheelEvent,
-    rect,
+    Props, Rect, SceneGraphApp, SceneProxy, ShortcutModifier, TextFieldEvent, TextSizeEvent,
+    Transform, WheelEvent, rect,
 };
 
 use crate::registry::{APPS, Permission, RegisteredApp, SYSTEM_UI_APP};
@@ -902,6 +902,28 @@ impl SceneGraphApp for Service {
                 .any(|kept| kept.slot.app().text_size(ui, event));
         if !taken && let Some(app) = self.screen().home.app() {
             app.text_size(ui, event);
+        }
+        self.settle(ui);
+    }
+
+    /// A text field's event is the app's whose field it is: `Embedded`
+    /// passes it on only for one of the app's own layers. A field takes
+    /// the keyboard focus on the display, which the app is then said to
+    /// ask for, so the app in front keeps it; a hidden app's field is
+    /// not given it.
+    fn text_field(&mut self, ui: &mut SceneProxy, event: &TextFieldEvent) {
+        let system_ui = self.screen().system_ui.app();
+        let taken = system_ui.is_some_and(|app| app.text_field(ui, event))
+            || self
+                .open
+                .as_mut()
+                .is_some_and(|open| open.slot.app().text_field(ui, event))
+            || self
+                .kept
+                .iter_mut()
+                .any(|kept| kept.slot.app().text_field(ui, event));
+        if !taken && let Some(app) = self.screen().home.app() {
+            app.text_field(ui, event);
         }
         self.settle(ui);
     }

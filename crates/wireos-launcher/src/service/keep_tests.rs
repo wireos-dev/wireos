@@ -154,3 +154,35 @@ fn an_app_that_is_not_kept_is_let_go_when_it_has_closed() {
     close(&mut harness);
     assert_eq!(terminal.handles(), 2, "only the stand-ins' and this");
 }
+
+/// The event of a field on `layer`.
+fn field_event(layer: LayerId, kind: viewwire_sdk::TextFieldEventKind) -> TextFieldEvent {
+    TextFieldEvent {
+        layer,
+        kind,
+        value: "lunch".into(),
+        revision: 0,
+        selection: (5, 5),
+    }
+}
+
+#[test]
+fn a_text_field_s_event_goes_to_the_app_whose_field_it_is() {
+    use viewwire_sdk::TextFieldEventKind::{Blur, Change};
+    let mut harness = harness();
+    harness.open("notes");
+    let notes = harness.app("notes");
+    let field = harness.display.hit(400.0, 300.0).expect("the app is drawn");
+    harness
+        .service
+        .text_field(&mut harness.ui, &field_event(field, Change));
+    assert_eq!(notes.log().last().unwrap(), "text field Change");
+    let home = harness.app("launcher");
+    assert!(!home.log().iter().any(|line| line.starts_with("text field")));
+    // A kept app hears a field it had lose the focus.
+    close(&mut harness);
+    harness
+        .service
+        .text_field(&mut harness.ui, &field_event(field, Blur));
+    assert_eq!(notes.log().last().unwrap(), "text field Blur");
+}
