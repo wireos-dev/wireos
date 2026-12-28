@@ -222,7 +222,7 @@ impl IconCopy {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::registry::APPS;
+    use crate::registry::registered;
     use crate::service::testing::{Display, close_to};
 
     fn screen() -> (Display, SceneProxy, IconCopy) {
@@ -253,10 +253,13 @@ mod tests {
     fn the_copy_grows_from_the_icon_to_the_slot_and_is_gone() {
         let (mut display, mut ui, mut copy) = screen();
         let layers = ui.layer_count();
-        assert!(display.fills(APPS[0].color).is_empty(), "hidden at first");
-        copy.grow(&mut ui, &APPS[0], ICON, SLOT);
+        assert!(
+            display.fills(registered("calculator").color).is_empty(),
+            "hidden at first"
+        );
+        copy.grow(&mut ui, registered("calculator"), ICON, SLOT);
         display.apply(&mut ui);
-        let fills = display.fills(APPS[0].color);
+        let fills = display.fills(registered("calculator").color);
         assert!(fills.len() == 1 && close_to(fills[0], ICON), "{fills:?}");
         // The calculator's four glyphs are on it, and can be pressed
         // through.
@@ -265,7 +268,7 @@ mod tests {
         assert_eq!(hit, Some(copy.layer()));
 
         display.now += f64::from(OPEN_MS) / 2.0;
-        let growing = display.fills(APPS[0].color)[0];
+        let growing = display.fills(registered("calculator").color)[0];
         assert!(growing[2] > ICON.width && growing[2] < SLOT.width);
         // The glyphs stay in the middle, at their size.
         let (plus, divide) = (display.find_text("+")[0], display.find_text("\u{f7}")[0]);
@@ -274,7 +277,7 @@ mod tests {
         assert!((divide.0 - plus.0 - spacing(ICON)).abs() < 0.01);
 
         display.now += f64::from(OPEN_MS);
-        assert!(display.fills(APPS[0].color).is_empty());
+        assert!(display.fills(registered("calculator").color).is_empty());
         assert_eq!(display.hit(400.0, 300.0).map(LayerId::get), Some(1));
         copy.hide(&mut ui);
         display.apply(&mut ui);
@@ -290,14 +293,14 @@ mod tests {
     /// The radius of the corners the copy of the calculator's icon is
     /// drawn with now.
     fn radius(display: &Display) -> f32 {
-        display.corner_radii(APPS[0].color)[0]
+        display.corner_radii(registered("calculator").color)[0]
     }
 
     #[test]
     fn the_glyphs_and_the_corners_have_the_size_of_the_icon_that_was_sent() {
         let (mut display, mut ui, mut copy) = screen();
         let small = rect(100.0, 100.0, 44.0, 44.0);
-        copy.grow(&mut ui, &APPS[0], small, SLOT);
+        copy.grow(&mut ui, registered("calculator"), small, SLOT);
         display.apply(&mut ui);
         let (plus, divide) = (display.find_text("+")[0], display.find_text("\u{f7}")[0]);
         // Half of what they are on a tile of 88, and in its middle.
@@ -307,7 +310,7 @@ mod tests {
 
         // The screen grows while the app closes, and the icon with it.
         display.now += 1000.0;
-        copy.shrink(&mut ui, &APPS[0], small, SLOT);
+        copy.shrink(&mut ui, registered("calculator"), small, SLOT);
         let large = rect(300.0, 200.0, 176.0, 176.0);
         copy.shrink_to(&mut ui, large);
         display.apply(&mut ui);
@@ -322,12 +325,12 @@ mod tests {
     #[test]
     fn the_copy_shrinks_from_the_slot_onto_the_icon_wherever_it_moved() {
         let (mut display, mut ui, mut copy) = screen();
-        copy.grow(&mut ui, &APPS[1], ICON, SLOT);
+        copy.grow(&mut ui, registered("cards"), ICON, SLOT);
         display.apply(&mut ui);
         display.now += 1000.0;
-        copy.shrink(&mut ui, &APPS[1], ICON, SLOT);
+        copy.shrink(&mut ui, registered("cards"), ICON, SLOT);
         display.apply(&mut ui);
-        let fills = display.fills(APPS[1].color);
+        let fills = display.fills(registered("cards").color);
         assert!(fills.len() == 1 && close_to(fills[0], SLOT), "{fills:?}");
         assert_eq!(display.find_text("3D").len(), 1, "one face, not two");
 
@@ -336,7 +339,7 @@ mod tests {
         copy.shrink_to(&mut ui, moved);
         display.apply(&mut ui);
         display.now += f64::from(CLOSE_MS);
-        let fills = display.fills(APPS[1].color);
+        let fills = display.fills(registered("cards").color);
         assert!(close_to(fills[0], moved), "{fills:?}");
         assert_eq!(display.hit(310.0, 210.0), Some(copy.layer()));
     }

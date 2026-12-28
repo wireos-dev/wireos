@@ -15,6 +15,13 @@ one-line summary.
 
 ### Added
 
+- Calendar, Reminders, and Notes, first on the home screen, in that
+  order. Calendar shows a month and a day of hours, and Reminders a list
+  with due dates and alarms, each kept in SQLite in memory; Notes keeps
+  a tree of folders of notes in Markdown, edited as rich text with the
+  browser's own editor. Each item has a UUID. They keep running when
+  they are closed, so that nothing is lost until the launcher service
+  ends, since there is no storage for each user yet.
 - An app's registry entry can keep it running when it is closed:
   hidden, without keys or pointer events, until the launcher service
   ends, and shown again, the same process with its system menu, when it is
@@ -34,6 +41,9 @@ one-line summary.
   leaves nothing behind. The log is the journal, `journalctl -u wireos`.
 
 ### Changed
+
+- Calculator and Terminal are in a folder, Utilities, beside the one of
+  the demos.
 
 - The home screen that is started by default is the launcher app
   again, so that the apps can be opened.

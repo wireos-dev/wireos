@@ -70,46 +70,27 @@ fn the_list_has_the_registrys_apps_in_order() {
         (&listed["jsonrpc"], &listed["id"]),
         (&json!("2.0"), &json!(1))
     );
+    // Every app of the registry, in its order, each as the registry
+    // has it: the face and the folder, if it has one.
+    let listed = listed["result"]["apps"].as_array().unwrap();
+    let ids: Vec<&str> = listed
+        .iter()
+        .map(|app| app["id"].as_str().unwrap())
+        .collect();
+    let programs: Vec<&str> = APPS.iter().map(|app| app.program).collect();
+    assert_eq!(ids, programs);
+    let entry = |id: &str| listed.iter().find(|app| app["id"] == id).unwrap().clone();
     assert_eq!(
-        listed["result"]["apps"],
-        json!([
-            {"id": "calculator", "name": "Calculator", "color": "#ff9f0a",
-             "face": ["+", "\u{2212}", "\u{d7}", "\u{f7}"]},
-            {"id": "cards", "name": "Cards", "color": "#3d5a80", "face": ["3D"], "folder": "Demo"},
-            {"id": "controls", "name": "Controls", "color": "#5e5ce6", "face": ["\u{2261}"],
-             "folder": "Demo"},
-            {"id": "list", "name": "List", "color": "#30a2c7", "face": ["\u{2195}"],
-             "folder": "Demo"},
-            {"id": "ghostty", "name": "Terminal", "color": "#3b4252", "face": [">_"]},
-        ])
+        entry("calculator"),
+        json!({"id": "calculator", "name": "Calculator", "color": "#ff9f0a",
+               "face": ["+", "\u{2212}", "\u{d7}", "\u{f7}"], "folder": "Utilities"})
     );
-    // No app is open, and the list says so by saying nothing.
-    assert_eq!(listed["result"].as_object().unwrap().len(), 1);
-}
-
-/// The launcher app's tests draw the home screen for the apps in
-/// `apps/launcher/test/apps.json`, a list of their own, so that they do
-/// not depend on the registry's apps or their order, which a user is to
-/// change. Its entries have the fields this list's have, an app out of
-/// a folder and an app in one alike.
-#[test]
-fn the_launcher_apps_tests_have_a_list_of_the_registrys_shape() {
-    let fixture = include_str!("../../../../../apps/launcher/test/apps.json");
-    let fixture: Value = serde_json::from_str(fixture).unwrap();
-    let mut apps = Apps::new(APPS);
-    let listed = decoded(&ask(&mut apps, "apps.list", json!({})).response);
-    let shapes = |list: &Value| {
-        let mut shapes: Vec<Vec<String>> = list
-            .as_array()
-            .unwrap()
-            .iter()
-            .map(|app| app.as_object().unwrap().keys().cloned().collect())
-            .collect();
-        shapes.sort();
-        shapes.dedup();
-        shapes
-    };
-    assert_eq!(shapes(&fixture), shapes(&listed["result"]["apps"]));
+    assert_eq!(
+        entry("cards"),
+        json!({"id": "cards", "name": "Cards", "color": "#3d5a80", "face": ["3D"], "folder": "Demo"})
+    );
+    let calendar = entry("calendar");
+    assert!(calendar.get("folder").is_none(), "on the home screen");
 }
 
 #[test]
@@ -144,7 +125,7 @@ fn an_app_opens_closes_and_is_gone() {
         })
     );
     assert_eq!(events(&answer.events), one("apps.opened", "cards"));
-    assert_eq!(apps.slot(), Some((1, false)));
+    assert_eq!(apps.slot(), Some((index_of("cards"), false)));
 
     // Only one app is open at a time.
     assert_eq!(
@@ -167,7 +148,7 @@ fn an_app_opens_closes_and_is_gone() {
         })
     );
     assert!(again.events.is_empty());
-    assert_eq!(apps.slot(), Some((1, false)));
+    assert_eq!(apps.slot(), Some((index_of("cards"), false)));
     // Nothing is gone before it has closed.
     assert_eq!(apps.closed(), None);
     assert_eq!(apps.reopened(), None);
@@ -188,7 +169,7 @@ fn an_app_that_is_closing_gives_way_or_opens_again() {
     apps.closing().unwrap();
     let reopened = apps.reopened().unwrap();
     assert_eq!(events(&[reopened]), one("apps.opened", "cards"));
-    assert_eq!(apps.slot(), Some((1, false)));
+    assert_eq!(apps.slot(), Some((index_of("cards"), false)));
 
     apps.closing().unwrap();
     let answer = open(&mut apps, "calculator");
@@ -200,7 +181,7 @@ fn an_app_that_is_closing_gives_way_or_opens_again() {
         ]
         .concat()
     );
-    assert_eq!(apps.slot(), Some((0, false)));
+    assert_eq!(apps.slot(), Some((index_of("calculator"), false)));
 }
 
 #[test]

@@ -170,6 +170,45 @@ fn home_app_named(name: Option<&std::ffi::OsStr>) -> std::io::Result<&'static Re
 
 /// The registry of the apps a user can open.
 pub const APPS: &[RegisteredApp] = &[
+    // Its events are in memory, in SQLite, until there is storage for
+    // each user: closing it must not lose them (design decision 27).
+    RegisteredApp {
+        name: "Calendar",
+        face: Face::Glyph("\u{1f4c5}"),
+        color: 0xff3b30,
+        program: "calendar",
+        kind: Kind::Program,
+        repository: BUILTIN_APPS,
+        folder: None,
+        permissions: &[],
+        keeps_running: true,
+    },
+    // Its reminders are in memory too, and its alarms go off only while
+    // it runs.
+    RegisteredApp {
+        name: "Reminders",
+        face: Face::Glyph("\u{2611}\u{fe0f}"),
+        color: 0xff9500,
+        program: "reminders",
+        kind: Kind::Program,
+        repository: BUILTIN_APPS,
+        folder: None,
+        permissions: &[],
+        keeps_running: true,
+    },
+    // Its notes are Markdown files, in memory as well.
+    RegisteredApp {
+        name: "Notes",
+        face: Face::Glyph("\u{1f4dd}"),
+        color: 0xffcc00,
+        program: "notes",
+        kind: Kind::Program,
+        repository: BUILTIN_APPS,
+        folder: None,
+        // Its system menu formats the note and makes folders.
+        permissions: &[Permission::Menu],
+        keeps_running: true,
+    },
     RegisteredApp {
         name: "Calculator",
         face: Face::Quad(["+", "\u{2212}", "\u{d7}", "\u{f7}"]),
@@ -177,8 +216,25 @@ pub const APPS: &[RegisteredApp] = &[
         program: "calculator",
         kind: Kind::Program,
         repository: BUILTIN_APPS,
-        folder: None,
+        folder: Some(UTILITIES),
         permissions: &[],
+        keeps_running: false,
+    },
+    // The port of Ghostty's terminal core, libghostty-vt, under a front
+    // end of layers, with a shell in its sandbox. The port of st stays
+    // in linux-ports, as the reference, and is not registered.
+    RegisteredApp {
+        name: "Terminal",
+        face: Face::Glyph(">_"),
+        color: 0x3b4252,
+        program: "ghostty",
+        kind: Kind::Image {
+            port: "linux-ports/ghostty",
+        },
+        repository: LINUX_PORTS,
+        folder: Some(UTILITIES),
+        // Its system menu sets the font size and the theme.
+        permissions: &[Permission::Menu],
         keeps_running: false,
     },
     RegisteredApp {
@@ -214,27 +270,21 @@ pub const APPS: &[RegisteredApp] = &[
         permissions: &[],
         keeps_running: false,
     },
-    // The port of Ghostty's terminal core, libghostty-vt, under a front
-    // end of layers, with a shell in its sandbox. The port of st stays
-    // in linux-ports, as the reference, and is not registered.
-    RegisteredApp {
-        name: "Terminal",
-        face: Face::Glyph(">_"),
-        color: 0x3b4252,
-        program: "ghostty",
-        kind: Kind::Image {
-            port: "linux-ports/ghostty",
-        },
-        repository: LINUX_PORTS,
-        folder: None,
-        // Its system menu sets the font size and the theme.
-        permissions: &[Permission::Menu],
-        keeps_running: false,
-    },
 ];
+
+/// The folder the utilities are kept in.
+const UTILITIES: &str = "Utilities";
 
 /// The folder the demos are kept in.
 const FOLDER_NAME: &str = "Demo";
+
+/// The entry of the app `program`, for tests that need a certain app
+/// wherever the registry puts it.
+#[cfg(test)]
+pub(crate) fn registered(program: &str) -> &'static RegisteredApp {
+    let found = APPS.iter().find(|app| app.program == program);
+    found.unwrap_or_else(|| panic!("{program} is not registered"))
+}
 
 /// The port the Terminal is started from, which the tests that need an
 /// image with a shell use: `linux-ports/ghostty`.
@@ -300,20 +350,20 @@ mod tests {
 
     #[test]
     fn the_registry_says_which_apps_are_in_the_folder_and_what_each_may_ask() {
-        let in_folder: Vec<usize> = (0..APPS.len())
-            .filter(|&index| APPS[index].folder == Some(FOLDER_NAME))
-            .collect();
-        assert_eq!(in_folder, [1, 2, 3]);
-        assert!(
-            APPS.iter()
-                .all(|app| app.folder.is_none_or(|folder| folder == FOLDER_NAME))
-        );
-        // No app a user opens has a system channel but the Terminal, which
-        // has a system menu, and none may open an app or draw the system
-        // menu.
+        let in_folder = |name| -> Vec<&str> {
+            let apps = APPS.iter().filter(|app| app.folder == Some(name));
+            apps.map(|app| app.program).collect()
+        };
+        assert_eq!(in_folder(UTILITIES), ["calculator", "ghostty"]);
+        assert_eq!(in_folder(FOLDER_NAME), ["cards", "controls", "list"]);
+        let folders = [Some(UTILITIES), Some(FOLDER_NAME), None];
+        assert!(APPS.iter().all(|app| folders.contains(&app.folder)));
+        // No app a user opens has a system channel but the Terminal and
+        // Notes, which have a system menu, and none may open an app or
+        // draw the system menu.
         for app in APPS {
             let expected: &[Permission] = match app.program {
-                "ghostty" => &[Permission::Menu],
+                "ghostty" | "notes" => &[Permission::Menu],
                 _ => &[],
             };
             assert_eq!(app.permissions, expected, "{}", app.name);
@@ -345,7 +395,7 @@ mod tests {
         // A shell is given no way to ask the system for anything but to
         // set the Terminal's system menu.
         assert_eq!(terminal.permissions, [Permission::Menu]);
-        assert!(terminal.folder.is_none());
+        assert_eq!(terminal.folder, Some(UTILITIES));
         // The home apps are programs of this repository.
         assert!(HOME_APPS.iter().all(|app| app.kind == Kind::Program));
     }

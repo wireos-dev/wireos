@@ -10,7 +10,7 @@ use viewwire_sdk::SceneGraphApp;
 use super::testing::{StandIns, close_to};
 use super::tests::{Harness, ICON, events, icon, one, shown};
 use super::*;
-use crate::registry::Face;
+use crate::registry::{Face, registered};
 
 /// The launcher app's entry as it would be without its permission.
 static WITHOUT_PERMISSION: RegisteredApp = RegisteredApp {
@@ -50,7 +50,12 @@ fn an_app_without_the_permission_is_refused_as_if_there_were_no_such_method() {
     assert!(refusals.iter().all(|refusal| *refusal == refusals[0]));
     // Nothing was started, and nothing is drawn for it.
     assert!(harness.start.of("calculator").is_empty());
-    assert!(harness.display.fills(APPS[0].color).is_empty());
+    assert!(
+        harness
+            .display
+            .fills(registered("calculator").color)
+            .is_empty()
+    );
     assert!(harness.display.find_text("Calculator").is_empty());
     assert_eq!(harness.service.apps.slot(), None);
 }
@@ -64,7 +69,10 @@ fn an_app_without_the_permission_gets_no_event_of_the_area() {
     let params = json!({"id": "calculator", "icon": icon(ICON)});
     let params = params.as_object().unwrap();
     harness.service.apps.handle("open", params).unwrap();
-    harness.service.open(&mut harness.ui, 0, ICON);
+    let calculator = APPS.iter().position(|app| app.program == "calculator");
+    harness
+        .service
+        .open(&mut harness.ui, calculator.unwrap(), ICON);
     harness.display.apply(&mut harness.ui);
     harness.display.now += 1000.0;
     // It closes, is opened again from the copy of its icon, and goes.
@@ -129,14 +137,20 @@ fn a_launcher_app_whose_message_is_too_long_is_stopped_and_started_again() {
     assert_eq!(harness.ask("apps.setIcon", set)[0]["result"], json!({}));
     assert_eq!(harness.open("cards")[0]["error"]["code"], -32000);
     let slot = slot_frame(harness.ui.viewport());
-    assert!(close_to(harness.display.fills(shown(&APPS[0]))[0], slot));
+    assert!(close_to(
+        harness.display.fills(shown(registered("calculator")))[0],
+        slot
+    ));
     // It hears what becomes of that app, which shrinks onto the icon.
     harness.tap((40.0, 20.0));
     assert_eq!(harness.events(), one("apps.closing", "calculator"));
     let listed = harness.ask("apps.list", json!({}));
     assert_eq!(listed[0]["result"]["open"]["closing"], true);
     harness.display.now += f64::from(CLOSE_MS);
-    assert!(close_to(harness.display.fills(APPS[0].color)[0], moved));
+    assert!(close_to(
+        harness.display.fills(registered("calculator").color)[0],
+        moved
+    ));
 }
 
 #[test]
@@ -168,7 +182,10 @@ fn a_launcher_app_that_asks_too_often_is_stopped_and_started_again() {
     assert_eq!(answered, usize::try_from(MAX_REQUESTS).unwrap());
     // As when it ends: started again, under the app that is open.
     assert_eq!(harness.start.of("launcher").len(), 2);
-    assert_eq!(harness.display.fills(shown(&APPS[0])).len(), 1);
+    assert_eq!(
+        harness.display.fills(shown(registered("calculator"))).len(),
+        1
+    );
 }
 
 #[test]
@@ -188,7 +205,12 @@ fn an_open_app_keeps_running_when_the_launcher_app_is_given_up_on() {
     harness.tap((40.0, 20.0));
     harness.display.now += 1000.0;
     harness.end_closing();
-    assert!(harness.display.fills(shown(&APPS[0])).is_empty());
+    assert!(
+        harness
+            .display
+            .fills(shown(registered("calculator")))
+            .is_empty()
+    );
     assert_eq!(harness.display.find_text(GIVEN_UP), [(400.0, 300.0)]);
     // Nothing is left to wait for, and a press goes nowhere.
     assert_eq!(harness.service.tick_interval(), None);

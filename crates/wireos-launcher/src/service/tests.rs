@@ -3,7 +3,7 @@ use viewwire_sdk::{GesturePhase, PointerEvent, PointerPhase, SceneGraphApp, Scen
 
 use super::testing::{Channel, Display, StandIn, StandIns, close_to};
 use super::*;
-use crate::registry::LAUNCHER_APP;
+use crate::registry::{LAUNCHER_APP, registered};
 
 /// Where the launcher app says the icon of the app it asks for is.
 pub(super) const ICON: Rect = Rect {
@@ -145,7 +145,7 @@ fn the_launcher_app_fills_the_screen_and_is_told_the_apps() {
     // The bar is hidden.
     assert!(harness.display.find_text("‹ Home").is_empty());
     let listed = harness.ask("apps.list", json!({}));
-    assert_eq!(listed[0]["result"]["apps"][0]["id"], "calculator");
+    assert_eq!(listed[0]["result"]["apps"][0]["id"], APPS[0].program);
     assert_eq!(
         listed[0]["result"]["apps"].as_array().unwrap().len(),
         APPS.len()
@@ -162,20 +162,23 @@ fn the_app_grows_out_of_its_icon() {
     // A copy of the icon is where the icon is, and the app is not
     // visible yet.
     let display = &mut harness.display;
-    let fills = display.fills(APPS[0].color);
+    let fills = display.fills(registered("calculator").color);
     assert!(fills.len() == 1 && close_to(fills[0], ICON), "{fills:?}");
-    assert!(display.fills(shown(&APPS[0])).is_empty());
+    assert!(display.fills(shown(registered("calculator"))).is_empty());
 
     // Halfway, the copy is between the icon and the slot.
     display.now += f64::from(OPEN_MS) / 2.0;
-    let growing = display.fills(APPS[0].color)[0];
+    let growing = display.fills(registered("calculator").color)[0];
     assert!(growing[2] > ICON.width && growing[2] < slot.width);
 
     // At the end, it is gone and the app fills the slot, below the bar
     // with its name.
     display.now += f64::from(OPEN_MS);
-    assert!(display.fills(APPS[0].color).is_empty());
-    assert!(close_to(display.fills(shown(&APPS[0]))[0], slot));
+    assert!(display.fills(registered("calculator").color).is_empty());
+    assert!(close_to(
+        display.fills(shown(registered("calculator")))[0],
+        slot
+    ));
     assert_eq!(display.find_text("Calculator").len(), 1);
     assert_eq!(harness.app("calculator").log(), ["viewport 800 552"]);
 }
@@ -196,7 +199,7 @@ fn an_app_that_ends_by_itself_shrinks_into_its_icon_before_it_is_removed() {
     assert!(harness.ui.layer_count() > home_layers);
     assert!(harness.service.tick_interval().is_some());
     harness.display.now += f64::from(CLOSE_MS);
-    let fills = harness.display.fills(APPS[0].color);
+    let fills = harness.display.fills(registered("calculator").color);
     assert!(fills.len() == 1 && close_to(fills[0], ICON), "{fills:?}");
     harness.tick();
     assert!(harness.events().is_empty(), "not gone before its time");
@@ -205,8 +208,18 @@ fn an_app_that_ends_by_itself_shrinks_into_its_icon_before_it_is_removed() {
     assert_eq!(harness.events(), one("apps.closed", "calculator"));
     assert_eq!(harness.ui.layer_count(), home_layers);
     assert_eq!(harness.display.scene.layer_count(), home_layers);
-    assert!(harness.display.fills(APPS[0].color).is_empty());
-    assert!(harness.display.fills(shown(&APPS[0])).is_empty());
+    assert!(
+        harness
+            .display
+            .fills(registered("calculator").color)
+            .is_empty()
+    );
+    assert!(
+        harness
+            .display
+            .fills(shown(registered("calculator")))
+            .is_empty()
+    );
     // It can be opened again.
     let received = harness.open("calculator");
     assert_eq!(events(&received), one("apps.opened", "calculator"));
@@ -233,11 +246,16 @@ fn opening_an_app_removes_one_still_closing() {
     fresh.open("cards");
     assert_eq!(harness.ui.layer_count(), fresh.ui.layer_count());
     assert_eq!(harness.display.scene.layer_count(), fresh.ui.layer_count());
-    assert!(harness.display.fills(shown(&APPS[2])).is_empty());
+    assert!(
+        harness
+            .display
+            .fills(shown(registered("controls")))
+            .is_empty()
+    );
     assert_eq!(harness.display.find_text("Cards").len(), 1);
     // The first closing's time passing does not remove them.
     harness.end_closing();
-    assert_eq!(harness.display.fills(shown(&APPS[1])).len(), 1);
+    assert_eq!(harness.display.fills(shown(registered("cards"))).len(), 1);
 
     harness.app("cards").end();
     harness.tick();
@@ -253,12 +271,20 @@ fn a_running_app_follows_the_viewport_without_moving_the_copy_again() {
     harness.service.viewport_changed(&mut harness.ui);
     harness.display.apply(&mut harness.ui);
     // The copy of the icon stays hidden, rather than growing again.
-    assert!(harness.display.fills(APPS[0].color).is_empty());
+    assert!(
+        harness
+            .display
+            .fills(registered("calculator").color)
+            .is_empty()
+    );
     // Both slots have their new sizes at once.
     assert_eq!(harness.app("launcher").log()[1], "viewport 1000 700");
     assert_eq!(harness.app("calculator").log()[1], "viewport 1000 652");
     let slot = rect(0.0, BAR_HEIGHT, 1000.0, 652.0);
-    assert!(close_to(harness.display.fills(shown(&APPS[0]))[0], slot));
+    assert!(close_to(
+        harness.display.fills(shown(registered("calculator")))[0],
+        slot
+    ));
     assert_eq!(harness.display.find_text("Calculator"), [(500.0, 24.0)]);
 }
 
@@ -270,13 +296,13 @@ fn a_closing_app_shrinks_to_where_its_icon_is_moved() {
     // The icon of an app that is open is noted, and nothing moves.
     let set = harness.ask("apps.setIcon", json!({"id": "list", "icon": icon(ICON)}));
     assert_eq!(set[0]["result"], json!({}));
-    assert!(harness.display.fills(APPS[3].color).is_empty());
+    assert!(harness.display.fills(registered("list").color).is_empty());
 
     harness.app("list").end();
     harness.tick();
     harness.ask("apps.setIcon", json!({"id": "list", "icon": icon(moved)}));
     harness.display.now += f64::from(CLOSE_MS);
-    let fills = harness.display.fills(APPS[3].color);
+    let fills = harness.display.fills(registered("list").color);
     assert!(fills.len() == 1 && close_to(fills[0], moved), "{fills:?}");
     // The app's slot shrank onto it too: there the copy is hit, not
     // what is below.
@@ -345,7 +371,7 @@ fn an_icon_still_covered_by_its_closing_app_opens_it_again() {
     assert_eq!(harness.events(), one("apps.opened", "calculator"));
     // It is started anew, and grows out of the icon again.
     assert_eq!(harness.start.of("calculator").len(), 2);
-    let fills = harness.display.fills(APPS[0].color);
+    let fills = harness.display.fills(registered("calculator").color);
     assert!(fills.len() == 1 && close_to(fills[0], ICON), "{fills:?}");
     assert_eq!(
         harness.app("launcher").log().len(),
@@ -356,7 +382,10 @@ fn an_icon_still_covered_by_its_closing_app_opens_it_again() {
     harness.display.now += 1000.0;
     harness.end_closing();
     assert!(harness.events().is_empty());
-    assert_eq!(harness.display.fills(shown(&APPS[0])).len(), 1);
+    assert_eq!(
+        harness.display.fills(shown(registered("calculator"))).len(),
+        1
+    );
     // A tap on the copy of an app that is not closing opens nothing.
     harness.service.reopen(&mut harness.ui);
     assert_eq!(harness.start.of("calculator").len(), 2);
@@ -391,11 +420,14 @@ fn a_request_for_the_app_the_user_just_opened_again_is_answered_as_done() {
     assert_eq!(harness.start.of("calculator").len(), 2);
     harness.display.now += 1000.0;
     let slot = slot_frame(harness.ui.viewport());
-    assert!(close_to(harness.display.fills(shown(&APPS[0]))[0], slot));
+    assert!(close_to(
+        harness.display.fills(shown(registered("calculator")))[0],
+        slot
+    ));
     // The icon is where the request said: the app shrinks onto it.
     harness.tap(HOME_BUTTON);
     harness.display.now += f64::from(CLOSE_MS);
-    let fills = harness.display.fills(APPS[0].color);
+    let fills = harness.display.fills(registered("calculator").color);
     assert!(fills.len() == 1 && close_to(fills[0], moved), "{fills:?}");
 }
 

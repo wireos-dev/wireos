@@ -11,7 +11,7 @@ use viewwire_sdk::{
 
 use super::testing::Display;
 use super::*;
-use crate::registry::{LAUNCHER_APP, SYSTEM_UI_APP};
+use crate::registry::{LAUNCHER_APP, RegisteredApp, SYSTEM_UI_APP, registered};
 use crate::sandbox::Sandbox;
 
 #[cfg(target_os = "linux")]
@@ -30,15 +30,19 @@ fn the_built_launcher_app_draws_the_icons_of_the_apps_it_is_told() {
     // draws no icon before it is answered: the names it shows are the
     // registry's.
     let deadline = Instant::now() + Duration::from_secs(30);
-    while display.find_text(APPS[0].name).is_empty() {
+    let on_home = APPS.iter().find(|app| app.folder.is_none()).unwrap();
+    while display.find_text(on_home.name).is_empty() {
         assert!(Instant::now() < deadline, "the launcher app drew no icon");
         std::thread::sleep(POLL_INTERVAL);
         service.tick(&mut ui);
         display.apply(&mut ui);
     }
     // An app in a folder is not on the home screen; its folder is.
-    assert!(display.find_text(APPS[1].name).is_empty());
-    assert_eq!(display.find_text(APPS[1].folder.unwrap()).len(), 1);
+    assert!(display.find_text(registered("cards").name).is_empty());
+    assert_eq!(
+        display.find_text(registered("cards").folder.unwrap()).len(),
+        1
+    );
     // It was started once, and is still running.
     let screen = service.screen();
     assert!(screen.home.has_system() && screen.home.app().is_some());
@@ -151,6 +155,24 @@ impl Live {
         }
     }
 
+    /// Taps the icon of `app`, in its folder if it is in one, which is
+    /// opened first, and returns where the icon was.
+    fn tap_icon(&mut self, app: &RegisteredApp) -> (f32, f32) {
+        if let Some(folder) = app.folder {
+            // Its name is drawn twice while it is open: on its tile and over
+            // its panel.
+            self.until("the folder is drawn", |live| live.drawn(folder) >= 1);
+            if self.drawn(app.name) == 0 {
+                let at = self.display.find_text(folder)[0];
+                self.tap(at);
+            }
+        }
+        self.until("the icon is drawn", |live| live.drawn(app.name) == 1);
+        let icon = self.display.find_text(app.name)[0];
+        self.tap(icon);
+        icon
+    }
+
     fn drawn(&self, text: &str) -> usize {
         self.display.find_text(text).len()
     }
@@ -215,11 +237,10 @@ fn the_terminal_from_its_image_takes_the_focus_and_runs_what_is_typed() {
         return;
     };
     let terminal = APPS.iter().find(|app| app.name == "Terminal").unwrap();
-    live.until("the icon is drawn", |live| live.drawn(terminal.name) == 1);
+    live.until("the icons are drawn", |live| live.drawn("Utilities") == 1);
     // The launcher app asks for no focus, so no key is reported yet.
     assert_eq!(live.display.scene.keyboard_focus(), None);
-    let icon = live.display.find_text(terminal.name)[0];
-    live.tap(icon);
+    live.tap_icon(terminal);
     live.until("the terminal has the focus", |live| {
         live.focus_of_the_open_app().is_some()
     });
@@ -252,11 +273,10 @@ fn the_terminal_from_its_image_takes_the_focus_and_runs_what_is_typed() {
     assert_eq!(live.display.scene.keyboard_focus(), None);
 
     // Opened again, it is a new shell with a new home directory.
-    live.until("the icon is drawn again", |live| {
-        live.drawn(terminal.name) == 1 && !live.display.draws_text_with("42-app-wireos")
+    live.until("the shell is gone", |live| {
+        !live.display.draws_text_with("42-app-wireos")
     });
-    let icon = live.display.find_text(terminal.name)[0];
-    live.tap(icon);
+    live.tap_icon(terminal);
     live.until("the terminal has the focus again", |live| {
         live.focus_of_the_open_app().is_some()
     });
@@ -284,9 +304,7 @@ fn the_terminal_s_menu_is_drawn_by_the_built_system_ui_and_a_pick_reaches_the_te
         return;
     };
     let terminal = APPS.iter().find(|app| app.name == "Terminal").unwrap();
-    live.until("the icon is drawn", |live| live.drawn(terminal.name) == 1);
-    let icon = live.display.find_text(terminal.name)[0];
-    live.tap(icon);
+    live.tap_icon(terminal);
     live.until("the shell shows its prompt and the menu button", |live| {
         live.focus_of_the_open_app().is_some()
             && live.display.draws_text_with("app@wireos")
@@ -354,9 +372,7 @@ fn the_terminal_is_closed_when_a_command_takes_more_than_its_memory() {
         return;
     };
     let terminal = APPS.iter().find(|app| app.name == "Terminal").unwrap();
-    live.until("the icon is drawn", |live| live.drawn(terminal.name) == 1);
-    let icon = live.display.find_text(terminal.name)[0];
-    live.tap(icon);
+    live.tap_icon(terminal);
     live.until("the shell shows its prompt", |live| {
         live.focus_of_the_open_app().is_some() && live.display.draws_text_with("app@wireos")
     });
@@ -368,8 +384,8 @@ fn the_terminal_is_closed_when_a_command_takes_more_than_its_memory() {
         live.service.open.is_none() && live.drawn("‹ Home") == 0
     });
     // The home app, in a cgroup of its own, runs on.
-    live.until("the icon is drawn again", |live| {
-        live.drawn(terminal.name) == 1
+    live.until("the folder is drawn again", |live| {
+        live.drawn(terminal.folder.unwrap()) >= 1
     });
     assert!(live.service.screen().home.has_system());
     assert!(live.display.find_text(GIVEN_UP).is_empty());
@@ -382,14 +398,17 @@ fn the_terminal_is_closed_when_a_command_takes_more_than_its_memory() {
 #[cfg(target_os = "linux")]
 #[test]
 fn a_press_on_an_icon_of_the_built_launcher_app_opens_the_app_and_home_closes_it() {
-    let Some(mut live) = Live::start(&[LAUNCHER_APP.program, APPS[0].program]) else {
+    let Some(mut live) = Live::start(&[LAUNCHER_APP.program, registered("calculator").program])
+    else {
         return;
     };
-    let name = APPS[0].name;
-    live.until("the icon is drawn", |live| live.drawn(name) == 1);
+    let calculator = registered("calculator");
+    let (name, folder) = (calculator.name, calculator.folder.unwrap());
+    live.until("the folder is drawn", |live| live.drawn(folder) == 1);
     assert_eq!(live.drawn("‹ Home"), 0);
-    let icon = live.display.find_text(name)[0];
-    live.tap(icon);
+    let at = live.display.find_text(folder)[0];
+    live.tap_icon(calculator);
+    let index = APPS.iter().position(|app| app.program == "calculator");
 
     // The app's slot, below the bar, with the calculator's keys in it,
     // and the bar with the app's name and the Home button.
@@ -401,21 +420,21 @@ fn a_press_on_an_icon_of_the_built_launcher_app_opens_the_app_and_home_closes_it
             && key[0].1 > BAR_HEIGHT
             && on_bar == live.service.screen.as_ref().map(|screen| screen.bar.home())
     });
-    assert_eq!(live.service.apps.slot(), Some((0, false)));
+    assert_eq!(live.service.apps.slot(), Some((index.unwrap(), false)));
     assert!(live.display.find_text(name).contains(&(400.0, 24.0)));
     assert_eq!(live.drawn("‹ Home"), 1);
 
     live.tap(home_button);
-    assert_eq!(live.service.apps.slot(), Some((0, true)));
+    assert_eq!(live.service.apps.slot(), Some((index.unwrap(), true)));
     live.until("the home screen is back", |live| {
         live.service.open.is_none() && live.drawn("7") == 0 && live.drawn("‹ Home") == 0
     });
     assert_eq!(live.service.apps.slot(), None);
     // The icons are there again, and can be pressed: nothing covers them.
-    live.until("the icons are drawn again", |live| {
-        live.drawn(name) == 1 && live.drawn(APPS[1].folder.unwrap()) == 1
+    live.until("the folders are drawn again", |live| {
+        live.drawn(folder) >= 1 && live.drawn(registered("cards").folder.unwrap()) == 1
     });
-    let found = live.display.hit(icon.0, icon.1);
+    let found = live.display.hit(at.0, at.1);
     let screen = live.service.screen();
     assert!(found.is_some_and(|layer| live.ui.is_within(layer, screen.home.layer())));
     assert!(screen.home.has_system() && live.display.find_text(GIVEN_UP).is_empty());
