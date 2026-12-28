@@ -1111,3 +1111,46 @@ that passes between them
 | The MCP SDK from npm | A dependency tree in every app, against the rule of decision 11 |
 | An agent connects to each app directly | The system could not see, limit, or log what an agent does |
 
+
+## 29. An installation is files under /opt/wireos and commands that register them
+
+**Decided:** 2026-12-29
+
+`scripts/install-world.sh` installs the system as a service of the
+machine. **It writes files under `/opt/wireos` only**, and registers
+what must be known elsewhere with the system's own commands: the user
+`wireos` with `useradd`, the service with `systemctl link` and
+`systemctl enable` on the unit in `/opt/wireos/system`.
+`scripts/uninstall-world.sh` is those commands undone and
+`/opt/wireos` removed, and leaves nothing behind. What the service
+writes at run time, such as the journal, is the service's data and not
+the installation's; a reverse proxy is the administrator's.
+
+- The files are root's and read-only to the service, which writes
+  nothing: an app that escaped its sandbox as `wireos` could not change
+  the system that runs the next session.
+- **The unit confines the server, and every app with it**, since a
+  child inherits it: no capabilities, `NoNewPrivileges`, a user
+  namespace of its own, a read-only
+  file system, a private `/dev` and `/tmp`, a filter of system calls.
+  It has `Delegate=yes`, as the cgroups of
+  [decision 22](#22-each-app-runs-in-a-cgroup-of-its-own-with-limits)
+  need. Each directive was tried against bubblewrap and the delegated
+  cgroups, and each one left out is listed in the unit with what it
+  breaks. `systemd-analyze security` rates its exposure 3.0, "OK".
+- `MemoryDenyWriteExecute` is left out, though the apps run with it:
+  Bun's JavaScript engine then has no JIT, and a loop measured 7 times
+  slower.
+- The address is set when installing, `127.0.0.1:8080` by default,
+  behind a proxy. There is no configuration file: one more file for
+  the uninstallation to know about, for one setting.
+- Run again, the script upgrades in place, stopping the service while
+  it replaces `/opt/wireos`.
+
+| Alternative | Why not |
+|---|---|
+| A package, `.deb` or the like | One for each distribution, with its own tools; the script does the same with the commands every systemd machine has |
+| Copy the unit into `/etc/systemd/system` | A file outside `/opt/wireos`, which the uninstallation must know about; `systemctl link` makes a link that `systemctl disable` removes |
+| `DynamicUser=yes` in place of `useradd` | Its user and its files' owner change each time the service starts, and it implies options, such as `RestrictSUIDSGID`, that break bubblewrap |
+| A `--prefix` other than `/opt/wireos` | The rule names one place, and the unit names its paths; a test needs the commands only, which `--print` gives |
+| A container, as the ports are built | The server starts sandboxes and needs a delegated cgroup, which a container would have to be given; systemd gives both directly |

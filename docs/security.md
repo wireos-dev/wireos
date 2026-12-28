@@ -238,13 +238,43 @@ prints a warning. That is for development, like `WIREOS_SANDBOX=none`,
 and is the default on systems other than Linux. The rlimits are set
 either way.
 
+## The installed service
+
+Installed with `scripts/install-world.sh`, the server runs as a systemd
+service, as the system user `wireos`
+([design decision 29](design-decisions.md#29-an-installation-is-files-under-optwireos-and-commands-that-register-them)).
+Its unit, [`system/wireos.service`](../system/wireos.service), confines
+the server, and with it every launcher service and every app, since a
+child inherits all of it, beneath the sandbox of each app:
+
+| Directive | What it takes away |
+|---|---|
+| `CapabilityBoundingSet=`, `AmbientCapabilities=`, `NoNewPrivileges=yes` | Every capability, and any way to gain one, set-user-ID programs included |
+| `PrivateUsers=yes` | Every user but root and `wireos`, whose files appear as nobody's |
+| `ProtectSystem=strict`, `ProtectHome=yes` | Writing anywhere but the delegated cgroups; `/home`, `/root`, and `/run/user` |
+| `PrivateTmp=yes`, `PrivateDevices=yes`, `PrivateIPC=yes` | The machine's `/tmp`, its devices but the pseudo-devices, its System V IPC |
+| `ProtectKernelModules=yes`, `ProtectClock=yes`, `ProtectProc=invisible` | Loading modules, setting the clock, seeing other users' processes |
+| `RestrictAddressFamilies=`, `RestrictNamespaces=` | Sockets other than IP, Unix, and netlink; the time namespace |
+| `SystemCallFilter=@system-service @mount` and bubblewrap's calls | Every system call outside them, with `EPERM` |
+
+`/opt/wireos` is root's and read-only to `wireos`, and the service
+writes nothing to disk. Directives that would break bubblewrap or the
+delegated cgroups are left out, and the unit says what each breaks:
+`ProtectControlGroups`, `ProtectKernelTunables`, `ProtectKernelLogs`,
+`ProcSubset=pid`, `ProtectHostname`, and `RestrictSUIDSGID`.
+`MemoryDenyWriteExecute` is left out because Bun's JIT needs memory
+that is both writable and executable; without it apps run about 7 times
+slower.
+
 ## What is not protected yet
 
 - **There is no authentication.** Anyone who can reach the server gets
   a launcher service. Each connection counts as a different user.
 - **The server and the launcher services are not sandboxed**, and
-  all run as the same Linux user. A compromised launcher service can
-  read the other users' data
+  all run as the same Linux user. Installed as a service, they are
+  confined by its unit ([above](#the-installed-service)), but not from
+  one another. A compromised launcher service can read the other
+  users' data
   ([open question 2](open-questions.md#2-which-linux-user-does-each-process-run-as)).
 - **Without bubblewrap there is no sandbox.** On systems other than
   Linux, and with `WIREOS_SANDBOX=none`, an app runs with the launcher
@@ -274,9 +304,13 @@ either way.
   can read its files as fast as the disk allows.
 - **An app has no network access at all**, where it should reach the
   hosts it is allowed and no others. Step 4 below.
-- **An app can make any syscall.** The sandbox restricts what an app
-  can name, not the kernel's attack surface, so a kernel vulnerability
-  is within its reach. Step 5 below.
+- **An app can make any syscall** that a service can. The installed
+  service's filter ([above](#the-installed-service)) leaves out the
+  calls of debuggers, of modules, of the clock, and the like, and
+  applies to every app, but there is no filter for each app. The
+  sandbox restricts what an app can name, not the kernel's attack
+  surface, so a kernel vulnerability is within its reach. Step 5
+  below.
 - **An app owns its slot's pixels.** It can spoof the home screen or
   another app, but cannot draw over the bar.
 - **The system UI draws an app's text.** A system menu's labels are the app's,

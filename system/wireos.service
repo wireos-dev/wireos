@@ -47,6 +47,10 @@ Delegate=yes
 CapabilityBoundingSet=
 AmbientCapabilities=
 NoNewPrivileges=yes
+# A user namespace in which only root and wireos are mapped: every
+# other user's files are nobody's. Bubblewrap makes each app's user
+# namespace inside it.
+PrivateUsers=yes
 
 # The file system is read-only, since the server writes nothing: the
 # background photo is kept in memory. The cgroups delegated to it stay
@@ -105,8 +109,6 @@ SystemCallErrorNumber=EPERM
 # - MemoryDenyWriteExecute=yes: apps in TypeScript run on Bun, whose
 #   JavaScript engine then runs without its JIT. They still work, but a
 #   loop measured 7 times slower.
-# - PrivateUsers=yes: bubblewrap gives each app a user namespace of its
-#   own already, and it was not tried under the system's manager.
 # - IPAddressDeny=: the server downloads the background photo, and apps
 #   have no network, since each has an empty network namespace.
 
