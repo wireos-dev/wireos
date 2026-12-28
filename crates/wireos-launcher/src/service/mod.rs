@@ -11,11 +11,11 @@
 //!    space while the app fades in or out.
 //! 3. The slot of the app that is open, below the bar.
 //! 4. The bar, with the app's name, the Home button, and the menu button
-//!    of an app that has a menu.
+//!    of an app that has a system menu.
 //! 5. The system UI's slot, the whole viewport, which is shown only
-//!    while the menu of the app in front is open. The system UI draws
-//!    the menu; the service decides when it shows, so that no app can
-//!    draw over the menu or open it.
+//!    while the system menu of the app in front is open. The system UI draws
+//!    the system menu; the service decides when it shows, so that no app can
+//!    draw over the system menu or open it.
 //!
 //! The launcher app asks for an app over the system channel, and says
 //! where the app's icon is; see `docs/system-channel.md`. The
@@ -23,18 +23,19 @@
 //! is asked, no event is sent, and the copy, the slot, and the bar are
 //! never used.
 //!
-//! An app with the permission `menu` sets its menu over its system
+//! An app with the permission `menu` sets its system menu over its system
 //! channel. The service keeps it, shows the menu button for it, and
 //! passes it to the system UI when the button is tapped; the system UI
 //! says which item the user picked, and the service checks that it is an
-//! item of that menu before it tells the app. The system UI never talks
+//! item of that system menu before it tells the app. The system UI never talks
 //! to an app.
 //!
 //! Keys go to the app in front and to no other: the system UI while the
-//! menu is open, else the open app, or the home app while none is open. An app only asks for the keyboard focus;
-//! the service gives it to the app in front, and takes it from an app as
-//! soon as it starts closing. Wheels go where keys go, and only over
-//! a layer of that app's that asked for them.
+//! system menu is open, else the open app, or the home app while none is
+//! open. An app only asks for the keyboard focus; the service gives it to
+//! the app in front, and takes it from an app as soon as it starts closing.
+//! Wheels go where keys go, and only over a layer of that app's that asked
+//! for them.
 //!
 //! Every app sees the display's capabilities: an app's process is sent
 //! them when it starts, and every running app when they change. The size
@@ -104,7 +105,7 @@ fn shortcut_modifier(ui: &SceneProxy) -> ShortcutModifier {
 }
 
 /// The menu button, in the coordinates of the system UI's slot, which
-/// is below the bar: what the menu is placed under.
+/// is below the bar: what the system menu is placed under.
 fn menu_anchor(width: f32) -> Rect {
     let button = menu_button_frame(width);
     rect(button.x, button.y - BAR_HEIGHT, button.width, button.height)
@@ -157,9 +158,9 @@ struct Open {
     closes_at: Option<Instant>,
     /// Its system channel, if its entry has a permission.
     system: Option<SystemLink>,
-    /// Its menu, if it set one that is not empty.
+    /// Its system menu, if it set one that is not empty.
     menu: Option<Menu>,
-    /// The menu it had when it began to close, which it has again if it
+    /// The system menu it had when it began to close, which it has again if it
     /// is kept.
     kept_menu: Option<Menu>,
 }
@@ -170,16 +171,16 @@ struct Kept {
     index: usize,
     slot: AppSlot,
     system: Option<SystemLink>,
-    /// The menu it had set, which it has again when it is opened.
+    /// The system menu it had set, which it has again when it is opened.
     menu: Option<Menu>,
 }
 
-/// The menu of the open app, while the system UI shows it.
+/// The system menu of the open app, while the system UI shows it.
 struct MenuShown {
     /// The system UI that was told: one started since knows nothing of
     /// it.
     generation: usize,
-    /// Whether the menu or its button changed since the system UI was
+    /// Whether the system menu or its button changed since the system UI was
     /// last told.
     changed: bool,
 }
@@ -213,7 +214,7 @@ pub struct Service {
     /// How many apps have been opened.
     openings: u64,
     pointers: Pointers,
-    /// Whether the menu is open, and what the system UI was told of it.
+    /// Whether the system menu is open, and what the system UI was told of it.
     menu_shown: Option<MenuShown>,
 }
 
@@ -338,7 +339,7 @@ impl Service {
     }
 
     /// Takes a closed app off the screen: an app whose entry keeps it
-    /// running is kept, hidden, with its menu, unless it has ended, and
+    /// running is kept, hidden, with its system menu, unless it has ended, and
     /// any other is stopped.
     fn put_away(&mut self, ui: &mut SceneProxy, mut closed: Open) {
         let ended = closed.slot.finished();
@@ -452,7 +453,7 @@ impl Service {
             Target::Bar => match screen.bar.pointer(ui, event) {
                 Tapped::Home => self.close(ui),
                 // The bar is never covered by the menu: its button
-                // closes the menu as it opened it.
+                // closes the system menu as it opened it.
                 Tapped::Menu if self.menu_shown.is_some() => self.close_menu(ui),
                 Tapped::Menu => self.open_menu(ui),
                 Tapped::Nothing => {}
@@ -553,8 +554,8 @@ impl Service {
         match answer.action {
             Some(Action::Open { index, icon }) => self.open(ui, index, icon),
             Some(Action::SetIcon { icon, .. }) => self.set_icon(ui, icon),
-            // The menu of an app that is open: no home app has the
-            // permission yet, and the menu of one would be dropped.
+            // The system menu of an app that is open: no home app has the
+            // permission yet, and the system menu of one would be dropped.
             Some(Action::SetMenu(menu)) if asker == Asker::Open => self.set_menu(ui, menu),
             Some(Action::SetMenu(_)) => {}
             Some(Action::Pick(id)) => self.pick(ui, &id),
@@ -564,7 +565,7 @@ impl Service {
     }
 
     /// The open app has `menu` now, in place of the one it had: the menu
-    /// button shows if it is not empty, and a menu that is open shows
+    /// button shows if it is not empty, and a system menu that is open shows
     /// the new one, or closes if there is none.
     fn set_menu(&mut self, ui: &mut SceneProxy, menu: Menu) {
         let menu = (!menu.is_empty()).then_some(menu);
@@ -581,21 +582,21 @@ impl Service {
         }
     }
 
-    /// Opens the menu of the open app, which the user asked for with the
+    /// Opens the system menu of the open app, which the user asked for with the
     /// menu button: the system UI is shown, and told what to draw. Not
-    /// without a menu, or a system UI to draw it.
+    /// without a system menu, or a system UI to draw it.
     fn open_menu(&mut self, ui: &mut SceneProxy) {
         if self.menu_shown.is_some() {
             return;
         }
-        // What the system UI asked while no menu was open is answered
-        // first, so that it cannot close the menu that opens now.
+        // What the system UI asked while no system menu was open is answered
+        // first, so that it cannot close the system menu that opens now.
         self.answer_requests_of(ui, Asker::SystemUi);
         let width = ui.viewport().0;
         let (Some(open), Some(screen)) = (&self.open, &mut self.screen) else {
             return;
         };
-        // A closing app has no menu, nor does one that never set one.
+        // A closing app has no system menu, nor does one that never set one.
         let Some(menu) = open.menu.as_ref() else {
             return;
         };
@@ -619,7 +620,7 @@ impl Service {
         });
     }
 
-    /// Closes the menu, if it is open, and tells the system UI.
+    /// Closes the system menu, if it is open, and tells the system UI.
     fn close_menu(&mut self, ui: &mut SceneProxy) {
         if self.menu_shown.take().is_none() {
             return;
@@ -631,8 +632,8 @@ impl Service {
         }
     }
 
-    /// The user picked item `id` of the open menu, which the system UI
-    /// asked for and the service checked: the app is told, and the menu
+    /// The user picked item `id` of the open system menu, which the system UI
+    /// asked for and the service checked: the app is told, and the system menu
     /// closes.
     fn pick(&mut self, ui: &mut SceneProxy, id: &str) {
         if let Some(link) = self.link(Asker::Open) {
@@ -641,11 +642,11 @@ impl Service {
         self.close_menu(ui);
     }
 
-    /// Whether `event` is a shortcut of an item of the menu of the open
-    /// app, which is in front with its menu closed and has the focus on
+    /// Whether `event` is a shortcut of an item of the system menu of the open
+    /// app, which is in front with its system menu closed and has the focus on
     /// the layer the event names. Its down picks the item, if it can be
-    /// picked, as a tap in the menu does; neither its down nor its up
-    /// reaches the app, as a key of the menu would not. The modifier is
+    /// picked, as a tap in the system menu does; neither its down nor its up
+    /// reaches the app, as a key of the system menu would not. The modifier is
     /// the one of the display's platform.
     fn shortcut(&mut self, ui: &mut SceneProxy, event: &KeyEvent) -> bool {
         if self.menu_shown.is_some() {
@@ -674,9 +675,9 @@ impl Service {
         true
     }
 
-    /// Keeps what the system UI was told of the menu true: a system UI
+    /// Keeps what the system UI was told of the system menu true: a system UI
     /// started since is not shown, and one that is shown is told of a
-    /// new menu, once for all that changed since it was last told.
+    /// new system menu, once for all that changed since it was last told.
     fn update_menu(&mut self, ui: &mut SceneProxy) {
         let Some(shown) = &self.menu_shown else {
             return;
@@ -688,7 +689,7 @@ impl Service {
         let menu = self.open.as_ref().and_then(|open| open.menu.as_ref());
         match menu {
             Some(_) if !current => {
-                // A new process, which was told nothing: no menu shows.
+                // A new process, which was told nothing: no system menu shows.
                 self.menu_shown = None;
                 screen.system_ui.show(ui, false);
             }
@@ -708,7 +709,7 @@ impl Service {
     }
 
     /// The app in front, which the user types into: the system UI while
-    /// the menu is open, else the open app, or with none open the home
+    /// the system menu is open, else the open app, or with none open the home
     /// app. An app that is closing is not in
     /// front, and neither is the home app under it, which is covered
     /// until the closing app is removed.
@@ -825,7 +826,7 @@ impl SceneGraphApp for Service {
         for kept in &mut self.kept {
             kept.slot.app().capabilities_changed(ui);
         }
-        // A menu that is open shows the shortcuts with the modifier.
+        // A system menu that is open shows the shortcuts with the modifier.
         if let Some(shown) = &mut self.menu_shown {
             shown.changed = true;
         }
@@ -865,7 +866,7 @@ impl SceneGraphApp for Service {
 
     /// A key is the app's in front, if the layer it names is that app's:
     /// the display may still name the layer of an app that has just
-    /// lost the focus. A shortcut of the open app's menu is not: it
+    /// lost the focus. A shortcut of the open app's system menu is not: it
     /// picks its item instead.
     fn key(&mut self, ui: &mut SceneProxy, event: &KeyEvent) {
         if !self.shortcut(ui, event)
@@ -877,7 +878,7 @@ impl SceneGraphApp for Service {
     }
 
     /// A wheel is the app's in front, as a key is, if the layer that
-    /// asked for it is that app's: the system UI's while the menu is
+    /// asked for it is that app's: the system UI's while the system menu is
     /// open, else the open app's, or the home app's with no app open.
     /// The service's own layers ask for none.
     fn wheel(&mut self, ui: &mut SceneProxy, event: &WheelEvent) {
@@ -930,7 +931,7 @@ impl SceneGraphApp for Service {
 
     fn tick_interval(&self) -> Option<Duration> {
         let screen = self.screen.as_ref()?;
-        // The system UI asks for something only while the menu shows:
+        // The system UI asks for something only while the system menu shows:
         // otherwise what it sends is answered with the next event.
         let shown = self.menu_shown.is_some() && screen.system_ui.has_system();
         let waiting = screen.home.has_system() || shown || self.open.is_some();

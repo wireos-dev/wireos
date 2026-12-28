@@ -1,6 +1,6 @@
-//! The bar across the top of the screen while an app is open, with the
-//! app's name, the Home button, and, for an app that has a menu, the menu
-//! button. No app can draw on it. The menu itself is the system UI's to
+//! The bar across the top of the screen while an app is open, with the app's
+//! name, the Home button, and, for an app that has a system menu, the menu
+//! button. No app can draw on it. The system menu itself is the system UI's to
 //! draw; the service opens it when the menu button is tapped.
 
 use viewwire_sdk::{
@@ -42,7 +42,7 @@ pub struct Bar {
     bar: LayerId,
     title: LayerId,
     home: LayerId,
-    /// The menu button, hidden unless the app has a menu.
+    /// The menu button, hidden unless the app has a system menu.
     menu: LayerId,
     menu_shown: bool,
     /// The pointer that is pressing a button, and which button.
@@ -111,7 +111,7 @@ impl Bar {
         self.menu
     }
 
-    /// Shows the menu button, for an app that has a menu, or hides it. A
+    /// Shows the menu button, for an app that has a system menu, or hides it. A
     /// hidden button is not hit.
     pub fn show_menu(&mut self, ui: &mut SceneProxy, shown: bool) {
         self.menu_shown = shown;
@@ -297,7 +297,7 @@ mod tests {
             Tapped::Nothing
         );
         assert_eq!(send(&display, &mut ui, &mut bar, Up, 780.0), Tapped::Menu);
-        // It follows the end of the bar, and goes with the menu.
+        // It follows the end of the bar, and goes with the system menu.
         bar.resize(&mut ui, 1000.0);
         display.apply(&mut ui);
         assert_eq!(display.find_text(MENU_BUTTON_TEXT), [(968.0, 24.0)]);

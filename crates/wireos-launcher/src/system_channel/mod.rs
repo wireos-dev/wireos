@@ -154,11 +154,11 @@ pub enum Action {
     Open { index: usize, icon: Rect },
     /// The icon of the app in the slot, app `index`, is at `icon` now.
     SetIcon { index: usize, icon: Rect },
-    /// The app that asked has this menu now, in place of the one it had.
+    /// The app that asked has this system menu now, in place of the one it had.
     SetMenu(menu::Menu),
-    /// The user picked the item `id` of the menu of the app in front.
+    /// The user picked the item `id` of the system menu of the app in front.
     Pick(String),
-    /// The user closed the menu without picking anything.
+    /// The user closed the system menu without picking anything.
     Dismiss,
 }
 

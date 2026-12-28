@@ -61,9 +61,9 @@ FAKETIME = Path("/usr/lib/x86_64-linux-gnu/faketime/libfaketime.so.1")
 # The Home button in the bar, and somewhere that is neither an icon nor
 # the open folder.
 HOME_BUTTON = (56, 24)
-# The menu button at the bar's right end, and items of the Terminal's
-# menu, which the system UI draws below it: the menu closes when an
-# item is picked.
+# The menu button at the bar's right end, and items of the Terminal's system
+# menu, which the system UI draws below it: the system menu closes
+# when an item is picked.
 MENU_BUTTON = (680, 24)
 LARGER = (500, 125)
 DRACULA = (500, 277)
@@ -130,7 +130,7 @@ def menu_pick(item):
 
 CLIPS = {
     # The home screen, the calculator, back, and a card out of the folder;
-    # then the Terminal: fastfetch, btop, three themes from its menu, and
+    # then the Terminal: fastfetch, btop, three themes from its system menu, and
     # a larger font, and Home.
     "tour": [
         Hold(700),

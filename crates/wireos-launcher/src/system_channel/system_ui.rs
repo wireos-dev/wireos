@@ -1,10 +1,10 @@
 //! The area `systemUi` of the system channel, for the system UI: the app
-//! that draws what the system shows over the apps, today the menu of the
+//! that draws what the system shows over the apps, today the system menu of the
 //! app in front.
 //!
-//! The service opens and closes the menu and says so with events; the
+//! The service opens and closes the system menu and says so with events; the
 //! system UI draws it, and says what the user picked, or that the user
-//! closed it. What it may pick is an item of the menu that is open and
+//! closed it. What it may pick is an item of the system menu that is open and
 //! nothing else: the service checks, and only then tells the app.
 
 use serde_json::{Map, Value, json};
@@ -13,12 +13,12 @@ use viewwire_sdk::ShortcutModifier;
 use super::menu::{MAX_ID_LENGTH, Menu};
 use super::{Action, Failure, Outcome, REFUSED, event, no_such_method};
 
-/// `systemUi.pick` when the menu has no item of that `id` that can be
+/// `systemUi.pick` when the system menu has no item of that `id` that can be
 /// picked.
 pub const NO_SUCH_ITEM: i32 = -32001;
 
 /// Answers the request for `action`, the part of the method's name after
-/// `systemUi.`, while `menu` is the menu that is open, if one is.
+/// `systemUi.`, while `menu` is the system menu that is open, if one is.
 pub fn handle(
     action: &str,
     params: &Map<String, Value>,
@@ -49,7 +49,7 @@ pub fn handle(
     }
 }
 
-/// Where the menu is opened from, and what it is opened for, as the
+/// Where the system menu is opened from, and what it is opened for, as the
 /// event that opens it says.
 pub struct Opened<'a> {
     /// The name of the app in front, as its entry in the registry has it.
@@ -60,7 +60,7 @@ pub struct Opened<'a> {
     /// The menu button, in the coordinates of the system UI's viewport,
     /// which is the whole screen.
     pub anchor: viewwire_sdk::Rect,
-    /// The modifier of the display's platform, which the menu shows
+    /// The modifier of the display's platform, which the system menu shows
     /// with the shortcuts.
     pub modifier: ShortcutModifier,
 }
@@ -90,7 +90,7 @@ pub fn opened(opened: &Opened) -> Vec<u8> {
     )
 }
 
-/// `systemUi.menuChanged`: the menu that is open has new items, its
+/// `systemUi.menuChanged`: the system menu that is open has new items, its
 /// button moved, or the display's modifier changed.
 pub fn changed(menu: &Menu, anchor: viewwire_sdk::Rect, shortcuts: ShortcutModifier) -> Vec<u8> {
     event(
@@ -103,7 +103,7 @@ pub fn changed(menu: &Menu, anchor: viewwire_sdk::Rect, shortcuts: ShortcutModif
     )
 }
 
-/// `systemUi.menuClosed`: the menu is closed, whoever closed it.
+/// `systemUi.menuClosed`: the system menu is closed, whoever closed it.
 pub fn closed() -> Vec<u8> {
     event("systemUi.menuClosed", json!({}))
 }

@@ -1,5 +1,5 @@
 // The area `systemUi` of the system channel, for the system UI: the
-// service opens the menu of the app in front and says what it holds;
+// service opens the system menu of the app in front and says what it holds;
 // the system UI draws it and says what the user picked, or that the
 // user closed it.
 //
@@ -18,7 +18,7 @@ import {
 } from "./menu.ts";
 import type { Requester } from "./system-channel.ts";
 
-/** The app whose menu is open, as the registry names it. */
+/** The app whose system menu is open, as the registry names it. */
 export interface MenuOwner {
   readonly name: string;
   /** Its color, as 0xrrggbb. */
@@ -30,9 +30,9 @@ export interface MenuOwner {
  *
  * - `"opened"`: the user pressed the menu button of `app`, which is at
  *   `anchor`, in the coordinates of the system UI's viewport.
- * - `"changed"`: the menu that is open has new entries, or its button
+ * - `"changed"`: the system menu that is open has new entries, or its button
  *   moved.
- * - `"closed"`: the menu is closed, whoever closed it.
+ * - `"closed"`: the system menu is closed, whoever closed it.
  */
 export type SystemUiEvent =
   | {
@@ -50,17 +50,17 @@ export type SystemUiEvent =
     }
   | { readonly kind: "closed" };
 
-/** The modifier that the shortcuts of the menu are pressed with, the
+/** The modifier that the shortcuts of the system menu are pressed with, the
  * one of the display's platform: Command on a Mac, Control elsewhere. */
 export type ShortcutModifier = "control" | "meta";
 
 /** The area `systemUi`, as the system UI uses it: a `SystemUi`, or what
  * stands in for one in a test. */
 export interface SystemUiArea {
-  /** Says the user picked item `id`. Rejected if no menu is open, or it
+  /** Says the user picked item `id`. Rejected if no system menu is open, or it
    * has no such item that can be picked. */
   pick(id: string): Promise<void>;
-  /** Says the user closed the menu without picking anything. */
+  /** Says the user closed the system menu without picking anything. */
   dismiss(): Promise<void>;
   /** Has `handler` called for every event of the area from now on. */
   onEvent(handler: (event: SystemUiEvent) => void): void;
@@ -76,10 +76,10 @@ function isText(value: unknown, longest: number): value is string {
   );
 }
 
-/** Throws for what is not a menu as the service sends it. */
+/** Throws for what is not a system menu as the service sends it. */
 class NotAMenu extends Error {}
 
-/** A menu as the service sends it, with every field, checked. */
+/** A system menu as the service sends it, with every field, checked. */
 function entriesOf(value: unknown): MenuEntry[] {
   let items = 0;
   let groups = 0;

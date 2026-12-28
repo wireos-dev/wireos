@@ -1,6 +1,6 @@
-//! Tests of the menu of the app in front: what the service takes from an
+//! Tests of the system menu of the app in front: what the service takes from an
 //! app, what it passes to the system UI and when, what it takes from the
-//! system UI, and where pointers and keys go while the menu is open.
+//! system UI, and where pointers and keys go while the system menu is open.
 
 use std::sync::atomic::Ordering;
 
@@ -82,7 +82,7 @@ impl Menus {
         !self.harness.display.fills(shown(&SYSTEM_UI_APP)).is_empty()
     }
 
-    /// Sets the Terminal's menu and opens it, and returns what the
+    /// Sets the Terminal's system menu and opens it, and returns what the
     /// system UI was sent.
     fn open_menu(&mut self) -> Vec<Value> {
         let answered = self.app_asks("menu.set", terminal_menu());
@@ -110,7 +110,7 @@ fn error(messages: &[Value]) -> i64 {
 #[test]
 fn an_apps_menu_is_drawn_by_the_system_ui_when_its_button_is_tapped() {
     let mut menus = Menus::new();
-    // Nothing shows before the app has a menu, and the system UI has
+    // Nothing shows before the app has a system menu, and the system UI has
     // been told nothing.
     assert!(!menus.menu_button_shows() && !menus.system_ui_shows());
     menus.harness.tap(MENU_BUTTON);
@@ -192,11 +192,11 @@ fn a_picked_item_is_checked_by_the_service_and_told_to_the_app_alone() {
         [json!({"jsonrpc": "2.0", "method": "menu.picked", "params": {"id": "theme.dracula"}})]
     );
     assert!(!menus.system_ui_shows());
-    // With the menu closed, nothing can be picked.
+    // With the system menu closed, nothing can be picked.
     let received = menus.system_ui_asks("systemUi.pick", json!({"id": "font.larger"}));
     assert_eq!(error(&received), -32000);
     assert!(menus.app.received().is_empty());
-    // The menu stays the app's: its button still shows.
+    // The system menu stays the app's: its button still shows.
     assert!(menus.menu_button_shows());
 }
 
@@ -207,7 +207,7 @@ fn the_system_ui_may_close_the_menu_and_a_late_request_does_not_close_the_next()
     let received = menus.system_ui_asks("systemUi.dismiss", json!({}));
     assert_eq!(methods(&received), ["response", "systemUi.menuClosed"]);
     assert!(!menus.system_ui_shows() && menus.app.received().is_empty());
-    // A dismissal sent while no menu is open is answered before the
+    // A dismissal sent while no system menu is open is answered before the
     // next opens, and leaves it open.
     menus.system_ui.ask("systemUi.dismiss", json!({}));
     menus.harness.tap(MENU_BUTTON);
@@ -302,7 +302,7 @@ fn only_an_app_with_the_permission_has_a_menu_and_the_system_ui_alone_draws_it()
     let received = calculator.received();
     assert_eq!(received.len(), 2);
     assert!(received.iter().all(|one| one["error"]["code"] == -32601));
-    // And the system UI may not set a menu.
+    // And the system UI may not set a system menu.
     system_ui.ask("menu.set", terminal_menu());
     harness.tick();
     assert_eq!(error(&system_ui.received()), -32601);
@@ -325,13 +325,13 @@ fn an_app_that_closes_takes_its_menu_with_it() {
     );
     assert!(!menus.system_ui_shows());
     menus.harness.end_closing();
-    // The app opens again with no menu, until it sets one.
+    // The app opens again with no system menu, until it sets one.
     menus.harness.open("ghostty");
     assert!(!menus.menu_button_shows());
     menus.app = menus.harness.start.channel_of("ghostty");
     menus.app_asks("menu.set", terminal_menu());
     assert!(menus.menu_button_shows());
-    // Home closes it, and its menu goes at once.
+    // Home closes it, and its system menu goes at once.
     menus.harness.tap((40.0, 20.0));
     assert!(menus.harness.service.open.as_ref().unwrap().menu.is_none());
     menus.harness.service.open_menu(&mut menus.harness.ui);
@@ -346,7 +346,7 @@ fn a_system_ui_started_again_was_told_nothing_and_shows_nothing() {
     menus.harness.tick();
     assert_eq!(menus.harness.start.of("system-ui").len(), 2);
     assert!(!menus.system_ui_shows());
-    // The new one is told when the menu opens again.
+    // The new one is told when the system menu opens again.
     menus.system_ui = menus.harness.start.channel_of("system-ui");
     menus.harness.tap(MENU_BUTTON);
     assert_eq!(
@@ -444,7 +444,7 @@ fn while_the_menu_is_open_the_system_ui_has_the_wheel() {
     );
 }
 
-/// The Terminal's menu with its shortcuts for the font size.
+/// The Terminal's system menu with its shortcuts for the font size.
 fn menu_with_shortcuts() -> Value {
     json!({"items": [
         {"label": "Font Size", "items": [
@@ -475,7 +475,7 @@ const META: Held = Held {
 };
 
 impl Menus {
-    /// A service with the Terminal open, its menu set, and the focus on
+    /// A service with the Terminal open, its system menu set, and the focus on
     /// the layer it asked for, which is returned.
     fn with_shortcuts() -> (Menus, LayerId) {
         let start = StandIns::default();

@@ -16,7 +16,7 @@ fn item(id: &str) -> Value {
     json!({"id": id, "label": id})
 }
 
-/// The Terminal's menu, as it sends it.
+/// The Terminal's system menu, as it sends it.
 fn terminal() -> Value {
     json!([
         {"label": "Font Size", "items": [
@@ -55,7 +55,7 @@ fn a_menu_of_items_and_groups_is_kept_with_every_field_written_out() {
     assert_eq!(json[2]["label"], "Über ghostty-vw ✓");
     // What the service sends is what it takes again, unchanged.
     assert_eq!(parsed(json).unwrap(), menu);
-    // No items is no menu.
+    // No items is no system menu.
     assert!(parsed(json!([])).unwrap().is_empty());
 }
 

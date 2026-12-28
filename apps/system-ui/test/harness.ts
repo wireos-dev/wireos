@@ -10,7 +10,7 @@ import type {
 } from "wireos";
 import { SystemUi } from "../src/system-ui.ts";
 
-/** The Terminal's menu, with every field, as the service sends it. */
+/** The Terminal's system menu, with every field, as the service sends it. */
 export const TERMINAL: MenuEntry[] = [
   {
     label: "Font Size",
@@ -69,7 +69,7 @@ export class Harness {
   readonly app = new SystemUi(this.system);
   readonly bench = new Bench(this.app, 800, 600);
 
-  /** Opens the menu of `entries`, as the service does when the menu
+  /** Opens the system menu of `entries`, as the service does when the menu
    * button is tapped, and lets the panel enter. */
   open(
     entries: MenuEntry[] = TERMINAL,

@@ -229,7 +229,7 @@ The home screen of cards
 - [x] Confirm or change
   [design decision 23](docs/design-decisions.md#23-an-apps-system-menu-is-data-and-the-system-ui-draws-it):
   the system UI as an app, the bar kept in the service, the bounds of
-  a menu. Confirmed on 2026-12-29. (P1)
+  a system menu. Confirmed on 2026-12-29. (P1)
 - [ ] A screenshot scene of the Terminal's system menu in
   `scripts/screenshots.py`. (P2)
 - [ ] System menus for the other apps, and for the home app, which has no bar

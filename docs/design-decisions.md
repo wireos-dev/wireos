@@ -890,7 +890,7 @@ the same.
   the user relies on to leave any app, and the service draws it with
   layers above the system UI's slot, which covers only the screen below
   it. While the system menu is open, Home closes the app and its system menu, and the
-  menu button closes the menu. Moving the bar into the system UI is the
+  menu button closes the system menu. Moving the bar into the system UI is the
   larger step that the owner's reason points to, and is not taken.
 - **The system UI never talks to an app.** It has one permission,
   `systemUi`: it is sent the system menu of the app in front, as an event,
@@ -898,7 +898,7 @@ the same.
   which item was picked or that the system menu was dismissed. A pick names an
   id that the service looks up in the system menu it holds; an item that is
   disabled, or that is not there, is refused.
-- **Only the app in front has a menu.** That is the open app. No home
+- **Only the app in front has a system menu.** That is the open app. No home
   app has the permission, and the system menu of one that had it would be
   dropped, since the home screen has no bar. An app that closes, or exits, loses its system menu at once, and
   an open system menu closes with it. An empty system menu is no menu.

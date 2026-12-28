@@ -66,10 +66,10 @@ pub struct RegisteredApp {
 pub enum Permission {
     /// Listing the apps and opening one, for the launcher app.
     Apps,
-    /// Setting the app's menu, which the system UI draws, and hearing
+    /// Setting the app's system menu, which the system UI draws, and hearing
     /// which item the user picked.
     Menu,
-    /// Drawing the menu of the app in front and saying what the user
+    /// Drawing the system menu of the app in front and saying what the user
     /// picked from it, for the system UI alone.
     SystemUi,
 }
@@ -124,9 +124,9 @@ pub const ORCHESTRATOR_APP: RegisteredApp = RegisteredApp {
 };
 
 /// The system UI's entry in the registry: the app that draws what the
-/// system shows over every app, today the menu of the app in front. The
+/// system shows over every app, today the system menu of the app in front. The
 /// launcher service starts it with the home app, in a slot above every
-/// other, which it shows only while the menu is open, and never closes
+/// other, which it shows only while the system menu is open, and never closes
 /// it. It is built from this repository, and a user does not open it.
 pub const SYSTEM_UI_APP: RegisteredApp = RegisteredApp {
     name: "System UI",
@@ -227,7 +227,7 @@ pub const APPS: &[RegisteredApp] = &[
         },
         repository: LINUX_PORTS,
         folder: None,
-        // Its menu sets the font size and the theme.
+        // Its system menu sets the font size and the theme.
         permissions: &[Permission::Menu],
         keeps_running: false,
     },
@@ -308,8 +308,9 @@ mod tests {
             APPS.iter()
                 .all(|app| app.folder.is_none_or(|folder| folder == FOLDER_NAME))
         );
-        // No app a user opens has a system channel but the Terminal,
-        // which has a menu, and none may open an app or draw the menu.
+        // No app a user opens has a system channel but the Terminal, which
+        // has a system menu, and none may open an app or draw the system
+        // menu.
         for app in APPS {
             let expected: &[Permission] = match app.program {
                 "ghostty" => &[Permission::Menu],
@@ -342,7 +343,7 @@ mod tests {
             }
         }
         // A shell is given no way to ask the system for anything but to
-        // set the Terminal's menu.
+        // set the Terminal's system menu.
         assert_eq!(terminal.permissions, [Permission::Menu]);
         assert!(terminal.folder.is_none());
         // The home apps are programs of this repository.

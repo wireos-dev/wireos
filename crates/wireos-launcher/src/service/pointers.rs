@@ -27,7 +27,7 @@ pub enum Target {
     App(u64),
     /// The launcher app's slot.
     Home,
-    /// The system UI's slot, while the menu is open.
+    /// The system UI's slot, while the system menu is open.
     SystemUi,
 }
 
@@ -178,7 +178,7 @@ mod tests {
         use PointerPhase::{ButtonDown, Down, Move};
         let mut pointers = Pointers::default();
         let (home, bar) = (Target::Home, Target::Bar);
-        // A browser's menu took the release of the secondary button.
+        // A browser's context menu took the release of the secondary button.
         assert_eq!(
             pointers.route(&button(ButtonDown, 2, 4), home),
             (home, None)

@@ -1,24 +1,24 @@
 // The system UI: what WireOS draws over every app. Today that is the
-// menu of the app in front.
+// system menu of the app in front.
 //
-// An app describes its menu as data, over its system channel, and the
-// launcher service keeps it. When the user taps the menu button in the
-// bar, the service shows this app's slot, which covers the screen
-// below the bar, and sends the menu; this app draws it as a panel
-// under the button, over a scrim. The bar stays the service's: its
-// Home button and its menu button work while the menu is open. A tap on an item says which was picked, and a
-// tap on the scrim, or Escape, closes the menu. The service checks
-// what is picked against the menu before it tells the app, and hides
-// the slot again: this app never talks to another app, and it does not
-// decide when it is seen.
+// An app describes its system menu as data, over its system channel, and the
+// launcher service keeps it. When the user taps the menu button in the bar,
+// the service shows this app's slot, which covers the screen below the bar,
+// and sends the system menu; this app draws it as a panel under the button,
+// over a scrim. The bar stays the service's: its Home button and its menu
+// button work while the system menu is open. A tap on an item says which was
+// picked, and a tap on the scrim, or Escape, closes the system menu. The
+// service checks what is picked against the system menu before it tells the
+// app, and hides the slot again: this app never talks to another app, and it
+// does not decide when it is seen.
 //
-// The labels are the app's text. The panel says whose menu it is, with
+// The labels are the app's text. The panel says whose system menu it is, with
 // the name and the color the registry gives the app, so that what an
 // app writes is read as the app's and not as the system's.
 //
-// While the menu is open this app has the keys: the arrows move a
+// While the system menu is open this app has the keys: the arrows move a
 // highlight over the items that can be picked, Enter or Space picks
-// the one highlighted, and Escape closes the menu.
+// the one highlighted, and Escape closes the system menu.
 
 import {
   type App,
@@ -91,14 +91,14 @@ const ENTER: Transition = {
   easing: { x1: 0.2, y1: 0.9, x2: 0.3, y2: 1 },
 };
 
-/** The menu that is open. */
+/** The system menu that is open. */
 interface Open {
   readonly app: MenuOwner;
   readonly entries: readonly MenuEntry[];
   readonly anchor: Icon;
   /** What the shortcuts are pressed with, on the display's platform. */
   readonly shortcutModifier: ShortcutModifier;
-  /** How many menus were opened, counting this one: a new number is a
+  /** How many system menus were opened, counting this one: a new number is a
    * panel that enters anew. */
   readonly serial: number;
 }
@@ -125,7 +125,7 @@ function pickable(entries: readonly MenuEntry[]): MenuItem[] {
   return items.filter((item) => item.enabled !== false);
 }
 
-/** The system UI, as a view of the menu that is open, if one is. */
+/** The system UI, as a view of the system menu that is open, if one is. */
 export class SystemUi implements App<Msg> {
   private viewport: ViewportSize = [0, 0];
   private open: Open | undefined;
@@ -133,11 +133,11 @@ export class SystemUi implements App<Msg> {
   /** The item the keys highlight, by its id. */
   private highlighted: string | undefined;
 
-  /** A system UI that hears the menu from `area`, the area `systemUi`
+  /** A system UI that hears the system menu from `area`, the area `systemUi`
    * of the system channel, and says there what the user picked. */
   constructor(private readonly area: SystemUiArea) {}
 
-  /** The menu that is open, if one is. */
+  /** The system menu that is open, if one is. */
   get menu(): Open | undefined {
     return this.open;
   }
@@ -203,7 +203,7 @@ export class SystemUi implements App<Msg> {
     }
   }
 
-  /** The menu goes at once, before the service says so: the service
+  /** The system menu goes at once, before the service says so: the service
    * closes it after a pick, and hides this app's slot. */
   private pick(id: string): void {
     if (!this.open) {
@@ -211,7 +211,7 @@ export class SystemUi implements App<Msg> {
     }
     this.open = undefined;
     this.area.pick(id).catch(() => {
-      // The menu closed or changed meanwhile: nothing was picked.
+      // The system menu closed or changed meanwhile: nothing was picked.
     });
   }
 
@@ -328,7 +328,7 @@ export class SystemUi implements App<Msg> {
     });
   }
 
-  /** The panel: whose menu it is, then the entries, a group under its
+  /** The panel: whose system menu it is, then the entries, a group under its
    * heading and between rules. */
   private panel(open: Open): View<Msg> {
     const children: View<Msg>[] = [
@@ -404,7 +404,7 @@ export class SystemUi implements App<Msg> {
       PANEL_MARGIN / 2,
       anchor.y + anchor.height + PANEL_MARGIN / 2,
     );
-    // A tap anywhere but on the panel closes the menu.
+    // A tap anywhere but on the panel closes the system menu.
     const scrimStyle = {
       background: SCRIM_COLOR,
       pressedBackground: SCRIM_COLOR,

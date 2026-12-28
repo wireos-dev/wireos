@@ -1,11 +1,11 @@
-//! An app's menu, as the app describes it in the area `menu` of the
+//! An app's system menu, as the app describes it in the area `menu` of the
 //! system channel: a tree of items, which the system UI draws and the
 //! launcher service checks.
 //!
-//! An app sends its whole menu with `menu.set`, and the service keeps it
+//! An app sends its whole system menu with `menu.set`, and the service keeps it
 //! as it is parsed here: bounded, with every field checked and nothing
 //! the service does not know. Only what is kept is passed on, so the
-//! system UI never sees what the app wrote, only the menu the service
+//! system UI never sees what the app wrote, only the system menu the service
 //! made of it.
 //!
 //! An item may have shortcuts: keys that pick it when they are pressed
@@ -20,10 +20,10 @@ use viewwire_sdk::{KeyEvent, ShortcutModifier};
 
 use super::{Action, Failure, Outcome, event, no_such_method};
 
-/// The most items a menu has, counting the items in groups and not the
+/// The most items a system menu has, counting the items in groups and not the
 /// groups.
 pub const MAX_ITEMS: usize = 64;
-/// The most groups a menu has.
+/// The most groups a system menu has.
 pub const MAX_GROUPS: usize = 16;
 /// The longest label, in characters (Unicode scalar values).
 pub const MAX_LABEL_CHARS: usize = 64;
@@ -45,7 +45,7 @@ pub struct Item {
     pub enabled: bool,
     /// The keys that pick it with the modifier of the platform's
     /// shortcuts, each one character, as a W3C `key` value is; the first
-    /// is the one the menu shows.
+    /// is the one the system menu shows.
     pub shortcuts: Vec<String>,
 }
 
@@ -63,11 +63,11 @@ impl Item {
     }
 }
 
-/// What a menu holds at its top level.
+/// What a system menu holds at its top level.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Entry {
     Item(Item),
-    /// A section under a heading, of items only: a menu is two levels
+    /// A section under a heading, of items only: a system menu is two levels
     /// deep at most. In a radio group at most one item is checked.
     Group {
         label: String,
@@ -76,14 +76,14 @@ pub enum Entry {
     },
 }
 
-/// An app's menu, checked.
+/// An app's system menu, checked.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Menu {
     pub entries: Vec<Entry>,
 }
 
 /// The keys of `object` must be among `known`: what the service does not
-/// know is refused, not passed over, so that a menu means one thing.
+/// know is refused, not passed over, so that a system menu means one thing.
 fn only(object: &Map<String, Value>, known: &[&str], what: &str) -> Result<(), Failure> {
     match object.keys().find(|key| !known.contains(&key.as_str())) {
         Some(key) => Err(Failure::params(format!(
@@ -143,7 +143,7 @@ fn is_id(id: &str) -> bool {
             .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'.' | b'_' | b'-'))
 }
 
-/// Parses menus, and counts what they hold against the limits.
+/// Parses system menus, and counts what they hold against the limits.
 #[derive(Default)]
 struct Parser {
     items: usize,
@@ -246,7 +246,7 @@ impl Parser {
         let mut parsed = Vec::with_capacity(items.len().min(MAX_ITEMS));
         for (index, item) in items.iter().enumerate() {
             let what = format!("{what}.items[{index}]");
-            // A group in a group is a third level, which a menu has not.
+            // A group in a group is a third level, which a system menu has not.
             let Value::Object(item) = item else {
                 return Err(Failure::params(format!("{what} is not an object")));
             };
@@ -269,7 +269,7 @@ impl Parser {
 }
 
 impl Menu {
-    /// The menu of the parameters of `menu.set`, `items`, checked
+    /// The system menu of the parameters of `menu.set`, `items`, checked
     /// against the limits.
     pub fn parse(params: &Map<String, Value>) -> Result<Menu, Failure> {
         only(params, &["items"], "params")?;
@@ -292,12 +292,13 @@ impl Menu {
         Ok(Menu { entries })
     }
 
-    /// Whether the menu has nothing in it: such a menu is no menu.
+    /// Whether the system menu has nothing in it: such a system menu is no
+    /// system menu.
     pub fn is_empty(&self) -> bool {
         self.entries.is_empty()
     }
 
-    /// Whether `id` is an item of the menu that can be picked.
+    /// Whether `id` is an item of the system menu that can be picked.
     pub fn can_pick(&self, id: &str) -> bool {
         let pickable = |item: &Item| item.id == id && item.enabled;
         self.entries.iter().any(|entry| match entry {
@@ -316,7 +317,7 @@ impl Menu {
         items.find(|item| item.is_shortcut(event, modifier))
     }
 
-    /// The menu as JSON, every field written out, as the system UI is
+    /// The system menu as JSON, every field written out, as the system UI is
     /// sent it.
     pub fn to_json(&self) -> Value {
         let item = |item: &Item| {

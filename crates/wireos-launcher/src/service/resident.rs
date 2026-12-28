@@ -8,7 +8,7 @@
 //!   system channel is kept here, beside what shows it; the
 //!   orchestrator has no permission and so no channel.
 //! - The system UI's slot, above everything else, which is hidden but
-//!   while the menu of the app in front is open. The system UI has the
+//!   while the system menu of the app in front is open. The system UI has the
 //!   permission `systemUi`.
 //!
 //! Each is started like any app, in a sandbox. One that ends, or whose
@@ -82,7 +82,7 @@ impl Resident {
     /// The system UI's slot, with frame `frame`, the whole viewport, and
     /// no parent yet: empty, and hidden until [`Resident::show`]. A
     /// system UI that cannot be kept running is given up on with no
-    /// message: there is then no menu.
+    /// message: there is then no system menu.
     pub fn system_ui(ui: &mut SceneProxy, frame: Rect) -> Resident {
         Resident {
             slot: ui.create_layer(Props::new().frame(frame).opacity(0.0)),

@@ -69,7 +69,7 @@ test("a tap outside the panel closes the menu", () => {
   harness.bench.tap(100, 400);
   expect(harness.system.said).toEqual(["dismiss"]);
   expect(harness.texts()).toEqual([]);
-  // A tap with no menu says nothing.
+  // A tap with no system menu says nothing.
   harness.bench.tap(100, 400);
   expect(harness.system.said).toEqual(["dismiss"]);
 });
@@ -132,7 +132,7 @@ test("a menu that changes while it is open is drawn anew", () => {
   ]);
   // The highlighted item is gone, and so is the highlight.
   expect(harness.app.highlight).toBeUndefined();
-  // A change with no menu open opens none.
+  // A change with no system menu open opens none.
   harness.system.emit({ kind: "closed" });
   harness.system.emit({
     kind: "changed",

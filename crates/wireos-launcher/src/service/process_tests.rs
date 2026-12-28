@@ -264,11 +264,11 @@ fn the_terminal_from_its_image_takes_the_focus_and_runs_what_is_typed() {
     assert!(live.display.find_text(GIVEN_UP).is_empty());
 }
 
-/// The Terminal's menu, with nothing standing in: the port sets it
+/// The Terminal's system menu, with nothing standing in: the port sets it
 /// over its system channel, from inside the sandbox of its image; the
 /// built system UI draws it when the menu button is tapped, and has the
 /// keys while it is open; a tap on an item reaches the port, which
-/// changes its font size and sends its menu again. Skipped where the
+/// changes its font size and sends its system menu again. Skipped where the
 /// image or the system UI is not built.
 #[cfg(target_os = "linux")]
 #[test]
@@ -302,7 +302,7 @@ fn the_terminal_s_menu_is_drawn_by_the_built_system_ui_and_a_pick_reaches_the_te
     live.until("the system UI draws the Terminal's menu", |live| {
         live.drawn("Font Size: 15") == 1 && live.drawn("Dracula") == 1
     });
-    // The keys go to the menu, not to the shell.
+    // The keys go to the system menu, not to the shell.
     assert_eq!(live.focus_of_the_open_app(), None);
     let larger = live.display.find_text("Larger")[0];
     live.until("the panel has entered", |live| {
@@ -313,7 +313,7 @@ fn the_terminal_s_menu_is_drawn_by_the_built_system_ui_and_a_pick_reaches_the_te
         live.drawn("Larger") == 0 && live.focus_of_the_open_app().is_some()
     });
 
-    // The Terminal took the pick, and its menu says so.
+    // The Terminal took the pick, and its system menu says so.
     live.tap(button);
     live.until("the menu says the new size", |live| {
         live.drawn("Font Size: 16") == 1
