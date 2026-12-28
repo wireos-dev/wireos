@@ -37,6 +37,41 @@ status=0
 scripts/start-world.sh --bogus >/dev/null 2>&1 || status=$?
 expect "start-world.sh refuses an unknown option" "$status" 2
 
+nl='
+'
+installed="useradd --system --user-group --no-create-home --home-dir /nonexistent --shell /usr/sbin/nologin --comment WireOS server wireos
+mkdir -p /opt/wireos/system
+cp -R out/bin out/web /opt/wireos/
+cp -R out/images /opt/wireos/
+sed s/127.0.0.1:8080/ADDRESS/ system/wireos.service > /opt/wireos/system/wireos.service
+chmod -R u-s,g-s,go-w /opt/wireos
+systemctl link /opt/wireos/system/wireos.service
+systemctl enable --now wireos.service"
+expect "install-world.sh installs into /opt/wireos and registers with commands" \
+    "$(scripts/install-world.sh --print)" \
+    "$(echo "$installed" | sed s/ADDRESS/127.0.0.1:8080/)"
+expect "install-world.sh --listen puts the address in the unit" \
+    "$(scripts/install-world.sh --listen '[::1]:8090' --print)" \
+    "$(echo "$installed" | sed 's/ADDRESS/[::1]:8090/')"
+status=0
+scripts/install-world.sh --listen 'a/b' --print >/dev/null 2>&1 || status=$?
+expect "install-world.sh refuses an address that is not one" "$status" 2
+status=0
+scripts/install-world.sh --bogus >/dev/null 2>&1 || status=$?
+expect "install-world.sh refuses an unknown option" "$status" 2
+expect "uninstall-world.sh undoes each command of install-world.sh" \
+    "$(scripts/uninstall-world.sh --print)" \
+    "systemctl disable --now wireos.service${nl}userdel wireos${nl}rm -rf /opt/wireos"
+expect "the unit's address is the one install-world.sh replaces" \
+    "$(grep -c '^ExecStart=.* --listen 127.0.0.1:8080 ' system/wireos.service)" 1
+if [ "$(id -u)" != 0 ]; then
+    status=0
+    scripts/install-world.sh >/dev/null 2>&1 || status=$?
+    expect "install-world.sh refuses to run but as root" "$status" 1
+    status=0
+    scripts/uninstall-world.sh >/dev/null 2>&1 || status=$?
+    expect "uninstall-world.sh refuses to run but as root" "$status" 1
+fi
 if command -v systemd-analyze >/dev/null; then
     # The program is not there before it is installed; nothing else may
     # be wrong with the unit.
