@@ -13,6 +13,12 @@ one-line summary.
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-29
+
+Apps have menus, which the system draws: the Terminal is Ghostty's core,
+with a menu for its font size and theme, shortcuts that follow the
+platform, the mouse, and the wheel.
+
 ### Added
 
 - Shortcuts in an app's menu. An item may have `shortcuts`, keys such
@@ -320,7 +326,8 @@ sandbox.
 - The calculator, in `builtin-apps`, and the 3D cards, the controls,
   and the list, in `demo-apps`, each a binary of its own.
 
-[Unreleased]: https://github.com/wireos-dev/wireos/compare/v0.5.1...HEAD
+[Unreleased]: https://github.com/wireos-dev/wireos/compare/v0.6.0...HEAD
+[0.6.0]: https://github.com/wireos-dev/wireos/compare/v0.5.1...v0.6.0
 [0.5.1]: https://github.com/wireos-dev/wireos/compare/v0.5.0...v0.5.1
 [0.5.0]: https://github.com/wireos-dev/wireos/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/wireos-dev/wireos/compare/v0.3.0...v0.4.0
