@@ -284,3 +284,36 @@ What is not known:
   They could be a file in the home, which a shared home would let
   other apps change, or storage of the app's own that the system
   keeps apart.
+
+## 10. How does an AI agent reach the apps?
+
+**Raised:** 2026-12-29
+
+### Question
+
+Apps are MCP servers, and an AI agent is their client through a system
+service
+([design decision 28](design-decisions.md#28-apps-are-mcp-servers-and-an-agent-reaches-them-through-a-system-service)).
+How do the messages travel, where does the agent run, and what may it
+do without asking the user?
+
+### Options and parts
+
+- **The transport between the service and an app**: a socket of its
+  own, as the system channel is, carrying MCP's messages, which the
+  service passes on and can log and limit; or MCP's methods on the
+  system channel itself, which today carries only the app's requests
+  and the service's events, not requests the service makes.
+- **Which apps are reached**: only those that are running, or the
+  service starts an app without a screen to answer a call. Today an app
+  that keeps its data runs until the service ends
+  ([design decision 27](design-decisions.md#27-an-app-that-keeps-data-in-memory-runs-until-the-launcher-service-ends)).
+- **The agent**: a process of its own in a sandbox, with the network to
+  reach a model's provider and nothing else, or a model reached by the
+  service itself.
+- **Approval**: tools that change data, such as deleting an event, are
+  shown to the user before they run, as their annotations say; or
+  every call is shown, at first.
+- **One list or many**: the service merges every app's tools into one
+  server for the agent, with each tool's name prefixed by its app, or
+  the agent sees one server for each app.

@@ -38,6 +38,16 @@ Priorities: `(P1)` next, `(P2)` later, `(P3)` only if time allows.
 - [x] Build every app from source at a locked revision of its
   repository. (P2)
 - [ ] Let apps talk to each other with MCP. (P2)
+- [x] An MCP server for apps, `wireos/mcp`, of MCP's revision
+  2026-07-28: tools, their arguments checked against their schemas
+  ([design decision 28](docs/design-decisions.md#28-apps-are-mcp-servers-and-an-agent-reaches-them-through-a-system-service)). (P1)
+- [ ] Carry MCP between the launcher service and each app that is an
+  MCP server, and let an AI agent reach their tools through the
+  service ([open question 10](docs/open-questions.md#10-how-does-an-ai-agent-reach-the-apps)). (P1)
+- [ ] Tools for Calendar, Reminders, and Notes. (P1)
+- [ ] Keep an app that keeps its data in memory running when it is
+  closed, until the launcher service ends
+  ([design decision 27](docs/design-decisions.md#27-an-app-that-keeps-data-in-memory-runs-until-the-launcher-service-ends)). (P1)
 - [ ] A web browser for automation: an app operates sites in a
   headless Chromium on the server, and shows the user a picture now and
   then. Needs a way to show a picture an app made, and the network in

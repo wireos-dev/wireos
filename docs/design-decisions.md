@@ -1029,3 +1029,76 @@ named.
 |---|---|
 | Keep the orchestrator as the default | The new apps could not be opened by default |
 | Let the orchestrator open apps first | Needs a permission for it and a place for an open app among the cards, which are not designed |
+
+## 27. An app that keeps data in memory runs until the launcher service ends
+
+**Decided:** 2026-12-29
+
+Calendar, Reminders, and Notes keep their data in memory: there are no
+users yet, so there is no one to store it for. An app is stopped when
+Home closes it, so its data would be gone each time. **An app whose
+registry entry says so keeps running when it is closed**, hidden, and
+the same process is shown again when it is opened, until the launcher
+service ends, with the connection that started it.
+
+The owner decided it as a workaround, not as the design: what is to
+replace it is storage for each user once users log in
+([open question 9](open-questions.md#9-how-do-apps-share-a-users-home-directory)),
+and a server daemon that outlives a connection (see
+[TODO.md](../TODO.md)).
+
+- Only the apps that ask are kept; the others, such as the Terminal,
+  are stopped as before.
+- A hidden app gets no keys and no pointer events, and cannot take the
+  screen: the app in front is still the one that was opened last
+  ([decision 21](#21-the-launcher-service-gives-keys-and-the-keyboard-focus-to-the-app-in-front)).
+- It is still in its cgroup, with its limits
+  ([decision 22](#22-each-app-runs-in-a-cgroup-of-its-own-with-limits)),
+  so a user's kept apps cost memory for as long as the connection.
+- It can keep running what it was doing, such as an alarm's timer, and
+  answer an AI agent's calls ([decision 28](#28-apps-are-mcp-servers-and-an-agent-reaches-them-through-a-system-service)).
+
+| Alternative | Why not |
+|---|---|
+| Storage for each app now | Needs users, and the decision on how apps share a home directory |
+| Keep every app | The Terminal's shell and its programs would keep running unseen; an app that keeps nothing gains nothing |
+
+## 28. Apps are MCP servers, and an agent reaches them through a system service
+
+**Decided:** 2026-12-29
+
+The native apps, Calendar, Reminders, and Notes first, are each an
+**MCP server**: their operations, such as creating an event or
+completing a reminder, are tools. **The client is an AI agent**, and it
+reaches the apps through a system service, never directly: the
+launcher service, for now, which already starts every app and sees all
+that passes between them
+([principle 2](philosophy.md#2-app-sandboxing-and-isolation)).
+
+- **The library is in this repository**, in the TypeScript package
+  `wireos`, as `wireos/mcp`: what an app uses to talk to the system,
+  and AI features of the system are this repository's. It is to move
+  to a repository of its own only when apps outside the system need it
+  published.
+- **It is written here, not taken from npm**: an app runs with no
+  package but ViewWire's and this one
+  ([decision 11](#11-widgets-and-everything-above-them-are-written-in-typescript)),
+  and what an app's tools need is small. It speaks MCP's revision
+  2026-07-28, which has no handshake: each request carries its version
+  and the client's capabilities.
+- **What an agent sends is untrusted**: a tool's arguments are checked
+  against a subset of JSON Schema that the validator checks in full,
+  and what a tool throws is shown to the agent only if the tool meant
+  it to be.
+- **Every object an agent refers to has a UUID**: each event, reminder,
+  note, and folder, which the apps use as their own keys.
+- Not decided yet: the transport between the service and an app, how
+  an agent is started and given access, and what the user approves
+  ([open question 10](open-questions.md#10-how-does-an-ai-agent-reach-the-apps)).
+
+| Alternative | Why not |
+|---|---|
+| A repository `wireos-sdk` now | A fifth repository in `world.lock`, with its scripts and versions, for one package that only the system's apps use |
+| The MCP SDK from npm | A dependency tree in every app, against the rule of decision 11 |
+| An agent connects to each app directly | The system could not see, limit, or log what an agent does |
+
