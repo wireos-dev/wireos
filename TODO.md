@@ -186,10 +186,10 @@ The home screen of cards
 - [x] An app's menu, as data on the system channel, drawn by the system
   UI when the bar's menu button is tapped
   ([design decision 23](docs/design-decisions.md#23-an-apps-menu-is-data-and-the-system-ui-draws-it)). (P1)
-- [ ] Confirm or change
-  [design decision 23](docs/design-decisions.md#23-an-apps-menu-is-data-and-the-system-ui-draws-it),
-  which is proposed: the system UI as an app, the bar kept in the
-  service, the bounds of a menu. (P1)
+- [x] Confirm or change
+  [design decision 23](docs/design-decisions.md#23-an-apps-menu-is-data-and-the-system-ui-draws-it):
+  the system UI as an app, the bar kept in the service, the bounds of
+  a menu. Confirmed on 2026-12-29. (P1)
 - [ ] A screenshot scene of the Terminal's menu in
   `scripts/screenshots.py`. (P2)
 - [ ] Menus for the other apps, and for the home app, which has no bar

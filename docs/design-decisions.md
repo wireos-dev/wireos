@@ -844,7 +844,7 @@ cgroup file system for each app: no process is added, and no IPC.
 
 ## 23. An app's menu is data, and the system UI draws it
 
-**Proposed (2026-12-28), not yet confirmed by the owner**
+**Decided:** 2026-12-29
 
 The Terminal needs settings, a font size and a theme, and other apps
 will need menus of their own. **An app describes its menu as data, and

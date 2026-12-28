@@ -30,8 +30,7 @@ one-line summary.
   launcher service starts with the home app and keeps running. The
   menu has the keys while it is open. The `wireos` package has the
   areas `menu` and `systemUi`
-  ([design decision 23](docs/design-decisions.md#23-an-apps-menu-is-data-and-the-system-ui-draws-it),
-  proposed).
+  ([design decision 23](docs/design-decisions.md#23-an-apps-menu-is-data-and-the-system-ui-draws-it)).
 - The Terminal's menu: Font Size, larger, smaller, or the default, and
   Theme, any of the 1,243 themes that Ghostty ships, from
   iTerm2-Color-Schemes, with eight popular ones listed and Next,
@@ -54,8 +53,7 @@ one-line summary.
   scrollback, or sends the cursor keys in the alternate screen. The
   secondary button no longer opens the browser's menu over it. The
   selection cannot be copied yet: the protocol has no clipboard.
-  Decided by the agent and proposed for the owner in
-  `linux-ports/ghostty`'s decisions.md, 8 and 9.
+  Recorded in `linux-ports/ghostty`'s decisions.md, 8 and 9.
 
 ### Changed
 
