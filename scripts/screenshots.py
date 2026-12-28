@@ -118,20 +118,49 @@ RENDERER_TOLERANCE = 2
 # drawing the same scene twice can differ by 1 at a few pixels.
 REVISION_TOLERANCE = 1
 
-# Where the launcher puts things in the viewport above.
-CALCULATOR_ICON = (106, 106)
-# The folder of demos, and its apps' icons once it is open.
-FOLDER_ICON = (251, 106)
-CARDS_ICON = (205, 248)
-TERMINAL_ICON = (396, 106)
+# The home screen as the registry arranges it, in
+# crates/wireos-launcher/src/registry.rs: the apps on it and the folders,
+# in order, and the apps in each folder. An icon is found by its name.
+HOME = ["Calendar", "Reminders", "Notes", "Utilities", "Demo"]
+FOLDERS = {"Utilities": ["Calculator", "Terminal"], "Demo": ["Cards", "Controls", "List"]}
+# Where the launcher app puts the middle of the first icon on the home
+# screen, in the viewport above, and the middle of the first row of a
+# folder's panel; and the distance between two icons in a row.
+HOME_FIRST = (106, 106)
+FOLDER_ROW_MIDDLE = (350, 248)
+ICON_PITCH = 145
+
+
+def folder_of(name):
+    """The folder the app `name` is in, or None for one on the home screen."""
+    return next((folder for folder, apps in FOLDERS.items() if name in apps), None)
+
+
+def icon(name):
+    """Where the icon of `name`, an app or a folder, is: on the home screen,
+    or in its folder's panel while the folder is open. A row of the panel
+    has at most three icons, as the launcher app's FOLDER_COLUMNS says."""
+    folder = folder_of(name)
+    if folder is None:
+        return (HOME_FIRST[0] + HOME.index(name) * ICON_PITCH, HOME_FIRST[1])
+    apps = FOLDERS[folder]
+    assert len(apps) <= 3, "a folder of one row"
+    offset = apps.index(name) - (len(apps) - 1) / 2
+    return (round(FOLDER_ROW_MIDDLE[0] + offset * ICON_PITCH), FOLDER_ROW_MIDDLE[1])
+
+
+CALCULATOR_ICON = icon("Calculator")
+FOLDER_ICON = icon("Demo")
+CARDS_ICON = icon("Cards")
+TERMINAL_ICON = icon("Terminal")
 CALCULATOR_KEYS = {"7": (224, 278), "8": (308, 278), "×": (476, 278), "=": (476, 478)}
 CARD = (350, 300)
-CONTROLS_ICON = (350, 248)
+CONTROLS_ICON = icon("Controls")
 # The red slider's knob, and the end of its track.
 RED_KNOB = (308, 253)
 RED_END = (420, 253)
 INVERT_TOGGLE = (480, 393)
-LIST_ICON = (495, 248)
+LIST_ICON = icon("List")
 # Over the list's rows.
 LIST_ROWS = (350, 500)
 # Where the orchestrator puts its minimized cards, from the top.
@@ -216,9 +245,12 @@ class Key:
     name: str
 
 
-def from_folder(icon):
-    """Opens the folder and then the app whose icon is at `icon` in it."""
-    return [Click(*FOLDER_ICON), Wait(800), Click(*icon)]
+def open_app(name):
+    """Opens the app `name`, from its folder if it is in one."""
+    folder = folder_of(name)
+    if folder is None:
+        return [Click(*icon(name))]
+    return [Click(*icon(folder)), Wait(800), Click(*icon(name))]
 
 
 def key(label):
@@ -227,10 +259,13 @@ def key(label):
 
 SCENES = {
     "home": [Wait(1000)],
-    "hover": [Wait(500), Move(*CALCULATOR_ICON), Wait(1000)],
+    "hover": [Wait(500), Move(*icon("Calendar")), Wait(1000)],
+    "calendar": [Wait(500), *open_app("Calendar"), Wait(1500)],
+    "reminders": [Wait(500), *open_app("Reminders"), Wait(1500)],
+    "notes": [Wait(500), *open_app("Notes"), Wait(1500)],
     "calculator": [
         Wait(500),
-        Click(*CALCULATOR_ICON),
+        *open_app("Calculator"),
         Wait(1500),
         key("7"),
         key("×"),
@@ -238,11 +273,11 @@ SCENES = {
         key("="),
         Wait(500),
     ],
-    "folder": [Wait(500), Click(*FOLDER_ICON), Wait(800)],
-    "cards": [Wait(500), *from_folder(CARDS_ICON), Wait(1500), Click(*CARD), Wait(1500)],
+    "folder": [Wait(500), Click(*icon("Demo")), Wait(800)],
+    "cards": [Wait(500), *open_app("Cards"), Wait(1500), Click(*CARD), Wait(1500)],
     "slider": [
         Wait(500),
-        *from_folder(CONTROLS_ICON),
+        *open_app("Controls"),
         Wait(1500),
         Press(*RED_KNOB),
         Move((RED_KNOB[0] + RED_END[0]) / 2, RED_KNOB[1]),
@@ -250,11 +285,11 @@ SCENES = {
         Release(),
         Wait(500),
     ],
-    "toggle": [Wait(500), *from_folder(CONTROLS_ICON), Wait(1500), Click(*INVERT_TOGGLE), Wait(500)],
+    "toggle": [Wait(500), *open_app("Controls"), Wait(1500), Click(*INVERT_TOGGLE), Wait(500)],
     # The rows scrolled, and clipped to the list's rounded corners.
     "list": [
         Wait(500),
-        *from_folder(LIST_ICON),
+        *open_app("List"),
         Wait(1500),
         Move(*LIST_ROWS),
         Wheel(0, 250),
@@ -267,7 +302,7 @@ SCENES = {
     # which the scenes move by hand.
     "terminal": [
         Wait(500),
-        Click(*TERMINAL_ICON),
+        *open_app("Terminal"),
         Idle(1.5),
         Wait(1500),
         Type("echo hello from wireos"),

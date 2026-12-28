@@ -129,14 +129,17 @@ def menu_pick(item):
 
 
 CLIPS = {
-    # The home screen, the calculator, back, and a card out of the folder;
+    # The home screen, the calculator out of Utilities, back, and a card out
+    # of the demos' folder;
     # then the Terminal: fastfetch, btop, three themes from its system menu, and
     # a larger font, and Home.
     "tour": [
         Hold(700),
-        Glide(*shots.CALCULATOR_ICON, 600),
+        Glide(*shots.icon("Utilities"), 600),
         Hold(400),
         Tap(),
+        Hold(700),
+        *tap(shots.CALCULATOR_ICON, 350),
         Hold(1000),
         *tap(shots.CALCULATOR_KEYS["7"]),
         *tap(shots.CALCULATOR_KEYS["×"], 350),
@@ -145,6 +148,8 @@ CLIPS = {
         Hold(800),
         *tap(HOME_BUTTON, 500),
         Hold(900),
+        *tap(NOWHERE, 450),
+        Hold(300),
         *tap(shots.FOLDER_ICON, 450),
         Hold(700),
         *tap(shots.CARDS_ICON, 350),
@@ -155,7 +160,9 @@ CLIPS = {
         Hold(800),
         *tap(NOWHERE, 450),
         Hold(300),
-        *tap(shots.TERMINAL_ICON, 450),
+        *tap(shots.icon("Utilities"), 450),
+        Hold(700),
+        *tap(shots.TERMINAL_ICON, 350),
         Hold(1100),
         Type("fastfetch"),
         Key("Enter"),
@@ -203,7 +210,7 @@ CLIPS = {
         Hold(300),
     ],
     # A few frames, to try the recording itself.
-    "try": [Hold(200), Glide(*shots.CALCULATOR_ICON, 300), Tap(), Hold(600), *tap(HOME_BUTTON, 200), Hold(600)],
+    "try": [Hold(200), Glide(*shots.icon("Calendar"), 300), Tap(), Hold(600), *tap(HOME_BUTTON, 200), Hold(600)],
 }
 
 
