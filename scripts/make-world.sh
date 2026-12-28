@@ -161,6 +161,9 @@ echo "version $build_id"
 # scripts/viewwire.sh here and in the apps' repositories.
 export VIEWWIRE_DIR="$root/world/viewwire"
 . scripts/viewwire.sh
+# And with the system's own TypeScript library, ts/ here, which an app
+# talks to the system with.
+export WIREOS_DIR="$root"
 
 # Everything but the images is built into a directory of its own before
 # any of it is put in out/bin and out/web, so that a build that fails

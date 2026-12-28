@@ -187,6 +187,15 @@ variables: `VIEWWIRE_DIR`, the ViewWire to build and check with, and
 which the web display shows. What a repository does with them is up to
 it; the apps ignore the second.
 
+**Changed 2026-12-29**: a third is passed down to every repository,
+`WIREOS_DIR`, this repository, whose `ts/` is the library `wireos` that
+an app in TypeScript uses to talk to the system: the system channel,
+the menu, and `wireos/mcp`
+([decision 28](#28-apps-are-mcp-servers-and-an-agent-reaches-them-through-a-system-service)).
+A variable like `VIEWWIRE_DIR`, and not a package published to npm, so
+that the apps are built with the library of the same commit as the
+launcher service that answers them. Decided by the owner.
+
 **Changed 2026-12-27**, for a repository of ports
 ([decision 18](#18-ports-are-a-repository-of-recipes-and-their-sources-are-under-out)).
 More is passed down to it, and more of it is called, and this list is

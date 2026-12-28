@@ -224,6 +224,14 @@ and `--list` of `build.sh`, the work directory as `PORTS_WORK_DIR`,
 and `scripts/port.sh unsaved` before `out/` is removed. Its `DIR` is
 `out/` itself.
 
+When `WIREOS_DIR` is set, it names this repository, whose `ts/` is the
+library `wireos` that an app talks to the system with: the system
+channel, its menu, and `wireos/mcp`. A repository of apps in
+TypeScript links it into an app as `node_modules/wireos`, as it links
+ViewWire's. `make-world.sh` and `check-world.sh` set it; an app that
+needs it and finds it unset says so, and a repository whose apps do
+not need it ignores it.
+
 When `VIEWWIRE_BUILD_ID` is set, ViewWire's `build.sh` embeds it in the
 web display as the version to show; `make-world.sh` sets it to the
 version of the system, from this repository's tag and the commits since

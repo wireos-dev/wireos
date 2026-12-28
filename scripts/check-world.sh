@@ -15,6 +15,7 @@ cd "$(dirname "$0")/.."
 
 clone_missing
 export VIEWWIRE_DIR="$root/world/viewwire"
+export WIREOS_DIR="$root"
 
 echo "==> wireos at $(describe "$root")"
 ./scripts/check.sh
