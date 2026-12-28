@@ -90,9 +90,15 @@ impl Process {
         }
     }
 
+    /// The child's process ID.
+    pub fn id(&self) -> u32 {
+        self.child.id()
+    }
+
     /// Closes the socket, which tells the child to exit, and kills it if
-    /// it has not within [`EXIT_TIMEOUT`]. Returns once the child is gone.
-    pub async fn stop(self) {
+    /// it has not within [`EXIT_TIMEOUT`]. Returns once the child is gone,
+    /// with whether it had to be killed.
+    pub async fn stop(self) -> bool {
         let Process {
             mut child,
             stream,
@@ -109,28 +115,30 @@ impl Process {
                     // Fails if the child has just exited, which is as good.
                     let _ = child.kill();
                     let _ = child.wait();
-                    break;
+                    return true;
                 }
                 std::thread::sleep(Duration::from_millis(10));
             }
+            false
         };
-        let _ = tokio::task::spawn_blocking(reap).await;
+        tokio::task::spawn_blocking(reap).await.unwrap_or(false)
     }
 }
 
 /// Passes messages between a display and the launcher process started for
 /// it, until either goes away.
 pub async fn run(mut socket: WebSocket, mut launcher: Process) {
-    loop {
+    let why = loop {
         tokio::select! {
             message = socket.recv() => match message {
                 Some(Ok(Message::Binary(bytes))) => {
                     if let Err(error) = launcher.send(&bytes).await {
-                        eprintln!("launcher {}: {error}", launcher.child.id());
-                        break;
+                        break format!("it could not be sent to: {error}");
                     }
                 }
-                Some(Ok(Message::Close(_))) | Some(Err(_)) | None => break,
+                Some(Ok(Message::Close(_))) | Some(Err(_)) | None => {
+                    break "the display went away".to_owned();
+                }
                 Some(Ok(Message::Text(_) | Message::Ping(_) | Message::Pong(_))) => {}
             },
             message = launcher.receive() => match message {
@@ -138,21 +146,18 @@ pub async fn run(mut socket: WebSocket, mut launcher: Process) {
                     let send = socket.send(Message::Binary(bytes.into()));
                     match tokio::time::timeout(SEND_TIMEOUT, send).await {
                         Ok(Ok(())) => {}
-                        _ => break,
+                        _ => break "the display did not take what it was sent".to_owned(),
                     }
                 }
-                Ok(None) => {
-                    eprintln!("launcher {} exited", launcher.child.id());
-                    break;
-                }
-                Err(error) => {
-                    eprintln!("launcher {}: {error}", launcher.child.id());
-                    break;
-                }
+                Ok(None) => break "it exited".to_owned(),
+                Err(error) => break format!("it could not be read from: {error}"),
             },
         }
-    }
-    launcher.stop().await;
+    };
+    let id = launcher.child.id();
+    let killed = launcher.stop().await;
+    let how = if killed { "killed" } else { "ended" };
+    eprintln!("launcher {id} {how}: {why}");
 }
 
 #[cfg(test)]
@@ -207,14 +212,14 @@ mod tests {
     async fn stopping_closes_the_socket_and_waits_for_the_child() {
         // `cat` exits when its input closes.
         let process = echo();
-        let pid = process.child.id();
-        process.stop().await;
+        let pid = process.id();
+        assert!(!process.stop().await, "it ended by itself");
         assert!(!exists(pid));
 
         // A child that ignores its input is killed.
         let process = Process::spawn(Command::new("sleep").arg("60")).unwrap();
-        let pid = process.child.id();
-        process.stop().await;
+        let pid = process.id();
+        assert!(process.stop().await, "it was killed");
         assert!(!exists(pid));
     }
 

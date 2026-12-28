@@ -27,11 +27,9 @@ Priorities: `(P1)` next, `(P2)` later, `(P3)` only if time allows.
 - [x] Install the system as a systemd service, in `/opt/wireos`, with a
   hardened unit, and uninstall it without a trace
   ([design decision 29](docs/design-decisions.md#29-an-installation-is-files-under-optwireos-and-commands-that-register-them)). (P1)
-- [ ] Log each app's start, with its name, its process ID, and how it
-  is sandboxed, and its name with its stop, which gives only the
-  process ID; and the start and the end of each launcher service, with
-  why it ended. The journal of the installed service has the stops
-  only. (P1)
+- [x] Log each app's start, with its name, its process ID, and how it
+  is sandboxed, and its name with its stop; and the start and the end
+  of each launcher service, with why it ended. (P1)
 - [ ] Log errors at the `err` priority, so that `journalctl -p err`
   selects them, such as with the `<3>` prefix that journald reads. (P3)
 - [ ] Leave out of the installation what is only for building, such as

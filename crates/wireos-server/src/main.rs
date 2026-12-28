@@ -193,7 +193,10 @@ async fn upgrade(
         .map(|cgroups| cgroups.create(&format!("launcher-{started}")))
         .transpose();
     match cgroup.and_then(|cgroup| Process::spawn_in(&mut Command::new(program), cgroup)) {
-        Ok(launcher) => socket.on_upgrade(|socket| relay::run(socket, launcher)),
+        Ok(launcher) => {
+            eprintln!("launcher {} started for a display", launcher.id());
+            socket.on_upgrade(|socket| relay::run(socket, launcher))
+        }
         Err(error) => {
             eprintln!("cannot start {}: {error}", program.display());
             StatusCode::SERVICE_UNAVAILABLE.into_response()

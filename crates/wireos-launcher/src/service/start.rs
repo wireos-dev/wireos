@@ -111,8 +111,23 @@ impl Start for Processes {
             None => None,
         };
         let explain = |error| self.sandbox.explain(error);
+        let how = match self.sandbox {
+            Sandbox::Bubblewrap => "in bubblewrap",
+            Sandbox::None => "without a sandbox",
+        };
+        let limits = if cgroup.is_some() {
+            "with limits"
+        } else {
+            "without limits"
+        };
+        let name = format!("app {}", entry.name);
+        let started = |link: ProcessLink| {
+            eprintln!("{name} (process {}) started {how}, {limits}", link.id());
+            link.named(&name)
+        };
         if entry.permissions.is_empty() {
             let link = ProcessLink::spawn_in(&mut command, cgroup).map_err(explain)?;
+            let link = started(link);
             return Ok(Started {
                 app: Box::new(RemoteApp::new(link)),
                 system: None,
@@ -120,6 +135,7 @@ impl Start for Processes {
         }
         let (link, system) =
             ProcessLink::spawn_with_system_channel_in(&command, cgroup).map_err(explain)?;
+        let link = started(link);
         Ok(Started {
             app: Box::new(RemoteApp::new(link)),
             system: Some(system),

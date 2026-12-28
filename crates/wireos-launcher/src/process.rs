@@ -53,6 +53,8 @@ pub struct ProcessLink {
     /// The cgroup the child was started in, with its limits. Everything
     /// left in it is killed when the child is stopped.
     cgroup: Option<Cgroup>,
+    /// What the log calls the child: its app's name, once it is given.
+    name: String,
 }
 
 /// Decides whether a display would accept what an app sends, by applying
@@ -113,6 +115,7 @@ impl ProcessLink {
             closed: false,
             checker: Checker::new(),
             cgroup,
+            name: "app".to_owned(),
         }
     }
 
@@ -156,6 +159,17 @@ impl ProcessLink {
         Ok((ProcessLink::new(child, ours, cgroup), system))
     }
 
+    /// The link, with `name` as what the log calls its child.
+    pub fn named(mut self, name: &str) -> ProcessLink {
+        self.name = name.to_owned();
+        self
+    }
+
+    /// The child's process ID.
+    pub fn id(&self) -> u32 {
+        self.child.id()
+    }
+
     /// Stops the child, if it still runs.
     fn close(&mut self, why: &str) {
         if self.closed {
@@ -171,9 +185,10 @@ impl ProcessLink {
             // dropped, before it is removed.
             Some(cgroup) => {
                 let usage = cgroup.usage();
-                eprintln!("app process {} stopped: {why}; {usage}", self.child.id());
+                let (name, id) = (&self.name, self.child.id());
+                eprintln!("{name} (process {id}) stopped: {why}; {usage}");
             }
-            None => eprintln!("app process {} stopped: {why}", self.child.id()),
+            None => eprintln!("{} (process {}) stopped: {why}", self.name, self.child.id()),
         }
     }
 

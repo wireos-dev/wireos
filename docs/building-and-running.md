@@ -369,12 +369,16 @@ unless `WIREOS_LIMITS=none` is set.
 The tests of the limits run themselves again in such a scope, and are
 skipped, with a note, where `systemd-run --user` cannot make one.
 
-When an app stopped, the server's output says what it used, and
-whether it reached a limit:
+The server's output says when each launcher service and each app
+started, how the app is sandboxed, and, when it stopped, why, what it
+used, and whether it reached a limit:
 
 ```
-app process 2106025 stopped: its app was closed; it reached its limit of tasks, peak memory 27684 KiB, peak tasks 128
-app process 2100053 stopped: it closed its socket; it ran out of memory, peak memory 262144 KiB, peak tasks 6
+launcher 2105990 started for a display
+app Calculator (process 2106025) started in bubblewrap, with limits
+app Calculator (process 2106025) stopped: its app was closed; it reached its limit of tasks, peak memory 27684 KiB, peak tasks 128
+app Terminal (process 2100053) stopped: it closed its socket; it ran out of memory, peak memory 262144 KiB, peak tasks 6
+launcher 2105990 ended: the display went away
 ```
 
 ## Programs
@@ -511,11 +515,14 @@ journalctl -u wireos -f     # as it is written
 journalctl -u wireos -b     # since the machine booted
 ```
 
-The server says where it listens and when the background photo is
-ready. A launcher service says what its display can do, and each app
-that it stops, with why and its peak memory and tasks, such as
-`app process 74142 stopped: its app was closed; peak memory 14872 KiB,
-peak tasks 8`. What bubblewrap and an app print, such as an error that
+The server says where it listens, when the background photo is ready,
+and when each launcher service starts and ends, and why, such as
+`launcher 74100 ended: the display went away`. A launcher service says
+what its display can do, and each app that it starts, with how it is
+sandboxed, and stops, with why and its peak memory and tasks, such as
+`app Calculator (process 74142) started in bubblewrap, with limits` and
+`app Calculator (process 74142) stopped: its app was closed; peak
+memory 14872 KiB, peak tasks 8`. What bubblewrap and an app print, such as an error that
 keeps it from starting, comes with the process ID of its writer.
 Everything is logged at the `info` priority, so `-p err` does not
 select the errors of apps.
