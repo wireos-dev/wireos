@@ -30,6 +30,9 @@ WireOS 是一個研究專案，目標是快速進行「AI 與作業系統整合�
 4. **The Elm Architecture（2015）**：WireOS 的原生 app 遵循 Model-View-Update 模式。
 5. **在沙箱中執行的 app**：我們使用 [Bubblewrap](https://github.com/containers/bubblewrap)，
    它的歷史淵源很多，可以追溯到 Version 7 Unix 的 `chroot`（1979）。
+6. **Generative UI 的研究**：在執行時依使用者的輸入產生的使用者介面，定義見一篇
+   [系統性文獻回顧](https://arxiv.org/abs/2612.10732)（2026）。像 WireOS 這樣以資料
+   描述的 UI，正是模型能夠產生的 UI。
 
 | | X11（1987） | WireOS |
 |---|---|---|

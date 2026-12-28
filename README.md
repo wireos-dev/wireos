@@ -36,6 +36,11 @@ It is inspired by:
 5. **Apps in sandboxes**: we use [Bubblewrap](https://github.com/containers/bubblewrap),
    which has many historical roots that can be traced back to `chroot`
    in Version 7 Unix (1979).
+6. **Generative UI research**: user interfaces generated at runtime in
+   response to the user, as a
+   [systematic literature review](https://arxiv.org/abs/2612.10732)
+   (2026) defines them. A UI described as data, as in WireOS, is one a
+   model can generate.
 
 | | X11 (1987) | WireOS |
 |---|---|---|
