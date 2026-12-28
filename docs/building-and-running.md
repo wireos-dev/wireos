@@ -449,6 +449,77 @@ receive the variable: the environment in a sandbox is empty.
 `scripts/screenshots.py` and `scripts/record.py` set it themselves, for
 each scene and each clip.
 
+## Installing
+
+`scripts/install-world.sh` installs the system that `make-world.sh`
+built into `out/` as a service of the machine, which systemd starts at
+boot and runs as the user `wireos`
+([design decision 29](design-decisions.md#29-an-installation-is-files-under-optwireos-and-commands-that-register-them)).
+It needs a Linux with systemd, cgroup v2, bubblewrap, and unprivileged
+user namespaces, as the server does in development:
+
+```sh
+./scripts/make-world.sh
+sudo ./scripts/install-world.sh                          # on 127.0.0.1:8080
+sudo ./scripts/install-world.sh --listen 127.0.0.1:8090  # on another address
+./scripts/install-world.sh --print                       # the commands only
+```
+
+It writes files under `/opt/wireos` only, and registers the rest with
+the system's own commands:
+
+| What | How |
+|---|---|
+| `/opt/wireos/bin`, `web`, `images` | Copied from `out/`, owned by root and read-only to the service, with no set-user-ID or set-group-ID bit |
+| `/opt/wireos/system/wireos.service` | The unit, [`system/wireos.service`](../system/wireos.service), with the address of `--listen` |
+| The user and group `wireos` | `useradd --system`, with no home and no login shell |
+| The service | `systemctl link` on the unit, then `systemctl enable --now` |
+
+Run again, it upgrades: it stops the service, replaces `/opt/wireos`,
+and starts the service again. `sudo ./scripts/uninstall-world.sh`
+undoes each command, `systemctl disable --now`, `userdel`, and
+`rm -rf /opt/wireos`, and leaves nothing behind but what the service
+wrote to the journal. A reverse proxy in front of the server is for the
+administrator to configure ([Serving it over HTTPS](#serving-it-over-https)).
+
+The service, with `systemctl`:
+
+| Command | What it does |
+|---|---|
+| `sudo systemctl stop wireos` | Stops the server, every launcher service, and every app: all are in its cgroup |
+| `sudo systemctl start wireos` | Starts it |
+| `sudo systemctl restart wireos` | Both; every open session ends |
+| `systemctl status wireos` | Whether it runs, and its cgroup: `server`, and a `launcher-N` for each session with an `app-N` for each app |
+| `sudo systemctl disable --now wireos` | Stops it and keeps it from starting at boot. This removes the link of `systemctl link` too |
+| `sudo systemctl enable --now /opt/wireos/system/wireos.service` | Starts it, and at boot again. After a `disable`, the unit is enabled by its path, since its name is no longer linked |
+
+The unit confines the server, and with it every launcher service and
+every app, beneath their sandboxes: no capabilities, a user namespace
+of its own, a read-only file system, a private `/dev` and `/tmp`, and a filter of system calls. Each
+directive in it says why it is there, and those left out say what they
+would break ([Security](security.md#the-installed-service)).
+
+### Logs
+
+The server, each launcher service, and each app write to standard
+error, which is the journal. Root, and the groups `adm` and
+`systemd-journal`, read it:
+
+```sh
+journalctl -u wireos        # everything, oldest first
+journalctl -u wireos -f     # as it is written
+journalctl -u wireos -b     # since the machine booted
+```
+
+The server says where it listens and when the background photo is
+ready. A launcher service says what its display can do, and each app
+that it stops, with why and its peak memory and tasks, such as
+`app process 74142 stopped: its app was closed; peak memory 14872 KiB,
+peak tasks 8`. What bubblewrap and an app print, such as an error that
+keeps it from starting, comes with the process ID of its writer.
+Everything is logged at the `info` priority, so `-p err` does not
+select the errors of apps.
+
 ## Serving it over HTTPS
 
 The server speaks plain HTTP and WebSocket. To serve it on the
@@ -496,7 +567,9 @@ certificate from Let's Encrypt by itself, on Debian or Ubuntu:
    `Host`.
 
 4. Run the server on that local port only, so that it is reachable
-   through the proxy alone:
+   through the proxy alone. Installed as a service
+   ([Installing](#installing)), it listens there already. From `out/`
+   instead:
 
    ```sh
    setsid nohup ./scripts/start-world.sh --demo >> out/server.log 2>&1 &
