@@ -494,6 +494,10 @@ impl Menus {
             screen_pixels_per_inch: None,
             fonts: Vec::new(),
             shortcut_modifier: modifier,
+            time_zone: None,
+            locale: None,
+            first_day_of_week: None,
+            hour_cycle: None,
         };
         self.harness.ui.set_capabilities(capabilities);
         self.harness

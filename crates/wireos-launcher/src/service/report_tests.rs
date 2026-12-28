@@ -18,6 +18,10 @@ fn capabilities(features: &[&str]) -> Capabilities {
         screen_pixels_per_inch: None,
         fonts: Vec::new(),
         shortcut_modifier: Default::default(),
+        time_zone: None,
+        locale: None,
+        first_day_of_week: None,
+        hour_cycle: None,
     }
 }
 

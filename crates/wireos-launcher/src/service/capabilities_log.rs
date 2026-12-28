@@ -56,6 +56,10 @@ mod tests {
                 line_height: 1.17,
             }],
             shortcut_modifier: Default::default(),
+            time_zone: None,
+            locale: None,
+            first_day_of_week: None,
+            hour_cycle: None,
         };
         assert_eq!(
             describe(&capabilities),
@@ -72,6 +76,10 @@ mod tests {
             screen_pixels_per_inch: Some(326.0),
             fonts: vec![],
             shortcut_modifier: Default::default(),
+            time_zone: None,
+            locale: None,
+            first_day_of_week: None,
+            hour_cycle: None,
         };
         assert_eq!(
             describe(&capabilities),
