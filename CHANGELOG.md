@@ -13,6 +13,13 @@ one-line summary.
 
 ## [Unreleased]
 
+### Changed
+
+- The home screen that is started by default is the launcher app
+  again, so that the apps can be opened.
+  `WIREOS_HOME=orchestrator` starts the orchestrator, which is
+  unchanged.
+
 ## [0.6.0] - 2026-12-29
 
 Apps have menus, which the system draws: the Terminal is Ghostty's core,

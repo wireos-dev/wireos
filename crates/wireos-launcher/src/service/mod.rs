@@ -3,7 +3,7 @@
 //! The service draws what no app may draw on, bottom to top:
 //!
 //! 1. The home app's slot, the whole viewport. The home app is the home
-//!    screen, the orchestrator or the launcher app, whichever
+//!    screen, the launcher app or the orchestrator, whichever
 //!    `WIREOS_HOME` names; the service starts it first and never closes
 //!    it.
 //! 2. The copy of an app's icon, which grows with an opening app and

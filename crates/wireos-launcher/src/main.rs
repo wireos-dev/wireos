@@ -21,9 +21,9 @@ opens.
                 image comes the port it is the image of, as
                 REPOSITORY/NAME, which is its place in that directory
 
-The home app is the one WIREOS_HOME names: orchestrator, the default,
-whose cards show fake data and open no app, or launcher, the grid of
-icons that opens the apps.
+The home app is the one WIREOS_HOME names: launcher, the default, the
+grid of icons that opens the apps, or orchestrator, whose cards show
+fake data and open no app.
 
 Apps are started from the directory in WIREOS_APPS_DIR, or the one this
 program is in. An app that comes as a container image is started from

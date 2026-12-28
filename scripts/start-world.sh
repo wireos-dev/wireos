@@ -10,8 +10,9 @@
 #   scripts/start-world.sh --print              print the command only
 #
 # --demo starts the system as demo.wireos.dev runs it: the home screen
-# is the launcher app, so that a visitor can open the apps. Later it is
-# also to leave out what a public demo must not offer, such as
+# is the launcher app, as it is by default, so that a visitor can open
+# the apps, and it refuses a WIREOS_HOME that names another. Later it
+# is also to leave out what a public demo must not offer, such as
 # registration and login.
 #
 # The cgroup comes from the user's systemd manager, through

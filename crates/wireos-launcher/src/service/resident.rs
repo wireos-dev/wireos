@@ -2,7 +2,7 @@
 //! resident app. There are two.
 //!
 //! - The home app's slot: the home screen, below everything else. The
-//!   home app is the orchestrator or the launcher app, whichever
+//!   home app is the launcher app or the orchestrator, whichever
 //!   `WIREOS_HOME` names; what is said of the launcher app here holds
 //!   for either. The launcher app has the permission `apps`, so its
 //!   system channel is kept here, beside what shows it; the

@@ -87,7 +87,7 @@ const LINUX_PORTS: &str = "https://github.com/wireos-dev/linux-ports";
 
 /// The launcher app's entry in the registry: the home screen with the
 /// grid of icons, which the launcher service starts first and never
-/// closes when [`HOME_VARIABLE`] names it. It is not among [`APPS`],
+/// closes unless [`HOME_VARIABLE`] names another home app. It is not among [`APPS`],
 /// since a user does not open it, and it is built from this repository,
 /// not from one that `world.lock` names.
 pub const LAUNCHER_APP: RegisteredApp = RegisteredApp {
@@ -102,9 +102,9 @@ pub const LAUNCHER_APP: RegisteredApp = RegisteredApp {
 };
 
 /// The orchestrator's entry in the registry: the home screen that is
-/// started unless [`HOME_VARIABLE`] names another. It is an experiment
-/// in UX whose cards show fake data: it opens no app, so it has no
-/// permission and no system channel.
+/// started when [`HOME_VARIABLE`] names it. It is an experiment in UX
+/// whose cards show fake data: it opens no app, so it has no permission
+/// and no system channel.
 pub const ORCHESTRATOR_APP: RegisteredApp = RegisteredApp {
     name: "Orchestrator",
     face: Face::Glyph(""),
@@ -134,7 +134,7 @@ pub const SYSTEM_UI_APP: RegisteredApp = RegisteredApp {
 
 /// The home apps: each can be the home screen, and one of them is, for
 /// as long as the launcher service runs. The first is the default.
-pub const HOME_APPS: &[&RegisteredApp] = &[&ORCHESTRATOR_APP, &LAUNCHER_APP];
+pub const HOME_APPS: &[&RegisteredApp] = &[&LAUNCHER_APP, &ORCHESTRATOR_APP];
 
 /// The environment variable that names the home app to start, by its
 /// program.
@@ -362,12 +362,12 @@ mod tests {
     }
 
     #[test]
-    fn the_orchestrator_is_the_default_home_app_and_has_no_permission() {
-        assert_eq!(home_app_named(None).unwrap().program, "orchestrator");
+    fn the_launcher_app_is_the_default_home_app_and_the_orchestrator_has_no_permission() {
+        assert_eq!(home_app_named(None).unwrap().program, "launcher");
         assert!(ORCHESTRATOR_APP.permissions.is_empty());
         assert_eq!(ORCHESTRATOR_APP.repository, env!("CARGO_PKG_REPOSITORY"));
         let programs: Vec<&str> = HOME_APPS.iter().map(|app| app.program).collect();
-        assert_eq!(programs, ["orchestrator", "launcher"]);
+        assert_eq!(programs, ["launcher", "orchestrator"]);
         // A user opens neither.
         let opened = |home: &&RegisteredApp| APPS.iter().any(|app| app.program == home.program);
         assert!(!HOME_APPS.iter().any(opened));
@@ -385,7 +385,7 @@ mod tests {
             assert_eq!(error.kind(), std::io::ErrorKind::InvalidInput);
             assert_eq!(
                 error.to_string(),
-                "WIREOS_HOME must be orchestrator or launcher"
+                "WIREOS_HOME must be launcher or orchestrator"
             );
         }
     }
