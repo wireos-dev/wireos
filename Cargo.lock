@@ -1940,7 +1940,7 @@ checksum = "0b928f33d975fc6ad9f86c8f283853ad26bdd5b10b7f1542aa2fa15e2289105a"
 [[package]]
 name = "viewwire-display"
 version = "0.6.0"
-source = "git+https://github.com/wireos-dev/viewwire?rev=a29ab9c6dc74a0d75595912924044e85f43ceb85#a29ab9c6dc74a0d75595912924044e85f43ceb85"
+source = "git+https://github.com/wireos-dev/viewwire?rev=60cd49df3efabc3590f378358eef974fdf3661c9#60cd49df3efabc3590f378358eef974fdf3661c9"
 dependencies = [
  "unicode-segmentation",
  "unicode-width 0.2.3",
@@ -1950,7 +1950,7 @@ dependencies = [
 [[package]]
 name = "viewwire-protocol"
 version = "0.6.0"
-source = "git+https://github.com/wireos-dev/viewwire?rev=a29ab9c6dc74a0d75595912924044e85f43ceb85#a29ab9c6dc74a0d75595912924044e85f43ceb85"
+source = "git+https://github.com/wireos-dev/viewwire?rev=60cd49df3efabc3590f378358eef974fdf3661c9#60cd49df3efabc3590f378358eef974fdf3661c9"
 dependencies = [
  "prost",
  "prost-build",
@@ -1960,7 +1960,7 @@ dependencies = [
 [[package]]
 name = "viewwire-sdk"
 version = "0.6.0"
-source = "git+https://github.com/wireos-dev/viewwire?rev=a29ab9c6dc74a0d75595912924044e85f43ceb85#a29ab9c6dc74a0d75595912924044e85f43ceb85"
+source = "git+https://github.com/wireos-dev/viewwire?rev=60cd49df3efabc3590f378358eef974fdf3661c9#60cd49df3efabc3590f378358eef974fdf3661c9"
 dependencies = [
  "prost",
  "viewwire-protocol",
