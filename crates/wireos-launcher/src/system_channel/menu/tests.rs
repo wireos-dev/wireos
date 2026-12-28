@@ -49,7 +49,7 @@ fn a_menu_of_items_and_groups_is_kept_with_every_field_written_out() {
     let json = menu.to_json();
     assert_eq!(
         json[0]["items"][2],
-        json!({"id": "font.default", "label": "Default", "checked": false, "enabled": false})
+        json!({"id": "font.default", "label": "Default", "checked": false, "enabled": false, "shortcuts": []})
     );
     assert_eq!(json[0]["radio"], false);
     assert_eq!(json[2]["label"], "Über ghostty-vw ✓");
@@ -186,5 +186,92 @@ fn the_area_has_one_method() {
     assert_eq!(
         event,
         json!({"jsonrpc": "2.0", "method": "menu.picked", "params": {"id": "font.larger"}})
+    );
+}
+
+fn key(key: &str, control: bool, meta: bool, alt: bool) -> KeyEvent {
+    KeyEvent {
+        phase: viewwire_sdk::KeyPhase::Down,
+        layer: viewwire_sdk::LayerId::from_wire(1).unwrap(),
+        code: String::new(),
+        key: key.to_owned(),
+        shift: false,
+        control,
+        alt,
+        meta,
+        repeat: false,
+        text: String::new(),
+    }
+}
+
+#[test]
+fn shortcuts_are_kept_and_matched_with_the_platforms_modifier() {
+    let menu = parsed(json!([
+        {"label": "Font Size", "items": [
+            {"id": "font.larger", "label": "Larger", "shortcuts": ["=", "+"]},
+            {"id": "font.smaller", "label": "Smaller", "shortcuts": ["-"]},
+        ]},
+        {"id": "find", "label": "Find", "shortcuts": ["ф"]},
+    ]))
+    .unwrap();
+    assert_eq!(
+        menu.to_json()[0]["items"][0]["shortcuts"],
+        json!(["=", "+"])
+    );
+    let found =
+        |event: &KeyEvent, modifier| menu.shortcut(event, modifier).map(|item| item.id.as_str());
+    let (control, meta) = (ShortcutModifier::Control, ShortcutModifier::Meta);
+    assert_eq!(
+        found(&key("+", true, false, false), control),
+        Some("font.larger")
+    );
+    assert_eq!(
+        found(&key("-", false, true, false), meta),
+        Some("font.smaller")
+    );
+    assert_eq!(found(&key("ф", true, false, false), control), Some("find"));
+    // The other modifier, both, Alt, no modifier, or another key.
+    assert_eq!(found(&key("+", false, true, false), control), None);
+    assert_eq!(found(&key("+", true, false, false), meta), None);
+    assert_eq!(found(&key("+", true, true, false), control), None);
+    assert_eq!(found(&key("+", true, false, true), control), None);
+    assert_eq!(found(&key("+", false, false, false), control), None);
+    assert_eq!(found(&key("0", true, false, false), control), None);
+    // Shift is let be: it makes + of = on many layouts.
+    let shifted = KeyEvent {
+        shift: true,
+        ..key("+", true, false, false)
+    };
+    assert_eq!(found(&shifted, control), Some("font.larger"));
+}
+
+#[test]
+fn shortcuts_that_are_not_keys_or_are_taken_are_refused() {
+    let with =
+        |shortcuts: Value| refused(json!([{"id": "a", "label": "A", "shortcuts": shortcuts}]));
+    for wrong in [
+        json!("+"),
+        json!([1]),
+        json!([""]),
+        json!(["ab"]),
+        json!(["Enter"]),
+        json!([" "]),
+        json!(["\u{7}"]),
+        json!(["\u{202e}"]),
+        json!(["a", "b", "c", "d", "e"]),
+    ] {
+        assert!(with(wrong.clone()).contains("shortcuts"), "{wrong}");
+    }
+    assert!(with(json!(["+", "+"])).contains("another shortcut"));
+    let taken = refused(json!([
+        {"id": "a", "label": "A", "shortcuts": ["+"]},
+        {"label": "G", "items": [{"id": "b", "label": "B", "shortcuts": ["+"]}]},
+    ]));
+    assert!(taken.contains("another shortcut"), "{taken}");
+    // Four are allowed, and none is the same as no field.
+    assert!(parsed(json!([{"id": "a", "label": "A", "shortcuts": ["1", "2", "3", "4"]}])).is_ok());
+    assert_eq!(
+        parsed(json!([{"id": "a", "label": "a", "shortcuts": []}])).unwrap(),
+        parsed(json!([item("a")])).unwrap()
     );
 }

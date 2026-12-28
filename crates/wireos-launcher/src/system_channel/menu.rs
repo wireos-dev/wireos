@@ -7,10 +7,16 @@
 //! the service does not know. Only what is kept is passed on, so the
 //! system UI never sees what the app wrote, only the menu the service
 //! made of it.
+//!
+//! An item may have shortcuts: keys that pick it when they are pressed
+//! with the modifier of the platform's shortcuts, Command on a Mac and
+//! Control elsewhere, which the display names. The app says only the
+//! key, so that it need not know the platform.
 
 use std::collections::HashSet;
 
 use serde_json::{Map, Value, json};
+use viewwire_sdk::{KeyEvent, ShortcutModifier};
 
 use super::{Action, Failure, Outcome, event, no_such_method};
 
@@ -24,6 +30,8 @@ pub const MAX_LABEL_CHARS: usize = 64;
 /// The longest `id`, in bytes, each an ASCII letter, a digit, `.`, `_`,
 /// or `-`.
 pub const MAX_ID_LENGTH: usize = 64;
+/// The most shortcuts of an item.
+pub const MAX_SHORTCUTS: usize = 4;
 
 /// An item the user can pick.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -35,6 +43,24 @@ pub struct Item {
     pub checked: bool,
     /// Whether it can be picked; one that cannot is drawn dimmed.
     pub enabled: bool,
+    /// The keys that pick it with the modifier of the platform's
+    /// shortcuts, each one character, as a W3C `key` value is; the first
+    /// is the one the menu shows.
+    pub shortcuts: Vec<String>,
+}
+
+impl Item {
+    /// Whether `event` is a key of one of the item's shortcuts, pressed
+    /// with `modifier` and neither Alt nor the other of Control and Meta.
+    /// Shift is let be, since on many layouts it is what makes `+` of
+    /// `=`.
+    fn is_shortcut(&self, event: &KeyEvent, modifier: ShortcutModifier) -> bool {
+        let held = match modifier {
+            ShortcutModifier::Control => event.control && !event.meta,
+            ShortcutModifier::Meta => event.meta && !event.control,
+        };
+        held && !event.alt && self.shortcuts.contains(&event.key)
+    }
 }
 
 /// What a menu holds at its top level.
@@ -101,6 +127,14 @@ fn flag(
     }
 }
 
+/// Whether `key` can be a shortcut: one character, as a W3C `key` value
+/// of a key that produces one, and neither a space nor a control
+/// character.
+fn is_shortcut_key(key: &str) -> bool {
+    let mut chars = key.chars();
+    matches!((chars.next(), chars.next()), (Some(c), None) if !c.is_whitespace() && !forbidden(c))
+}
+
 fn is_id(id: &str) -> bool {
     !id.is_empty()
         && id.len() <= MAX_ID_LENGTH
@@ -115,11 +149,16 @@ struct Parser {
     items: usize,
     groups: usize,
     ids: HashSet<String>,
+    shortcuts: HashSet<String>,
 }
 
 impl Parser {
     fn item(&mut self, object: &Map<String, Value>, what: &str) -> Result<Item, Failure> {
-        only(object, &["id", "label", "checked", "enabled"], what)?;
+        only(
+            object,
+            &["id", "label", "checked", "enabled", "shortcuts"],
+            what,
+        )?;
         self.items += 1;
         if self.items > MAX_ITEMS {
             return Err(Failure::params(format!(
@@ -141,8 +180,48 @@ impl Parser {
             label: label(object, what)?,
             checked: flag(object, "checked", false, what)?,
             enabled: flag(object, "enabled", true, what)?,
+            shortcuts: self.shortcuts(object, what)?,
             id,
         })
+    }
+
+    /// The shortcuts of an item, none if it has the field not: at most
+    /// four keys, none of them another item's or the same twice.
+    fn shortcuts(
+        &mut self,
+        object: &Map<String, Value>,
+        what: &str,
+    ) -> Result<Vec<String>, Failure> {
+        let Some(value) = object.get("shortcuts") else {
+            return Ok(Vec::new());
+        };
+        let wrong = || {
+            Failure::params(format!(
+                "{what}.shortcuts is not a list of at most {MAX_SHORTCUTS} keys, each one character"
+            ))
+        };
+        let Value::Array(keys) = value else {
+            return Err(wrong());
+        };
+        if keys.len() > MAX_SHORTCUTS {
+            return Err(wrong());
+        }
+        let mut parsed = Vec::with_capacity(keys.len());
+        for key in keys {
+            let Value::String(key) = key else {
+                return Err(wrong());
+            };
+            if !is_shortcut_key(key) {
+                return Err(wrong());
+            }
+            if !self.shortcuts.insert(key.clone()) {
+                return Err(Failure::params(format!(
+                    "{what}.shortcuts has {key}, which another shortcut has"
+                )));
+            }
+            parsed.push(key.clone());
+        }
+        Ok(parsed)
     }
 
     fn entry(&mut self, value: &Value, what: &str) -> Result<Entry, Failure> {
@@ -227,6 +306,16 @@ impl Menu {
         })
     }
 
+    /// The item whose shortcut `event` is, with `modifier` the one of
+    /// the display's platform, whether it can be picked or not.
+    pub fn shortcut(&self, event: &KeyEvent, modifier: ShortcutModifier) -> Option<&Item> {
+        let mut items = self.entries.iter().flat_map(|entry| match entry {
+            Entry::Item(item) => std::slice::from_ref(item),
+            Entry::Group { items, .. } => items.as_slice(),
+        });
+        items.find(|item| item.is_shortcut(event, modifier))
+    }
+
     /// The menu as JSON, every field written out, as the system UI is
     /// sent it.
     pub fn to_json(&self) -> Value {
@@ -236,6 +325,7 @@ impl Menu {
                 "label": item.label,
                 "checked": item.checked,
                 "enabled": item.enabled,
+                "shortcuts": item.shortcuts,
             })
         };
         let entries: Vec<Value> = self

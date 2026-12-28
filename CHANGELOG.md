@@ -15,6 +15,12 @@ one-line summary.
 
 ### Added
 
+- Shortcuts in an app's menu. An item may have `shortcuts`, keys such
+  as `=` and `+`, which pick it when pressed with the modifier of the
+  platform's shortcuts: Command on a Mac, Control elsewhere, as the
+  display says. The launcher service picks the item, and the key does
+  not reach the app.
+
 - An app's menu. An app with the permission `menu` sets its menu as
   data over the system channel, with `menu.set`, and is told the id of
   the item the user picked, with `menu.picked`. The bar shows a menu

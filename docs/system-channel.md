@@ -150,7 +150,7 @@ An entry of `items` is an **item** or a **group**:
 
 - An item has an `id`, a `label`, and, optionally, `checked` and
   `enabled`, booleans, which are `false` and `true` when they are left
-  out.
+  out, and `shortcuts`, a list of keys, empty when it is left out.
 - A group has a `label`, which is drawn as a heading over its items;
   `radio`, a boolean, `false` when it is left out, which says that its
   items are choices of one, drawn with a dot, of which at most one is
@@ -161,12 +161,16 @@ An entry of `items` is an **item** or a **group**:
   U+202E, so that it cannot reorder what is drawn after it.
 - A menu has at most 64 items, those in groups included, and at most 16
   groups. A field that is not one of these is an error.
+- A shortcut is a key of one character, as the W3C `key` value of a
+  key that produces one, such as `=`, `+`, or `0`, and not a space or a
+  control character. An item has at most four, and no key is in two
+  items, or twice in one.
 
 ```json
 {"jsonrpc": "2.0", "id": 4, "method": "menu.set", "params": {"items": [
   {"label": "Font Size: 15", "items": [
-    {"id": "font.larger", "label": "Larger"},
-    {"id": "font.default", "label": "Default", "enabled": false}]},
+    {"id": "font.larger", "label": "Larger", "shortcuts": ["=", "+"]},
+    {"id": "font.default", "label": "Default", "enabled": false, "shortcuts": ["0"]}]},
   {"label": "Theme", "radio": true, "items": [
     {"id": "theme.ghostty", "label": "Ghostty", "checked": true},
     {"id": "theme.dracula", "label": "Dracula"}]}]}}
@@ -174,7 +178,19 @@ An entry of `items` is an **item** or a **group**:
 
 | Event | Parameters | When |
 |---|---|---|
-| `menu.picked` | `id` | The user picked the item: one of the menu the app set last, and enabled |
+| `menu.picked` | `id` | The user picked the item: one of the menu the app set last, and enabled, in the menu or with its shortcut |
+
+A shortcut is pressed with the modifier of the platform's shortcuts,
+which the display names: Command on a Mac, iPhone, and iPad, Control
+elsewhere
+([design decision 25](design-decisions.md#25-a-shortcut-is-a-key-of-a-menu-item-and-the-display-names-its-modifier)).
+While the open app is in front with its menu closed, a key on its
+focused layer with that modifier, without Alt and without the other of
+Control and Meta, and with one of an item's keys, with or without
+Shift, picks the item if it is enabled. Neither its down nor its up
+reaches the app, even when the item is not enabled. Control on a Mac
+and Command elsewhere are not the modifier, and their keys are the
+app's.
 
 The service keeps the menu of the open app only, shows the bar's menu
 button while it has one, and forgets it when the app closes or exits.

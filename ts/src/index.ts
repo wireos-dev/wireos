@@ -23,6 +23,7 @@ export {
 } from "./system-channel.ts";
 export {
   MAX_ID_LENGTH,
+  MAX_SHORTCUTS,
   MAX_LABEL_CHARS,
   MAX_MENU_GROUPS,
   MAX_MENU_ITEMS,

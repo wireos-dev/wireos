@@ -16,6 +16,11 @@ export interface MenuItem {
   readonly checked?: boolean;
   /** Whether it can be picked; true unless it is false. */
   readonly enabled?: boolean;
+  /** Keys that pick it when pressed with the modifier of the platform's
+   * shortcuts, Command on a Mac and Control elsewhere: at most four,
+   * each one character, as a W3C `key` value is, and none of them
+   * another item's. The first is the one the menu shows. */
+  readonly shortcuts?: readonly string[];
 }
 
 /** A section under a heading, of items only. In a radio group at most
@@ -35,6 +40,7 @@ export const MAX_MENU_ITEMS = 64;
 export const MAX_MENU_GROUPS = 16;
 export const MAX_LABEL_CHARS = 64;
 export const MAX_ID_LENGTH = 64;
+export const MAX_SHORTCUTS = 4;
 
 /** Whether an entry is a group. */
 export function isGroup(entry: MenuEntry): entry is MenuGroup {

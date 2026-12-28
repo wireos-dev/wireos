@@ -44,8 +44,8 @@
 use std::time::{Duration, Instant};
 
 use viewwire_sdk::{
-    CubicBezier, Embedded, GestureEvent, KeyEvent, LayerId, PointerEvent, PointerPhase, Props,
-    Rect, SceneGraphApp, SceneProxy, TextSizeEvent, Transform, WheelEvent, rect,
+    CubicBezier, Embedded, GestureEvent, KeyEvent, KeyPhase, LayerId, PointerEvent, PointerPhase,
+    Props, Rect, SceneGraphApp, SceneProxy, TextSizeEvent, Transform, WheelEvent, rect,
 };
 
 use crate::registry::{APPS, Permission, RegisteredApp, SYSTEM_UI_APP};
@@ -571,6 +571,42 @@ impl Service {
         self.close_menu(ui);
     }
 
+    /// Whether `event` is a shortcut of an item of the menu of the open
+    /// app, which is in front with its menu closed and has the focus on
+    /// the layer the event names. Its down picks the item, if it can be
+    /// picked, as a tap in the menu does; neither its down nor its up
+    /// reaches the app, as a key of the menu would not. The modifier is
+    /// the one of the display's platform.
+    fn shortcut(&mut self, ui: &mut SceneProxy, event: &KeyEvent) -> bool {
+        if self.menu_shown.is_some() {
+            return false;
+        }
+        let modifier = ui
+            .capabilities()
+            .map(|capabilities| capabilities.shortcut_modifier)
+            .unwrap_or_default();
+        let Some(open) = self.open.as_mut().filter(|open| open.closes_at.is_none()) else {
+            return false;
+        };
+        if open.slot.app().keyboard_focus(ui) != Some(event.layer) {
+            return false;
+        }
+        let Some(item) = open
+            .menu
+            .as_ref()
+            .and_then(|menu| menu.shortcut(event, modifier))
+        else {
+            return false;
+        };
+        if event.phase == KeyPhase::Down && item.enabled {
+            let picked = menu::picked(&item.id);
+            if let Some(link) = self.link(Asker::Open) {
+                link.send(&picked);
+            }
+        }
+        true
+    }
+
     /// Keeps what the system UI was told of the menu true: a system UI
     /// started since is not shown, and one that is shown is told of a
     /// new menu, once for all that changed since it was last told.
@@ -754,9 +790,12 @@ impl SceneGraphApp for Service {
 
     /// A key is the app's in front, if the layer it names is that app's:
     /// the display may still name the layer of an app that has just
-    /// lost the focus.
+    /// lost the focus. A shortcut of the open app's menu is not: it
+    /// picks its item instead.
     fn key(&mut self, ui: &mut SceneProxy, event: &KeyEvent) {
-        if let Some(app) = self.front() {
+        if !self.shortcut(ui, event)
+            && let Some(app) = self.front()
+        {
             app.key(ui, event);
         }
         self.settle(ui);

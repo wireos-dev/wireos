@@ -5,7 +5,7 @@
 use std::sync::atomic::Ordering;
 
 use serde_json::{Value, json};
-use viewwire_sdk::{KeyEvent, KeyPhase, LayerId, SceneGraphApp};
+use viewwire_sdk::{Capabilities, KeyEvent, KeyPhase, LayerId, SceneGraphApp, ShortcutModifier};
 
 use crate::registry::SYSTEM_UI_APP;
 
@@ -442,4 +442,148 @@ fn while_the_menu_is_open_the_system_ui_has_the_wheel() {
         terminal.log().last().unwrap(),
         "wheel 400 252 by 3 on itself"
     );
+}
+
+/// The Terminal's menu with its shortcuts for the font size.
+fn menu_with_shortcuts() -> Value {
+    json!({"items": [
+        {"label": "Font Size", "items": [
+            {"id": "font.larger", "label": "Larger", "shortcuts": ["=", "+"]},
+            {"id": "font.smaller", "label": "Smaller", "shortcuts": ["-"]},
+            {"id": "font.default", "label": "Default", "enabled": false, "shortcuts": ["0"]},
+        ]},
+    ]})
+}
+
+/// The modifiers held with a key.
+#[derive(Clone, Copy, Default)]
+struct Held {
+    control: bool,
+    meta: bool,
+    alt: bool,
+}
+
+const CONTROL: Held = Held {
+    control: true,
+    meta: false,
+    alt: false,
+};
+const META: Held = Held {
+    control: false,
+    meta: true,
+    alt: false,
+};
+
+impl Menus {
+    /// A service with the Terminal open, its menu set, and the focus on
+    /// the layer it asked for, which is returned.
+    fn with_shortcuts() -> (Menus, LayerId) {
+        let start = StandIns::default();
+        start.asking_focus.store(true, Ordering::Relaxed);
+        let mut menus = Menus::with(start);
+        menus.app_asks("menu.set", menu_with_shortcuts());
+        let layer = menus.focus().expect("the Terminal asked");
+        (menus, layer)
+    }
+
+    /// The display says that its platform makes shortcuts with `modifier`.
+    fn shortcuts_with(&mut self, modifier: ShortcutModifier) {
+        let capabilities = Capabilities {
+            features: Vec::new(),
+            screen_pixels_per_logical_pixel: 2.0,
+            screen_pixels_per_inch: None,
+            fonts: Vec::new(),
+            shortcut_modifier: modifier,
+        };
+        self.harness.ui.set_capabilities(capabilities);
+        self.harness
+            .service
+            .capabilities_changed(&mut self.harness.ui);
+        self.harness.display.apply(&mut self.harness.ui);
+    }
+
+    /// `key` goes down and up on `layer` with `held`, and the items
+    /// that the Terminal was told were picked are returned.
+    fn press(&mut self, layer: LayerId, key: &str, held: Held) -> Vec<String> {
+        for phase in [KeyPhase::Down, KeyPhase::Up] {
+            let event = KeyEvent {
+                phase,
+                layer,
+                code: String::new(),
+                key: key.to_owned(),
+                shift: false,
+                control: held.control,
+                alt: held.alt,
+                meta: held.meta,
+                repeat: false,
+                text: String::new(),
+            };
+            self.harness.service.key(&mut self.harness.ui, &event);
+            self.harness.display.apply(&mut self.harness.ui);
+        }
+        self.harness.tick();
+        self.app
+            .received()
+            .iter()
+            .filter(|message| message["method"] == "menu.picked")
+            .map(|message| message["params"]["id"].as_str().unwrap().to_owned())
+            .collect()
+    }
+}
+
+#[test]
+fn a_shortcut_with_control_picks_its_item_and_does_not_reach_the_app() {
+    let (mut menus, layer) = Menus::with_shortcuts();
+    let terminal = menus.harness.app("ghostty");
+    // A display that does not say has Control, as one on Linux says.
+    assert_eq!(menus.press(layer, "=", CONTROL), ["font.larger"]);
+    assert_eq!(menus.press(layer, "+", CONTROL), ["font.larger"]);
+    assert_eq!(menus.press(layer, "-", CONTROL), ["font.smaller"]);
+    // An item that cannot be picked is not, but takes its key still.
+    assert!(menus.press(layer, "0", CONTROL).is_empty());
+    assert!(terminal.log().iter().all(|line| !line.starts_with("Down")));
+    assert!(terminal.log().iter().all(|line| !line.starts_with("Up")));
+    // With Meta, with Alt too, or a key that is no shortcut, the key is
+    // the app's.
+    assert!(menus.press(layer, "=", META).is_empty());
+    assert_eq!(terminal.log().last().unwrap(), "Up =");
+    let control_alt = Held {
+        alt: true,
+        ..CONTROL
+    };
+    assert!(menus.press(layer, "-", control_alt).is_empty());
+    assert_eq!(terminal.log().last().unwrap(), "Up -");
+    assert!(menus.press(layer, "c", CONTROL).is_empty());
+    assert_eq!(terminal.log().last().unwrap(), "Up c");
+}
+
+#[test]
+fn on_a_mac_a_shortcut_is_made_with_command_and_control_is_the_apps() {
+    let (mut menus, layer) = Menus::with_shortcuts();
+    let terminal = menus.harness.app("ghostty");
+    menus.shortcuts_with(ShortcutModifier::Meta);
+    assert_eq!(menus.press(layer, "=", META), ["font.larger"]);
+    assert!(terminal.log().iter().all(|line| !line.starts_with("Down")));
+    // Ctrl+- is the shell's ^_ on a Mac.
+    assert!(menus.press(layer, "-", CONTROL).is_empty());
+    assert_eq!(terminal.log().last().unwrap(), "Up -");
+    // Command with Control is neither.
+    let both = Held {
+        control: true,
+        ..META
+    };
+    assert!(menus.press(layer, "=", both).is_empty());
+    assert_eq!(terminal.log().last().unwrap(), "Up =");
+}
+
+#[test]
+fn while_the_menu_is_open_a_shortcut_is_the_system_uis_key() {
+    let (mut menus, layer) = Menus::with_shortcuts();
+    let system_ui = menus.harness.app("system-ui");
+    menus.harness.tap(MENU_BUTTON);
+    let menu_layer = menus.focus().expect("the system UI asked");
+    assert!(menus.press(menu_layer, "=", CONTROL).is_empty());
+    assert_eq!(system_ui.log().last().unwrap(), "Up =");
+    // One that names the Terminal's layer picks nothing either.
+    assert!(menus.press(layer, "=", CONTROL).is_empty());
 }

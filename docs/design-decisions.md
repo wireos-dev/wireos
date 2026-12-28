@@ -781,7 +781,9 @@ that arrives is passed to that app and to no other.
 - An app that is closing gets no keys, though it is still drawn while
   it shrinks: what is typed after Home does not reach a shell.
 - The launcher service keeps no key for itself. There is no shortcut
-  for Home yet.
+  for Home yet. The shortcuts of the app's own menu are the app's,
+  though the service picks their items
+  ([design decision 25](#25-a-shortcut-is-a-key-of-a-menu-item-and-the-display-names-its-modifier)).
 
 | Alternative | Why not |
 |---|---|
@@ -900,7 +902,8 @@ the same.
   control and no bidirectional formatting characters; ids of ASCII
   letters, digits, `.`, `_`, and `-`. A group is a heading over its
   items, or a radio group, of which at most one is checked. There are
-  no icons, no shortcuts, and no submenus yet.
+  no icons and no submenus yet. An item may have shortcuts
+  ([design decision 25](#25-a-shortcut-is-a-key-of-a-menu-item-and-the-display-names-its-modifier)).
 - **A port speaks it in C.** linux-ports has `lib/wireos-c`, a client
   of the system channel with a JSON parser of bounded depth, as it has
   `lib/viewwire-c` for the protocol
@@ -947,3 +950,52 @@ The registry does not name it, so `make-world.sh` does not build it;
 | Both registered, st as a second terminal in the Demo folder | Two terminals on the home screen that differ in ways a user cannot see, two images built with the system, and the tests of the Terminal run twice |
 | st as the Terminal, and ghostty in a folder | The port with scrollback in its core, the Kitty keyboard protocol, and a blinking cursor would be the one users do not find |
 | st removed from linux-ports | The reference port, and the smaller of the two to try a change of the protocol on, would be lost with its tests |
+
+## 25. A shortcut is a key of a menu item, and the display names its modifier
+
+**Decided:** 2026-12-28
+
+The Terminal makes its text larger on Ctrl++, as Ghostty does on
+Linux, but on a Mac the shortcut is Cmd++, and Ctrl+- is the shell's
+`^_` there. An app in WireOS runs on Linux and cannot tell the
+platform of the screen it is shown on; only the display can. **A
+shortcut is a key of a menu item, and the platform's modifier is the
+display's to name.**
+
+- **The display names the modifier.** ViewWire's `Capabilities` carry
+  `shortcut_modifier`: Meta (Command) on macOS, iOS, and iPadOS, and
+  Control elsewhere, or when the display does not say
+  ([protocol](https://github.com/wireos-dev/viewwire/blob/main/docs/protocol.md#capabilities)).
+  The web display tells it from `navigator.userAgentData.platform`, or
+  else `navigator.platform`, and sends Cmd with `+`, `=`, `-`, `_`, and
+  `0` to the app instead of leaving them to the browser, which it still
+  keeps from zooming on them.
+- **An item has keys, not a modifier.** An item of a menu may have
+  `shortcuts`, at most four keys of one character each, such as `=`
+  and `+`, and no key is two items'
+  ([the system channel](system-channel.md#the-area-menu)). The app says
+  nothing of the modifier, so it need not know the platform.
+- **The launcher service picks the item.** When the open app is in
+  front with its menu closed, a key down on its focused layer with the
+  platform's modifier, without Alt or the other of Control and Meta, and
+  one of an item's keys picks the item, as a tap in the menu does: the
+  app is told `menu.picked`. Shift is let be, since it is what makes `+`
+  of `=` on many layouts. Neither the down nor the up reaches the app,
+  even for an item that cannot be picked. While the menu is open the
+  keys are the system UI's, and so are its shortcuts.
+- **On a Mac only Command.** Ctrl++ is not an alias there: Control is
+  the terminal's on a Mac, as in Ghostty for macOS.
+- **The system UI shows the first key** of an item, after the
+  modifier of its own display: `⌘+` or `Ctrl++`.
+
+| Alternative | Why not |
+|---|---|
+| The display swaps Command for Control on a Mac | A terminal on a Mac needs Control as Control: Ctrl+C would become Cmd+C |
+| Each app, or each port, asks the platform and matches its keys itself | Every app would need the platform and would match keys in its own way, and the menu could not show the shortcut |
+| The modifier written in the shortcut, such as `CmdOrCtrl+=` as in Electron | The same in the end, with a grammar to parse and validate; a key of one character and one modifier is all a menu needs yet |
+| Ctrl++ kept on a Mac too | Ctrl+- is `^_` to the shell, and Ghostty for macOS takes Command only |
+
+- An app's keys that are shortcuts are given up for every platform: on
+  Linux the Terminal's shell hears no Ctrl+=, as before.
+- Shortcuts with Shift as their own, such as Cmd+Shift+Z, cannot be
+  told from those without it yet.
