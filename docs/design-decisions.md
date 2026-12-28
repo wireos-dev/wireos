@@ -564,7 +564,8 @@ calling another app are to come the same way.
 
 ## 17. The home app is replaceable, and the orchestrator is the default
 
-**Decided:** 2026-12-27
+**Decided:** 2026-12-27; the default changed by
+[decision 26](#26-the-launcher-app-is-the-default-home-app-again)
 
 The registry has several **home apps**, and the launcher service starts
 one of them as the home screen, chosen when the service starts: the
@@ -1000,3 +1001,31 @@ display's to name.**
   Linux the Terminal's shell hears no Ctrl+=, as before.
 - Shortcuts with Shift as their own, such as Cmd+Shift+Z, cannot be
   told from those without it yet.
+
+## 26. The launcher app is the default home app again
+
+**Decided:** 2026-12-29
+
+The launcher app is the home screen that the launcher service starts
+when `WIREOS_HOME` is not set, and `WIREOS_HOME=orchestrator` starts
+the orchestrator. The rest of
+[decision 17](#17-the-home-app-is-replaceable-and-the-orchestrator-is-the-default)
+stands: both are home apps, chosen when the service starts, and the
+orchestrator is unchanged.
+
+**Why.** The owner chose it. The system gains apps that are to be used,
+Calendar, Reminders, and Notes first, and the orchestrator cannot open
+any. With the orchestrator as the default, none of them could be
+reached without setting a variable, which is the cost decision 17
+named.
+
+- `scripts/start-world.sh --demo` still starts the launcher app, as it
+  does by default now, and still refuses a `WIREOS_HOME` that names
+  another home app.
+- The experiment of the orchestrator goes on behind
+  `WIREOS_HOME=orchestrator`, until it can open apps.
+
+| Alternative | Why not |
+|---|---|
+| Keep the orchestrator as the default | The new apps could not be opened by default |
+| Let the orchestrator open apps first | Needs a permission for it and a place for an open app among the cards, which are not designed |

@@ -32,15 +32,16 @@ and so is the first step of the sandbox.
 | **server** | One | Serves the web display's files over HTTP, accepts WebSocket connections, and starts a launcher service for each. Relays messages between the WebSocket and the launcher service without parsing them |
 | **launcher service** | One per user | Starts and stops the launcher app and the user's apps, each in a sandbox, validates what each sends, and embeds each one's scene graph in its own. Draws the bar with the Home button, which no app can draw on, and answers an app's requests over its system channel. The `wireos-launcher` binary, in Rust, written with layers |
 | **launcher app** | One per user | The home screen: the icons, the folder, the particles. An app like any other, in TypeScript, except that the service starts it first, never closes it, and lets it request that an app be opened. The `launcher` binary |
-| **orchestrator** | One per user, in place of the launcher app | The home screen that is started by default: cards of fake data, one maximized and the others minimized at the left. It is started first and never closed, as the launcher app is, but has no system channel and opens no app. The `orchestrator` binary |
+| **orchestrator** | One per user, in place of the launcher app | The home screen that `WIREOS_HOME=orchestrator` starts: cards of fake data, one maximized and the others minimized at the left. It is started first and never closed, as the launcher app is, but has no system channel and opens no app. The `orchestrator` binary |
 | **system UI** | One per user | Draws the menu of the app in front, over the app and below the bar, when the user taps the bar's menu button. An app in TypeScript, made of widgets, started with the home app and never closed; its slot is hidden while no menu is open, and it never talks to another app. The `system-ui` binary ([design decision 23](design-decisions.md#23-an-apps-menu-is-data-and-the-system-ui-draws-it)) |
 | **app** | One per user and app | Runs one app for one user |
 
 The launcher app and the orchestrator are the **home apps**. A
 launcher service starts one of them, the one that the environment
-variable `WIREOS_HOME` names when the service starts: `orchestrator`,
-the default, or `launcher`
-([design decision 17](design-decisions.md#17-the-home-app-is-replaceable-and-the-orchestrator-is-the-default)).
+variable `WIREOS_HOME` names when the service starts: `launcher`,
+the default, or `orchestrator`
+([design decisions 17](design-decisions.md#17-the-home-app-is-replaceable-and-the-orchestrator-is-the-default)
+and [26](design-decisions.md#26-the-launcher-app-is-the-default-home-app-again)).
 The diagram and the rest of this document show the launcher app. With
 the orchestrator, the box at the right has no dashed arrow, and no app
 is opened. The diagram leaves out the system UI, which is one more

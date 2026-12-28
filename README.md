@@ -129,8 +129,8 @@ The longer argument is in
 
 A display connects to the server, never to an app. Each user has a
 launcher service, that user's only trusted process. The home screen is
-an app, the launcher app or, by default, the orchestrator, an
-experiment that opens no app yet, and each app the user opens is a
+an app, the launcher app or the orchestrator, an experiment that
+opens no app yet, and each app the user opens is a
 process of its own; the service starts every one of them in a sandbox and
 validates every message it sends before the display sees it. An app
 makes requests to the system over a second connection, the system

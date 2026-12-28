@@ -375,8 +375,8 @@ app process 2100053 stopped: it closed its socket; it ran out of memory, peak me
 |---|---|---|
 | `wireos-server` | You | `wireos-launcher` in its own directory, or `--launcher PATH` |
 | `wireos-launcher`, the launcher service | The server, once for each connection, in a cgroup of its own | The home app and the apps in its own directory, or in `WIREOS_APPS_DIR`; the image of an app that is a port in `images` beside that directory, `out/images`, or in `WIREOS_IMAGES_DIR` |
-| `orchestrator`, the home app by default | The launcher service, at startup, and again if it exits | |
-| `launcher`, the launcher app | The same, in place of the orchestrator, with `WIREOS_HOME=launcher` | |
+| `launcher`, the launcher app, the home app by default | The launcher service, at startup, and again if it exits | |
+| `orchestrator` | The same, in place of the launcher app, with `WIREOS_HOME=orchestrator` | |
 | An app, such as `calculator` | The launcher service, when the launcher app requests it because the user tapped its icon | |
 | The Terminal, `/usr/bin/ghostty-vw` of the image `out/images/linux-ports/ghostty` | The same | The shell that the image's passwd entry names, `/bin/bash`, in the same sandbox |
 
@@ -426,17 +426,17 @@ each launcher service starts
 
 | `WIREOS_HOME` | The home screen |
 |---|---|
-| `orchestrator`, or not set | The orchestrator: cards of fake data. It opens no app |
-| `launcher` | The launcher app: the grid of icons, which opens the calculator, the demo apps, and the Terminal |
+| `launcher`, or not set | The launcher app: the grid of icons, which opens the apps |
+| `orchestrator` | The orchestrator: cards of fake data. It opens no app |
 
 ```sh
-WIREOS_HOME=launcher ./scripts/start-world.sh    # or ./scripts/start-world.sh --demo
+WIREOS_HOME=orchestrator ./scripts/start-world.sh
 ```
 
 The server passes its environment to the launcher services it starts,
 and a launcher service reads the variable once, at startup. With any
-other value the service prints `WIREOS_HOME must be orchestrator or
-launcher` and exits, so no connection is served. The apps do not
+other value the service prints `WIREOS_HOME must be launcher or
+orchestrator` and exits, so no connection is served. The apps do not
 receive the variable: the environment in a sandbox is empty.
 `scripts/screenshots.py` and `scripts/record.py` set it themselves, for
 each scene and each clip.

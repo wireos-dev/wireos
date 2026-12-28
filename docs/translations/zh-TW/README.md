@@ -100,7 +100,7 @@ MIT 的 Project Athena（X11 的發源地）當年想為一座校園做到的事
 
 顯示端連上的是伺服器，從來不是 app。每位使用者有一個 launcher service（啟動器
 服務），它是這位使用者名下唯一受信任的行程。主畫面本身是一個 app，也就是 launcher
-app，或是預設啟動的 orchestrator（一項實驗，目前還不能開啟任何 app）；使用者開啟的每個 app
+app，或是 orchestrator（一項實驗，目前還不能開啟任何 app）；使用者開啟的每個 app
 也各自是一個行程。launcher service 把它們全都啟動在沙箱
 裡，並且在顯示端看到之前，先驗證它們送出的每一則訊息。App 透過第二條連線，也就是
 system channel（系統通道），向系統送出請求，而且只能送出它的權限所允許的請求：

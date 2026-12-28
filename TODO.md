@@ -143,7 +143,10 @@ The home screen of cards
 
 - [x] The orchestrator as a demo of the UI design: cards of fake
   data, one maximized and the others minimized at the left, started by
-  default, with the launcher app behind `WIREOS_HOME=launcher`. (P1)
+  default, with the launcher app behind `WIREOS_HOME=launcher`. Since
+  [design decision 26](docs/design-decisions.md#26-the-launcher-app-is-the-default-home-app-again)
+  the launcher app is the default again, and the orchestrator is
+  behind `WIREOS_HOME=orchestrator`. (P1)
 - [ ] Let the orchestrator open apps: a permission for it, and where an
   open app goes among the cards. Until then the default system opens
   none. (P1)
