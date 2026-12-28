@@ -294,3 +294,9 @@ and run on Bun, each built into one executable
 - [ ] CI: compare screenshots of the whole system
   (`scripts/screenshots.py`). This repository holds the main CI;
   ViewWire keeps only the checks of its own library. (P1)
+
+## Website
+
+- [ ] A website at wireos.dev, beside the demo at demo.wireos.dev:
+  what WireOS is, the tour, and links to the demo and the
+  repositories. Raised by the owner on 2026-12-29. (P2)
