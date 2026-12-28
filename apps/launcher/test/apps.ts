@@ -1,17 +1,18 @@
-// The apps of the system's registry, for tests.
+// The apps the launcher app's tests are given: a list of their own,
+// apart from the system's registry, whose apps and order may change.
 
 import { readFileSync } from "node:fs";
 import { type AppInfo, Apps } from "wireos";
 import { homeItems } from "../src/items.ts";
 
-/** What the launcher service answers `apps.list` with, as `apps`. A
- * test of the service fails when the file is not its registry's list. */
+/** A list as the launcher service answers `apps.list` with it, as
+ * `apps`. A test of the service fails when its entries do not have the
+ * fields that the service's have. */
 const listed: unknown = JSON.parse(
   readFileSync(new URL("./apps.json", import.meta.url), "utf8"),
 );
 
-/** The apps of the system's registry, as the launcher app gets them
- * over the system channel. */
+/** The apps, as the launcher app gets them over the system channel. */
 export const APPS: readonly AppInfo[] = (
   await new Apps({
     request: () => Promise.resolve({ apps: listed }),

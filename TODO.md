@@ -180,6 +180,10 @@ The home screen of cards
 
 ## Launcher
 
+- [ ] Let the user arrange the home screen: move icons, and put apps
+  in folders and take them out. The launcher app's tests already draw
+  a list of their own, not the registry's order. (P2)
+
 - [ ] Grow an app out of its rounded icon with clipping, instead of over
   a copy of the icon. (P2)
 - [x] Split the launcher into the launcher service, in Rust and

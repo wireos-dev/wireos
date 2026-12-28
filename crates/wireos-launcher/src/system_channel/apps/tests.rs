@@ -49,6 +49,13 @@ fn events(events: &[Vec<u8>]) -> Vec<(String, String)> {
     events.iter().map(named).collect()
 }
 
+/// Where the app `id` is in the registry.
+fn index_of(id: &str) -> usize {
+    APPS.iter()
+        .position(|app| app.program == id)
+        .expect("a registered app")
+}
+
 fn one(method: &str, id: &str) -> Vec<(String, String)> {
     vec![(method.to_owned(), id.to_owned())]
 }
@@ -81,15 +88,28 @@ fn the_list_has_the_registrys_apps_in_order() {
 }
 
 /// The launcher app's tests draw the home screen for the apps in
-/// `apps/launcher/test/apps.json`, which is to be this list: change the
-/// file with the registry.
+/// `apps/launcher/test/apps.json`, a list of their own, so that they do
+/// not depend on the registry's apps or their order, which a user is to
+/// change. Its entries have the fields this list's have, an app out of
+/// a folder and an app in one alike.
 #[test]
-fn the_launcher_apps_tests_have_the_list_of_the_registry() {
+fn the_launcher_apps_tests_have_a_list_of_the_registrys_shape() {
     let fixture = include_str!("../../../../../apps/launcher/test/apps.json");
     let fixture: Value = serde_json::from_str(fixture).unwrap();
     let mut apps = Apps::new(APPS);
     let listed = decoded(&ask(&mut apps, "apps.list", json!({})).response);
-    assert_eq!(fixture, listed["result"]["apps"]);
+    let shapes = |list: &Value| {
+        let mut shapes: Vec<Vec<String>> = list
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|app| app.as_object().unwrap().keys().cloned().collect())
+            .collect();
+        shapes.sort();
+        shapes.dedup();
+        shapes
+    };
+    assert_eq!(shapes(&fixture), shapes(&listed["result"]["apps"]));
 }
 
 #[test]
@@ -116,7 +136,13 @@ fn an_app_opens_closes_and_is_gone() {
     let answer = open(&mut apps, "cards");
     assert_eq!(decoded(&answer.response)["result"], json!({}));
     let at = rect(62.0, 61.5, 88.0, 88.0);
-    assert_eq!(answer.action, Some(Action::Open { index: 1, icon: at }));
+    assert_eq!(
+        answer.action,
+        Some(Action::Open {
+            index: index_of("cards"),
+            icon: at
+        })
+    );
     assert_eq!(events(&answer.events), one("apps.opened", "cards"));
     assert_eq!(apps.slot(), Some((1, false)));
 
@@ -133,7 +159,13 @@ fn an_app_opens_closes_and_is_gone() {
     // answered as done, with no event, and says where its icon is.
     let again = open(&mut apps, "cards");
     assert_eq!(decoded(&again.response)["result"], json!({}));
-    assert_eq!(again.action, Some(Action::SetIcon { index: 1, icon: at }));
+    assert_eq!(
+        again.action,
+        Some(Action::SetIcon {
+            index: index_of("cards"),
+            icon: at
+        })
+    );
     assert!(again.events.is_empty());
     assert_eq!(apps.slot(), Some((1, false)));
     // Nothing is gone before it has closed.
@@ -197,7 +229,13 @@ fn the_icon_of_the_app_in_the_slot_can_be_moved() {
     let answer = ask(&mut apps, "apps.setIcon", moved.clone());
     assert_eq!(decoded(&answer.response)["result"], json!({}));
     let icon = rect(-5.0, 0.0, 1.0, 100_000.0);
-    assert_eq!(answer.action, Some(Action::SetIcon { index: 3, icon }));
+    assert_eq!(
+        answer.action,
+        Some(Action::SetIcon {
+            index: index_of("list"),
+            icon
+        })
+    );
     assert!(answer.events.is_empty());
     // Another app's icon is not this one's, but a closing app's is.
     let other = json!({"id": "cards", "icon": icon_of(&moved)});
