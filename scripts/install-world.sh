@@ -6,6 +6,7 @@
 #
 #   sudo scripts/install-world.sh                      on 127.0.0.1:8080
 #   sudo scripts/install-world.sh --listen 127.0.0.1:8090
+#   sudo scripts/install-world.sh --demo               as a public demo runs
 #   scripts/install-world.sh --print                   print the commands
 #
 # It writes files under /opt/wireos only. What it registers elsewhere,
@@ -15,6 +16,12 @@
 # A reverse proxy in front of the server, such as Caddy, is for the
 # administrator to configure.
 #
+# --demo runs the system as demo.wireos.dev does, as start-world.sh
+# --demo starts it: the home screen is the launcher app, whatever the
+# default, so that a visitor can open the apps. Later it is also to
+# leave out what a public demo must not offer, such as registration and
+# login.
+#
 # Where the system is installed already, it is upgraded: the service is
 # stopped, the files are replaced, and the service is started again.
 # --print lists the commands for a machine where nothing is installed.
@@ -23,14 +30,16 @@ set -eu
 cd "$(dirname "$0")/.."
 
 usage() {
-    echo "usage: scripts/install-world.sh [--listen ADDRESS] [--print]" >&2
+    echo "usage: scripts/install-world.sh [--demo] [--listen ADDRESS] [--print]" >&2
     exit 2
 }
 
 listen=127.0.0.1:8080
+demo=
 print=
 while [ $# -gt 0 ]; do
     case "$1" in
+        --demo) demo=1 ;;
         --listen)
             [ $# -ge 2 ] || usage
             listen=$2
@@ -94,6 +103,9 @@ if [ -n "$print" ] || [ -d out/images ]; then
     run cp -R out/images "$prefix/"
 fi
 edit="s/127.0.0.1:8080/$listen/"
+if [ -n "$demo" ]; then
+    edit="$edit;s/^#demo //"
+fi
 if [ -n "$print" ]; then
     echo "sed $edit system/$unit > $prefix/system/$unit"
 else

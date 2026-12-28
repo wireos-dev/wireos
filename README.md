@@ -295,7 +295,7 @@ WireOS](docs/building-and-running.md#installing) has the details.
 | `./scripts/release-world.sh 0.3.0` | Sets that version in every repository and tags them `v0.3.0`, after running the checks, and pushes |
 | `./scripts/make-clean.sh` | Removes `out/`, all build artifacts, unless a server is running from it or a port's source there has unsaved work |
 | `./scripts/make-distclean.sh` | Removes `world/` too, unless work there would be lost |
-| `sudo ./scripts/install-world.sh` | Installs what is in `out/` into `/opt/wireos` as the service `wireos`, or upgrades it. `--listen ADDRESS` chooses the address |
+| `sudo ./scripts/install-world.sh` | Installs what is in `out/` into `/opt/wireos` as the service `wireos`, or upgrades it. `--listen ADDRESS` chooses the address, and `--demo` runs it as the public demo does |
 | `sudo ./scripts/uninstall-world.sh` | Removes the service, its user, and `/opt/wireos` |
 
 To change ViewWire or an app, work in its checkout under `world/`, test

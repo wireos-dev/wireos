@@ -466,6 +466,7 @@ user namespaces, as the server does in development:
 ./scripts/make-world.sh
 sudo ./scripts/install-world.sh                          # on 127.0.0.1:8080
 sudo ./scripts/install-world.sh --listen 127.0.0.1:8090  # on another address
+sudo ./scripts/install-world.sh --demo                   # as demo.wireos.dev runs
 ./scripts/install-world.sh --print                       # the commands only
 ```
 
@@ -475,7 +476,7 @@ the system's own commands:
 | What | How |
 |---|---|
 | `/opt/wireos/bin`, `web`, `images` | Copied from `out/`, owned by root and read-only to the service, with no set-user-ID or set-group-ID bit |
-| `/opt/wireos/system/wireos.service` | The unit, [`system/wireos.service`](../system/wireos.service), with the address of `--listen` |
+| `/opt/wireos/system/wireos.service` | The unit, [`system/wireos.service`](../system/wireos.service), with the address of `--listen`, and with `--demo` the line that makes the launcher app the home screen |
 | The user and group `wireos` | `useradd --system`, with no home and no login shell |
 | The service | `systemctl link` on the unit, then `systemctl enable --now` |
 

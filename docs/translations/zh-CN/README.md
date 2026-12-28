@@ -247,7 +247,7 @@ sudo ./scripts/uninstall-world.sh          # 不留下任何东西
 | `./scripts/release-world.sh 0.3.0` | 运行检查之后，把每个仓库都设为该版本号并打上 `v0.3.0` 这个 tag，然后推送 |
 | `./scripts/make-clean.sh` | 删除 `out/`，即所有构建产物；如果有服务器正从那里运行，或那里某个 port 的源代码有未保存的工作，则不删除 |
 | `./scripts/make-distclean.sh` | 连 `world/` 也一并删除；如果那里有工作成果会因此丢失，则不删除 |
-| `sudo ./scripts/install-world.sh` | 把 `out/` 里的系统安装到 `/opt/wireos`，作为服务 `wireos`，或升级它。`--listen ADDRESS` 指定地址 |
+| `sudo ./scripts/install-world.sh` | 把 `out/` 里的系统安装到 `/opt/wireos`，作为服务 `wireos`，或升级它。`--listen ADDRESS` 指定地址，`--demo` 按公开 demo 的方式运行 |
 | `sudo ./scripts/uninstall-world.sh` | 删除服务、它的用户，以及 `/opt/wireos` |
 
 要修改 ViewWire 或某个 app，请在 `world/` 下它的检出里进行，用

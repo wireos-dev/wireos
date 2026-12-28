@@ -26,6 +26,7 @@ one-line summary.
   tools whose arguments are checked against their JSON Schemas, for the
   AI agents that are to reach apps through the system.
 - `scripts/install-world.sh` installs the system as a systemd service,
+  with `--demo` as the public demo runs,
   into `/opt/wireos`, run as the user `wireos` and confined by a
   hardened unit, `system/wireos.service`: no capabilities, a read-only
   file system, and a filter of system calls, which every app inherits

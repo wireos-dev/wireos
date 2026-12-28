@@ -24,6 +24,9 @@ After=network-online.target
 # such as Caddy. install-world.sh --listen puts another address here.
 ExecStart=/opt/wireos/bin/wireos-server --listen 127.0.0.1:8080 --web-dir /opt/wireos/web
 Restart=on-failure
+# install-world.sh --demo runs the system as demo.wireos.dev does, with
+# the launcher app as the home screen, by taking the mark off this line.
+#demo Environment=WIREOS_HOME=launcher
 # The server, each launcher service, and each app write to stderr,
 # which is the journal: journalctl -u wireos.
 StandardOutput=journal

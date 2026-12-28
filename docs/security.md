@@ -262,9 +262,14 @@ writes nothing to disk. Directives that would break bubblewrap or the
 delegated cgroups are left out, and the unit says what each breaks:
 `ProtectControlGroups`, `ProtectKernelTunables`, `ProtectKernelLogs`,
 `ProcSubset=pid`, `ProtectHostname`, and `RestrictSUIDSGID`.
-`MemoryDenyWriteExecute` is left out because Bun's JIT needs memory
-that is both writable and executable; without it apps run about 7 times
-slower.
+`MemoryDenyWriteExecute` is left out, and is to stay out: Bun's JIT
+needs memory that is both writable and executable, and without it the
+apps in TypeScript ran about 7 times slower. The owner judged the
+penalty too high. So a flaw in an app, or in the server, can write code
+into memory and run it; the sandbox, the system call filter, and the
+missing capabilities still bound what that code can do. Turning it on
+for the apps that are not in TypeScript alone would need the sandbox to
+set it for each app, not the unit for all.
 
 ## What is not protected yet
 

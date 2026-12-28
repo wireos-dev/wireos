@@ -50,6 +50,11 @@ systemctl enable --now wireos.service"
 expect "install-world.sh installs into /opt/wireos and registers with commands" \
     "$(scripts/install-world.sh --print)" \
     "$(echo "$installed" | sed s/ADDRESS/127.0.0.1:8080/)"
+expect "install-world.sh --demo takes the mark off the demo's line of the unit" \
+    "$(scripts/install-world.sh --demo --print)" \
+    "$(echo "$installed" | sed 's|ADDRESS/|127.0.0.1:8080/;s/^#demo //|')"
+expect "the unit has the demo's line, marked" \
+    "$(grep -c '^#demo Environment=WIREOS_HOME=launcher$' system/wireos.service)" 1
 expect "install-world.sh --listen puts the address in the unit" \
     "$(scripts/install-world.sh --listen '[::1]:8090' --print)" \
     "$(echo "$installed" | sed 's/ADDRESS/[::1]:8090/')"

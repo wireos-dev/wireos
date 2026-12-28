@@ -249,7 +249,7 @@ sudo ./scripts/uninstall-world.sh          # 不留下任何東西
 | `./scripts/release-world.sh 0.3.0` | 執行檢查後，把每個 repository 都設為該版本並打上 `v0.3.0` 這個 tag，然後 push |
 | `./scripts/make-clean.sh` | 移除 `out/`，也就是所有建置產物；如果有伺服器正從那裡執行，或那裡某個 port 的原始碼有未儲存的工作，則不移除 |
 | `./scripts/make-distclean.sh` | 連 `world/` 也一併移除；如果那裡有工作成果會因此遺失，則不移除 |
-| `sudo ./scripts/install-world.sh` | 把 `out/` 裡的系統安裝到 `/opt/wireos`，成為服務 `wireos`，或升級它。`--listen ADDRESS` 指定位址 |
+| `sudo ./scripts/install-world.sh` | 把 `out/` 裡的系統安裝到 `/opt/wireos`，成為服務 `wireos`，或升級它。`--listen ADDRESS` 指定位址，`--demo` 照公開 demo 的方式執行 |
 | `sudo ./scripts/uninstall-world.sh` | 移除服務、它的使用者，以及 `/opt/wireos` |
 
 要修改 ViewWire 或某個 app，請在 `world/` 底下它的 checkout 裡動手，用
