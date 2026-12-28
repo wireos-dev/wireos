@@ -169,12 +169,15 @@ fn home_app_named(name: Option<&std::ffi::OsStr>) -> std::io::Result<&'static Re
 }
 
 /// The registry of the apps a user can open.
+///
+/// A face is text in one color, which the launcher app tints: an emoji,
+/// drawn in its own colors elsewhere, would be a blot here.
 pub const APPS: &[RegisteredApp] = &[
     // Its events are in memory, in SQLite, until there is storage for
     // each user: closing it must not lose them (design decision 27).
     RegisteredApp {
         name: "Calendar",
-        face: Face::Glyph("\u{1f4c5}"),
+        face: Face::Glyph("31"),
         color: 0xff3b30,
         program: "calendar",
         kind: Kind::Program,
@@ -187,7 +190,7 @@ pub const APPS: &[RegisteredApp] = &[
     // it runs.
     RegisteredApp {
         name: "Reminders",
-        face: Face::Glyph("\u{2611}\u{fe0f}"),
+        face: Face::Glyph("\u{2713}"),
         color: 0xff9500,
         program: "reminders",
         kind: Kind::Program,
@@ -199,7 +202,7 @@ pub const APPS: &[RegisteredApp] = &[
     // Its notes are Markdown files, in memory as well.
     RegisteredApp {
         name: "Notes",
-        face: Face::Glyph("\u{1f4dd}"),
+        face: Face::Glyph("\u{270e}"),
         color: 0xffcc00,
         program: "notes",
         kind: Kind::Program,
