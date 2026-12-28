@@ -168,6 +168,11 @@ CLIPS = {
         *menu_pick(DRACULA),
         *menu_pick(SOLARIZED_LIGHT),
         *menu_pick(TOKYO_NIGHT),
+        # A larger font takes fewer columns, and the lines on screen
+        # would be wrapped again: clear them first.
+        Type("clear"),
+        Key("Enter"),
+        Hold(300),
         *menu_pick(LARGER),
         *menu_pick(LARGER),
         Hold(300),
