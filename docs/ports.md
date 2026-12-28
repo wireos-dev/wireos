@@ -922,7 +922,7 @@ decided them on 2026-12-28, and each is now recorded where it belongs:
 - **What concerns the port alone** (its front end in C over
   libghostty-vt's C API, the tag `vt-1.1.0`, rows keyed by
   libghostty-vt's identity, the cell from the display's capabilities,
-  the blinking cursor, Ghostty's 1,243 theme files and the menu that
+  the blinking cursor, Ghostty's 1,243 theme files and the system menu that
   steps through them, and Ctrl+[, I, and M as xterm sends them until a
   program asks for the Kitty keyboard protocol, for iPad keyboards
   without an Escape key) is in the port's

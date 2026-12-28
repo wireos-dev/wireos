@@ -226,7 +226,7 @@ and `scripts/port.sh unsaved` before `out/` is removed. Its `DIR` is
 
 When `WIREOS_DIR` is set, it names this repository, whose `ts/` is the
 library `wireos` that an app talks to the system with: the system
-channel, its menu, and `wireos/mcp`. A repository of apps in
+channel, its system menu, and `wireos/mcp`. A repository of apps in
 TypeScript links it into an app as `node_modules/wireos`, as it links
 ViewWire's. `make-world.sh` and `check-world.sh` set it; an app that
 needs it and finds it unset says so, and a repository whose apps do

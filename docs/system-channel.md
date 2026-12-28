@@ -136,15 +136,15 @@ it are newer.
 
 ## The area `menu`
 
-For an app that has a menu, which the system draws: the app describes
+For an app that has a system menu, which the system draws: the app describes
 it as data, and when the user picks an item, the service says which.
 The rationale is in
-[design decision 23](design-decisions.md#23-an-apps-menu-is-data-and-the-system-ui-draws-it).
+[design decision 23](design-decisions.md#23-an-apps-system-menu-is-data-and-the-system-ui-draws-it).
 Of the apps of the registry, the Terminal has this permission.
 
 | Method | Parameters | Result |
 |---|---|---|
-| `menu.set` | `items`: the whole menu, in place of the one the app had. An empty list takes it away | Nothing. Error -32602, with what is wrong, if the menu breaks a rule below; the menu the app had then stays |
+| `menu.set` | `items`: the whole system menu, in place of the one the app had. An empty list takes it away | Nothing. Error -32602, with what is wrong, if the system menu breaks a rule below; the system menu the app had then stays |
 
 An entry of `items` is an **item** or a **group**:
 
@@ -159,7 +159,7 @@ An entry of `items` is an **item** or a **group**:
   items have the same one. A label is 1 to 64 characters, with no
   control character and no bidirectional formatting character, such as
   U+202E, so that it cannot reorder what is drawn after it.
-- A menu has at most 64 items, those in groups included, and at most 16
+- A system menu has at most 64 items, those in groups included, and at most 16
   groups. A field that is not one of these is an error.
 - A shortcut is a key of one character, as the W3C `key` value of a
   key that produces one, such as `=`, `+`, or `0`, and not a space or a
@@ -178,13 +178,13 @@ An entry of `items` is an **item** or a **group**:
 
 | Event | Parameters | When |
 |---|---|---|
-| `menu.picked` | `id` | The user picked the item: one of the menu the app set last, and enabled, in the menu or with its shortcut |
+| `menu.picked` | `id` | The user picked the item: one of the system menu the app set last, and enabled, in the system menu or with its shortcut |
 
 A shortcut is pressed with the modifier of the platform's shortcuts,
 which the display names: Command on a Mac, iPhone, and iPad, Control
 elsewhere
-([design decision 25](design-decisions.md#25-a-shortcut-is-a-key-of-a-menu-item-and-the-display-names-its-modifier)).
-While the open app is in front with its menu closed, a key on its
+([design decision 25](design-decisions.md#25-a-shortcut-is-a-key-of-a-system-menu-item-and-the-display-names-its-modifier)).
+While the open app is in front with its system menu closed, a key on its
 focused layer with that modifier, without Alt and without the other of
 Control and Meta, and with one of an item's keys, with or without
 Shift, picks the item if it is enabled. Neither its down nor its up
@@ -192,35 +192,35 @@ reaches the app, even when the item is not enabled. Control on a Mac
 and Command elsewhere are not the modifier, and their keys are the
 app's.
 
-The service keeps the menu of the open app only, shows the bar's menu
+The service keeps the system menu of the open app only, shows the bar's menu
 button while it has one, and forgets it when the app closes or exits.
-An app opened again has no menu until it sets one. The app changes its
-menu by setting it again, as after a pick that changed what is
-checked; the menu that is open on the screen is then drawn again.
+An app opened again has no system menu until it sets one. The app changes its
+system menu by setting it again, as after a pick that changed what is
+checked; the system menu that is open on the screen is then drawn again.
 
 ## The area `systemUi`
 
-For the system UI alone, which draws the menu of the app in front. It
-is told the menu, and says which item was picked; it never talks to the
+For the system UI alone, which draws the system menu of the app in front. It
+is told the system menu, and says which item was picked; it never talks to the
 app, and the service decides when its slot is seen.
 
 | Method | Parameters | Result |
 |---|---|---|
-| `systemUi.pick` | `id`: the item the user picked | Nothing. The menu closes, and the app is sent `menu.picked`. Error -32000 if no menu is open; error -32001 if the open menu has no such item, or it is disabled |
-| `systemUi.dismiss` | None | Nothing. The menu closes, if it is open |
+| `systemUi.pick` | `id`: the item the user picked | Nothing. The system menu closes, and the app is sent `menu.picked`. Error -32000 if no system menu is open; error -32001 if the open system menu has no such item, or it is disabled |
+| `systemUi.dismiss` | None | Nothing. The system menu closes, if it is open |
 
 | Event | Parameters | When |
 |---|---|---|
-| `systemUi.menuOpened` | `app`: the `name` and the `color` of the app whose menu it is, from the registry, not from the app; `items`, as in `menu.set`, with every field written out; `anchor`, the menu button's rectangle in the system UI's viewport, which begins below the bar, so its `y` is negative; and `shortcutModifier`, `"meta"` or `"control"`, what the shortcuts are pressed with on the display's platform | The user tapped the menu button. The slot is shown with it |
-| `systemUi.menuChanged` | `items`, `anchor`, and `shortcutModifier` | The app set its menu again while it was open, the screen was resized, or the display said another modifier: one event for each pass of the service, however many changes there were |
-| `systemUi.menuClosed` | None | The menu closed: the app closed or took its menu away, the user tapped the menu button again or Home, or the system UI asked. The slot is hidden with it |
+| `systemUi.menuOpened` | `app`: the `name` and the `color` of the app whose system menu it is, from the registry, not from the app; `items`, as in `menu.set`, with every field written out; `anchor`, the menu button's rectangle in the system UI's viewport, which begins below the bar, so its `y` is negative; and `shortcutModifier`, `"meta"` or `"control"`, what the shortcuts are pressed with on the display's platform | The user tapped the menu button. The slot is shown with it |
+| `systemUi.menuChanged` | `items`, `anchor`, and `shortcutModifier` | The app set its system menu again while it was open, the screen was resized, or the display said another modifier: one event for each pass of the service, however many changes there were |
+| `systemUi.menuClosed` | None | The system menu closed: the app closed or took its system menu away, the user tapped the menu button again or Home, or the system UI asked. The slot is hidden with it |
 
-While the menu is open the system UI has the keys: the service asks the
+While the system menu is open the system UI has the keys: the service asks the
 display for the focus that the system UI asks for, and gives the app in
-front the focus again when the menu closes. A request that the system
-UI sent before a menu opened is answered before the menu is sent, so
-that a late `systemUi.dismiss` cannot close the menu that opens next.
-A system UI that is started again was told nothing, and the menu that
+front the focus again when the system menu closes. A request that the system
+UI sent before a system menu opened is answered before the system menu is sent, so
+that a late `systemUi.dismiss` cannot close the system menu that opens next.
+A system UI that is started again was told nothing, and the system menu that
 was open is closed.
 
 ## Later

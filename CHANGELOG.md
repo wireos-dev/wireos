@@ -17,7 +17,7 @@ one-line summary.
 
 - An app's registry entry can keep it running when it is closed:
   hidden, without keys or pointer events, until the launcher service
-  ends, and shown again, the same process with its menu, when it is
+  ends, and shown again, the same process with its system menu, when it is
   opened. For apps that keep their data in memory, as a workaround
   until there is storage for each user.
 - The launcher service passes the events of a text field, which the
@@ -56,7 +56,7 @@ platform, the mouse, and the wheel.
   launcher service starts with the home app and keeps running. The
   menu has the keys while it is open. The `wireos` package has the
   areas `menu` and `systemUi`
-  ([design decision 23](docs/design-decisions.md#23-an-apps-menu-is-data-and-the-system-ui-draws-it)).
+  ([design decision 23](docs/design-decisions.md#23-an-apps-system-menu-is-data-and-the-system-ui-draws-it)).
 - The Terminal's menu: Font Size, larger, smaller, or the default, and
   Theme, any of the 1,243 themes that Ghostty ships, from
   iTerm2-Color-Schemes, with eight popular ones listed and Next,

@@ -15,7 +15,7 @@ principle behind both is
 | The server and the launcher service | The user, and every app | They are the system. The launcher service sees everything every app draws and all input, and is a user's only process that is not sandboxed |
 | The launcher app, the home screen | Nobody, with one exception | It is sandboxed and validated like any app, and draws below the other apps only. But it has the `apps` permission: it may request that the service open an app, so it is trusted not to open what the user did not ask for. It has no dependencies but ViewWire's library and WireOS's own ([design decision 15](design-decisions.md#15-the-launcher-is-a-service-and-an-app)) |
 | The orchestrator, the home screen with `WIREOS_HOME=orchestrator` | Nobody | It is sandboxed and validated like any app, and has no permission: it has no system channel, and cannot open an app. `WIREOS_HOME` chooses between it and the launcher app ([design decision 17](design-decisions.md#17-the-home-app-is-replaceable-and-the-orchestrator-is-the-default)) |
-| The system UI, which draws the menu of the app in front | Nobody, with one exception | It is sandboxed and validated like any app, its slot is hidden unless the service shows it, and it never covers the bar. It has the `systemUi` permission: it is sent the menu of the app in front, and may say which of its items the user picked, so it is trusted not to pick what the user did not. The service checks that the item is in that menu and enabled ([design decision 23](design-decisions.md#23-an-apps-menu-is-data-and-the-system-ui-draws-it)) |
+| The system UI, which draws the system menu of the app in front | Nobody, with one exception | It is sandboxed and validated like any app, its slot is hidden unless the service shows it, and it never covers the bar. It has the `systemUi` permission: it is sent the system menu of the app in front, and may say which of its items the user picked, so it is trusted not to pick what the user did not. The service checks that the item is in that system menu and enabled ([design decision 23](design-decisions.md#23-an-apps-system-menu-is-data-and-the-system-ui-draws-it)) |
 | An app | Nobody | The launcher service validates what an app sends before the display sees it, and starts it in a sandbox, where it sees no files and no processes but its own. What the sandbox does not do yet is below |
 
 ## What is in place
@@ -90,7 +90,7 @@ principle behind both is
   every app a user can open, has no system channel at all: its file
   descriptor 3 is closed. The launcher app has one permission, `apps`;
   the system UI one, `systemUi`; and the Terminal one, `menu`, which
-  lets it set its menu and be told what was picked in it, and nothing
+  lets it set its system menu and be told what was picked in it, and nothing
   else.
 - **Every request on the system channel is validated**: that it is one
   JSON-RPC 2.0 request of at most 64 KiB, that the app has the
@@ -98,10 +98,10 @@ principle behind both is
   type and within its range. A method that does not exist and one that
   is not permitted get the same error, so an app cannot probe for what
   exists. `apps.open` takes only the `id` of an app in the registry
-  that a user can open, never a path or a program. A menu is bounded
+  that a user can open, never a path or a program. A system menu is bounded
   in its items, groups, and the length of its labels and ids, and a
   label may hold no control and no bidirectional formatting character;
-  `systemUi.pick` takes only the id of an enabled item of the menu that
+  `systemUi.pick` takes only the id of an enabled item of the system menu that
   is open. An app that sends a
   message that is too long, or does not read its channel, is stopped.
 - **Requests are rate-limited.** The service answers at most 32
@@ -279,12 +279,12 @@ either way.
   is within its reach. Step 5 below.
 - **An app owns its slot's pixels.** It can spoof the home screen or
   another app, but cannot draw over the bar.
-- **The system UI draws an app's text.** A menu's labels are the app's,
+- **The system UI draws an app's text.** A system menu's labels are the app's,
   so an app can write a label that reads as the system's. The panel
-  says whose menu it is, with the registry's name and color, and a
+  says whose system menu it is, with the registry's name and color, and a
   label cannot reorder the text with bidirectional characters, but the
   user is not otherwise warned. The system UI can pick any enabled
-  item of the menu that is open without a tap, which the service
+  item of the system menu that is open without a tap, which the service
   cannot tell from one that follows a tap.
 - **An app can name any image path** on the server's origin, which the
   display then fetches with the user's cookies.

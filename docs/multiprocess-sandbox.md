@@ -33,7 +33,7 @@ and so is the first step of the sandbox.
 | **launcher service** | One per user | Starts and stops the launcher app and the user's apps, each in a sandbox, validates what each sends, and embeds each one's scene graph in its own. Draws the bar with the Home button, which no app can draw on, and answers an app's requests over its system channel. The `wireos-launcher` binary, in Rust, written with layers |
 | **launcher app** | One per user | The home screen: the icons, the folder, the particles. An app like any other, in TypeScript, except that the service starts it first, never closes it, and lets it request that an app be opened. The `launcher` binary |
 | **orchestrator** | One per user, in place of the launcher app | The home screen that `WIREOS_HOME=orchestrator` starts: cards of fake data, one maximized and the others minimized at the left. It is started first and never closed, as the launcher app is, but has no system channel and opens no app. The `orchestrator` binary |
-| **system UI** | One per user | Draws the menu of the app in front, over the app and below the bar, when the user taps the bar's menu button. An app in TypeScript, made of widgets, started with the home app and never closed; its slot is hidden while no menu is open, and it never talks to another app. The `system-ui` binary ([design decision 23](design-decisions.md#23-an-apps-menu-is-data-and-the-system-ui-draws-it)) |
+| **system UI** | One per user | Draws the system menu of the app in front, over the app and below the bar, when the user taps the bar's menu button. An app in TypeScript, made of widgets, started with the home app and never closed; its slot is hidden while no system menu is open, and it never talks to another app. The `system-ui` binary ([design decision 23](design-decisions.md#23-an-apps-system-menu-is-data-and-the-system-ui-draws-it)) |
 | **app** | One per user and app | Runs one app for one user |
 
 The launcher app and the orchestrator are the **home apps**. A
@@ -104,9 +104,9 @@ socket, as its file descriptor 3: the **system channel**, on which it
 sends requests to the launcher service and receives events from it, as
 JSON-RPC 2.0. The launcher app has the `apps` permission: it requests
 the list of apps and that one be opened, and is notified when an app
-opens, closes, and is gone. The Terminal has `menu`: it sets its menu,
+opens, closes, and is gone. The Terminal has `menu`: it sets its system menu,
 and is told which item the user picked. The system UI has `systemUi`:
-it is sent the menu to draw, and says what was picked. An app without
+it is sent the system menu to draw, and says what was picked. An app without
 a permission has no file descriptor 3. [The system channel](system-channel.md) has the messages,
 and [design decision 16](design-decisions.md#16-an-app-asks-the-system-through-a-system-channel)
 the reasons.
@@ -121,8 +121,8 @@ layers, the size of the app's window. Its screen, from the bottom:
 | The launcher app's slot, the whole viewport | The launcher app draws the home screen in it, and nothing above it |
 | The copy of the open app's icon, which grows into the app as it opens and shrinks back as it closes | The service draws it, from the registry's color and face for the app and the icon's rectangle as the launcher app reported it |
 | The open app's slot, below the bar | The app |
-| The system UI's slot, below the bar, hidden while no menu is open | The system UI, which draws the open app's menu in it |
-| The bar, with the app's name, the Home button, and the menu button while the open app has a menu | The service |
+| The system UI's slot, below the bar, hidden while no system menu is open | The system UI, which draws the open app's system menu in it |
+| The bar, with the app's name, the Home button, and the menu button while the open app has a system menu | The service |
 
 - **Layers.** An app numbers its layers itself. The service remaps
   every layer ID of an app to one it chooses, and rewrites each
@@ -136,14 +136,14 @@ layers, the size of the app's window. Its screen, from the bottom:
   same transaction.
 - **Input.** The display does the hit testing: it reports which layer
   a pointer is over. The bar and the copy of the icon are the
-  service's; while a menu is open, the system UI gets the pointer
+  service's; while a system menu is open, the system UI gets the pointer
   events below the bar; the open app gets those inside its slot, in
   the slot's coordinates; everything else goes to the launcher app. A
   pointer stays captured by whatever it went down on. Gesture events go to the app whose layer they name, with
   the app's own layer IDs. An app's viewport is its slot's size.
 - **Keys.** The app in front has the keyboard: the open app, from the
   moment it is opened until Home is pressed, and the home app while no
-  app is open, and the system UI while a menu is open, which gives the
+  app is open, and the system UI while a system menu is open, which gives the
   keys back when it closes. An app asks for the keyboard focus on one
   of its layers;
   the service asks the display for the focus of the app in front and
@@ -166,9 +166,9 @@ layers, the size of the app's window. Its screen, from the bottom:
   app is started with the service and never closed: if it exits, or its
   system channel closes, the service restarts it, and after three
   restarts in ten seconds shows a plain message in its place. The
-  system UI is restarted the same way, without the message; a menu
+  system UI is restarted the same way, without the message; a system menu
   that was open closes. An app that is open keeps running through all
-  of it. An app that closes takes its menu with it.
+  of it. An app that closes takes its system menu with it.
 
 ### No process is left behind
 

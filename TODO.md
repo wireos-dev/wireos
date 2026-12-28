@@ -135,13 +135,13 @@ Work on a port itself is in
 - [ ] Draw box-drawing and block characters to the edges of their
   cells, as Ghostty does, so that the lines of a box join between
   rows; a proposal for the protocol. (P2)
-- [x] A menu for the Terminal that sets its font size and its theme,
+- [x] A system menu for the Terminal that sets its font size and its theme,
   of five built in, and Ctrl+=, Ctrl+-, and Ctrl+0 for the size. (P2)
 - [x] Ghostty's theme files in the Terminal: the 1,243 that Ghostty
-  ships, in its image, with eight in the menu and steps through all,
+  ships, in its image, with eight in the system menu and steps through all,
   in place of the five built in. (P3)
-- [ ] Let the system UI scroll a menu taller than the screen, and end a
-  label too long for the menu with an ellipsis: the Terminal's menu is
+- [ ] Let the system UI scroll a system menu taller than the screen, and end a
+  label too long for the system menu with an ellipsis: the Terminal's system menu is
   some 590 logical pixels high, and some themes' names are cut. (P3)
 - [ ] Keep the Terminal's font size and theme when it closes: needs
   storage for an app
@@ -212,18 +212,18 @@ The home screen of cards
   service's own animations. (P2)
 - [x] Take the size of the copy of an icon's glyphs and corners from the
   rectangle the launcher app sends, instead of a tile of 88 pixels. (P3)
-- [x] An app's menu, as data on the system channel, drawn by the system
+- [x] An app's system menu, as data on the system channel, drawn by the system
   UI when the bar's menu button is tapped
-  ([design decision 23](docs/design-decisions.md#23-an-apps-menu-is-data-and-the-system-ui-draws-it)). (P1)
+  ([design decision 23](docs/design-decisions.md#23-an-apps-system-menu-is-data-and-the-system-ui-draws-it)). (P1)
 - [x] Confirm or change
-  [design decision 23](docs/design-decisions.md#23-an-apps-menu-is-data-and-the-system-ui-draws-it):
+  [design decision 23](docs/design-decisions.md#23-an-apps-system-menu-is-data-and-the-system-ui-draws-it):
   the system UI as an app, the bar kept in the service, the bounds of
   a menu. Confirmed on 2026-12-29. (P1)
-- [ ] A screenshot scene of the Terminal's menu in
+- [ ] A screenshot scene of the Terminal's system menu in
   `scripts/screenshots.py`. (P2)
-- [ ] Menus for the other apps, and for the home app, which has no bar
+- [ ] System menus for the other apps, and for the home app, which has no bar
   to put the menu button in. (P3)
-- [ ] Shortcuts, submenus, and icons in a menu; a shortcut shown is one
+- [ ] Shortcuts, submenus, and icons in a system menu; a shortcut shown is one
   the app takes itself. (P3)
 - [ ] Move the bar into the system UI, if the system UI takes the whole
   screen as the Dock and the menu bar do on macOS. (P3)

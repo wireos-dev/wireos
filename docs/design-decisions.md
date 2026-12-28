@@ -190,7 +190,7 @@ it; the apps ignore the second.
 **Changed 2026-12-29**: a third is passed down to every repository,
 `WIREOS_DIR`, this repository, whose `ts/` is the library `wireos` that
 an app in TypeScript uses to talk to the system: the system channel,
-the menu, and `wireos/mcp`
+the system menu, and `wireos/mcp`
 ([decision 28](#28-apps-are-mcp-servers-and-an-agent-reaches-them-through-a-system-service)).
 A variable like `VIEWWIRE_DIR`, and not a package published to npm, so
 that the apps are built with the library of the same commit as the
@@ -791,9 +791,9 @@ that arrives is passed to that app and to no other.
 - An app that is closing gets no keys, though it is still drawn while
   it shrinks: what is typed after Home does not reach a shell.
 - The launcher service keeps no key for itself. There is no shortcut
-  for Home yet. The shortcuts of the app's own menu are the app's,
+  for Home yet. The shortcuts of the app's own system menu are the app's,
   though the service picks their items
-  ([design decision 25](#25-a-shortcut-is-a-key-of-a-menu-item-and-the-display-names-its-modifier)).
+  ([design decision 25](#25-a-shortcut-is-a-key-of-a-system-menu-item-and-the-display-names-its-modifier)).
 
 | Alternative | Why not |
 |---|---|
@@ -852,16 +852,16 @@ cgroup file system for each app: no process is added, and no IPC.
 | `clone3` with `CLONE_INTO_CGROUP` | Puts the child in its cgroup atomically, but the standard library does not use it, and calling it directly would be much more unsafe code than one `write` before exec |
 | Start apps without limits when no cgroup is delegated, with a warning | A deployment would run without limits for want of a unit setting, which a warning in a log does not catch |
 
-## 23. An app's menu is data, and the system UI draws it
+## 23. An app's system menu is data, and the system UI draws it
 
 **Decided:** 2026-12-29
 
 The Terminal needs settings, a font size and a theme, and other apps
-will need menus of their own. **An app describes its menu as data, and
-the system draws it.** The app sets its whole menu with one request,
+will need system menus of their own. **An app describes its system menu as data, and
+the system draws it.** The app sets its whole system menu with one request,
 `menu.set`, which needs the permission `menu`; the launcher service
 validates it, keeps it, and shows a menu button in the bar while the
-app in front has one. When the user taps the button, the menu is drawn
+app in front has one. When the user taps the button, the system menu is drawn
 by a new app, the **system UI** (`apps/system-ui`), which picks an item
 by a request of its own; the service checks the pick and tells the app
 the item's id, with the event `menu.picked`
@@ -876,44 +876,44 @@ the same.
 - **The system UI is an app, made of widgets.** The launcher service
   draws with layers only, never with widgets
   ([design decision 15](#15-the-launcher-is-a-service-and-an-app)),
-  and a menu is what widgets are for: rows, hover and pressed looks,
+  and a system menu is what widgets are for: rows, hover and pressed looks,
   check marks, keys. `make-world.sh` builds it like the home apps. The
   service starts it in a slot of its own, above every other slot and
   below the bar, before the home app, and never closes it; it is
   restarted if it exits.
 - **The service decides what is on top, not the system UI.** The slot
-  is hidden, with opacity 0, until the menu is opened, so a system UI
+  is hidden, with opacity 0, until the system menu is opened, so a system UI
   that draws when it should not is neither seen nor given a pointer
   event. The service shows it when the menu button is tapped and hides
-  it when the menu closes, whatever the system UI does.
+  it when the system menu closes, whatever the system UI does.
 - **The bar stays in the service.** The bar holds Home, which is what
   the user relies on to leave any app, and the service draws it with
   layers above the system UI's slot, which covers only the screen below
-  it. While the menu is open, Home closes the app and its menu, and the
+  it. While the system menu is open, Home closes the app and its system menu, and the
   menu button closes the menu. Moving the bar into the system UI is the
   larger step that the owner's reason points to, and is not taken.
 - **The system UI never talks to an app.** It has one permission,
-  `systemUi`: it is sent the menu of the app in front, as an event,
+  `systemUi`: it is sent the system menu of the app in front, as an event,
   with the app's name and color from the registry, and may say only
-  which item was picked or that the menu was dismissed. A pick names an
-  id that the service looks up in the menu it holds; an item that is
+  which item was picked or that the system menu was dismissed. A pick names an
+  id that the service looks up in the system menu it holds; an item that is
   disabled, or that is not there, is refused.
 - **Only the app in front has a menu.** That is the open app. No home
-  app has the permission, and the menu of one that had it would be
-  dropped, since the home screen has no bar. An app that closes, or exits, loses its menu at once, and
-  an open menu closes with it. An empty menu is no menu.
-- **While the menu is open, the system UI has the keys**, as the app
+  app has the permission, and the system menu of one that had it would be
+  dropped, since the home screen has no bar. An app that closes, or exits, loses its system menu at once, and
+  an open system menu closes with it. An empty system menu is no menu.
+- **While the system menu is open, the system UI has the keys**, as the app
   in front ([design decision 21](#21-the-launcher-service-gives-keys-and-the-keyboard-focus-to-the-app-in-front)):
-  the arrows, Enter, and Escape work in the menu, and nothing typed
-  reaches the app. The app gets the keyboard focus back when the menu
-  closes. A pick closes the menu, as on macOS.
-- **A menu is small and plain.** At most 64 items in at most 16
+  the arrows, Enter, and Escape work in the system menu, and nothing typed
+  reaches the app. The app gets the keyboard focus back when the system menu
+  closes. A pick closes the system menu, as on macOS.
+- **A system menu is small and plain.** At most 64 items in at most 16
   groups, two levels deep; labels of at most 64 characters with no
   control and no bidirectional formatting characters; ids of ASCII
   letters, digits, `.`, `_`, and `-`. A group is a heading over its
   items, or a radio group, of which at most one is checked. There are
   no icons and no submenus yet. An item may have shortcuts
-  ([design decision 25](#25-a-shortcut-is-a-key-of-a-menu-item-and-the-display-names-its-modifier)).
+  ([design decision 25](#25-a-shortcut-is-a-key-of-a-system-menu-item-and-the-display-names-its-modifier)).
 - **A port speaks it in C.** linux-ports has `lib/wireos-c`, a client
   of the system channel with a JSON parser of bounded depth, as it has
   `lib/viewwire-c` for the protocol
@@ -927,11 +927,11 @@ the same.
 | Alternative | Why not |
 |---|---|
 | Each app, or each port, draws its own settings | Rejected by the owner. Every app would draw a menu of its own, in its own way, and a port of a Linux program would need a UI toolkit it does not have; the drawing could not move to another app later |
-| A TypeScript host that embeds the port with `RemoteApp` and draws the menu over it | Rejected. It adds a process and a hop to every frame of the Terminal, and makes a host that is trusted with another app's stream; the menu would be the host's, not the system's |
-| The launcher service draws the menu with layers | The service is written with layers only, and a menu with hover, keys, and radio groups is what widgets are for; it would also keep the drawing in the trusted service, where moving it to another app is harder |
+| A TypeScript host that embeds the port with `RemoteApp` and draws the system menu over it | Rejected. It adds a process and a hop to every frame of the Terminal, and makes a host that is trusted with another app's stream; the system menu would be the host's, not the system's |
+| The launcher service draws the system menu with layers | The service is written with layers only, and a system menu with hover, keys, and radio groups is what widgets are for; it would also keep the drawing in the trusted service, where moving it to another app is harder |
 | The system UI as one app that also draws the bar | The larger step: Home must keep working whatever an app does, and today the service draws it. It can be taken when the system UI takes the whole screen |
-| The app sends a change to its menu, an item at a time | The whole menu is small, and a whole menu cannot be left half changed: the service keeps one value, and the system UI draws it again |
-| The system UI talks to the app directly | Each would have to trust the other. Through the service, the system UI sees only the app in front's menu, and the app sees only the ids of its own items |
+| The app sends a change to its system menu, an item at a time | The whole system menu is small, and a whole system menu cannot be left half changed: the service keeps one value, and the system UI draws it again |
+| The system UI talks to the app directly | Each would have to trust the other. Through the service, the system UI sees only the app in front's system menu, and the app sees only the ids of its own items |
 
 ## 24. The Terminal is linux-ports/ghostty, and st stays unregistered
 
@@ -961,7 +961,7 @@ The registry does not name it, so `make-world.sh` does not build it;
 | st as the Terminal, and ghostty in a folder | The port with scrollback in its core, the Kitty keyboard protocol, and a blinking cursor would be the one users do not find |
 | st removed from linux-ports | The reference port, and the smaller of the two to try a change of the protocol on, would be lost with its tests |
 
-## 25. A shortcut is a key of a menu item, and the display names its modifier
+## 25. A shortcut is a key of a system menu item, and the display names its modifier
 
 **Decided:** 2026-12-28
 
@@ -969,7 +969,7 @@ The Terminal makes its text larger on Ctrl++, as Ghostty does on
 Linux, but on a Mac the shortcut is Cmd++, and Ctrl+- is the shell's
 `^_` there. An app in WireOS runs on Linux and cannot tell the
 platform of the screen it is shown on; only the display can. **A
-shortcut is a key of a menu item, and the platform's modifier is the
+shortcut is a key of a system menu item, and the platform's modifier is the
 display's to name.**
 
 - **The display names the modifier.** ViewWire's `Capabilities` carry
@@ -980,18 +980,18 @@ display's to name.**
   else `navigator.platform`, and sends Cmd with `+`, `=`, `-`, `_`, and
   `0` to the app instead of leaving them to the browser, which it still
   keeps from zooming on them.
-- **An item has keys, not a modifier.** An item of a menu may have
+- **An item has keys, not a modifier.** An item of a system menu may have
   `shortcuts`, at most four keys of one character each, such as `=`
   and `+`, and no key is two items'
   ([the system channel](system-channel.md#the-area-menu)). The app says
   nothing of the modifier, so it need not know the platform.
 - **The launcher service picks the item.** When the open app is in
-  front with its menu closed, a key down on its focused layer with the
+  front with its system menu closed, a key down on its focused layer with the
   platform's modifier, without Alt or the other of Control and Meta, and
-  one of an item's keys picks the item, as a tap in the menu does: the
+  one of an item's keys picks the item, as a tap in the system menu does: the
   app is told `menu.picked`. Shift is let be, since it is what makes `+`
   of `=` on many layouts. Neither the down nor the up reaches the app,
-  even for an item that cannot be picked. While the menu is open the
+  even for an item that cannot be picked. While the system menu is open the
   keys are the system UI's, and so are its shortcuts.
 - **On a Mac only Command.** Ctrl++ is not an alias there: Control is
   the terminal's on a Mac, as in Ghostty for macOS.
@@ -1002,8 +1002,8 @@ display's to name.**
 | Alternative | Why not |
 |---|---|
 | The display swaps Command for Control on a Mac | A terminal on a Mac needs Control as Control: Ctrl+C would become Cmd+C |
-| Each app, or each port, asks the platform and matches its keys itself | Every app would need the platform and would match keys in its own way, and the menu could not show the shortcut |
-| The modifier written in the shortcut, such as `CmdOrCtrl+=` as in Electron | The same in the end, with a grammar to parse and validate; a key of one character and one modifier is all a menu needs yet |
+| Each app, or each port, asks the platform and matches its keys itself | Every app would need the platform and would match keys in its own way, and the system menu could not show the shortcut |
+| The modifier written in the shortcut, such as `CmdOrCtrl+=` as in Electron | The same in the end, with a grammar to parse and validate; a key of one character and one modifier is all a system menu needs yet |
 | Ctrl++ kept on a Mac too | Ctrl+- is `^_` to the shell, and Ghostty for macOS takes Command only |
 
 - An app's keys that are shortcuts are given up for every platform: on

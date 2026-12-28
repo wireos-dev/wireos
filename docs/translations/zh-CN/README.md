@@ -9,7 +9,7 @@
 **试用演示：<https://demo.wireos.dev>**。里面有功能完整的终端（Linux port）、计算器（WireOS 原生 app），
 以及几个带实时动画的演示 app（WireOS 原生 app）。
 
-[![WireOS 导览：主屏幕、计算器、一张做 3D 翻转的卡片，以及运行 fastfetch 和 btop、从菜单切换 theme 的 Terminal](https://raw.githubusercontent.com/wireos-dev/media/main/tour-small-v0_5_1-dev2.webp)](https://demo.wireos.dev)
+[![WireOS 导览：主屏幕、计算器、一张做 3D 翻转的卡片，以及运行 fastfetch 和 btop、从系统菜单切换 theme 的 Terminal](https://raw.githubusercontent.com/wireos-dev/media/main/tour-small-v0_5_1-dev2.webp)](https://demo.wireos.dev)
 
 WireOS 是一个研究项目，目标是快速进行“AI 与操作系统集成”的 UX 实验。所有 app
 都运行在云端服务器上，手机、平板或电脑上的浏览器则是它的远程显示端（display）。
