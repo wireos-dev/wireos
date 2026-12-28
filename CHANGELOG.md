@@ -19,7 +19,8 @@ one-line summary.
   as `=` and `+`, which pick it when pressed with the modifier of the
   platform's shortcuts: Command on a Mac, Control elsewhere, as the
   display says. The launcher service picks the item, and the key does
-  not reach the app.
+  not reach the app. The system UI shows an item's first shortcut, as
+  `⌘=` on a Mac and `Ctrl+=` elsewhere.
 
 - An app's menu. An app with the permission `menu` sets its menu as
   data over the system channel, with `menu.set`, and is told the id of

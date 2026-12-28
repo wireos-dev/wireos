@@ -211,8 +211,8 @@ app, and the service decides when its slot is seen.
 
 | Event | Parameters | When |
 |---|---|---|
-| `systemUi.menuOpened` | `app`: the `name` and the `color` of the app whose menu it is, from the registry, not from the app; `items`, as in `menu.set`, with every field written out; and `anchor`, the menu button's rectangle in the system UI's viewport, which begins below the bar, so its `y` is negative | The user tapped the menu button. The slot is shown with it |
-| `systemUi.menuChanged` | `items` and `anchor` | The app set its menu again while it was open, or the screen was resized: one event for each pass of the service, however many changes there were |
+| `systemUi.menuOpened` | `app`: the `name` and the `color` of the app whose menu it is, from the registry, not from the app; `items`, as in `menu.set`, with every field written out; `anchor`, the menu button's rectangle in the system UI's viewport, which begins below the bar, so its `y` is negative; and `shortcutModifier`, `"meta"` or `"control"`, what the shortcuts are pressed with on the display's platform | The user tapped the menu button. The slot is shown with it |
+| `systemUi.menuChanged` | `items`, `anchor`, and `shortcutModifier` | The app set its menu again while it was open, the screen was resized, or the display said another modifier: one event for each pass of the service, however many changes there were |
 | `systemUi.menuClosed` | None | The menu closed: the app closed or took its menu away, the user tapped the menu button again or Home, or the system UI asked. The slot is hidden with it |
 
 While the menu is open the system UI has the keys: the service asks the

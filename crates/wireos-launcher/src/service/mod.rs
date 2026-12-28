@@ -45,7 +45,8 @@ use std::time::{Duration, Instant};
 
 use viewwire_sdk::{
     CubicBezier, Embedded, GestureEvent, KeyEvent, KeyPhase, LayerId, PointerEvent, PointerPhase,
-    Props, Rect, SceneGraphApp, SceneProxy, TextSizeEvent, Transform, WheelEvent, rect,
+    Props, Rect, SceneGraphApp, SceneProxy, ShortcutModifier, TextSizeEvent, Transform, WheelEvent,
+    rect,
 };
 
 use crate::registry::{APPS, Permission, RegisteredApp, SYSTEM_UI_APP};
@@ -92,6 +93,14 @@ const PRESSED_OPACITY: f32 = 0.6;
 /// Where apps run: below the bar, in a viewport `width` by `height`.
 pub fn slot_frame((width, height): (f32, f32)) -> Rect {
     rect(0.0, BAR_HEIGHT, width, (height - BAR_HEIGHT).max(0.0))
+}
+
+/// The modifier of the shortcuts of the display's platform: Control if it
+/// did not say.
+fn shortcut_modifier(ui: &SceneProxy) -> ShortcutModifier {
+    ui.capabilities()
+        .map(|capabilities| capabilities.shortcut_modifier)
+        .unwrap_or_default()
 }
 
 /// The menu button, in the coordinates of the system UI's slot, which
@@ -536,6 +545,7 @@ impl Service {
             color: entry.color,
             menu,
             anchor: menu_anchor(width),
+            modifier: shortcut_modifier(ui),
         });
         let generation = screen.system_ui.generation();
         let Some(link) = screen.system_ui.system() else {
@@ -581,10 +591,7 @@ impl Service {
         if self.menu_shown.is_some() {
             return false;
         }
-        let modifier = ui
-            .capabilities()
-            .map(|capabilities| capabilities.shortcut_modifier)
-            .unwrap_or_default();
+        let modifier = shortcut_modifier(ui);
         let Some(open) = self.open.as_mut().filter(|open| open.closes_at.is_none()) else {
             return false;
         };
@@ -626,7 +633,7 @@ impl Service {
                 screen.system_ui.show(ui, false);
             }
             Some(menu) if shown.changed => {
-                let event = system_ui::changed(menu, menu_anchor(width));
+                let event = system_ui::changed(menu, menu_anchor(width), shortcut_modifier(ui));
                 if let Some(link) = screen.system_ui.system() {
                     link.send(&event);
                 }
@@ -753,6 +760,10 @@ impl SceneGraphApp for Service {
         }
         if let Some(open) = &mut self.open {
             open.slot.app().capabilities_changed(ui);
+        }
+        // A menu that is open shows the shortcuts with the modifier.
+        if let Some(shown) = &mut self.menu_shown {
+            shown.changed = true;
         }
         self.settle(ui);
     }

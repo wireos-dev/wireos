@@ -986,7 +986,8 @@ display's to name.**
 - **On a Mac only Command.** Ctrl++ is not an alias there: Control is
   the terminal's on a Mac, as in Ghostty for macOS.
 - **The system UI shows the first key** of an item, after the
-  modifier of its own display: `⌘+` or `Ctrl++`.
+  modifier, which the service tells it with the menu: `⌘=` or
+  `Ctrl+=`.
 
 | Alternative | Why not |
 |---|---|

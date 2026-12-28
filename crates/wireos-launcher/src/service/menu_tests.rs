@@ -587,3 +587,20 @@ fn while_the_menu_is_open_a_shortcut_is_the_system_uis_key() {
     // One that names the Terminal's layer picks nothing either.
     assert!(menus.press(layer, "=", CONTROL).is_empty());
 }
+
+#[test]
+fn the_system_ui_is_told_the_modifier_and_told_again_when_it_changes() {
+    let (mut menus, _) = Menus::with_shortcuts();
+    menus.shortcuts_with(ShortcutModifier::Meta);
+    menus.harness.tap(MENU_BUTTON);
+    let opened = menus.system_ui.received();
+    assert_eq!(methods(&opened), ["systemUi.menuOpened"]);
+    assert_eq!(opened[0]["params"]["shortcutModifier"], "meta");
+    let larger = &opened[0]["params"]["items"][0]["items"][0];
+    assert_eq!(larger["shortcuts"], json!(["=", "+"]));
+    menus.shortcuts_with(ShortcutModifier::Control);
+    menus.harness.tick();
+    let changed = menus.system_ui.received();
+    assert_eq!(methods(&changed), ["systemUi.menuChanged"]);
+    assert_eq!(changed[0]["params"]["shortcutModifier"], "control");
+}

@@ -14,11 +14,36 @@ const ITEMS = [
     label: "Theme",
     radio: true,
     items: [
-      { id: "theme.ghostty", label: "Ghostty", checked: true, enabled: true },
-      { id: "theme.dracula", label: "Dracula", checked: false, enabled: true },
+      {
+        id: "theme.ghostty",
+        label: "Ghostty",
+        checked: true,
+        enabled: true,
+        shortcuts: [],
+      },
+      {
+        id: "theme.dracula",
+        label: "Dracula",
+        checked: false,
+        enabled: true,
+        shortcuts: [],
+      },
     ],
   },
-  { id: "about", label: "About", checked: false, enabled: false },
+  {
+    id: "larger",
+    label: "Larger",
+    checked: false,
+    enabled: true,
+    shortcuts: ["=", "+"],
+  },
+  {
+    id: "about",
+    label: "About",
+    checked: false,
+    enabled: false,
+    shortcuts: [],
+  },
 ];
 const ANCHOR = { x: 736, y: 0, width: 64, height: 48 };
 
@@ -65,11 +90,11 @@ test("the system UI hears the menu open, change, and close", () => {
   const app = { name: "Terminal", color: "#3b4252" };
   service.send({
     method: "systemUi.menuOpened",
-    params: { app, items: ITEMS, anchor: ANCHOR },
+    params: { app, items: ITEMS, anchor: ANCHOR, shortcutModifier: "meta" },
   });
   service.send({
     method: "systemUi.menuChanged",
-    params: { items: [], anchor: ANCHOR },
+    params: { items: [], anchor: ANCHOR, shortcutModifier: "control" },
   });
   service.send({ method: "systemUi.menuClosed", params: {} });
   expect(events).toEqual([
@@ -78,8 +103,14 @@ test("the system UI hears the menu open, change, and close", () => {
       app: { name: "Terminal", color: 0x3b4252 },
       entries: ITEMS,
       anchor: ANCHOR,
+      shortcutModifier: "meta",
     },
-    { kind: "changed", entries: [], anchor: ANCHOR },
+    {
+      kind: "changed",
+      entries: [],
+      anchor: ANCHOR,
+      shortcutModifier: "control",
+    },
     { kind: "closed" },
   ]);
 });
@@ -89,16 +120,39 @@ test("an event that is not as the service sends it is dropped", () => {
   const app = { name: "Terminal", color: "#3b4252" };
   const item = ITEMS[1] as Record<string, unknown>;
   const many = Array.from({ length: 65 }, (_, n) => ({ ...item, id: `i${n}` }));
+  const anchor = ANCHOR;
+  const shortcutModifier = "control";
   for (const params of [
-    { app, items: ITEMS },
-    { app, items: ITEMS, anchor: { ...ANCHOR, x: "0" } },
-    { app: { ...app, color: "red" }, items: ITEMS, anchor: ANCHOR },
-    { app, items: [{ ...item, checked: undefined }], anchor: ANCHOR },
-    { app, items: [{ ...item, label: "" }], anchor: ANCHOR },
-    { app, items: [{ ...item, label: "x".repeat(65) }], anchor: ANCHOR },
-    { app, items: many, anchor: ANCHOR },
-    { app, items: [{ label: "g", items: [] }], anchor: ANCHOR },
-    { app, items: {}, anchor: ANCHOR },
+    { app, items: ITEMS, shortcutModifier },
+    { app, items: ITEMS, anchor: { ...ANCHOR, x: "0" }, shortcutModifier },
+    { app: { ...app, color: "red" }, items: ITEMS, anchor, shortcutModifier },
+    { app, items: [{ ...item, checked: undefined }], anchor, shortcutModifier },
+    { app, items: [{ ...item, label: "" }], anchor, shortcutModifier },
+    {
+      app,
+      items: [{ ...item, label: "x".repeat(65) }],
+      anchor,
+      shortcutModifier,
+    },
+    { app, items: many, anchor, shortcutModifier },
+    { app, items: [{ label: "g", items: [] }], anchor, shortcutModifier },
+    { app, items: {}, anchor, shortcutModifier },
+    {
+      app,
+      items: [{ ...item, shortcuts: undefined }],
+      anchor,
+      shortcutModifier,
+    },
+    { app, items: [{ ...item, shortcuts: ["ab"] }], anchor, shortcutModifier },
+    { app, items: [{ ...item, shortcuts: [""] }], anchor, shortcutModifier },
+    {
+      app,
+      items: [{ ...item, shortcuts: ["1", "2", "3", "4", "5"] }],
+      anchor,
+      shortcutModifier,
+    },
+    { app, items: ITEMS, anchor },
+    { app, items: ITEMS, anchor, shortcutModifier: "command" },
   ]) {
     service.send({ method: "systemUi.menuOpened", params });
   }

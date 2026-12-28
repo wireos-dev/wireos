@@ -1,5 +1,11 @@
 import { expect, test } from "bun:test";
-import { CHECK, DOT, PANEL_MARGIN, PANEL_WIDTH } from "../src/system-ui.ts";
+import {
+  CHECK,
+  DOT,
+  PANEL_MARGIN,
+  PANEL_WIDTH,
+  shortcutText,
+} from "../src/system-ui.ts";
 import { ANCHOR, Harness, TERMINAL } from "./harness.ts";
 
 test("nothing is drawn until a menu opens, and nothing takes the keys", () => {
@@ -110,7 +116,12 @@ test("a menu that changes while it is open is drawn anew", () => {
       ],
     },
   ];
-  harness.system.emit({ kind: "changed", entries: changed, anchor: ANCHOR });
+  harness.system.emit({
+    kind: "changed",
+    entries: changed,
+    anchor: ANCHOR,
+    shortcutModifier: "control",
+  });
   harness.bench.sync();
   expect(harness.texts()).toEqual([
     "Terminal",
@@ -123,7 +134,44 @@ test("a menu that changes while it is open is drawn anew", () => {
   expect(harness.app.highlight).toBeUndefined();
   // A change with no menu open opens none.
   harness.system.emit({ kind: "closed" });
-  harness.system.emit({ kind: "changed", entries: changed, anchor: ANCHOR });
+  harness.system.emit({
+    kind: "changed",
+    entries: changed,
+    anchor: ANCHOR,
+    shortcutModifier: "control",
+  });
   harness.bench.sync();
   expect(harness.texts()).toEqual([]);
+});
+
+test("an item shows its first shortcut, with the modifier of the platform", () => {
+  const harness = new Harness();
+  const entries = [
+    {
+      id: "font.larger",
+      label: "Larger",
+      checked: false,
+      enabled: true,
+      shortcuts: ["=", "+"],
+    },
+    { id: "wrap", label: "Wrap", checked: false, enabled: true, shortcuts: [] },
+  ];
+  harness.open(entries, "meta");
+  expect(harness.texts()).toEqual(["Terminal", "Larger", "\u2318=", "Wrap"]);
+  // Right of its label, inside the panel.
+  const [labelX] = harness.bench.rectOf("Larger");
+  const [x, , width] = harness.bench.rectOf("\u2318=");
+  expect(x).toBeGreaterThan(labelX + 60);
+  expect(x + width).toBeLessThanOrEqual(800 - PANEL_MARGIN);
+  harness.system.emit({
+    kind: "changed",
+    entries,
+    anchor: ANCHOR,
+    shortcutModifier: "control",
+  });
+  harness.bench.sync();
+  expect(harness.texts()).toContain("Ctrl+=");
+  const item = { id: "find", label: "Find", shortcuts: ["f"] };
+  expect(shortcutText(item, "meta")).toBe("\u2318F");
+  expect(shortcutText({ id: "x", label: "X" }, "control")).toBe("");
 });

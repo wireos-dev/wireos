@@ -2,7 +2,12 @@
 // the system.
 
 import { Bench } from "viewwire/testing";
-import type { MenuEntry, SystemUiArea, SystemUiEvent } from "wireos";
+import type {
+  MenuEntry,
+  ShortcutModifier,
+  SystemUiArea,
+  SystemUiEvent,
+} from "wireos";
 import { SystemUi } from "../src/system-ui.ts";
 
 /** The Terminal's menu, with every field, as the service sends it. */
@@ -66,9 +71,18 @@ export class Harness {
 
   /** Opens the menu of `entries`, as the service does when the menu
    * button is tapped, and lets the panel enter. */
-  open(entries: MenuEntry[] = TERMINAL): void {
+  open(
+    entries: MenuEntry[] = TERMINAL,
+    shortcutModifier: ShortcutModifier = "control",
+  ): void {
     const app = { name: "Terminal", color: 0x3b4252 };
-    this.system.emit({ kind: "opened", app, entries, anchor: ANCHOR });
+    this.system.emit({
+      kind: "opened",
+      app,
+      entries,
+      anchor: ANCHOR,
+      shortcutModifier,
+    });
     this.bench.sync();
     this.bench.now += 500;
   }

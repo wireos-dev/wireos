@@ -8,6 +8,7 @@
 //! nothing else: the service checks, and only then tells the app.
 
 use serde_json::{Map, Value, json};
+use viewwire_sdk::ShortcutModifier;
 
 use super::menu::{MAX_ID_LENGTH, Menu};
 use super::{Action, Failure, Outcome, REFUSED, event, no_such_method};
@@ -59,6 +60,17 @@ pub struct Opened<'a> {
     /// The menu button, in the coordinates of the system UI's viewport,
     /// which is the whole screen.
     pub anchor: viewwire_sdk::Rect,
+    /// The modifier of the display's platform, which the menu shows
+    /// with the shortcuts.
+    pub modifier: ShortcutModifier,
+}
+
+/// The modifier of the shortcuts, as the events name it.
+fn modifier(modifier: ShortcutModifier) -> &'static str {
+    match modifier {
+        ShortcutModifier::Control => "control",
+        ShortcutModifier::Meta => "meta",
+    }
 }
 
 fn rectangle(at: viewwire_sdk::Rect) -> Value {
@@ -73,16 +85,21 @@ pub fn opened(opened: &Opened) -> Vec<u8> {
             "app": {"name": opened.app, "color": format!("#{:06x}", opened.color)},
             "items": opened.menu.to_json(),
             "anchor": rectangle(opened.anchor),
+            "shortcutModifier": modifier(opened.modifier),
         }),
     )
 }
 
-/// `systemUi.menuChanged`: the menu that is open has new items, or its
-/// button moved.
-pub fn changed(menu: &Menu, anchor: viewwire_sdk::Rect) -> Vec<u8> {
+/// `systemUi.menuChanged`: the menu that is open has new items, its
+/// button moved, or the display's modifier changed.
+pub fn changed(menu: &Menu, anchor: viewwire_sdk::Rect, shortcuts: ShortcutModifier) -> Vec<u8> {
     event(
         "systemUi.menuChanged",
-        json!({"items": menu.to_json(), "anchor": rectangle(anchor)}),
+        json!({
+            "items": menu.to_json(),
+            "anchor": rectangle(anchor),
+            "shortcutModifier": modifier(shortcuts),
+        }),
     )
 }
 
@@ -148,6 +165,7 @@ mod tests {
             color: 0x3b4252,
             menu: &menu,
             anchor,
+            modifier: ShortcutModifier::Meta,
         };
         let event: Value = serde_json::from_slice(&super::opened(&opened)).unwrap();
         assert_eq!(event["method"], "systemUi.menuOpened");
@@ -157,8 +175,11 @@ mod tests {
         );
         assert_eq!(event["params"]["items"], menu.to_json());
         assert_eq!(event["params"]["anchor"]["x"], 736.0);
-        let event: Value = serde_json::from_slice(&changed(&menu, anchor)).unwrap();
+        assert_eq!(event["params"]["shortcutModifier"], "meta");
+        let control = ShortcutModifier::Control;
+        let event: Value = serde_json::from_slice(&changed(&menu, anchor, control)).unwrap();
         assert_eq!(event["method"], "systemUi.menuChanged");
+        assert_eq!(event["params"]["shortcutModifier"], "control");
         let event: Value = serde_json::from_slice(&closed()).unwrap();
         assert_eq!(event["params"], json!({}));
     }

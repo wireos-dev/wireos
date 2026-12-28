@@ -38,6 +38,7 @@ export {
   type MenuOwner,
   SystemUi,
   type SystemUiArea,
+  type ShortcutModifier,
   type SystemUiEvent,
   systemUiEvent,
 } from "./system-ui.ts";

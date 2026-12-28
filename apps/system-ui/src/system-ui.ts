@@ -47,6 +47,7 @@ import {
   type MenuEntry,
   type MenuItem,
   type MenuOwner,
+  type ShortcutModifier,
   type SystemUiArea,
   type SystemUiEvent,
   isGroup,
@@ -95,9 +96,25 @@ interface Open {
   readonly app: MenuOwner;
   readonly entries: readonly MenuEntry[];
   readonly anchor: Icon;
+  /** What the shortcuts are pressed with, on the display's platform. */
+  readonly shortcutModifier: ShortcutModifier;
   /** How many menus were opened, counting this one: a new number is a
    * panel that enters anew. */
   readonly serial: number;
+}
+
+/** How an item's first shortcut is shown, if it has one: `⌘+` on a Mac,
+ * `Ctrl++` elsewhere, as those platforms write them. */
+export function shortcutText(
+  item: MenuItem,
+  modifier: ShortcutModifier,
+): string {
+  const key = item.shortcuts?.[0];
+  if (key === undefined) {
+    return "";
+  }
+  const shown = key.toUpperCase();
+  return modifier === "meta" ? `\u2318${shown}` : `Ctrl+${shown}`;
 }
 
 /** The items that can be picked, in the order they are drawn. */
@@ -170,6 +187,7 @@ export class SystemUi implements App<Msg> {
             ...this.open,
             entries: event.entries,
             anchor: event.anchor,
+            shortcutModifier: event.shortcutModifier,
           };
           const ids = pickable(event.entries).map((item) => item.id);
           if (this.highlighted && !ids.includes(this.highlighted)) {
@@ -232,8 +250,13 @@ export class SystemUi implements App<Msg> {
     }
   }
 
-  private row(item: MenuItem, radio: boolean): View<Msg> {
+  private row(
+    item: MenuItem,
+    radio: boolean,
+    modifier: ShortcutModifier,
+  ): View<Msg> {
     const enabled = item.enabled !== false;
+    const shortcut = shortcutText(item, modifier);
     const mark = item.checked ? (radio ? DOT : CHECK) : "";
     const color = enabled ? TEXT_COLOR : DIM_COLOR;
     const font = { size: FONT_SIZE };
@@ -268,6 +291,20 @@ export class SystemUi implements App<Msg> {
               sizing: { width: "fill", height: "fit" },
               style: { pointerTransparent: true },
             }),
+            ...(shortcut === ""
+              ? []
+              : [
+                  element(
+                    new Label(shortcut, {
+                      font,
+                      color: enabled ? HEADING_COLOR : DIM_COLOR,
+                    }),
+                    {
+                      sizing: { width: "fit", height: "fit" },
+                      style: { pointerTransparent: true },
+                    },
+                  ),
+                ]),
           ],
         }),
       },
@@ -309,7 +346,7 @@ export class SystemUi implements App<Msg> {
     ];
     for (const entry of open.entries) {
       if (!isGroup(entry)) {
-        children.push(this.row(entry, false));
+        children.push(this.row(entry, false, open.shortcutModifier));
         continue;
       }
       children.push(this.rule());
@@ -324,7 +361,9 @@ export class SystemUi implements App<Msg> {
         ),
       );
       for (const item of entry.items) {
-        children.push(this.row(item, entry.radio === true));
+        children.push(
+          this.row(item, entry.radio === true, open.shortcutModifier),
+        );
       }
     }
     return element(

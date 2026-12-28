@@ -12,6 +12,7 @@ import {
   MAX_LABEL_CHARS,
   MAX_MENU_GROUPS,
   MAX_MENU_ITEMS,
+  MAX_SHORTCUTS,
   type MenuEntry,
   type MenuItem,
 } from "./menu.ts";
@@ -39,13 +40,19 @@ export type SystemUiEvent =
       readonly app: MenuOwner;
       readonly entries: readonly MenuEntry[];
       readonly anchor: Icon;
+      readonly shortcutModifier: ShortcutModifier;
     }
   | {
       readonly kind: "changed";
       readonly entries: readonly MenuEntry[];
       readonly anchor: Icon;
+      readonly shortcutModifier: ShortcutModifier;
     }
   | { readonly kind: "closed" };
+
+/** The modifier that the shortcuts of the menu are pressed with, the
+ * one of the display's platform: Command on a Mac, Control elsewhere. */
+export type ShortcutModifier = "control" | "meta";
 
 /** The area `systemUi`, as the system UI uses it: a `SystemUi`, or what
  * stands in for one in a test. */
@@ -89,7 +96,13 @@ function entriesOf(value: unknown): MenuEntry[] {
       throw new NotAMenu();
     }
     const { id, label, checked, enabled } = value;
-    return { id, label, checked, enabled };
+    return {
+      id,
+      label,
+      checked,
+      enabled,
+      shortcuts: shortcutsOf(value["shortcuts"]),
+    };
   };
   if (!Array.isArray(value) || value.length > MAX_MENU_ITEMS) {
     throw new NotAMenu();
@@ -110,6 +123,25 @@ function entriesOf(value: unknown): MenuEntry[] {
     }
     return { label, radio, items: inside.map(item) };
   });
+}
+
+/** The keys of an item's shortcuts, as the service sends them. */
+function shortcutsOf(value: unknown): string[] {
+  if (
+    !Array.isArray(value) ||
+    value.length > MAX_SHORTCUTS ||
+    !value.every((key: unknown) => isText(key, 1))
+  ) {
+    throw new NotAMenu();
+  }
+  return value as string[];
+}
+
+function modifierOf(value: unknown): ShortcutModifier {
+  if (value !== "control" && value !== "meta") {
+    throw new NotAMenu();
+  }
+  return value;
 }
 
 /** The extent of a rectangle the service sends, as `apps` has it. */
@@ -159,12 +191,14 @@ export function systemUiEvent(
           app: ownerOf(params["app"]),
           entries: entriesOf(params["items"]),
           anchor: anchorOf(params["anchor"]),
+          shortcutModifier: modifierOf(params["shortcutModifier"]),
         };
       case "systemUi.menuChanged":
         return {
           kind: "changed",
           entries: entriesOf(params["items"]),
           anchor: anchorOf(params["anchor"]),
+          shortcutModifier: modifierOf(params["shortcutModifier"]),
         };
       case "systemUi.menuClosed":
         return { kind: "closed" };
