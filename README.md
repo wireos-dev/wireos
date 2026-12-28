@@ -261,6 +261,25 @@ That is fine for development, and not for production. The Terminal is
 Linux software in a container image and needs the sandbox to start, so
 it is not built there and does not open.
 
+### Installing as a service
+
+On Linux with systemd, the system that `make-world.sh` built can be
+installed as a service, which starts at boot:
+
+```sh
+sudo ./scripts/install-world.sh            # on 127.0.0.1:8080, for a reverse proxy
+sudo systemctl stop wireos                 # stops the server and every app
+sudo systemctl start wireos
+sudo systemctl disable --now wireos        # stops it, and at boot too
+sudo systemctl enable --now /opt/wireos/system/wireos.service
+journalctl -u wireos -f                    # the log of the server and the apps
+sudo ./scripts/uninstall-world.sh          # leaves nothing behind
+```
+
+Everything goes into `/opt/wireos`, and the service runs as the user
+`wireos`, confined by a hardened systemd unit. [Building and running
+WireOS](docs/building-and-running.md#installing) has the details.
+
 ### Commands
 
 | Command | What it does |
@@ -276,6 +295,8 @@ it is not built there and does not open.
 | `./scripts/release-world.sh 0.3.0` | Sets that version in every repository and tags them `v0.3.0`, after running the checks, and pushes |
 | `./scripts/make-clean.sh` | Removes `out/`, all build artifacts, unless a server is running from it or a port's source there has unsaved work |
 | `./scripts/make-distclean.sh` | Removes `world/` too, unless work there would be lost |
+| `sudo ./scripts/install-world.sh` | Installs what is in `out/` into `/opt/wireos` as the service `wireos`, or upgrades it. `--listen ADDRESS` chooses the address |
+| `sudo ./scripts/uninstall-world.sh` | Removes the service, its user, and `/opt/wireos` |
 
 To change ViewWire or an app, work in its checkout under `world/`, test
 the change with `make-world.sh --local`, and push from there.

@@ -215,6 +215,23 @@ macOS 上没有 bubblewrap，所以 app 在那里运行时没有沙箱。用于�
 用于生产环境。Terminal 是放在 container image 里的 Linux 软件，需要沙箱才能启动，
 所以在那里不会构建，也打不开。
 
+### 安装为服务
+
+在有 systemd 的 Linux 上，可以把 `make-world.sh` 构建好的系统安装为服务，开机时就会启动：
+
+```sh
+sudo ./scripts/install-world.sh            # 在 127.0.0.1:8080，供 reverse proxy 使用
+sudo systemctl stop wireos                 # 停止服务器和所有 app
+sudo systemctl start wireos
+sudo systemctl disable --now wireos        # 停止，开机时也不再启动
+sudo systemctl enable --now /opt/wireos/system/wireos.service
+journalctl -u wireos -f                    # 服务器和 app 的日志
+sudo ./scripts/uninstall-world.sh          # 不留下任何东西
+```
+
+所有文件都放在 `/opt/wireos`，服务以用户 `wireos` 运行，受加固过的 systemd unit
+限制。[构建与运行 WireOS](../../building-and-running.md#installing) 里有详细说明。
+
 ### 命令
 
 | 命令 | 作用 |
@@ -230,6 +247,8 @@ macOS 上没有 bubblewrap，所以 app 在那里运行时没有沙箱。用于�
 | `./scripts/release-world.sh 0.3.0` | 运行检查之后，把每个仓库都设为该版本号并打上 `v0.3.0` 这个 tag，然后推送 |
 | `./scripts/make-clean.sh` | 删除 `out/`，即所有构建产物；如果有服务器正从那里运行，或那里某个 port 的源代码有未保存的工作，则不删除 |
 | `./scripts/make-distclean.sh` | 连 `world/` 也一并删除；如果那里有工作成果会因此丢失，则不删除 |
+| `sudo ./scripts/install-world.sh` | 把 `out/` 里的系统安装到 `/opt/wireos`，作为服务 `wireos`，或升级它。`--listen ADDRESS` 指定地址 |
+| `sudo ./scripts/uninstall-world.sh` | 删除服务、它的用户，以及 `/opt/wireos` |
 
 要修改 ViewWire 或某个 app，请在 `world/` 下它的检出里进行，用
 `make-world.sh --local` 测试改动，再从那里推送。
