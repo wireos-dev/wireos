@@ -16,7 +16,10 @@ The launcher app is the home screen that is started by default
 and opens no app
 ([design decision 17](docs/design-decisions.md#17-the-home-app-is-replaceable-and-the-orchestrator-is-the-default)).
 Use those terms, and **request**, **event**, and **permission** for what
-the system channel carries and what lets an app use it. See
+the system channel carries and what lets an app use it. The menu that an
+app sets as data and the system UI draws from the bar's menu button is
+the **system menu**, never a bare "menu", which could be any menu an app
+draws itself. See
 [docs/philosophy.md](docs/philosophy.md) for the principles and
 [docs/multiprocess-sandbox.md](docs/multiprocess-sandbox.md) for the
 processes, and [docs/security.md](docs/security.md) for what is
