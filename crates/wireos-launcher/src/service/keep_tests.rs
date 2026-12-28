@@ -127,3 +127,30 @@ fn a_kept_app_that_ends_is_stopped_and_started_anew() {
     harness.open("notes");
     assert_eq!(harness.start.of("notes").len(), 2);
 }
+
+/// Each app is stopped when the service ends, a kept one too: dropping
+/// it drops its process link, which kills the process, collects it, so
+/// that no zombie is left, and kills what is left in its cgroup.
+#[test]
+fn kept_apps_are_stopped_with_the_service() {
+    let mut harness = harness();
+    harness.open("notes");
+    close(&mut harness);
+    harness.open("terminal");
+    let (notes, terminal) = (harness.app("notes"), harness.app("terminal"));
+    // This handle, the stand-ins', and the service's.
+    assert_eq!((notes.handles(), terminal.handles()), (3, 3));
+    drop(harness);
+    assert_eq!(notes.handles(), 1, "the kept app is stopped");
+    assert_eq!(terminal.handles(), 1, "the open app is stopped");
+}
+
+#[test]
+fn an_app_that_is_not_kept_is_let_go_when_it_has_closed() {
+    let mut harness = harness();
+    harness.open("terminal");
+    let terminal = harness.app("terminal");
+    assert_eq!(terminal.handles(), 3);
+    close(&mut harness);
+    assert_eq!(terminal.handles(), 2, "only the stand-ins' and this");
+}

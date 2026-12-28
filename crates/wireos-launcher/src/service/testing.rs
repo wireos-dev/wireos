@@ -152,6 +152,13 @@ impl StandIn {
         self.log.lock().unwrap().clone()
     }
 
+    /// How many handles of the app there are, this one included: the
+    /// service holds one from when it starts the app until it stops it,
+    /// and [`StandIns`] one of every app it started.
+    pub fn handles(&self) -> usize {
+        Arc::strong_count(&self.log)
+    }
+
     /// Ends the app, as a process that exits does.
     pub fn end(&self) {
         self.ended.store(true, Ordering::Relaxed);
