@@ -75,6 +75,8 @@ takes the plain name.
 | `scripts/make-world.sh` | Builds the server, the launcher service, the orchestrator, the launcher app, the system UI, every app in the registry, the ports the registry names, and the web display into `out/`. `--without-ports` leaves the ports out |
 | `scripts/make-ports.sh` | Builds the ports it is given, as `linux-ports/st`, and nothing else, from the checkouts as they are; `--list` shows each port and whether its image is up to date. For working on a port; `make-world.sh` is for a system to run |
 | `scripts/start-world.sh` | Starts the server that `make-world.sh` built, in a cgroup delegated to it; `--demo` starts it as the public demo runs, with the launcher app as the home screen |
+| `scripts/install-world.sh`, `scripts/uninstall-world.sh` | Install what `make-world.sh` built as the systemd service `wireos`, into `/opt/wireos`, run as the user `wireos`; uninstall it, leaving nothing behind ([design decision 29](docs/design-decisions.md#29-an-installation-is-files-under-optwireos-and-commands-that-register-them)). `--print` lists the commands |
+| `system/wireos.service` | The hardened unit that `install-world.sh` installs: each directive says why it is there, and each left out what it breaks. Every app inherits it beneath its sandbox |
 | `scripts/bump-world.sh` | Moves `world.lock` forward to the newest commits on GitHub, checks, and commits |
 | `scripts/status-world.sh` | Shows the branch, the commit, and the changed files of every repository, and whether each is at what `world.lock` names |
 | `scripts/check-world.sh` | Runs the checks of every repository, with the ViewWire in `world/viewwire`. Of linux-ports only the fast ones: its image tests are `world/linux-ports/scripts/check.sh --images` |
