@@ -280,6 +280,17 @@ Everything goes into `/opt/wireos`, and the service runs as the user
 `wireos`, confined by a hardened systemd unit. [Building and running
 WireOS](docs/building-and-running.md#installing) has the details.
 
+The service's log is the journal: the server, each launcher service,
+and each app, with when each app started and stopped, how it is
+sandboxed, why it stopped, and what it used.
+
+```sh
+journalctl -u wireos -f                    # as it is written
+journalctl -u wireos -b                    # since the machine booted
+journalctl -u wireos --since "1 hour ago"  # of the last hour
+journalctl -u wireos | grep 'app Terminal' # of one app
+```
+
 ### Commands
 
 | Command | What it does |

@@ -232,6 +232,16 @@ sudo ./scripts/uninstall-world.sh          # 不留下任何东西
 所有文件都放在 `/opt/wireos`，服务以用户 `wireos` 运行，受加固过的 systemd unit
 限制。[构建与运行 WireOS](../../building-and-running.md#installing) 里有详细说明。
 
+服务的日志就是 journal：包括服务器、每个 launcher service 和每个 app，记录每个
+app 何时启动和停止、怎样放进 sandbox、为什么停止，以及用了多少资源。
+
+```sh
+journalctl -u wireos -f                    # 实时显示
+journalctl -u wireos -b                    # 本次开机以来
+journalctl -u wireos --since "1 hour ago"  # 最近一小时
+journalctl -u wireos | grep 'app Terminal' # 单个 app
+```
+
 ### 命令
 
 | 命令 | 作用 |
