@@ -37,5 +37,13 @@ status=0
 scripts/start-world.sh --bogus >/dev/null 2>&1 || status=$?
 expect "start-world.sh refuses an unknown option" "$status" 2
 
+if command -v systemd-analyze >/dev/null; then
+    # The program is not there before it is installed; nothing else may
+    # be wrong with the unit.
+    problems=$(systemd-analyze verify system/wireos.service 2>&1 |
+        grep -v 'Command /opt/wireos/bin/wireos-server is not executable' || true)
+    expect "systemd-analyze verifies the unit" "$problems" ""
+fi
+
 [ "$failed" = 0 ] || exit 1
 echo "The scripts' tests passed."

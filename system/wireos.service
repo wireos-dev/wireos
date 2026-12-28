@@ -1,0 +1,114 @@
+# The WireOS server, as scripts/install-world.sh installs it. That
+# script copies this file to /opt/wireos/system/wireos.service, with
+# the address it is given in place of 127.0.0.1:8080, and registers it
+# with `systemctl link` and `systemctl enable`; nothing is copied under
+# /etc. See docs/building-and-running.md#installing and design decision
+# 29.
+#
+# Each directive that confines the server says why it is here. Every
+# app inherits what is confined here, beneath the sandbox the launcher
+# service starts it in (docs/security.md), so each was tried with the
+# tests that start the built apps and the Terminal's image, and in the
+# installed service with the calculator and the Terminal. What is left
+# out is listed at the end, each with the reason.
+
+[Unit]
+Description=WireOS server
+Documentation=https://github.com/wireos-dev/wireos/blob/main/docs/building-and-running.md#installing
+# The server downloads the home screen's background photo as it starts.
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+# On loopback, behind a reverse proxy that the administrator configures,
+# such as Caddy. install-world.sh --listen puts another address here.
+ExecStart=/opt/wireos/bin/wireos-server --listen 127.0.0.1:8080 --web-dir /opt/wireos/web
+Restart=on-failure
+# The server, each launcher service, and each app write to stderr,
+# which is the journal: journalctl -u wireos.
+StandardOutput=journal
+StandardError=journal
+
+# A system user of its own, which install-world.sh makes with useradd,
+# with no login shell and no home. /opt/wireos is root's, and read-only
+# to it.
+User=wireos
+Group=wireos
+UMask=0077
+
+# The server makes a cgroup beneath this one for each launcher service
+# and each app, and limits each app there (design decision 22). It
+# needs the cpu, memory, and pids controllers, which Delegate=yes gives.
+Delegate=yes
+
+# No capability, and none to gain. Bubblewrap needs none: it makes an
+# unprivileged user namespace for each app, which has capabilities of
+# its own.
+CapabilityBoundingSet=
+AmbientCapabilities=
+NoNewPrivileges=yes
+
+# The file system is read-only, since the server writes nothing: the
+# background photo is kept in memory. The cgroups delegated to it stay
+# writable. /home, /root, and /run/user are hidden, and /tmp and
+# /var/tmp are its own.
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+# A /dev with the pseudo-devices only, such as /dev/null and /dev/ptmx,
+# which bubblewrap makes each app's /dev from.
+PrivateDevices=yes
+PrivateIPC=yes
+RemoveIPC=yes
+KeyringMode=private
+
+ProtectKernelModules=yes
+ProtectClock=yes
+LockPersonality=yes
+RestrictRealtime=yes
+
+# /proc shows no other user's processes. Bubblewrap mounts a /proc of
+# each app's own.
+ProtectProc=invisible
+
+# The sockets of the web and of the launcher services, and AF_NETLINK,
+# with which bubblewrap brings up loopback in each app's network
+# namespace.
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
+
+# Every namespace that bubblewrap unshares for an app: all but the time
+# namespace.
+RestrictNamespaces=user mnt pid net ipc uts cgroup
+
+# The system calls of a service, and those with which bubblewrap makes
+# the sandbox. A call outside them fails with EPERM, so that an app sees
+# an error and is not killed.
+SystemCallArchitectures=native
+SystemCallFilter=@system-service @mount
+SystemCallFilter=unshare setns pivot_root sethostname
+SystemCallErrorNumber=EPERM
+
+# Left out, each because it breaks what the server needs:
+#
+# - ProtectControlGroups=yes makes /sys/fs/cgroup read-only, delegated
+#   cgroups included, so that no app could be given a cgroup.
+# - ProtectKernelTunables=yes and ProtectKernelLogs=yes mount over parts
+#   of /proc, and the kernel then refuses bubblewrap a new /proc for an
+#   app: "Can't mount proc on /proc: Operation not permitted".
+# - ProcSubset=pid hides /proc/sys, where bubblewrap reads
+#   kernel/overflowuid for each user namespace: "Can't read
+#   /proc/sys/kernel/overflowuid".
+# - ProtectHostname=yes forbids sethostname in every UTS namespace, and
+#   bubblewrap names each app's host wireos.
+# - RestrictSUIDSGID=yes makes bubblewrap fail to open what it binds:
+#   "Function not implemented".
+# - MemoryDenyWriteExecute=yes: apps in TypeScript run on Bun, whose
+#   JavaScript engine then runs without its JIT. They still work, but a
+#   loop measured 7 times slower.
+# - PrivateUsers=yes: bubblewrap gives each app a user namespace of its
+#   own already, and it was not tried under the system's manager.
+# - IPAddressDeny=: the server downloads the background photo, and apps
+#   have no network, since each has an empty network namespace.
+
+[Install]
+WantedBy=multi-user.target
