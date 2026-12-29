@@ -276,8 +276,18 @@ sudo ./scripts/uninstall-world.sh          # leaves nothing behind
 ```
 
 Everything goes into `/opt/wireos`, and the service runs as the user
-`wireos`, confined by a hardened systemd unit. [Building and running
-WireOS](docs/building-and-running.md#installing) has the details.
+`wireos`, confined by a hardened systemd unit. The script makes that
+user if there is none, a system user with no home and no login shell;
+`./scripts/install-world.sh --print` shows every command it would
+run, this one among them, without running them:
+
+```sh
+sudo useradd --system --user-group --no-create-home --home-dir /nonexistent \
+    --shell /usr/sbin/nologin --comment "WireOS server" wireos
+```
+
+[Building and running WireOS](docs/building-and-running.md#installing)
+has the details.
 
 The service's log is the journal: the server, each launcher service,
 and each app, with when each app started and stopped, how it is

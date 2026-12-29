@@ -229,7 +229,16 @@ sudo ./scripts/uninstall-world.sh          # 不留下任何東西
 ```
 
 所有檔案都放在 `/opt/wireos`，服務以使用者 `wireos` 執行，受強化過的 systemd unit
-限制。[建置與執行 WireOS](../../building-and-running.md#installing) 有詳細說明。
+限制。如果還沒有這個使用者，script 會自己建立：一個沒有 home、也不能登入的系統使用者。
+`./scripts/install-world.sh --print` 會列出它要執行的每一個指令（包括下面這個），
+但不會真的執行：
+
+```sh
+sudo useradd --system --user-group --no-create-home --home-dir /nonexistent \
+    --shell /usr/sbin/nologin --comment "WireOS server" wireos
+```
+
+[建置與執行 WireOS](../../building-and-running.md#installing) 有詳細說明。
 
 服務的 log 就是 journal：包括伺服器、每個 launcher service 和每個 app，記錄每個
 app 何時啟動和停止、怎麼放進 sandbox、為什麼停止，以及用了多少資源。

@@ -227,7 +227,16 @@ sudo ./scripts/uninstall-world.sh          # 不留下任何东西
 ```
 
 所有文件都放在 `/opt/wireos`，服务以用户 `wireos` 运行，受加固过的 systemd unit
-限制。[构建与运行 WireOS](../../building-and-running.md#installing) 里有详细说明。
+限制。如果还没有这个用户，脚本会自己创建：一个没有 home、也不能登录的系统用户。
+`./scripts/install-world.sh --print` 会列出它要执行的每一条命令（包括下面这条），
+但不会真的执行：
+
+```sh
+sudo useradd --system --user-group --no-create-home --home-dir /nonexistent \
+    --shell /usr/sbin/nologin --comment "WireOS server" wireos
+```
+
+[构建与运行 WireOS](../../building-and-running.md#installing) 里有详细说明。
 
 服务的日志就是 journal：包括服务器、每个 launcher service 和每个 app，记录每个
 app 何时启动和停止、怎样放进 sandbox、为什么停止，以及用了多少资源。
