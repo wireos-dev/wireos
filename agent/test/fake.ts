@@ -1,0 +1,176 @@
+// A fake OpenRouter, an HTTP server on loopback that answers as
+// OpenRouter does with what a test scripts, and a fake service that
+// answers the agent's MCP requests.
+
+import type { Mcp } from "../src/agent.ts";
+
+/** One completion the fake streams: its text, in pieces, and its tool
+ * calls, each with its arguments as JSON text. */
+export interface Scripted {
+  readonly text?: readonly string[];
+  readonly calls?: readonly { name: string; arguments: string }[];
+  readonly tokens?: number;
+  readonly cost?: number;
+}
+
+export interface FakeOpenRouter {
+  readonly url: string;
+  /** The bodies of the completions asked for, and their headers. */
+  readonly asked: { body: Record<string, unknown>; auth: string | null }[];
+  stop(): void;
+}
+
+export const MODELS = {
+  data: [
+    {
+      id: "anthropic/claude-sonnet-5.6",
+      name: "Anthropic: Claude Sonnet 5.6",
+      supported_parameters: ["tools", "tool_choice", "temperature"],
+    },
+    {
+      id: "old/no-tools",
+      name: "Old: No Tools",
+      supported_parameters: ["temperature"],
+    },
+  ],
+};
+
+function sse(script: Scripted): string {
+  const events: unknown[] = [];
+  for (const piece of script.text ?? []) {
+    events.push({ choices: [{ delta: { content: piece } }] });
+  }
+  (script.calls ?? []).forEach((call, index) => {
+    const half = Math.floor(call.arguments.length / 2);
+    events.push({
+      choices: [
+        {
+          delta: {
+            tool_calls: [
+              {
+                index,
+                id: `call_${index}`,
+                type: "function",
+                function: {
+                  name: call.name,
+                  arguments: call.arguments.slice(0, half),
+                },
+              },
+            ],
+          },
+        },
+      ],
+    });
+    events.push({
+      choices: [
+        {
+          delta: {
+            tool_calls: [
+              { index, function: { arguments: call.arguments.slice(half) } },
+            ],
+          },
+        },
+      ],
+    });
+  });
+  events.push({
+    choices: [
+      { delta: {}, finish_reason: script.calls ? "tool_calls" : "stop" },
+    ],
+    usage: {
+      prompt_tokens: 1,
+      completion_tokens: 1,
+      total_tokens: script.tokens ?? 100,
+      cost: script.cost ?? 0.001,
+    },
+  });
+  return `: OPENROUTER PROCESSING\n\n${events
+    .map((event) => `data: ${JSON.stringify(event)}\n\n`)
+    .join("")}data: [DONE]\n\n`;
+}
+
+/** Starts a fake that streams `scripts`, one for each completion asked
+ * for, in order; past the last it answers 500. */
+export function fakeOpenRouter(scripts: readonly Scripted[]): FakeOpenRouter {
+  const asked: FakeOpenRouter["asked"] = [];
+  let next = 0;
+  const server = Bun.serve({
+    hostname: "127.0.0.1",
+    port: 0,
+    async fetch(request) {
+      const path = new URL(request.url).pathname;
+      if (path === "/api/v1/models") {
+        return Response.json(MODELS);
+      }
+      if (path !== "/api/v1/chat/completions") {
+        return new Response("no", { status: 404 });
+      }
+      asked.push({
+        body: (await request.json()) as Record<string, unknown>,
+        auth: request.headers.get("authorization"),
+      });
+      const script = scripts[next];
+      next += 1;
+      if (!script) {
+        return Response.json(
+          { error: { message: "no more scripted", code: 500 } },
+          { status: 500 },
+        );
+      }
+      return new Response(sse(script), {
+        headers: { "Content-Type": "text/event-stream" },
+      });
+    },
+  });
+  return {
+    url: `http://127.0.0.1:${server.port}/api/v1`,
+    asked,
+    stop: () => server.stop(true),
+  };
+}
+
+/** The tools the fake service lists, as the service lists Calendar's. */
+export const CALENDAR_TOOLS = {
+  tools: [
+    {
+      name: "calendar.list_events",
+      title: "List events",
+      description: "The events on the days.",
+      inputSchema: { type: "object", properties: {} },
+      annotations: { readOnlyHint: true },
+    },
+    {
+      name: "calendar.create_event",
+      title: "Create an event",
+      description: "Makes an event.",
+      inputSchema: {
+        type: "object",
+        properties: { title: { type: "string" } },
+        required: ["title"],
+      },
+      annotations: { readOnlyHint: false },
+      _meta: { "dev.wireos/asksUser": true },
+    },
+  ],
+};
+
+/** A fake service: lists `tools`, and answers each call with `answer`. */
+export function fakeService(
+  answer: (name: string, args: unknown) => unknown = () => ({
+    content: [{ type: "text", text: '{"ok":true}' }],
+    isError: false,
+  }),
+  tools: unknown = CALENDAR_TOOLS,
+): Mcp & { requests: { method: string; params: Record<string, unknown> }[] } {
+  const requests: { method: string; params: Record<string, unknown> }[] = [];
+  return {
+    requests,
+    async request(method, params = {}) {
+      requests.push({ method, params });
+      if (method === "tools/list") {
+        return tools;
+      }
+      return answer(params["name"] as string, params["arguments"]);
+    },
+  };
+}

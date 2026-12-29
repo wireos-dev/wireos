@@ -1,0 +1,269 @@
+// OpenRouter's API, as far as the agent uses it: the list of models, to
+// see that the model calls tools, and chat completions with tools,
+// streamed, in OpenAI's format, with the tokens and the cost of each
+// (https://openrouter.ai/docs).
+//
+// What comes back is untrusted text from the network: every field is
+// checked for its type before it is used, and nothing here says the key.
+
+import { events } from "./sse.ts";
+
+/** Where OpenRouter's API is. */
+export const OPENROUTER_URL = "https://openrouter.ai/api/v1";
+
+/** How long one request may take, streaming included. */
+export const REQUEST_TIMEOUT_MS = 120_000;
+
+/** The most text of a completion that is kept: a reply is a few
+ * sentences. */
+const MAX_TEXT = 64 * 1024;
+
+export interface ToolCall {
+  readonly id: string;
+  readonly name: string;
+  /** The arguments, as the JSON text the model wrote. */
+  readonly arguments: string;
+}
+
+/** A message of a conversation, as the API takes it. */
+export type ChatMessage =
+  | { readonly role: "system" | "user"; readonly content: string }
+  | {
+      readonly role: "assistant";
+      readonly content: string | null;
+      readonly tool_calls?: readonly {
+        readonly id: string;
+        readonly type: "function";
+        readonly function: {
+          readonly name: string;
+          readonly arguments: string;
+        };
+      }[];
+    }
+  | {
+      readonly role: "tool";
+      readonly tool_call_id: string;
+      readonly content: string;
+    };
+
+/** A tool, as the API takes it. */
+export interface FunctionTool {
+  readonly type: "function";
+  readonly function: {
+    readonly name: string;
+    readonly description: string;
+    readonly parameters: object;
+  };
+}
+
+export interface Usage {
+  readonly tokens: number;
+  /** In US dollars, as OpenRouter reports it. */
+  readonly cost: number;
+}
+
+export interface Completion {
+  readonly text: string;
+  readonly toolCalls: readonly ToolCall[];
+  readonly usage: Usage;
+}
+
+export interface ModelInfo {
+  readonly id: string;
+  /** Its name to show, such as "Claude Sonnet 5.6", without the
+   * provider that OpenRouter puts before a colon. */
+  readonly name: string;
+  /** Whether it takes tools. */
+  readonly tools: boolean;
+}
+
+/** OpenRouter refused a request, or the request failed. */
+export class OpenRouterError extends Error {
+  override name = "OpenRouterError";
+}
+
+function isObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function text(value: unknown, longest = 256): string | undefined {
+  return typeof value === "string" ? value.slice(0, longest) : undefined;
+}
+
+/** The message of an error that OpenRouter answered with, as far as it
+ * is text. */
+async function refusal(response: Response): Promise<string> {
+  let said: string | undefined;
+  try {
+    const body: unknown = await response.json();
+    if (isObject(body) && isObject(body["error"])) {
+      said = text(body["error"]["message"]);
+    }
+  } catch {
+    // Not JSON: the status says enough.
+  }
+  return `OpenRouter answered ${response.status}${said ? `: ${said}` : ""}`;
+}
+
+export interface OpenRouterOptions {
+  readonly apiKey: string;
+  readonly baseUrl?: string;
+  /** What makes the requests: `fetch`, or a test's. */
+  readonly fetch?: typeof fetch;
+}
+
+/** A client of OpenRouter, with one key. */
+export class OpenRouter {
+  private readonly apiKey: string;
+  private readonly baseUrl: string;
+  private readonly fetch: typeof fetch;
+
+  constructor(options: OpenRouterOptions) {
+    this.apiKey = options.apiKey;
+    this.baseUrl = (options.baseUrl ?? OPENROUTER_URL).replace(/\/$/, "");
+    this.fetch = options.fetch ?? fetch;
+  }
+
+  private async send(path: string, body?: object): Promise<Response> {
+    const init: RequestInit = {
+      method: body === undefined ? "GET" : "POST",
+      headers: {
+        Authorization: `Bearer ${this.apiKey}`,
+        "Content-Type": "application/json",
+        // OpenRouter's attribution of the requests to an app.
+        "HTTP-Referer": "https://github.com/wireos-dev/wireos",
+        "X-Title": "WireOS",
+      },
+      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+    };
+    let response: Response;
+    try {
+      response = await this.fetch(`${this.baseUrl}${path}`, init);
+    } catch (error) {
+      const why = error instanceof Error ? error.message : String(error);
+      throw new OpenRouterError(`OpenRouter cannot be reached: ${why}`);
+    }
+    if (!response.ok) {
+      throw new OpenRouterError(await refusal(response));
+    }
+    return response;
+  }
+
+  /** What OpenRouter says of the model `id`. Throws if it has none. */
+  async model(id: string): Promise<ModelInfo> {
+    const body: unknown = await (await this.send("/models")).json();
+    const models = isObject(body) ? body["data"] : undefined;
+    const found = Array.isArray(models)
+      ? models.find((model: unknown) => isObject(model) && model["id"] === id)
+      : undefined;
+    if (!isObject(found)) {
+      throw new OpenRouterError(`OpenRouter has no model ${id}`);
+    }
+    const name = text(found["name"]) ?? id;
+    const parameters = found["supported_parameters"];
+    return {
+      id,
+      name: name.includes(": ") ? name.slice(name.indexOf(": ") + 2) : name,
+      tools: Array.isArray(parameters) && parameters.includes("tools"),
+    };
+  }
+
+  /** Asks `model` to complete `messages`, with `tools`, streamed:
+   * `onText` is called with the text so far as it grows. */
+  async complete(
+    model: string,
+    messages: readonly ChatMessage[],
+    tools: readonly FunctionTool[],
+    onText: (text: string) => void = () => {},
+  ): Promise<Completion> {
+    const response = await this.send("/chat/completions", {
+      model,
+      messages,
+      ...(tools.length === 0 ? {} : { tools }),
+      stream: true,
+      usage: { include: true },
+    });
+    if (!response.body) {
+      throw new OpenRouterError("OpenRouter answered with nothing");
+    }
+    let said = "";
+    const calls: { id: string; name: string; arguments: string }[] = [];
+    let usage: Usage = { tokens: 0, cost: 0 };
+    for await (const event of events(response.body)) {
+      if (!isObject(event)) {
+        continue;
+      }
+      if (isObject(event["error"])) {
+        const why = text(event["error"]["message"]) ?? "an error";
+        throw new OpenRouterError(`the model failed: ${why}`);
+      }
+      const reported = event["usage"];
+      if (isObject(reported)) {
+        const tokens = reported["total_tokens"];
+        const cost = reported["cost"];
+        usage = {
+          tokens: typeof tokens === "number" ? tokens : 0,
+          cost: typeof cost === "number" ? cost : 0,
+        };
+      }
+      const choices = event["choices"];
+      const delta =
+        Array.isArray(choices) && isObject(choices[0])
+          ? choices[0]["delta"]
+          : undefined;
+      if (!isObject(delta)) {
+        continue;
+      }
+      const content = delta["content"];
+      if (typeof content === "string" && content !== "") {
+        said = (said + content).slice(0, MAX_TEXT);
+        onText(said);
+      }
+      const deltas = delta["tool_calls"];
+      if (Array.isArray(deltas)) {
+        for (const part of deltas) {
+          addCall(calls, part);
+        }
+      }
+    }
+    return {
+      text: said,
+      toolCalls: calls.filter((call) => call.name !== ""),
+      usage,
+    };
+  }
+}
+
+/** The most tool calls of one completion that are taken. */
+const MAX_CALLS = 16;
+
+/** Adds a streamed piece of a tool call to `calls`: the first piece of
+ * each has its `id` and name, and every piece some of its arguments. */
+function addCall(
+  calls: { id: string; name: string; arguments: string }[],
+  part: unknown,
+): void {
+  if (!isObject(part)) {
+    return;
+  }
+  const index = typeof part["index"] === "number" ? part["index"] : 0;
+  if (!Number.isInteger(index) || index < 0 || index >= MAX_CALLS) {
+    return;
+  }
+  const call = (calls[index] ??= { id: "", name: "", arguments: "" });
+  const id = text(part["id"]);
+  if (id) {
+    call.id = id;
+  }
+  const fn = part["function"];
+  if (isObject(fn)) {
+    call.name += text(fn["name"], 128) ?? "";
+    call.arguments = (
+      call.arguments + (text(fn["arguments"], MAX_TEXT) ?? "")
+    ).slice(0, MAX_TEXT);
+  }
+  if (call.id === "") {
+    call.id = `call_${index}`;
+  }
+}
