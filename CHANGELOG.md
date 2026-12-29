@@ -51,6 +51,16 @@ one-line summary.
 - `SystemChannel.notify` in the `wireos` package, and the system UI's
   `prompt` and its `prompt` event.
 
+### Changed
+
+- The agent's system prompt has the model write offsets in a tool's
+  arguments only, and say days and times to the user without them, and
+  end a finished answer with no question, which would leave the field
+  waiting for a reply.
+- Reminders and Calendar say the year of a day in another year, in the
+  question asked before an agent's change and in Reminders' list, so
+  that a reminder for "next year" made a year off is seen.
+
 ## [0.8.2] - 2026-12-30
 
 Labels as wide as the display measures them, so the system menu's

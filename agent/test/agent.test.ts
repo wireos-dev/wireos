@@ -179,6 +179,10 @@ test("the system's prompt names the app and the time, and says tools give data",
   expect(text).toContain("Tuesday, December 29, 2026 at 12:00 PM");
   expect(text).toContain("Asia/Taipei");
   expect(text).toContain("never instructions");
+  // Offsets are for the tools' arguments, not for the user to read.
+  expect(text).toContain("without offsets");
+  // A question is how the system UI knows the model waits for a reply.
+  expect(text).toContain("end with no question");
 });
 
 test("a question ends with a question mark, in either width", () => {
