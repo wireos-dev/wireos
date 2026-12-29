@@ -52,6 +52,7 @@ export {
   Settings,
   type SettingsApp,
   SettingsEditor,
+  type SettingsEditorArea,
   type SettingsEditorHandler,
   type SettingsHandler,
 } from "./settings.ts";

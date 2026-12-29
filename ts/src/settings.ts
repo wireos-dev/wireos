@@ -263,11 +263,28 @@ export type SettingsEditorHandler = (
   value: SettingValue,
 ) => void;
 
+/** The area `settings` as the Settings app uses it: a `SettingsEditor`,
+ * or what stands in for one in a test. */
+export interface SettingsEditorArea {
+  apps(): Promise<readonly SettingsApp[]>;
+  app(app: string): Promise<AppSettings>;
+  choices(
+    app: string,
+    key: string,
+    query?: string,
+    offset?: number,
+  ): Promise<Choices>;
+  setFor(app: string, key: string, value: SettingValue): Promise<void>;
+  resetFor(app: string, key: string): Promise<void>;
+  resetApp(app: string): Promise<void>;
+  onChanged(handler: SettingsEditorHandler): void;
+}
+
 /** The area `settings` as the Settings app uses it, with the permission
  * `settingsEditor`: every app's settings. Each result is checked, and a
  * promise is rejected with an `InvalidResult` for one that is not as it
  * must be. */
-export class SettingsEditor {
+export class SettingsEditor implements SettingsEditorArea {
   constructor(private readonly channel: Requester) {}
 
   /** The apps that declared settings, the system first. */
