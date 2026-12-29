@@ -13,6 +13,12 @@ one-line summary.
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-29
+
+Calendar, Reminders, and Notes come with the system and keep running,
+as the Terminal now does, while the connection lasts; the system
+installs as a hardened systemd service with a full log.
+
 ### Added
 
 - Calendar, Reminders, and Notes, first on the home screen, in that
@@ -388,7 +394,8 @@ sandbox.
 - The calculator, in `builtin-apps`, and the 3D cards, the controls,
   and the list, in `demo-apps`, each a binary of its own.
 
-[Unreleased]: https://github.com/wireos-dev/wireos/compare/v0.6.0...HEAD
+[Unreleased]: https://github.com/wireos-dev/wireos/compare/v0.7.0...HEAD
+[0.7.0]: https://github.com/wireos-dev/wireos/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/wireos-dev/wireos/compare/v0.5.1...v0.6.0
 [0.5.1]: https://github.com/wireos-dev/wireos/compare/v0.5.0...v0.5.1
 [0.5.0]: https://github.com/wireos-dev/wireos/compare/v0.4.0...v0.5.0
