@@ -371,23 +371,23 @@ the design. Not decided:
 **Raised:** 2026-12-29
 
 [Design decision 33](design-decisions.md#33-a-model-is-reached-by-an-agent-process-of-the-systems-and-acts-only-through-the-launcher-services-tools)
-decides the processes and where the key is; [LLM integration](llm-integration.md)
+decides the first version and where the key is; [LLM integration](llm-integration.md)
 has the design. Not decided:
 
+- **An assistant that reaches every app**: an app of its own, or the
+  orchestrator's cards; how a request finds its apps; and its bounds on
+  rate, tokens, and spending, with a limit per day.
 - **Approval that is not tiresome**: "Allow for this conversation" for
-  a tool, or for all of an app's, and whether the settings of unified
-  settings hold such choices.
-- **Network rules for the agent**: reaching OpenRouter's address and
-  nothing else, which needs rules for the network that the sandbox
-  does not have yet.
-- **A conversation that outlasts the connection**, once users log in:
-  kept with the user's data, or never kept.
-- **Agents that run on their own**, on a schedule, such as watching
-  email, which the direction under discussion expects; and how the
-  user sees and stops one.
-- **The Assistant or the orchestrator**: whether the conversation
-  stays an app, or becomes part of the home screen's cards.
-- **More than one provider**: a local model, or a provider's own API,
-  as other files in `.config/`.
-- **Cost**: showing what a conversation cost, and a limit per day.
-
+  a tool, and an app that is called while hidden, which cannot ask.
+- **Keeping the key from an escaped app**: apps run as the same user as
+  the service, so one that escaped its sandbox could read the
+  credentials directory, or the memory of the service's processes where
+  ptrace is not restricted. Apps could run as another user, and the key
+  could be read once and kept only in memory.
+- **Network rules for the agent**: reaching OpenRouter and nothing
+  else, which needs rules for the network that the sandbox does not
+  have yet.
+- **A conversation that outlasts the connection**, once users log in.
+- **Agents that run on their own**, on a schedule, and how the user
+  sees and stops one.
+- **More than one provider**: a local model, or a provider's own API.

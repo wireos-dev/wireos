@@ -1378,31 +1378,34 @@ has the design. It answers what
 [open question 10](open-questions.md#10-how-does-an-ai-agent-reach-the-apps)
 left open: where the agent runs, and what the user approves.
 
+- **First, a prompt under the open app**: the system UI draws one prompt
+  field under an app that has tools, Calendar and Reminders first, and
+  the model reaches that app's tools and no other's. No assistant app
+  yet.
 - **The agent is a process of its own**, in TypeScript, in a sandbox
-  whose network reaches the internet and nothing of the machine: it
-  holds the key, which comes on its standard input, calls the model
-  through OpenRouter's chat completions, keeps the conversation, and is
-  the MCP client of the launcher service's merged tools
-  ([decision 30](#30-mcp-travels-on-the-system-channel-and-the-launcher-service-merges-the-apps-tools)).
-- **The user talks to it in the Assistant**, an app with the permission
-  `agent`, which only it has, and no network; it sends words and shows
-  the answer as it streams.
-- **A tool that changes or deletes data is asked about first**, by the
-  system UI, never by an app; one that only reads runs at once, as its
-  annotations say.
-- **Bounds**: tool calls and rounds for one message, tokens, time, and
-  rate; a public demo has no model unless its operator gives one.
+  with a network and nothing of the machine: it holds the key, which
+  comes on its standard input, calls the model through OpenRouter's
+  chat completions with tool calling, which it checks the model
+  supports, keeps one conversation for each app, and is the MCP client
+  of the launcher service, which scopes each prompt to its app.
+- **The app asks the user before a change**: a tool that changes or
+  deletes data shows what it is to do in the app's own UI and answers
+  the call when the user has chosen; one that only reads runs at once.
+- **The cost of each request**, as OpenRouter reports it, is shown under
+  the field.
 - **The settings are one TOML file**, `api_key` and `model`, mode 600:
   `.config/openrouter.toml` in a checkout, and in an installation
   `/opt/wireos/config/openrouter.toml`, root's, which systemd gives the
   service with `LoadCredential=`.
+- **Bounds** other than a cap on rounds for one prompt come with an
+  assistant that reaches every app.
 
 | Alternative | Why not |
 |---|---|
-| The launcher service calls the model itself | Text from the network that a note can steer, an HTTP client, and TLS, in the one process that is trusted |
-| The Assistant calls the model | An app with the key and the network, which could send the user's data anywhere and spend the key on anything |
+| An assistant app that reaches every app, first | More to decide at once: which app a request is for, bounds, and approval across apps; one app's tools under that app is the smallest journey that is useful |
+| Each app draws its own prompt field | The same field in every app, and every app knowing of the model; the system UI draws it once for all |
+| The launcher service calls the model itself | Text from the network that an event's notes can steer, an HTTP client, and TLS, in the one process that is trusted |
+| The system UI asks before a change | The app is on the screen, knows best how to show its own change, and already runs the call |
 | Each model provider's own API | One client for each; OpenRouter reaches them all in one format |
 | The key in an environment variable of the unit | The unit file is world-readable, and every child inherits the environment |
 | The settings in `/etc/wireos` | A file outside `/opt/wireos`, which the uninstallation either leaves behind with the key in it or removes from under the administrator |
-| Every tool call asked about | Reading the calendar to answer a question would ask each time; annotations say which calls change data |
-
