@@ -43,3 +43,15 @@ export {
   type SystemUiEvent,
   systemUiEvent,
 } from "./system-ui.ts";
+export {
+  type AppSettings,
+  type Choices,
+  type SettingInfo,
+  type SettingValue,
+  type SettingValues,
+  Settings,
+  type SettingsApp,
+  SettingsEditor,
+  type SettingsEditorHandler,
+  type SettingsHandler,
+} from "./settings.ts";

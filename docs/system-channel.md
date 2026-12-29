@@ -250,6 +250,42 @@ only through it: it lists every app's tools under the app's program and
 a dot, such as `calendar.create_event`, and passes a call to the app
 the name begins with, starting it hidden if it is not running.
 
+## The area `settings`
+
+An app with the permission `settings` reads and sets its own settings,
+which it declared in a file that comes with it
+([Unified settings](unified-settings.md),
+[design decision 31](design-decisions.md#31-every-apps-settings-are-app-key-value-in-one-store-that-the-system-keeps)).
+It names only a key: the service knows the app by the entry it started
+it from, and no app reaches another's settings. `wireos`'s `Settings`
+gives an app its settings as an object it reads and is told of changes
+to.
+
+| Message | What it does |
+|---|---|
+| `settings.get` | Answers `{"values": {KEY: VALUE, ...}}`: every key the app declared, with the value the user set, reconciled with the declaration, or the default |
+| `settings.set {key, value}` | Sets one, which the declaration must admit as it is, or is refused with -32602 and why |
+| event `settings.changed {key, value}` | What the app reads for `key` changed, by `settings.set` or in the Settings app |
+
+The Settings app, with the permission `settingsEditor`, which no other
+app has, reads and sets every app's. Its area is `settings` too, and no
+app has both permissions. `wireos`'s `SettingsEditor` uses it.
+
+| Message | What it does |
+|---|---|
+| `settings.apps` | The apps that declared settings, each `{app, name, color}`, the system first |
+| `settings.app {app}` | That app's settings: each declaration, with its `value` and `isSet`, whether the user set it. A choice among many, an `enumFrom`, has `choiceCount` and no list |
+| `settings.choices {app, key, query?, offset?}` | At most 100 of the choices of a setting, those with `query` in them whatever the case, from the `offset`th, and the `total` that match |
+| `settings.setFor {app, key, value}`, `settings.resetFor {app, key}`, `settings.resetApp {app}` | Sets one, resets one, or restores the defaults of every key the app declares |
+| event `settings.changed {app, key, value}` | Any app's setting changed |
+
+The Settings app's area is split into `apps`, `app`, and `choices`,
+where [Unified settings](unified-settings.md) first had one
+`settings.apps` with every declaration and value: a message is at most
+64 KiB, and Ghostty's 1,244 themes alone come near half of it. A result
+that would still be longer, which only a declaration at its bounds
+could make, is answered with an error, not sent.
+
 ## Later
 
 Areas that are planned, none of them implemented: per-user storage and

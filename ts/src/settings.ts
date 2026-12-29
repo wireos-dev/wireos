@@ -1,0 +1,344 @@
+// The area `settings` of the system channel: an app's own settings,
+// which it declared in a file that comes with it, read and set through
+// the system, and heard of when they change, as
+// docs/unified-settings.md describes them. Also the area as the
+// Settings app uses it, on every app's settings.
+
+import { InvalidResult } from "./apps.ts";
+import type { Requester } from "./system-channel.ts";
+
+/** What a setting holds: JSON scalars only. */
+export type SettingValue = boolean | number | string;
+
+/** An app's settings by key, each with the type of its default. */
+export type SettingValues = Readonly<Record<string, SettingValue>>;
+
+/** What is called when a setting changes, with its key and value. */
+export type SettingsHandler<T extends SettingValues> = <K extends keyof T>(
+  key: K,
+  value: T[K],
+) => void;
+
+function isObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function isScalar(value: unknown): value is SettingValue {
+  return (
+    typeof value === "boolean" ||
+    typeof value === "string" ||
+    (typeof value === "number" && Number.isFinite(value))
+  );
+}
+
+/** The settings of an app: each key of `defaults`, with the value the
+ * system gives it, or the default. The system checks every value
+ * against the app's declaration; what it sends is checked again here,
+ * and a value of another type than the default, or of a key the app
+ * does not know, is dropped. */
+export class Settings<T extends SettingValues> {
+  private values: { -readonly [K in keyof T]: T[K] };
+  private readonly handlers: SettingsHandler<T>[] = [];
+
+  private constructor(
+    private readonly channel: Requester | undefined,
+    private readonly defaults: T,
+  ) {
+    this.values = { ...defaults };
+    channel?.onEvent((method, params) => {
+      const key = params["key"];
+      if (method === "settings.changed" && typeof key === "string") {
+        this.take(key, params["value"]);
+      }
+    });
+  }
+
+  /** The settings over `channel`, read once and then kept as they are
+   * told to change. Without a channel, or if they cannot be read, the
+   * defaults, which `set` changes for this app alone: as the app is
+   * started outside WireOS, or in a test. */
+  static async load<T extends SettingValues>(
+    channel: Requester | undefined,
+    defaults: T,
+  ): Promise<Settings<T>> {
+    const settings = new Settings(channel, defaults);
+    if (channel) {
+      try {
+        const result = await channel.request("settings.get");
+        const values = isObject(result) ? result["values"] : undefined;
+        if (isObject(values)) {
+          for (const [key, value] of Object.entries(values)) {
+            settings.take(key, value, false);
+          }
+        }
+      } catch (error) {
+        console.error(`the settings could not be read: ${String(error)}`);
+      }
+    }
+    return settings;
+  }
+
+  /** The defaults, set only for this app: no system channel. */
+  static local<T extends SettingValues>(defaults: T): Settings<T> {
+    return new Settings(undefined, defaults);
+  }
+
+  /** The value of `key`. */
+  get<K extends keyof T>(key: K): T[K] {
+    return this.values[key];
+  }
+
+  /** Sets `key` to `value`, for the user: the system checks it against
+   * the declaration, keeps it, and tells the app. Rejected with a
+   * `RequestError` if the declaration does not admit it. */
+  async set<K extends keyof T & string>(key: K, value: T[K]): Promise<void> {
+    if (this.channel) {
+      await this.channel.request("settings.set", { key, value });
+    }
+    this.take(key, value);
+  }
+
+  /** Has `handler` called with each setting that changes from now on, by
+   * the user in the Settings app or by `set`. */
+  onChange(handler: SettingsHandler<T>): void {
+    this.handlers.push(handler);
+  }
+
+  /** Takes `value` for `key`, if it is a key of the app's and of the
+   * type of its default, and tells the handlers if it changed. */
+  private take(key: string, value: unknown, tell = true): void {
+    if (!Object.hasOwn(this.defaults, key) || !isScalar(value)) {
+      return;
+    }
+    const known = key as keyof T;
+    if (typeof value !== typeof this.defaults[known]) {
+      return;
+    }
+    if (this.values[known] === value) {
+      return;
+    }
+    this.values[known] = value as T[keyof T];
+    if (tell) {
+      for (const handler of [...this.handlers]) {
+        try {
+          handler(known, value as T[keyof T]);
+        } catch (error) {
+          console.error(`the handler of the setting ${key} failed:`, error);
+        }
+      }
+    }
+  }
+}
+
+/** An app with settings, as the Settings app lists it. */
+export interface SettingsApp {
+  readonly app: string;
+  readonly name: string;
+  /** `#rrggbb`. */
+  readonly color: string;
+}
+
+/** A setting as the Settings app shows it: its declaration, the value
+ * it has, and whether the user set it. */
+export interface SettingInfo {
+  readonly key: string;
+  readonly title: string;
+  readonly description?: string;
+  readonly type: "boolean" | "integer" | "number" | "string";
+  readonly default: SettingValue;
+  readonly value: SettingValue;
+  readonly isSet: boolean;
+  readonly minimum?: number;
+  readonly maximum?: number;
+  readonly step?: number;
+  readonly maxLength?: number;
+  /** The choices of a choice among few, with their titles. */
+  readonly enum?: readonly string[];
+  readonly enumTitles?: readonly string[];
+  /** For a choice among many, which `choices` gives a page at a time:
+   * how many there are, and the title of "". */
+  readonly choiceCount?: number;
+  readonly enumDefaultTitle?: string;
+}
+
+/** An app's settings. */
+export interface AppSettings extends SettingsApp {
+  readonly settings: readonly SettingInfo[];
+}
+
+/** A page of the choices of a setting. */
+export interface Choices {
+  readonly choices: readonly string[];
+  /** How many choices match the query in all. */
+  readonly total: number;
+}
+
+const TYPES: ReadonlySet<string> = new Set([
+  "boolean",
+  "integer",
+  "number",
+  "string",
+]);
+
+function text(value: unknown, what: string): string {
+  if (typeof value !== "string") {
+    throw new InvalidResult(`${what} is not a string`);
+  }
+  return value;
+}
+
+function strings(value: unknown, what: string): readonly string[] {
+  if (!Array.isArray(value) || !value.every((one) => typeof one === "string")) {
+    throw new InvalidResult(`${what} is not a list of strings`);
+  }
+  return value as string[];
+}
+
+function settingsApp(value: unknown): SettingsApp {
+  if (!isObject(value)) {
+    throw new InvalidResult("an app is not an object");
+  }
+  return {
+    app: text(value["app"], "an app's id"),
+    name: text(value["name"], "an app's name"),
+    color: text(value["color"], "an app's color"),
+  };
+}
+
+function settingInfo(value: unknown): SettingInfo {
+  if (!isObject(value)) {
+    throw new InvalidResult("a setting is not an object");
+  }
+  const key = text(value["key"], "a setting's key");
+  const type = text(value["type"], `the type of ${key}`);
+  if (!TYPES.has(type)) {
+    throw new InvalidResult(`the type of ${key} is ${type}`);
+  }
+  if (!isScalar(value["default"]) || !isScalar(value["value"])) {
+    throw new InvalidResult(`the value or the default of ${key} is no value`);
+  }
+  if (typeof value["isSet"] !== "boolean") {
+    throw new InvalidResult(`isSet of ${key} is not a boolean`);
+  }
+  const info: Record<string, unknown> = {
+    key,
+    title: text(value["title"], `the title of ${key}`),
+    type,
+    default: value["default"],
+    value: value["value"],
+    isSet: value["isSet"],
+  };
+  for (const name of ["description", "enumDefaultTitle"]) {
+    if (value[name] !== undefined) {
+      info[name] = text(value[name], `${name} of ${key}`);
+    }
+  }
+  for (const name of [
+    "minimum",
+    "maximum",
+    "step",
+    "maxLength",
+    "choiceCount",
+  ]) {
+    const bound = value[name];
+    if (bound !== undefined) {
+      if (typeof bound !== "number" || !Number.isFinite(bound)) {
+        throw new InvalidResult(`${name} of ${key} is not a number`);
+      }
+      info[name] = bound;
+    }
+  }
+  for (const name of ["enum", "enumTitles"]) {
+    if (value[name] !== undefined) {
+      info[name] = strings(value[name], `${name} of ${key}`);
+    }
+  }
+  return info as unknown as SettingInfo;
+}
+
+/** What the Settings app hears: `key` of `app` is `value` now. */
+export type SettingsEditorHandler = (
+  app: string,
+  key: string,
+  value: SettingValue,
+) => void;
+
+/** The area `settings` as the Settings app uses it, with the permission
+ * `settingsEditor`: every app's settings. Each result is checked, and a
+ * promise is rejected with an `InvalidResult` for one that is not as it
+ * must be. */
+export class SettingsEditor {
+  constructor(private readonly channel: Requester) {}
+
+  /** The apps that declared settings, the system first. */
+  async apps(): Promise<readonly SettingsApp[]> {
+    const result = await this.channel.request("settings.apps");
+    if (!isObject(result) || !Array.isArray(result["apps"])) {
+      throw new InvalidResult("the apps are not a list");
+    }
+    return result["apps"].map(settingsApp);
+  }
+
+  /** The settings of `app`. */
+  async app(app: string): Promise<AppSettings> {
+    const result = await this.channel.request("settings.app", { app });
+    if (!isObject(result) || !Array.isArray(result["settings"])) {
+      throw new InvalidResult("the settings are not a list");
+    }
+    return {
+      ...settingsApp(result),
+      settings: result["settings"].map(settingInfo),
+    };
+  }
+
+  /** A page of the choices of `key` of `app`, those that have `query`
+   * in them, whatever the case, from the `offset`th. */
+  async choices(
+    app: string,
+    key: string,
+    query = "",
+    offset = 0,
+  ): Promise<Choices> {
+    const result = await this.channel.request("settings.choices", {
+      app,
+      key,
+      query,
+      offset,
+    });
+    if (!isObject(result) || typeof result["total"] !== "number") {
+      throw new InvalidResult("the choices are not a page");
+    }
+    return {
+      choices: strings(result["choices"], "the choices"),
+      total: result["total"],
+    };
+  }
+
+  async setFor(app: string, key: string, value: SettingValue): Promise<void> {
+    await this.channel.request("settings.setFor", { app, key, value });
+  }
+
+  async resetFor(app: string, key: string): Promise<void> {
+    await this.channel.request("settings.resetFor", { app, key });
+  }
+
+  /** Restores the defaults of every setting of `app`. */
+  async resetApp(app: string): Promise<void> {
+    await this.channel.request("settings.resetApp", { app });
+  }
+
+  /** Has `handler` called with each change to any app's settings. */
+  onChanged(handler: SettingsEditorHandler): void {
+    this.channel.onEvent((method, params) => {
+      const { app, key, value } = params;
+      if (
+        method === "settings.changed" &&
+        typeof app === "string" &&
+        typeof key === "string" &&
+        isScalar(value)
+      ) {
+        handler(app, key, value);
+      }
+    });
+  }
+}
