@@ -1081,6 +1081,116 @@ def _(e):
     e.expect_safe()
 
 
+# Notes, the toolbar, and the focus.
+
+
+@scenario("switching notes keeps each note's text", variants=TAPS)
+def _(e):
+    lines(e, "first")
+    e.expect("# T\nfirst")
+    e.new_note()
+    e.type("U")
+    e.press("Enter")
+    e.type("second")
+    e.expect("# U\nsecond")
+    # The note changed last is at the top of the list.
+    open_second(e)
+    e.expect_shown("# T\nfirst")
+    e.press("Enter")
+    e.type("more")
+    e.expect("# T\nfirst\nmore")
+    open_second(e)
+    e.expect_shown("# U\nsecond")
+    e.tool("heading")
+    e.expect("# U\n## second")
+
+
+def open_second(e):
+    """Opens the second note of the list, and taps its end."""
+    e.tap_at(*BACK)
+    e.settle()
+    e.tap_at(*SECOND_NOTE)
+    e.settle()
+    e.opened()
+    e.tap_at(*EDITOR_END)
+
+
+@scenario("a tap on the toolbar between its buttons keeps the selection", variants=TAPS)
+def _(e):
+    lines(e, "a", "b")
+    e.caret("a")
+    e.tap_at(*TOOLBAR_GAP)
+    e.settle()
+    e.tool("heading")
+    e.expect("# T\n## a\nb")
+
+
+@scenario("a command after a tap in the text", variants=TAPS)
+def _(e):
+    lines(e, "one", "two")
+    e.tap_text("one")
+    e.tool("subheading")
+    e.expect("# T\n### one\ntwo")
+    e.tap_text("two")
+    e.tool("dashed")
+    e.expect("# T\n### one\n- two")
+
+
+@scenario("commands from the toolbar one after another", variants=TAPS)
+def _(e):
+    lines(e, "a")
+    for tool, expected in (
+        ("bold", None),
+        ("heading", None),
+        ("body", None),
+        ("checklist", "# T\n- [ ] a"),
+        ("indent", None),
+        ("outdent", "# T\n- [ ] a"),
+        ("numbered", "# T\n1. a"),
+        ("monospaced", "# T\n```\na\n```"),
+        ("title", "# T\n# a"),
+    ):
+        e.tool(tool)
+        if expected:
+            e.expect(expected)
+
+
+# Races: what is done faster than the app answers. The slow variant
+# delays each message.
+
+
+@scenario("toolbar taps faster than the app answers", variants=RACES)
+def _(e):
+    lines(e, "a")
+    e.tool("heading", settle=False)
+    e.tool("body", settle=False)
+    e.tool("subheading", settle=False)
+    e.expect("# T\n### a")
+
+
+@scenario("fast typing is kept whole", variants=RACES)
+def _(e):
+    e.type("Groceries", settle=False)
+    e.press("Enter", settle=False)
+    e.type("- milk", settle=False)
+    e.press("Enter", settle=False)
+    e.type("eggs and bread, and a long line to type quickly", settle=False)
+    e.expect("# Groceries\n- milk\n- eggs and bread, and a long line to type quickly")
+
+
+@scenario("typing right after a toolbar command", variants=RACES)
+def _(e):
+    lines(e, "a")
+    e.tool("heading", settle=False)
+    # The command gives the editor the focus back; keys typed before it
+    # does go to the app, as on a device.
+    e.page.wait_for_function("() => document.activeElement === __rt.editor()")
+    e.type("bc", settle=False)
+    e.press("Enter", settle=False)
+    e.type("d")
+    e.expect("# T\n## abc\nd")
+
+
 # -- Running ---------------------------------------------------------------
 
 
