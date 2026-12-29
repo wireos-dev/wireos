@@ -342,3 +342,10 @@ client, or an app a backend.
 Keep each commit small, self-contained, and easy to read: most should
 change 100 to 300 lines, and only exceptional ones 500 to 1000. Split
 changes along sensible lines. New code needs tests.
+
+Never commit what a tool generates, such as `node_modules`, Cargo's
+`target`, or `out/`, nor a file over 512 KiB: a mistaken commit stays in
+the history for good, since history is never rewritten with a force
+push. Look at `git status` before committing, and list a new generated
+directory in `.gitignore`. `scripts/check-tracked.sh`, which
+`scripts/check.sh` runs first, refuses such files in git's index.

@@ -85,5 +85,28 @@ if command -v systemd-analyze >/dev/null; then
     expect "systemd-analyze verifies the unit" "$problems" ""
 fi
 
+# check-tracked.sh, on a repository of its own in a temporary directory.
+repo=$(mktemp -d)
+trap 'rm -rf "$repo"' EXIT
+tracked() {
+    status=0
+    scripts/check-tracked.sh "$repo" >/dev/null 2>&1 || status=$?
+    echo "$status"
+}
+git init -q "$repo"
+mkdir -p "$repo/src" "$repo/app/node_modules/x"
+echo code > "$repo/src/main.ts"
+git -C "$repo" add src
+expect "check-tracked.sh passes source files" "$(tracked)" 0
+echo package > "$repo/app/node_modules/x/index.js"
+git -C "$repo" add -f app
+expect "check-tracked.sh refuses node_modules in the index" "$(tracked)" 1
+git -C "$repo" rm -q -r --cached app
+head -c 600000 /dev/zero > "$repo/src/big.bin"
+git -C "$repo" add src
+expect "check-tracked.sh refuses a large file in the index" "$(tracked)" 1
+git -C "$repo" rm -q --cached src/big.bin
+expect "check-tracked.sh passes once they are out of the index" "$(tracked)" 0
+
 [ "$failed" = 0 ] || exit 1
 echo "The scripts' tests passed."
