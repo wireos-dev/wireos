@@ -222,7 +222,7 @@ base image 和套件；port 是移植過來的現有 Linux 軟體，例如移植
 
 ### 安裝成服務
 
-在有 systemd 的 Linux 上，可以把 `make-world.sh` 建置好的系統安裝成服務，開機時就會啟動：
+在有 `systemd` 的 Linux 上，可以把 `make-world.sh` 建置好的系統安裝成服務，開機時就會啟動：
 
 ```sh
 sudo ./scripts/install-world.sh            # 在 127.0.0.1:8080，給 reverse proxy 用
@@ -234,7 +234,7 @@ journalctl -u wireos -f                    # 伺服器和 app 的 log
 sudo ./scripts/uninstall-world.sh          # 不留下任何東西
 ```
 
-所有檔案都放在 `/opt/wireos`，服務以使用者 `wireos` 執行，受強化過的 systemd unit
+所有檔案都放在 `/opt/wireos`，服務以使用者 `wireos` 執行，受強化過的 `systemd` unit
 限制。如果還沒有這個使用者，script 會自己建立：一個沒有 home、也不能登入的系統使用者。
 `./scripts/install-world.sh --print` 會列出它要執行的每一個指令（包括下面這個），
 但不會真的執行：
@@ -306,7 +306,7 @@ rustup，所以無法加入 WebAssembly target，網頁顯示端也就建置不�
 `make-world.sh` 會自己下載 macOS 版的 Bun。
 
 建置時不含 ports，啟動 server 時不套用資源限制，因為 macOS 沒有 cgroup，也沒有
-systemd 可以提供：
+`systemd` 可以提供：
 
 ```sh
 git clone https://github.com/wireos-dev/wireos
@@ -328,7 +328,7 @@ container image 裡的 Linux 軟體，需要沙箱才能啟動，所以在那裡
 | `./scripts/make-world.sh --force` | 先詢問，再把各個 checkout 重設為 lock 所鎖定的版本，然後建置 |
 | `./scripts/make-world.sh --without-ports` | 不建置 ports，用於沒有 podman 的機器。這樣 ports（例如 Terminal）就打不開 |
 | `./scripts/make-ports.sh linux-ports/ghostty` | 只建置一個 port，這裡是 Terminal，不建置其他東西。`--list` 會顯示每個 port，以及它的 image 是否 up to date |
-| `./scripts/start-world.sh` | 在 `127.0.0.1:8080` 啟動 `out/` 裡 build 好的伺服器，放在它自己的 cgroup 裡，直到被停止。`--listen ADDRESS` 指定位址，`--demo` 照公開 demo 的方式執行；沒有 systemd 的地方，用 `WIREOS_LIMITS=none` 在沒有資源限制的情況下啟動 |
+| `./scripts/start-world.sh` | 在 `127.0.0.1:8080` 啟動 `out/` 裡 build 好的伺服器，放在它自己的 cgroup 裡，直到被停止。`--listen ADDRESS` 指定位址，`--demo` 照公開 demo 的方式執行；沒有 `systemd` 的地方，用 `WIREOS_LIMITS=none` 在沒有資源限制的情況下啟動 |
 | `./scripts/status-world.sh` | 顯示每個 repository 的狀態：分支、commit、是否與 lock 一致，以及有變更的檔案。加上 `--fetch` 會先從 GitHub fetch |
 | `./scripts/check-world.sh` | 執行每個 repository 的所有檢查。需要先 `cargo install --locked cargo-deny` |
 | `./scripts/bump-world.sh` | 把 `world.lock` 更新到 GitHub 上最新的 commit，執行檢查，然後 commit |
