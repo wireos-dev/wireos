@@ -116,6 +116,19 @@ test("done, a short answer closes to one line with the cost, and a tap opens it"
   expect(harness.texts()).toEqual([line]);
 });
 
+test("a reply too long for the line is cut, and the cost is kept whole", () => {
+  const harness = new Harness();
+  show(harness, view("working", [exchange("Lunch at noon", "")]));
+  const long = `Added "Lunch with Amy" on Friday, January 1, 2027, 12:00 to 13:00, in your calendar.`;
+  show(harness, view("idle", [exchange("Lunch at noon", long)], USAGE));
+  const [line] = harness.texts();
+  expect(
+    line?.endsWith(
+      "\u2026 \u00b7 Claude Sonnet 5.6 \u00b7 1,240 tokens \u00b7 $0.0040",
+    ),
+  ).toBe(true);
+});
+
 test("the cost names the connection's total once there was more than one prompt", () => {
   expect(costText(USAGE, { cost: 0.004 })).toBe(
     "Claude Sonnet 5.6 \u00b7 1,240 tokens \u00b7 $0.0040",

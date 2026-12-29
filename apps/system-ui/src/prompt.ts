@@ -178,7 +178,7 @@ export class PromptArea {
   }
 
   /** The line under the field. */
-  private status(view: PromptView): string {
+  private status(view: PromptView, width: number): string {
     if (this.refusal !== undefined) {
       return this.refusal;
     }
@@ -193,8 +193,16 @@ export class PromptArea {
           .join(" \u00b7 ");
       case "idle":
         if (!this.expanded && last !== undefined) {
-          const reply = last.reply.split("\n")[0] ?? "";
-          return [reply, cost].filter((part) => part !== "").join(" \u00b7 ");
+          // The cost is kept whole, and the reply cut to what is left.
+          const tail = cost === "" ? "" : ` \u00b7 ${cost}`;
+          const room = width - widthOf(tail, STATUS_SIZE);
+          const reply = wrap(
+            last.reply.split("\n")[0] ?? "",
+            room,
+            STATUS_SIZE,
+            1,
+          )[0];
+          return reply === undefined || reply === "" ? cost : `${reply}${tail}`;
         }
         return cost === "" ? view.model : cost;
     }
@@ -336,7 +344,8 @@ export class PromptArea {
         style: { pointerTransparent: true },
       });
     }
-    const line = wrap(this.status(view), width - 2 * MARGIN, STATUS_SIZE, 1)[0];
+    const room = width - 2 * MARGIN;
+    const line = wrap(this.status(view, room), room, STATUS_SIZE, 1)[0];
     // A tap on the line opens the conversation.
     const status = element<Msg>(
       new MenuRow<Msg>(wrapIn({ kind: "expand" }), {
