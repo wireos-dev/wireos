@@ -1198,3 +1198,39 @@ and the launcher service talk, which answers part of
 | One MCP server for each app, which the agent sees apart | The agent would find and address each app; one list, with the app in each name, is what the system gives and can log in one place |
 | Only apps that are running answer | The agent could not reach Calendar until the user opened it in this connection |
 
+## 31. Every app's settings are (app, key) → value, in one store that the system keeps
+
+**Decided:** 2026-12-29 (a draft, for 0.8.0)
+
+A user's settings, for every app, are one store of **(app, key) →
+value**, as SunView's defaults database (SunOS 3.0, 1986) and
+NeXTSTEP's defaults (1989) were. [Unified settings](settings.md) has
+the design.
+
+- **Declared, then set.** Each app declares its settings, with type,
+  bounds, default, and title, in a file that comes with it: a JSON file
+  that its repository's `build.sh` puts beside the program, or the
+  `[[settings]]` of a port's recipe, in its image's manifest. The
+  system checks every value against the declaration.
+- **Values are JSON scalars**: booleans, numbers, and strings, so that
+  each is one control, and a port's adapter can write it in any format.
+- **The launcher service keeps the store**, in SQLite, in memory until
+  users log in, then a file of each user's.
+- **Native apps** read and set their own over the system channel, with
+  the permission `settings`, and hear of changes.
+- **Ports are adapted** by their recipe's `[adapter]`: a file in one of
+  a few formats, or the environment, or arguments, which the service
+  writes and binds read-only into the sandbox, and what a change does
+  while the port runs. An adapter is data: no recipe runs code to write
+  its settings.
+- **A Settings app** of the system shows and changes every app's, with
+  a permission no other app has.
+
+| Alternative | Why not |
+|---|---|
+| Each app keeps its own settings | What every system has, and what this is meant to end: settings in many places and forms, which no one tool shows, and none for a port of Linux software |
+| An app declares its settings over the system channel when it starts | The Settings app could not show an app that does not run, and a port does not speak the system channel |
+| A JSON file for the store | Rewritten whole for each change, and torn by a crash mid-write; SQLite writes one row in a transaction |
+| Any JSON value, objects and arrays too | No one control for it, and no form to write it into a port's file |
+| A port's adapter as a script of its own | Code that the service would run for every start, outside the sandbox or in it; a few formats cover the files of the programs to port |
+

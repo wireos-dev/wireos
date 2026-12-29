@@ -283,7 +283,9 @@ What is not known:
   ([design decision 23](design-decisions.md#23-an-apps-system-menu-is-data-and-the-system-ui-draws-it)).
   They could be a file in the home, which a shared home would let
   other apps change, or storage of the app's own that the system
-  keeps apart.
+  keeps apart. Answered for settings by
+  [design decision 31](design-decisions.md#31-every-apps-settings-are-app-key-value-in-one-store-that-the-system-keeps):
+  a store the system keeps, written into the port's sandbox read-only.
 
 ## 10. How does an AI agent reach the apps?
 
@@ -324,3 +326,27 @@ agent runs and what the user approves.
 - **One list or many**: the service merges every app's tools into one
   server for the agent, with each tool's name prefixed by its app, or
   the agent sees one server for each app.
+
+## 11. What of unified settings is not decided?
+
+**Raised:** 2026-12-29
+
+[Design decision 31](design-decisions.md#31-every-apps-settings-are-app-key-value-in-one-store-that-the-system-keeps)
+decides the model and the store; [Unified settings](settings.md) has
+the design. Not decided:
+
+- **System settings that apps follow.** Which settings of `system`
+  every app reads, such as the text size or the accent color, and
+  whether an app's own setting overrides one.
+- **A port's system menu and its settings.** The Terminal's menu
+  changes its font size and theme for the session; whether a pick
+  there sets the unified setting needs the port to speak the system
+  channel, or the service to read the port's menu picks.
+- **Settings and agents.** Whether an AI agent may read or change a
+  user's settings, through which tools, and with what approval
+  ([open question 10](#10-how-does-an-ai-agent-reach-the-apps)).
+- **Syncing and export.** Whether a user can export the store, as
+  `defaults export` does, and take it to another server.
+- **Several values for one key**, such as per device: a setting that
+  is right on an iPad and wrong on a phone.
+
