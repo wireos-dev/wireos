@@ -31,19 +31,22 @@ function color(text: string) {
 }
 
 /** One element of a drawing in a frame `width` by `height`, placed by
- * the padding of a stack the size of the frame. */
+ * the padding of a stack the size of the frame. Edges are rounded to
+ * whole logical pixels, which every renderer draws alike. */
 function drawn<Msg>(
   element: PreviewElement,
   width: number,
   height: number,
 ): View<Msg> {
   const [x, y] = "rect" in element ? element.rect : element.at;
+  const left = Math.round(x * width);
+  const top = Math.round(y * height);
   const content =
     "rect" in element ? (
       <StackView
         sizing={{
-          width: element.rect[2] * width,
-          height: element.rect[3] * height,
+          width: Math.round((x + element.rect[2]) * width) - left,
+          height: Math.round((y + element.rect[3]) * height) - top,
         }}
         style={{ backgroundColor: color(element.color) }}
       />
@@ -56,7 +59,7 @@ function drawn<Msg>(
         color={color(element.color)}
         // To the frame's right edge: a label's own width is an estimate,
         // narrower than some fonts draw, and would clip the text.
-        sizing={{ width: (1 - x) * width, height: "fit" }}
+        sizing={{ width: width - left, height: "fit" }}
       >
         {element.text}
       </Label>
@@ -64,7 +67,7 @@ function drawn<Msg>(
   return (
     <StackView
       sizing={{ width, height }}
-      padding={{ left: x * width, top: y * height, right: 0, bottom: 0 }}
+      padding={{ left, top, right: 0, bottom: 0 }}
       horizontal="start"
       vertical="start"
       style={{ pointerTransparent: true }}
@@ -74,14 +77,15 @@ function drawn<Msg>(
   );
 }
 
-/** The drawing `preview` in a frame `width` wide, of 4:3, with corners
+/** The drawing `preview` in a frame `width` wide, of 4:3 to the nearest
+ * logical pixel, with corners
  * rounded by `radius`; what reaches out of the frame is clipped. */
 export function previewView<Msg>(
   preview: Preview,
   width: number,
   radius: number,
 ): View<Msg> {
-  const height = (width * 3) / 4;
+  const height = Math.round((width * 3) / 4);
   return (
     <StackView
       sizing={{ width, height }}

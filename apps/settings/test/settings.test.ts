@@ -179,15 +179,21 @@ test("choices with previews are cards in rows, the chosen one ringed, and a tap 
     throw new Error("the frame of the first card is not drawn");
   }
   const [x, y, width, height] = frame;
-  expect(width / height).toBeCloseTo(4 / 3, 2);
+  expect(width / height).toBeCloseTo(4 / 3, 1);
+  // Edges are whole logical pixels, which every renderer draws alike.
+  const near = (got: number | undefined, want: number) =>
+    expect(Math.abs((got ?? Number.NaN) - want)).toBeLessThanOrEqual(0.5);
   const [wordX, wordY] = bench.rectOf("word 0");
-  expect(wordX).toBeCloseTo(x + 0.1 * width, 3);
-  expect(wordY).toBeCloseTo(y + 0.1 * height, 3);
+  near(wordX, x + 0.1 * width);
+  near(wordY, y + 0.1 * height);
   const red = filled(bench, 0xff0000);
   expect(red.length).toBe(5);
-  expect(red[0]?.[0]).toBeCloseTo(x + 0.1 * width, 3);
-  expect(red[0]?.[1]).toBeCloseTo(y + 0.6 * height, 3);
-  expect(red[0]?.[2]).toBeCloseTo(0.3 * width, 3);
+  near(red[0]?.[0], x + 0.1 * width);
+  near(red[0]?.[1], y + 0.6 * height);
+  near(red[0]?.[2], 0.3 * width);
+  for (const edge of [height, ...(red[0] ?? [])]) {
+    expect(Number.isInteger(edge)).toBe(true);
+  }
   // A pane of 507, in the panel of 760, holds three cards of at least
   // 150 in a row.
   const [plainX, plainY] = titleOf(bench, "Plain");
