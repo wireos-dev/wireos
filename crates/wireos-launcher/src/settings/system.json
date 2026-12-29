@@ -1,0 +1,14 @@
+{
+  "app": "system",
+  "settings": [
+    {
+      "key": "textSize",
+      "title": "Text Size",
+      "description": "The size of text that apps start with, in logical pixels. Apps do not follow it yet.",
+      "type": "integer",
+      "minimum": 12,
+      "maximum": 24,
+      "default": 16
+    }
+  ]
+}

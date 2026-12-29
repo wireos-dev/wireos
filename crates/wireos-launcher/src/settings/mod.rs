@@ -10,12 +10,26 @@
 
 use serde_json::{Map, Value};
 
+pub mod adapter;
 pub mod declaration;
+pub mod load;
 pub mod store;
 pub mod value;
 
 pub use declaration::{Adapter, Declaration, Format, Kind, Setting};
 pub use store::{SqliteStore, Store};
+
+/// The app ID of the system's own settings, such as the text size every
+/// app starts with.
+pub const SYSTEM: &str = "system";
+
+/// The system's declaration, which comes with the launcher service.
+const SYSTEM_DECLARATION: &str = include_str!("system.json");
+
+/// The system's own declaration.
+pub fn system_declaration() -> Declaration {
+    Declaration::parse(SYSTEM_DECLARATION, SYSTEM).expect("the system's declaration is valid")
+}
 
 /// A store that keeps nothing, for the moment a store is moved.
 struct Nowhere;
@@ -188,3 +202,5 @@ impl Settings {
 mod declaration_tests;
 #[cfg(test)]
 mod reconcile_tests;
+#[cfg(test)]
+mod tests;
