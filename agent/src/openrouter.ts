@@ -176,11 +176,15 @@ export class OpenRouter {
     messages: readonly ChatMessage[],
     tools: readonly FunctionTool[],
     onText: (text: string) => void = () => {},
+    options: CompleteOptions = {},
   ): Promise<Completion> {
     const response = await this.send("/chat/completions", {
       model,
-      messages,
+      messages: options.cacheSystem ? cachingSystem(model, messages) : messages,
       ...(tools.length === 0 ? {} : { tools }),
+      ...(options.maxTokens === undefined
+        ? {}
+        : { max_tokens: options.maxTokens }),
       stream: true,
       usage: { include: true },
     });
@@ -233,6 +237,41 @@ export class OpenRouter {
       usage,
     };
   }
+}
+
+export interface CompleteOptions {
+  /** The most tokens the completion may have. */
+  readonly maxTokens?: number;
+  /** Whether the system's prompt, which is long and the same from one
+   * request to the next, is to be cached by a provider that caches
+   * only when asked to, as Anthropic's does. */
+  readonly cacheSystem?: boolean;
+}
+
+/** `messages` with the system's prompt marked to be cached, for a model
+ * of Anthropic's, which caches only what is marked; others cache by
+ * themselves, or not at all, and are sent the messages as they are. */
+export function cachingSystem(
+  model: string,
+  messages: readonly ChatMessage[],
+): readonly unknown[] {
+  if (!model.startsWith("anthropic/")) {
+    return messages;
+  }
+  return messages.map((message) =>
+    message.role === "system"
+      ? {
+          role: "system",
+          content: [
+            {
+              type: "text",
+              text: message.content,
+              cache_control: { type: "ephemeral" },
+            },
+          ],
+        }
+      : message,
+  );
 }
 
 /** The most tool calls of one completion that are taken. */
