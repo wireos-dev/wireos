@@ -180,7 +180,7 @@ command line, or its environment, and knows nothing of WireOS. Its
 recipe says how each setting reaches it, and the launcher service does
 that as it starts the port:
 
-`ports/ghostty/settings.json`, which `scripts/settings.sh` of the
+`ports/ghostty/settings.json`, which `scripts/make-settings.sh` of the
 port writes from Ghostty's theme files, shortened here to two themes
 and the elements of one preview:
 
