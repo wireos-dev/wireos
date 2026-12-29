@@ -7,39 +7,28 @@ here is ignored, so nothing added here is committed or pushed, and
 
 | File | What it holds |
 | --- | --- |
-| `openrouter_api_key` | Your OpenRouter API key, on one line, from <https://openrouter.ai/keys>. Must be mode 600 |
-| `openrouter_model` | The model to ask, on one line, as OpenRouter names it |
+| `openrouter.toml` | The OpenRouter API key, `api_key`, and the model to ask, `model`. Must be mode 600 |
 
-## The key
+## openrouter.toml
 
-Copy the template, make it readable by you alone, then put your key on
-its one line:
-
-```sh
-cp .config/openrouter_api_key.example .config/openrouter_api_key
-chmod 600 .config/openrouter_api_key
-# then edit .config/openrouter_api_key
-```
-
-Or, with the key on the clipboard, so that it never lands in the
-shell's history:
+Copy the template, make it readable by you alone, then put your key in
+it:
 
 ```sh
-(umask 077 && xclip -selection clipboard -o > .config/openrouter_api_key)   # Linux, X11
-(umask 077 && wl-paste > .config/openrouter_api_key)                        # Linux, Wayland
-(umask 077 && pbpaste > .config/openrouter_api_key)                         # macOS
+cp .config/openrouter.toml.example .config/openrouter.toml
+chmod 600 .config/openrouter.toml
+# then edit api_key and model in .config/openrouter.toml
 ```
 
-A key file that others can read, a mode other than 600, is refused:
-the system then runs without a model, and says why in its log.
-
-## The model
-
-```sh
-cp .config/openrouter_model.example .config/openrouter_model
+```toml
+api_key = "sk-or-v1-..."
+model = "anthropic/claude-sonnet-5.6"
 ```
 
-and put one of OpenRouter's model IDs on its line, such as:
+A file that others can read, a mode other than 600, is refused: the
+system then runs without a model, and says why in its log.
+
+`model` is one of OpenRouter's model IDs, such as:
 
 | Model | ID |
 | --- | --- |

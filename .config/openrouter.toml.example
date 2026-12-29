@@ -1,0 +1,12 @@
+# The model WireOS asks, through OpenRouter. Copy this file to
+# openrouter.toml, make it readable by you alone (chmod 600), and put
+# your key in it. See README.md.
+
+# Your OpenRouter API key, from https://openrouter.ai/keys.
+api_key = "sk-or-v1-replace-with-your-key"
+
+# The model to ask, as OpenRouter names it (https://openrouter.ai/models):
+#   anthropic/claude-opus-5.6
+#   anthropic/claude-sonnet-5.6
+#   deepseek/deepseek-v4.1-flash-1214
+model = "anthropic/claude-sonnet-5.6"

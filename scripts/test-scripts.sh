@@ -140,13 +140,13 @@ expect "check-tracked.sh passes once they are out of the index" "$(tracked)" 0
 mkdir -p "$repo/.config"
 echo '*' > "$repo/.config/.gitignore"
 echo notes > "$repo/.config/README.md"
-echo sk-or-v1-replace-with-your-key > "$repo/.config/openrouter_api_key.example"
+echo 'api_key = "sk-or-v1-replace-with-your-key"' > "$repo/.config/openrouter.toml.example"
 git -C "$repo" add -f .config
 expect "check-tracked.sh passes the skeleton of .config" "$(tracked)" 0
-echo sk-or-v1-secret > "$repo/.config/openrouter_api_key"
-git -C "$repo" add -f .config/openrouter_api_key
+echo 'api_key = "sk-or-v1-secret"' > "$repo/.config/openrouter.toml"
+git -C "$repo" add -f .config/openrouter.toml
 expect "check-tracked.sh refuses a key in .config" "$(tracked)" 1
-git -C "$repo" rm -q --cached .config/openrouter_api_key
+git -C "$repo" rm -q --cached .config/openrouter.toml
 expect "check-tracked.sh passes once the key is out of the index" "$(tracked)" 0
 
 [ "$failed" = 0 ] || exit 1
