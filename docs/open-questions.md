@@ -297,6 +297,13 @@ service
 How do the messages travel, where does the agent run, and what may it
 do without asking the user?
 
+Decided so far
+([design decision 30](design-decisions.md#30-mcp-travels-on-the-system-channel-and-the-launcher-service-merges-the-apps-tools)):
+MCP travels on the system channel, the service merges every app's
+tools into one server, each name prefixed by its app, and an app that
+is not running is started hidden for a call. Still open: where the
+agent runs and what the user approves.
+
 ### Options and parts
 
 - **The transport between the service and an app**: a socket of its

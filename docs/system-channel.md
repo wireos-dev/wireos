@@ -29,7 +29,8 @@ The system channel carries [JSON-RPC 2.0](https://www.jsonrpc.org/specification)
 messages, which the Model Context Protocol is also built on, so
 that the channel can grow into it
 ([principle 2](philosophy.md#2-app-sandboxing-and-isolation)).
-It is not MCP yet: there is no handshake and no list of tools.
+An app's own requests are not MCP, but the area
+[`tools`](#the-area-tools) is.
 
 - Each message is one JSON object in UTF-8, framed by a length prefix
   in bytes, a 32-bit little-endian integer, as on
@@ -223,9 +224,35 @@ that a late `systemUi.dismiss` cannot close the system menu that opens next.
 A system UI that is started again was told nothing, and the system menu that
 was open is closed.
 
+## The area `tools`
+
+An app with the permission `tools` is an MCP server, of MCP's revision
+2026-07-28
+([design decision 30](design-decisions.md#30-mcp-travels-on-the-system-channel-and-the-launcher-service-merges-the-apps-tools)).
+The app calls no method of the area: **the service sends the requests**,
+`tools/list` and `tools/call`, with `id`s of its own, and the app answers
+each with one response, as the service answers the app's. Every request
+carries MCP's `_meta`, with the protocol version and the client's
+capabilities. `wireos/mcp`'s `McpServer` answers them, and the app's
+`SystemChannel` passes it what comes.
+
+```json
+{"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": "create_event", "arguments": {"title": "Lunch"}, "_meta": {"io.modelcontextprotocol/protocolVersion": "2026-07-28", "io.modelcontextprotocol/clientCapabilities": {}}}}
+{"jsonrpc": "2.0", "id": 1, "result": {"resultType": "complete", "content": [{"type": "text", "text": "{...}"}], "isError": false}}
+```
+
+A response that answers no request the service made, or that is not a
+response, stops the app. An app that does not answer within 30 seconds
+is answered for, with an error to the agent.
+
+The service is one MCP server for the agent, which reaches the apps
+only through it: it lists every app's tools under the app's program and
+a dot, such as `calendar.create_event`, and passes a call to the app
+the name begins with, starting it hidden if it is not running.
+
 ## Later
 
 Areas that are planned, none of them implemented: per-user storage and
 access to the hosts an app's entry lists
-([the sandbox, step 4](security.md#the-sandbox-step-by-step)), and
-calling another app, which is where MCP comes in.
+([the sandbox, step 4](security.md#the-sandbox-step-by-step)), and an
+AI agent, the client of the area `tools`.

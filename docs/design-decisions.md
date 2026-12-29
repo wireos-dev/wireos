@@ -1157,3 +1157,44 @@ the installation's; a reverse proxy is the administrator's.
 | `DynamicUser=yes` in place of `useradd` | Its user and its files' owner change each time the service starts, and it implies options, such as `RestrictSUIDSGID`, that break bubblewrap |
 | A `--prefix` other than `/opt/wireos` | The rule names one place, and the unit names its paths; a test needs the commands only, which `--print` gives |
 | A container, as the ports are built | The server starts sandboxes and needs a delegated cgroup, which a container would have to be given; systemd gives both directly |
+
+## 30. MCP travels on the system channel, and the launcher service merges the apps' tools
+
+**Decided:** 2026-12-29
+
+How an app that is an MCP server
+([decision 28](#28-apps-are-mcp-servers-and-an-agent-reaches-them-through-a-system-service))
+and the launcher service talk, which answers part of
+[open question 10](open-questions.md#10-how-does-an-ai-agent-reach-the-apps).
+
+- **The system channel carries MCP**, as it was built to grow into
+  ([decision 16](#16-an-app-asks-the-system-through-a-system-channel)).
+  An app that is an MCP server has the permission `tools`, and the
+  service sends it MCP's requests, `tools/list` and `tools/call`, the
+  other way from the app's own requests, with `id`s of the service's.
+  The app answers each with one response. The framing, the length of a
+  message, and the rate are those of the channel; a response that
+  answers no request the service made stops the app, as other broken
+  input does.
+- **The service is one MCP server for the agent.** It answers
+  `server/discover` itself, and `tools/list` with the tools of every app
+  that has `tools`, each named with the app's program and a dot before
+  the app's own name, such as `calendar.create_event`. A `tools/call`
+  goes to the app the name begins with, under the app's own name, and
+  the app's result goes back to the agent as it came.
+- **An app that is not running is started for a call**, hidden, and is
+  kept as a closed app that keeps running is
+  ([decision 27](#27-an-app-that-keeps-data-in-memory-runs-until-the-launcher-service-ends)),
+  until the service ends. `tools/list` starts every app that has
+  `tools`. The user opening it later shows the same process.
+- An app that does not answer within 30 seconds is answered for, with
+  an error to the agent; its answer, if it comes later, is dropped.
+- **The client is a test for now.** How an agent runs, which model it
+  calls, and what the user approves are still open.
+
+| Alternative | Why not |
+|---|---|
+| A socket for MCP beside the system channel | A second channel with the same framing, limits, permission, and log, for messages of the same JSON-RPC |
+| One MCP server for each app, which the agent sees apart | The agent would find and address each app; one list, with the app in each name, is what the system gives and can log in one place |
+| Only apps that are running answer | The agent could not reach Calendar until the user opened it in this connection |
+
