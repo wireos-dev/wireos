@@ -355,6 +355,15 @@ impl Service {
         }
     }
 
+    /// Whether the app whose program is `program` is kept running,
+    /// hidden.
+    #[cfg(test)]
+    pub(crate) fn kept_running(&self, program: &str) -> bool {
+        let registry = self.registry;
+        let is = |kept: &Kept| registry[kept.index].program == program;
+        self.kept.iter().any(is)
+    }
+
     /// Stops the kept apps that have ended by themselves.
     fn drop_ended(&mut self, ui: &mut SceneProxy) {
         let (ended, kept) = std::mem::take(&mut self.kept)

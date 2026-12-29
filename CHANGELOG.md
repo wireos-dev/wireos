@@ -49,6 +49,10 @@ one-line summary.
   app's tile laid out at full size and scaled down as one, instead of
   tiles of their colors only.
 
+- The Terminal keeps running when Home closes it, as Calendar,
+  Reminders, and Notes do: its shell and what it printed are there when
+  it is opened again. `exit` ends it.
+
 - Calendar's icon is blue, Reminders' green, and Notes' a darker amber,
   so that none is a full red, no two share a hue, and white reads on
   each.

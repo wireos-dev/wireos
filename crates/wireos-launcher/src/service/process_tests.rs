@@ -284,15 +284,32 @@ fn the_terminal_from_its_image_takes_the_focus_and_runs_what_is_typed() {
     assert!(!live.display.draws_text_with("49-late"));
     assert_eq!(live.display.scene.keyboard_focus(), None);
 
-    // Opened again, it is a new shell with a new home directory.
-    live.until("the shell is gone", |live| {
-        !live.display.draws_text_with("42-app-wireos")
-    });
+    // It is kept running: opened again, it is the same shell, with
+    // what it printed, and the key that came late never reached it.
+    assert!(live.service.kept_running(terminal.program));
     live.tap_icon(terminal);
     live.until("the terminal has the focus again", |live| {
         live.focus_of_the_open_app().is_some()
     });
-    assert!(!live.display.draws_text_with("42-app-wireos"));
+    let focused = live.focus_of_the_open_app().unwrap();
+    live.until("the shell's earlier line is drawn", |live| {
+        live.display.draws_text_with("42-app-wireos")
+    });
+    assert!(!live.display.draws_text_with("49-late"));
+    live.type_line(focused, "echo $((8*8))-again");
+    live.until("the same shell printed the line", |live| {
+        live.display.draws_text_with("64-again")
+    });
+
+    // `exit` ends the shell, and with it the Terminal, which is then
+    // not kept: opened again, it is a new shell.
+    live.type_line(focused, "exit");
+    live.until("the home screen is back", |live| {
+        live.service.open.is_none() && live.drawn("‹ Home") == 0
+    });
+    live.until("the Terminal is not kept", |live| {
+        !live.service.kept_running(terminal.program)
+    });
     assert!(live.display.find_text(GIVEN_UP).is_empty());
 }
 

@@ -240,7 +240,9 @@ pub const APPS: &[RegisteredApp] = &[
         folder: Some(UTILITIES),
         // Its system menu sets the font size and the theme.
         permissions: &[Permission::Menu],
-        keeps_running: false,
+        // Its shell, and what it printed, are there when it is opened
+        // again; `exit` ends it.
+        keeps_running: true,
     },
     RegisteredApp {
         name: "Cards",

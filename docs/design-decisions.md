@@ -1056,8 +1056,11 @@ replace it is storage for each user once users log in
 and a server daemon that outlives a connection (see
 [TODO.md](../TODO.md)).
 
-- Only the apps that ask are kept; the others, such as the Terminal,
-  are stopped as before.
+- Only the apps that ask are kept; the others, such as the demos, are
+  stopped as before. The Terminal asks too, at the owner's request: its
+  shell and what it printed are the user's work, and are there when it
+  is opened again. An app that ends by itself, as the Terminal does
+  when its shell exits, is not kept.
 - A hidden app gets no keys and no pointer events, and cannot take the
   screen: the app in front is still the one that was opened last
   ([decision 21](#21-the-launcher-service-gives-keys-and-the-keyboard-focus-to-the-app-in-front)).
@@ -1070,7 +1073,7 @@ and a server daemon that outlives a connection (see
 | Alternative | Why not |
 |---|---|
 | Storage for each app now | Needs users, and the decision on how apps share a home directory |
-| Keep every app | The Terminal's shell and its programs would keep running unseen; an app that keeps nothing gains nothing |
+| Keep every app | An app that keeps nothing gains nothing, and costs memory for as long as the connection |
 
 ## 28. Apps are MCP servers, and an agent reaches them through a system service
 
