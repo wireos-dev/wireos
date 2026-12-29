@@ -64,6 +64,8 @@ one-line summary.
 - Reminders and Calendar say the year of a day in another year, in the
   question asked before an agent's change and in Reminders' list, so
   that a reminder for "next year" made a year off is seen.
+- The orchestrator's chips are as wide as the display measures their
+  text, no longer widened by hand for bold letters.
 
 ### Fixed
 

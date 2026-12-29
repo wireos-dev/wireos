@@ -81,12 +81,10 @@ function chipView({ text, tone }: Chip): View<never> {
     color: CHIPS[tone].text,
     alignment: HorizontalAlignment.CENTER,
   });
-  // A label as wide as its text is estimated to be cuts off a short
-  // word in bold letters, so the chip's is given more.
-  const width = Math.ceil(text.length * font.size * 0.64) + 4;
+  // As wide as the display reports the text, once it does.
   return element(new Stack({ padding: Insets.symmetric(8, 3) }), {
     style: { backgroundColor: CHIPS[tone].fill, cornerRadius: 10 },
-    children: element(label, { sizing: { width, height: "fit" } }),
+    children: element(label, { sizing: { width: "fit", height: "fit" } }),
   });
 }
 

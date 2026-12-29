@@ -310,3 +310,29 @@ test("a narrow viewport keeps the stage, and shows a strip of each minimized car
     expect(harness.app.maximized).not.toBe(before);
   }
 });
+
+test("a chip is as wide as the display reports its text", () => {
+  const harness = new Harness();
+  const text = cardOf(harness.app.maximized).status.text;
+  // Letters twice as wide as the estimate, at 11 points: the chip's
+  // label takes the width the display reports, and its fill grows with it.
+  for (const letter of new Set(text)) {
+    harness.bench.advance(letter, 1.1);
+  }
+  harness.rest();
+  const [x, y, width] = harness.bench.rectOf(text);
+  expect(width).toBe(Math.ceil(text.length * 11 * 1.1));
+  // The narrowest fill around the text is the chip's.
+  const around = harness
+    .draw()
+    .flatMap(({ kind, rect }) =>
+      kind === "fill" &&
+      rect !== undefined &&
+      rect[0] < x &&
+      rect[1] < y &&
+      rect[0] + rect[2] > x + width
+        ? [rect[2]]
+        : [],
+    );
+  expect(Math.min(...around)).toBe(width + 16);
+});
