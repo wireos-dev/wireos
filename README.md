@@ -216,8 +216,8 @@ four, ViewWire, the two of apps, and the ports of Linux software, into
 
 ### Linux
 
-On Debian or Ubuntu, install git, a C compiler, bubblewrap, which
-sandboxes the apps, podman, which builds the container image of the
+On Debian or Ubuntu, install `git`, a C compiler, `bubblewrap`, which
+sandboxes the apps, `podman`, which builds the container image of the
 Terminal, and Rust with its WebAssembly target:
 
 ```sh
@@ -225,7 +225,7 @@ sudo apt install git curl build-essential bubblewrap podman
 curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh
 ```
 
-When rustup asks, choose the standard installation, 1. Rust's commands
+When `rustup` asks, choose the standard installation, 1. Rust's commands
 are found only in a shell that has loaded `~/.cargo/env`; if your
 shell's startup file, such as `~/.bashrc`, does not load it, add:
 
@@ -265,7 +265,7 @@ app
 ([Building and running](docs/building-and-running.md#resource-limits)).
 The first build downloads a Debian base image and packages for the
 images of the ports, the apps that are existing Linux software, such
-as the Terminal, a port of Ghostty. Without podman,
+as the Terminal, a port of Ghostty. Without `podman`,
 `./scripts/make-world.sh --without-ports` builds everything but the
 ports.
 
@@ -347,8 +347,8 @@ has more, such as compressing what is served.
 These steps have not been tried for a while. They follow what the
 scripts do today, but may miss something.
 
-Install the Xcode command line tools, which include git and a C
-compiler, in place of the `apt` packages; bubblewrap and podman are not
+Install the Xcode command line tools, which include `git` and a C
+compiler, in place of the `apt` packages; `bubblewrap` and `podman` are not
 needed, and do not run there. Then install Rust with its WebAssembly
 target and the `wasm-bindgen` CLI, as on Linux:
 
@@ -359,8 +359,8 @@ rustup target add wasm32-unknown-unknown
 cargo install --locked wasm-bindgen-cli --version 0.2.130
 ```
 
-Install Rust with rustup, and not with `brew install rust`: Homebrew's
-Rust comes without rustup, so it cannot add the WebAssembly target, and
+Install Rust with `rustup`, and not with `brew install rust`: Homebrew's
+Rust comes without `rustup`, so it cannot add the WebAssembly target, and
 the web display does not build. `make-world.sh` downloads the Bun for
 macOS by itself.
 
@@ -374,7 +374,7 @@ cd wireos
 WIREOS_LIMITS=none ./scripts/start-world.sh
 ```
 
-There is no bubblewrap for macOS either, so the launcher service starts
+There is no `bubblewrap` for macOS either, so the launcher service starts
 apps there without a sandbox and without limits. That is fine for
 development, and not for production. The ports, such as the Terminal,
 are Linux software in container images and need the sandbox to start,
@@ -387,7 +387,7 @@ so they are not built there and do not open.
 | `./scripts/make-world.sh` | Builds the system pinned in `world.lock` into `out/`. Stops if a checkout under `world/` differs from the lock |
 | `./scripts/make-world.sh --local` | Builds the checkouts under `world/` as they are, with your changes |
 | `./scripts/make-world.sh --force` | Resets the checkouts to the pinned revisions, after asking, and builds |
-| `./scripts/make-world.sh --without-ports` | Builds without the ports, on a machine without podman. The ports, such as the Terminal, then do not open |
+| `./scripts/make-world.sh --without-ports` | Builds without the ports, on a machine without `podman`. The ports, such as the Terminal, then do not open |
 | `./scripts/make-ports.sh linux-ports/ghostty` | Builds one port, here the Terminal, and nothing else. `--list` shows every port and whether its image is up to date |
 | `./scripts/start-world.sh` | Starts the server built in `out/` on `127.0.0.1:8080`, in a cgroup of its own, until it is stopped. `--listen ADDRESS` chooses the address, `--demo` runs it as the public demo does, and `WIREOS_LIMITS=none` starts it without limits where there is no `systemd` |
 | `./scripts/status-world.sh` | Shows the status of every repository: branch, commit, whether it matches the lock, and changed files. `--fetch` fetches from GitHub first |

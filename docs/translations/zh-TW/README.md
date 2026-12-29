@@ -175,8 +175,8 @@ app，它的 script 會把另外四個，也就是 ViewWire、兩個 app 的 rep
 
 ### Linux
 
-在 Debian 或 Ubuntu 上，請安裝 git、C 編譯器、bubblewrap（用來把 app 放進沙箱）、
-podman（用來建置 Terminal 的 container image），以及 Rust 和它的 WebAssembly
+在 Debian 或 Ubuntu 上，請安裝 `git`、C 編譯器、`bubblewrap`（用來把 app 放進沙箱）、
+`podman`（用來建置 Terminal 的 container image），以及 Rust 和它的 WebAssembly
 target：
 
 ```sh
@@ -184,7 +184,7 @@ sudo apt install git curl build-essential bubblewrap podman
 curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh
 ```
 
-rustup 詢問時，選擇標準安裝，也就是 1。只有載入過 `~/.cargo/env` 的 shell 才找得到
+`rustup` 詢問時，選擇標準安裝，也就是 1。只有載入過 `~/.cargo/env` 的 shell 才找得到
 Rust 的指令；如果你的 shell 啟動檔（例如 `~/.bashrc`）沒有載入它，請加上：
 
 ```sh
@@ -218,7 +218,7 @@ cd wireos
 然後開啟 <http://localhost:8080/>。`start-world.sh` 會在 `systemd-run` 給的
 cgroup 裡啟動伺服器，伺服器在其中限制每個 app 的資源（[建置與執行](../../building-and-running.md#resource-limits)）。第一次建置會為各個 port 的 image 下載 Debian 的
 base image 和套件；port 是移植過來的現有 Linux 軟體，例如移植自 Ghostty 的 Terminal。
-沒有 podman 時，`./scripts/make-world.sh --without-ports` 會建置 ports 以外的所有東西。
+沒有 `podman` 時，`./scripts/make-world.sh --without-ports` 會建置 ports 以外的所有東西。
 
 ### 安裝成服務
 
@@ -290,8 +290,8 @@ sudo systemctl reload caddy
 
 這些步驟已經有一段時間沒試過。內容依照目前 script 的行為寫成，但可能仍有遺漏。
 
-安裝 Xcode command line tools 來取代那些 `apt` 套件，其中包含 git 和 C 編譯器；
-bubblewrap 和 podman 不需要，在 macOS 上也無法執行。接著和 Linux 上一樣，安裝
+安裝 Xcode command line tools 來取代那些 `apt` 套件，其中包含 `git` 和 C 編譯器；
+`bubblewrap` 和 `podman` 不需要，在 macOS 上也無法執行。接著和 Linux 上一樣，安裝
 Rust、它的 WebAssembly target 和 `wasm-bindgen` CLI：
 
 ```sh
@@ -301,8 +301,8 @@ rustup target add wasm32-unknown-unknown
 cargo install --locked wasm-bindgen-cli --version 0.2.130
 ```
 
-Rust 請用 rustup 安裝，不要用 `brew install rust`：Homebrew 的 Rust 不含
-rustup，所以無法加入 WebAssembly target，網頁顯示端也就建置不出來。
+Rust 請用 `rustup` 安裝，不要用 `brew install rust`：Homebrew 的 Rust 不含
+`rustup`，所以無法加入 WebAssembly target，網頁顯示端也就建置不出來。
 `make-world.sh` 會自己下載 macOS 版的 Bun。
 
 建置時不含 ports，啟動 server 時不套用資源限制，因為 macOS 沒有 cgroup，也沒有
@@ -315,7 +315,7 @@ cd wireos
 WIREOS_LIMITS=none ./scripts/start-world.sh
 ```
 
-macOS 上也沒有 bubblewrap，所以 launcher service 在那裡啟動 app 時既沒有沙箱，也
+macOS 上也沒有 `bubblewrap`，所以 launcher service 在那裡啟動 app 時既沒有沙箱，也
 沒有資源限制。拿來開發沒問題，但不適合用於正式環境。ports（例如 Terminal）是放在
 container image 裡的 Linux 軟體，需要沙箱才能啟動，所以在那裡不會建置，也打不開。
 
@@ -326,7 +326,7 @@ container image 裡的 Linux 軟體，需要沙箱才能啟動，所以在那裡
 | `./scripts/make-world.sh` | 把 `world.lock` 所鎖定的系統建置到 `out/`。如果 `world/` 底下有 checkout 和 lock 不一致，就會停下來 |
 | `./scripts/make-world.sh --local` | 照 `world/` 底下各個 checkout 目前的樣子建置，包含你的修改 |
 | `./scripts/make-world.sh --force` | 先詢問，再把各個 checkout 重設為 lock 所鎖定的版本，然後建置 |
-| `./scripts/make-world.sh --without-ports` | 不建置 ports，用於沒有 podman 的機器。這樣 ports（例如 Terminal）就打不開 |
+| `./scripts/make-world.sh --without-ports` | 不建置 ports，用於沒有 `podman` 的機器。這樣 ports（例如 Terminal）就打不開 |
 | `./scripts/make-ports.sh linux-ports/ghostty` | 只建置一個 port，這裡是 Terminal，不建置其他東西。`--list` 會顯示每個 port，以及它的 image 是否 up to date |
 | `./scripts/start-world.sh` | 在 `127.0.0.1:8080` 啟動 `out/` 裡 build 好的伺服器，放在它自己的 cgroup 裡，直到被停止。`--listen ADDRESS` 指定位址，`--demo` 照公開 demo 的方式執行；沒有 `systemd` 的地方，用 `WIREOS_LIMITS=none` 在沒有資源限制的情況下啟動 |
 | `./scripts/status-world.sh` | 顯示每個 repository 的狀態：分支、commit、是否與 lock 一致，以及有變更的檔案。加上 `--fetch` 會先從 GitHub fetch |

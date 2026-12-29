@@ -371,6 +371,13 @@ forward", "is no longer made". A paraphrase makes the reader translate
 it back into the term, and reads as written by a machine. Everyday words
 are for what has no term.
 
+In Markdown, write as code, in backquotes, the name of a command or a
+package that the reader types: `git`, `bubblewrap`, `podman`, `rustup`,
+`systemd`, `apt`. The name of a product, a language, an operating
+system, or a concept is plain: Rust, TypeScript, Linux, macOS, Ghostty,
+Caddy, Homebrew, Xcode, cgroup. The text of a link stays plain:
+[Bubblewrap](https://github.com/containers/bubblewrap).
+
 Use ViewWire's
 [terms](https://github.com/wireos-dev/viewwire/blob/main/docs/philosophy.md#terms):
 **app** and **display** for the two roles, **server** only for a machine
