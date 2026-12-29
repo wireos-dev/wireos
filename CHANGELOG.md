@@ -13,12 +13,20 @@ one-line summary.
 
 ## [Unreleased]
 
+## [0.8.1] - 2026-12-29
+
+The Terminal's theme picked from previews in Settings, the round-trip
+time in the debug overlay, the last edit of a note kept when it is
+closed at once, and installed versions kept to roll back to.
+
 ### Added
 
 - `install-world.sh` keeps each installation as a version of its own
   under `/opt/wireos/versions`, the last 3, with `/opt/wireos/current`
   linked to the one that runs. `--rollback` goes back to the version
-  before, `--rollback v0.8.0` to that one, and `--versions` lists them. An upgrade copies the new version while the old one runs, so
+  before, `--rollback v0.8.0` to that one, and `--versions` lists them.
+  A version installed with `--demo` is named with `-demo`, and each
+  keeps its unit, so that rolling back restores its address and mode. An upgrade copies the new version while the old one runs, so
   the service is down only for a restart.
 - A choice of a setting's `enum` may carry a preview, `enumPreviews`: a
   small drawing as data, rectangles and lines of text in fractions of a
@@ -554,6 +562,7 @@ sandbox.
   and the list, in `demo-apps`, each a binary of its own.
 
 [Unreleased]: https://github.com/wireos-dev/wireos/compare/v0.8.0...HEAD
+[0.8.1]: https://github.com/wireos-dev/wireos/compare/v0.8.0...v0.8.1
 [0.8.0]: https://github.com/wireos-dev/wireos/compare/v0.7.2...v0.8.0
 [0.7.2]: https://github.com/wireos-dev/wireos/compare/v0.7.1...v0.7.2
 [0.7.1]: https://github.com/wireos-dev/wireos/compare/v0.7.0...v0.7.1
