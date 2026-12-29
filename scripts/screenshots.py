@@ -125,10 +125,14 @@ HOME = ["Calendar", "Reminders", "Notes", "Utilities", "Demo"]
 FOLDERS = {"Utilities": ["Calculator", "Terminal"], "Demo": ["Cards", "Controls", "List"]}
 # Where the launcher app puts the middle of the first icon on the home
 # screen, in the viewport above, and the middle of the first row of a
-# folder's panel; and the distance between two icons in a row.
+# folder's panel; the distance between two icons in a row, and between
+# two rows of the home screen; and how many icons a row of the home
+# screen holds in the viewport, as apps/launcher/src/layout.ts says.
 HOME_FIRST = (106, 106)
 FOLDER_ROW_MIDDLE = (350, 248)
 ICON_PITCH = 145
+ROW_PITCH = 151
+HOME_COLUMNS = 4
 
 
 def folder_of(name):
@@ -142,7 +146,8 @@ def icon(name):
     has at most three icons, as the launcher app's FOLDER_COLUMNS says."""
     folder = folder_of(name)
     if folder is None:
-        return (HOME_FIRST[0] + HOME.index(name) * ICON_PITCH, HOME_FIRST[1])
+        row, column = divmod(HOME.index(name), HOME_COLUMNS)
+        return (HOME_FIRST[0] + column * ICON_PITCH, HOME_FIRST[1] + row * ROW_PITCH)
     apps = FOLDERS[folder]
     assert len(apps) <= 3, "a folder of one row"
     offset = apps.index(name) - (len(apps) - 1) / 2
@@ -255,6 +260,9 @@ def open_app(name):
 
 # The Week button of the calendar's modes, at the top left of the app.
 CALENDAR_WEEK = (106, 78)
+# The bar's menu button, at its right end: MENU_BUTTON_WIDTH and
+# BAR_HEIGHT in crates/wireos-launcher/src/service.
+MENU_BUTTON = (VIEWPORT["width"] - 32, 24)
 
 
 def key(label):
@@ -271,6 +279,14 @@ SCENES = {
         Wait(1500),
         Click(*CALENDAR_WEEK),
         Wait(1000),
+    ],
+    # The system menu, frosted glass over Notes.
+    "system-menu": [
+        Wait(500),
+        *open_app("Notes"),
+        Wait(1500),
+        Click(*MENU_BUTTON),
+        Wait(800),
     ],
     "reminders": [Wait(500), *open_app("Reminders"), Wait(1500)],
     "notes": [Wait(500), *open_app("Notes"), Wait(1500)],
