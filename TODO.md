@@ -69,11 +69,14 @@ Priorities: `(P1)` next, `(P2)` later, `(P3)` only if time allows.
 - [ ] Keep an app that keeps its data in memory running when it is
   closed, until the launcher service ends
   ([design decision 27](docs/design-decisions.md#27-an-app-that-keeps-data-in-memory-runs-until-the-launcher-service-ends)). (P1)
-- [ ] A web browser, Chromium, as an app the user browses with: pages
-  drawn on the server and shown on the display, with input, tabs, and
-  text fields, in a sandbox with the network. A large challenge: no
-  port so far has drawn arbitrary content, and a page is video,
-  scrolling, and input at once
+- [ ] A web browser, Google Chrome, as an app the user browses with:
+  pages drawn on the server and shown on the display, with input, tabs,
+  and text fields, in a sandbox with the network. Chrome, not Chromium:
+  Google's own build, which comes as a binary package under Google's
+  terms, not from source as a port's recipe builds, so how it is
+  installed and whether its terms let it be offered is to be found out
+  first. A large challenge: no port so far has drawn arbitrary
+  content, and a page is video, scrolling, and input at once
   ([open question 7](docs/open-questions.md#7-how-does-an-app-show-a-web-browser)). (P1)
 - [ ] A web browser for automation: an app operates sites in a
   headless Chromium on the server, and shows the user a picture now and
