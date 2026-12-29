@@ -394,3 +394,8 @@ and run on Bun, each built into one executable
 - [ ] A website at wireos.dev, beside the demo at demo.wireos.dev:
   what WireOS is, the tour, and links to the demo and the
   repositories. Raised by the owner on 2026-12-29. (P2)
+- [ ] Record the clips again once 0.9.0 is released, with
+  `scripts/record.py`: Calendar with the model, Reminders with the
+  model, Notes with rich text, and the Terminal; put them in the
+  `media` repository under new names and link them from the README.
+  Asked by the owner on 2026-12-29. (P1)
