@@ -239,6 +239,36 @@ journalctl -u wireos --since "1 hour ago"  # 最近一小时
 journalctl -u wireos | grep 'app Terminal' # 单个 app
 ```
 
+### 从另一台机器打开
+
+服务器监听在 `127.0.0.1:8080`，所以只有它所在的那台机器能连上。要从另一台机器打开，
+最简单的方法是 SSH tunnel，把本机的端口转发到服务器的端口：
+
+```sh
+ssh -N -L 8080:localhost:8080 user@host
+```
+
+`ssh` 运行期间，在那台机器上打开 <http://localhost:8080/>。
+
+如果要用自己的域名、通过 HTTPS 提供服务，可以在前面放
+[Caddy](https://caddyserver.com/)，它会自己获取并续期证书。先把 DNS 名称（例如
+`wireos.example.com`）指向这台机器，在防火墙放行端口 80 和 443，然后：
+
+```sh
+sudo apt install caddy
+sudo tee /etc/caddy/Caddyfile <<'END'
+wireos.example.com {
+    reverse_proxy 127.0.0.1:8080
+}
+END
+sudo systemctl reload caddy
+```
+
+之后 `https://wireos.example.com/` 就会打开 launcher。目前还没有登录功能：任何能打开
+这个页面的人，都会在这台机器上运行 app，每个 app 各自在沙箱里。
+[Serving it over HTTPS](../../building-and-running.md#serving-it-over-https)
+有更多说明，例如压缩传输的内容。
+
 ### macOS（Outdated）
 
 这些步骤已经有一段时间没有试过。内容按照目前脚本的行为写成，但可能仍有遗漏。

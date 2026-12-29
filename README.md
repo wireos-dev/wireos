@@ -286,6 +286,39 @@ journalctl -u wireos --since "1 hour ago"  # of the last hour
 journalctl -u wireos | grep 'app Terminal' # of one app
 ```
 
+### Opening it from another machine
+
+The server listens on `127.0.0.1:8080`, so only the machine it runs on
+reaches it. From another machine, the simplest way is an SSH tunnel,
+which forwards a local port to the server's:
+
+```sh
+ssh -N -L 8080:localhost:8080 user@host
+```
+
+and open <http://localhost:8080/> there, while `ssh` runs.
+
+To serve it on a name of its own over HTTPS, put
+[Caddy](https://caddyserver.com/) in front of it, which obtains and
+renews the certificate by itself. Point a DNS name, such as
+`wireos.example.com`, at the machine, allow ports 80 and 443 in its
+firewall, and then:
+
+```sh
+sudo apt install caddy
+sudo tee /etc/caddy/Caddyfile <<'END'
+wireos.example.com {
+    reverse_proxy 127.0.0.1:8080
+}
+END
+sudo systemctl reload caddy
+```
+
+`https://wireos.example.com/` then opens the launcher. There is no login
+yet: anyone who can open the page runs apps on the machine, each in its
+sandbox. [Serving it over HTTPS](docs/building-and-running.md#serving-it-over-https)
+has more, such as compressing what is served.
+
 ### macOS (Outdated)
 
 These steps have not been tried for a while. They follow what the
