@@ -253,6 +253,10 @@ def open_app(name):
     return [Click(*icon(folder)), Wait(800), Click(*icon(name))]
 
 
+# The Week button of the calendar's modes, at the top left of the app.
+CALENDAR_WEEK = (106, 78)
+
+
 def key(label):
     return Click(*CALCULATOR_KEYS[label])
 
@@ -261,6 +265,13 @@ SCENES = {
     "home": [Wait(1000)],
     "hover": [Wait(500), Move(*icon("Calendar")), Wait(1000)],
     "calendar": [Wait(500), *open_app("Calendar"), Wait(1500)],
+    "calendar-week": [
+        Wait(500),
+        *open_app("Calendar"),
+        Wait(1500),
+        Click(*CALENDAR_WEEK),
+        Wait(1000),
+    ],
     "reminders": [Wait(500), *open_app("Reminders"), Wait(1500)],
     "notes": [Wait(500), *open_app("Notes"), Wait(1500)],
     "calculator": [

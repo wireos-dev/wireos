@@ -13,6 +13,14 @@ one-line summary.
 
 ## [Unreleased]
 
+### Added
+
+- Calendar shows a week, beside its month and its day: Day, Week, and
+  Month at its top left choose. A week is a column of hours for each
+  day, with its all-day events on top and its timed events where their
+  times are; a tap on an hour makes an event on that day then.
+  `scripts/screenshots.py` draws it as the scene `calendar-week`.
+
 ## [0.7.0] - 2026-12-29
 
 Calendar, Reminders, and Notes come with the system and keep running,
