@@ -242,26 +242,41 @@ Terminal.
 
 ### macOS (Outdated)
 
-These steps have not been tried for a while, and may no longer work.
+These steps have not been tried for a while. They follow what the
+scripts do today, but may miss something.
 
-Install the Xcode command line tools, which include git and a C compiler,
-in place of the `apt` packages:
+Install the Xcode command line tools, which include git and a C
+compiler, in place of the `apt` packages; bubblewrap and podman are not
+needed, and do not run there. Then install Rust with its WebAssembly
+target and the `wasm-bindgen` CLI, as on Linux:
 
 ```sh
 xcode-select --install
+curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh
+rustup target add wasm32-unknown-unknown
+cargo install --locked wasm-bindgen-cli --version 0.2.130
 ```
 
-The other commands are the same as on Linux, with one difference:
-install Rust, its WebAssembly target, and the `wasm-bindgen` CLI, then
-build with `./scripts/make-world.sh --without-ports`, and run.
-Install Rust with rustup, as there, and not with `brew install rust`:
-Homebrew's Rust comes without rustup, so it cannot add the WebAssembly
-target, and the web display does not build.
+Install Rust with rustup, and not with `brew install rust`: Homebrew's
+Rust comes without rustup, so it cannot add the WebAssembly target, and
+the web display does not build. `make-world.sh` downloads the Bun for
+macOS by itself.
 
-There is no bubblewrap for macOS, so apps run there without a sandbox.
-That is fine for development, and not for production. The Terminal is
-Linux software in a container image and needs the sandbox to start, so
-it is not built there and does not open.
+Build without the ports, and start the server without limits, since
+macOS has no cgroups and no systemd to give one:
+
+```sh
+git clone https://github.com/wireos-dev/wireos
+cd wireos
+./scripts/make-world.sh --without-ports
+WIREOS_LIMITS=none ./scripts/start-world.sh
+```
+
+There is no bubblewrap for macOS either, so the launcher service starts
+apps there without a sandbox and without limits. That is fine for
+development, and not for production. The Terminal is Linux software in
+a container image and needs the sandbox to start, so it is not built
+there and does not open.
 
 ### Installing as a service
 

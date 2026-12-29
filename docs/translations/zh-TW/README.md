@@ -202,22 +202,36 @@ Terminal 以外的所有東西。
 
 ### macOS（Outdated）
 
-這些步驟已經有一段時間沒試過，可能已經不適用。
+這些步驟已經有一段時間沒試過。內容依照目前 script 的行為寫成，但可能仍有遺漏。
 
-安裝 Xcode command line tools 來取代那些 `apt` 套件，其中包含 git 和 C 編譯器：
+安裝 Xcode command line tools 來取代那些 `apt` 套件，其中包含 git 和 C 編譯器；
+bubblewrap 和 podman 不需要，在 macOS 上也無法執行。接著和 Linux 上一樣，安裝
+Rust、它的 WebAssembly target 和 `wasm-bindgen` CLI：
 
 ```sh
 xcode-select --install
+curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh
+rustup target add wasm32-unknown-unknown
+cargo install --locked wasm-bindgen-cli --version 0.2.130
 ```
 
-其餘指令和 Linux 上相同，只有一處不同：安裝 Rust、它的 WebAssembly target 和
-`wasm-bindgen` CLI，然後用 `./scripts/make-world.sh --without-ports` 建置，再執行。Rust 請和 Linux 上一樣用 rustup 安裝，不要用
-`brew install rust`：Homebrew 的 Rust 不含 rustup，所以無法加入 WebAssembly
-target，網頁顯示端也就建置不出來。
+Rust 請用 rustup 安裝，不要用 `brew install rust`：Homebrew 的 Rust 不含
+rustup，所以無法加入 WebAssembly target，網頁顯示端也就建置不出來。
+`make-world.sh` 會自己下載 macOS 版的 Bun。
 
-macOS 上沒有 bubblewrap，所以 app 在那裡執行時沒有沙箱。拿來開發沒問題，但不適合
-用於正式環境。Terminal 是放在 container image 裡的 Linux 軟體，需要沙箱才能啟動，
-所以在那裡不會建置，也打不開。
+建置時不含 ports，啟動 server 時不套用資源限制，因為 macOS 沒有 cgroup，也沒有
+systemd 可以提供：
+
+```sh
+git clone https://github.com/wireos-dev/wireos
+cd wireos
+./scripts/make-world.sh --without-ports
+WIREOS_LIMITS=none ./scripts/start-world.sh
+```
+
+macOS 上也沒有 bubblewrap，所以 launcher service 在那裡啟動 app 時既沒有沙箱，也
+沒有資源限制。拿來開發沒問題，但不適合用於正式環境。Terminal 是放在 container
+image 裡的 Linux 軟體，需要沙箱才能啟動，所以在那裡不會建置，也打不開。
 
 ### 安裝成服務
 
