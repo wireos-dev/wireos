@@ -41,7 +41,7 @@ nl='
 '
 installed="useradd --system --user-group --no-create-home --home-dir /nonexistent --shell /usr/sbin/nologin --comment WireOS server wireos
 mkdir -p /opt/wireos/system
-cp -R out/bin out/web /opt/wireos/
+cp -R out/bin out/web out/settings /opt/wireos/
 cp -R out/images /opt/wireos/
 sed s/127.0.0.1:8080/ADDRESS/ system/wireos.service > /opt/wireos/system/wireos.service
 chmod -R u-s,g-s,go-w /opt/wireos

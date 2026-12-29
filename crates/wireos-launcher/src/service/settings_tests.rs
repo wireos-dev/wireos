@@ -1,5 +1,6 @@
 //! Tests of settings in the service: an app reads and sets its own, it
-//! hears of changes the Settings app makes.
+//! hears of changes the Settings app makes, and a port is given its
+//! settings file as it starts.
 
 use serde_json::{Value, json};
 
@@ -135,4 +136,37 @@ fn a_kept_app_hears_what_the_settings_app_changes_and_no_other_app_does() {
         notes.received()[0]["params"],
         json!({"key": "fontSize", "value": 16})
     );
+}
+
+#[test]
+fn a_port_is_given_its_settings_file_with_the_users_values_as_it_starts() {
+    let mut harness = harness();
+    harness
+        .service
+        .settings
+        .set("linux-ports/ghostty", "fontSize", &json!(18))
+        .unwrap();
+    harness.open("ghostty");
+    let given = harness.start.given.lock().unwrap().clone();
+    let (_, files) = given
+        .iter()
+        .find(|(program, _)| *program == "ghostty")
+        .unwrap();
+    assert_eq!(files.len(), 1);
+    assert_eq!(files[0].inside, "/home/app/.config/ghostty/config");
+    assert!(
+        files[0].contents.ends_with("\nfont-size = 18\n"),
+        "{}",
+        files[0].contents
+    );
+    // An app without an adapter is given nothing.
+    harness.tap((40.0, 20.0));
+    harness.end_closing();
+    harness.open("notes");
+    let given = harness.start.given.lock().unwrap().clone();
+    let (_, files) = given
+        .iter()
+        .find(|(program, _)| *program == "notes")
+        .unwrap();
+    assert!(files.is_empty());
 }

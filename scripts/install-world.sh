@@ -73,7 +73,7 @@ if [ -z "$print" ]; then
         echo "service, so it runs as root: sudo scripts/install-world.sh" >&2
         exit 1
     fi
-    if [ ! -x out/bin/wireos-server ] || [ ! -d out/web/pkg ]; then
+    if [ ! -x out/bin/wireos-server ] || [ ! -d out/web/pkg ] || [ ! -d out/settings ]; then
         echo "out/ holds no system: run scripts/make-world.sh first" >&2
         exit 1
     fi
@@ -98,7 +98,7 @@ if [ -n "$print" ] || ! getent passwd "$user" >/dev/null; then
         --shell /usr/sbin/nologin --comment "WireOS server" "$user"
 fi
 run mkdir -p "$prefix/system"
-run cp -R out/bin out/web "$prefix/"
+run cp -R out/bin out/web out/settings "$prefix/"
 if [ -n "$print" ] || [ -d out/images ]; then
     run cp -R out/images "$prefix/"
 fi

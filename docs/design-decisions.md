@@ -224,6 +224,16 @@ all of it:
 `make-world.sh` still knows nothing of podman, of a recipe, or of what
 makes an image up to date.
 
+**Changed 2026-12-29**, for unified settings
+([decision 31](#31-every-apps-settings-are-app-key-value-in-one-store-that-the-system-keeps)):
+`scripts/build.sh DIR` of a repository of apps may put the declaration
+of an app's settings in `DIR/settings/PROGRAM.json`, beside
+`DIR/bin/PROGRAM`, and a repository of ports may put a port's in
+`settings.json` of its image's directory, beside `manifest.toml`.
+`make-world.sh` replaces `out/settings` as it replaces `out/bin`, and
+reads nothing in either file: the launcher service does. Nothing more is
+passed down.
+
 - **Cost:** the few lines that make Cargo use `VIEWWIRE_DIR` are
   repeated in each repository in Rust, as `scripts/viewwire.sh`.
 - **Not decided:** what an app that is not one file puts in the system

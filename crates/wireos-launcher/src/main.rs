@@ -2,7 +2,8 @@
 //! input.
 
 use viewwire_sdk::SceneGraphApp;
-use wireos_launcher::service::{Processes, Service, demo_from_env};
+use wireos_launcher::service::{Processes, Service, Start, demo_from_env};
+use wireos_launcher::settings::Settings;
 use wireos_launcher::{APPS, HOME_APPS, Kind, SYSTEM_UI_APP, home_app_from_env};
 
 const USAGE: &str = "\
@@ -73,8 +74,14 @@ fn main() {
     }
     let served = home_app_from_env().and_then(|home_app| {
         let start = Processes::from_env()?;
-        let service: Box<dyn SceneGraphApp> =
-            Box::new(Service::new(start, home_app).demo(demo_from_env()));
+        // Kept in memory, for as long as the connection, until users log
+        // in and have a file of their own.
+        let settings = Settings::in_memory(start.declarations(APPS));
+        let service: Box<dyn SceneGraphApp> = Box::new(
+            Service::new(start, home_app)
+                .demo(demo_from_env())
+                .settings(settings),
+        );
         viewwire_sdk::serve::serve_on_stdin(service)
     });
     if let Err(error) = served {

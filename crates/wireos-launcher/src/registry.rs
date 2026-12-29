@@ -349,6 +349,12 @@ pub(crate) fn images_dir(apps_dir: &std::path::Path) -> std::path::PathBuf {
     }
 }
 
+/// `settings` beside the directory `apps_dir`, where the repositories
+/// of apps put their declarations: `out/settings` beside `out/bin`.
+pub(crate) fn settings_beside(apps_dir: &std::path::Path) -> std::path::PathBuf {
+    apps_dir.join("..").join("settings")
+}
+
 /// `images` beside the directory `apps_dir`.
 pub(crate) fn images_beside(apps_dir: &std::path::Path) -> std::path::PathBuf {
     apps_dir.join("..").join("images")

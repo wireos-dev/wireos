@@ -17,7 +17,7 @@
 
 use std::ffi::OsStr;
 use std::io;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use crate::image::Image;
@@ -88,13 +88,16 @@ impl Sandbox {
     }
 
     /// The command that starts the program of `image` in this sandbox,
-    /// with the image's root file system as `/`.
+    /// with the image's root file system as `/`, and each of `files`,
+    /// a file of the machine and a path inside the image's home
+    /// directory, bound read-only to that path: a port's settings file,
+    /// which its adapter wrote.
     ///
     /// Without a sandbox there is no such command: the program is linked
     /// against the image's libraries, not the machine's, and the root of
     /// a process cannot be changed without the namespaces that bubblewrap
     /// makes.
-    pub fn image_command(self, image: &Image) -> io::Result<Command> {
+    pub fn image_command(self, image: &Image, files: &[(PathBuf, String)]) -> io::Result<Command> {
         match self {
             Sandbox::None => Err(io::Error::new(
                 io::ErrorKind::Unsupported,
@@ -103,7 +106,7 @@ impl Sandbox {
                      sandbox: it needs bubblewrap, and {SANDBOX_VARIABLE}=bwrap"
                 ),
             )),
-            Sandbox::Bubblewrap => Ok(bubblewrap_image(image)),
+            Sandbox::Bubblewrap => bubblewrap_image(image, files),
         }
     }
 
@@ -177,8 +180,22 @@ fn isolated() -> Command {
 /// The arguments are the contract of `docs/images.md` in the
 /// `linux-ports` repository, whose `tests/run-image.sh` starts an image
 /// the same way: change the three together.
-fn bubblewrap_image(image: &Image) -> Command {
+fn bubblewrap_image(image: &Image, files: &[(PathBuf, String)]) -> io::Result<Command> {
     let manifest = &image.manifest;
+    let home = format!("{}/", manifest.home);
+    if let Some((_, inside)) = files.iter().find(|(_, inside)| {
+        // A path of the image's form, so that it cannot be taken for an
+        // option or name anything outside the home directory.
+        !(inside.starts_with(&home) && crate::settings::declaration::path_ok(inside))
+    }) {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidInput,
+            format!(
+                "{inside} is not a file in the home directory of the image, {}",
+                manifest.home
+            ),
+        ));
+    }
     let mut command = isolated();
     command
         // The user of the image's own /etc/passwd, on every machine,
@@ -196,12 +213,18 @@ fn bubblewrap_image(image: &Image) -> Command {
         // All that the app can write: empty at each start, gone at the
         // end, and limited, since it is in memory.
         .args(["--size", &IMAGE_HOME_BYTES.to_string()])
-        .args(["--tmpfs", &manifest.home])
+        .args(["--tmpfs", &manifest.home]);
+    // On the home directory, which is writable, but each read-only
+    // itself: the app cannot change what it is given.
+    for (outside, inside) in files {
+        command.arg("--ro-bind").arg(outside).arg(inside);
+    }
+    command
         // The program is looked up in the sandbox, after the root has
         // changed: a symbolic link of the image leads into the image.
         .args(["--chdir", "/", "--"])
         .arg(&manifest.program);
-    command
+    Ok(command)
 }
 
 #[cfg(test)]
@@ -223,7 +246,7 @@ mod tests {
 
     #[test]
     fn an_image_is_started_with_its_root_its_user_and_a_home_in_memory() {
-        let command = Sandbox::Bubblewrap.image_command(&image()).unwrap();
+        let command = Sandbox::Bubblewrap.image_command(&image(), &[]).unwrap();
         assert_eq!(command.get_program(), "bwrap");
         let arguments: Vec<&str> = command
             .get_args()
@@ -241,8 +264,42 @@ mod tests {
     }
 
     #[test]
+    fn a_settings_file_is_bound_read_only_into_the_home_directory_and_nowhere_else() {
+        let file = (
+            PathBuf::from("/run/wireos/1-config"),
+            "/home/app/.config/ghostty/config".to_owned(),
+        );
+        let command = Sandbox::Bubblewrap
+            .image_command(&image(), std::slice::from_ref(&file))
+            .unwrap();
+        let arguments: Vec<&str> = command
+            .get_args()
+            .map(|argument| argument.to_str().unwrap())
+            .collect();
+        let joined = arguments.join(" ");
+        assert!(
+            joined.contains("--tmpfs /home/app --ro-bind /run/wireos/1-config /home/app/.config/ghostty/config --chdir"),
+            "{joined}"
+        );
+        for inside in [
+            "/etc/passwd",
+            "/home/app",
+            "/home/apple/config",
+            "/home/app/../../etc/passwd",
+            "/home/app/a b",
+            "--bind",
+        ] {
+            let file = (file.0.clone(), inside.to_owned());
+            let error = Sandbox::Bubblewrap
+                .image_command(&image(), &[file])
+                .unwrap_err();
+            assert_eq!(error.kind(), io::ErrorKind::InvalidInput, "{inside}");
+        }
+    }
+
+    #[test]
     fn an_image_cannot_be_started_without_a_sandbox() {
-        let error = Sandbox::None.image_command(&image()).unwrap_err();
+        let error = Sandbox::None.image_command(&image(), &[]).unwrap_err();
         assert_eq!(error.kind(), io::ErrorKind::Unsupported);
         let said = error.to_string();
         assert!(
@@ -443,7 +500,7 @@ mod inside_image {
         let program = std::mem::replace(&mut image.manifest.program, "/bin/sh".to_owned());
         let script = script.replace("$PROGRAM", &program);
         let script = script.as_str();
-        let mut command = Sandbox::Bubblewrap.image_command(&image).unwrap();
+        let mut command = Sandbox::Bubblewrap.image_command(&image, &[]).unwrap();
         let output = command
             .args(["-c", script])
             .stdin(Stdio::null())

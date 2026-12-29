@@ -13,7 +13,7 @@ use viewwire_sdk::{
     TextFieldEvent, TextSizeEvent, WheelEvent, hex, rect,
 };
 
-use super::start::{Start, Started};
+use super::start::{GivenFile, Start, Started};
 use crate::registry::RegisteredApp;
 use crate::system_channel::SystemLink;
 
@@ -308,6 +308,9 @@ impl Channel {
     }
 }
 
+/// The program of an app that was started, and the files it was given.
+pub type Given = (&'static str, Vec<GivenFile>);
+
 /// Starts a [`StandIn`] in place of each app, with a system channel for
 /// one whose entry has a permission. Its clones share what was started,
 /// so a test keeps one to ask.
@@ -325,6 +328,8 @@ pub struct StandIns {
     pub channel_for_all: Arc<AtomicBool>,
     /// Whether an app that is started asks for the keyboard focus.
     pub asking_focus: Arc<AtomicBool>,
+    /// The files each app was given as it started, with its program.
+    pub given: Arc<Mutex<Vec<Given>>>,
 }
 
 impl StandIns {
@@ -355,6 +360,14 @@ impl StandIns {
 }
 
 impl Start for StandIns {
+    fn start_with(&mut self, entry: &RegisteredApp, files: &[GivenFile]) -> io::Result<Started> {
+        self.given
+            .lock()
+            .unwrap()
+            .push((entry.program, files.to_vec()));
+        self.start(entry)
+    }
+
     fn start(&mut self, entry: &RegisteredApp) -> io::Result<Started> {
         if self.failing.load(Ordering::Relaxed) {
             return Err(io::Error::other("no such program"));

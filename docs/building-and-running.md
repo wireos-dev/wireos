@@ -246,7 +246,7 @@ scripts that every repository under `world/` has:
 
 | Script | What it does |
 |---|---|
-| `scripts/build.sh DIR` | Builds what the repository provides and adds it to `DIR`: an app's binary in `DIR/bin`, under its name in the launcher's registry; ViewWire's web display in `DIR/web`; a port's image in `DIR/images/REPOSITORY/NAME` |
+| `scripts/build.sh DIR` | Builds what the repository provides and adds it to `DIR`: an app's binary in `DIR/bin`, under its name in the launcher's registry, and the declaration of its settings, if it has any, in `DIR/settings/NAME.json`; ViewWire's web display in `DIR/web`; a port's image in `DIR/images/REPOSITORY/NAME`, with the declaration of its settings, if any, in `settings.json` there |
 | `scripts/check.sh` | Runs all of the repository's checks |
 | `scripts/clean.sh` | Removes the build and check artifacts inside the repository |
 | `scripts/set-version.sh VERSION` | Sets the version of everything in the repository, without committing ([Releases](#releases)) |

@@ -77,7 +77,7 @@ pub use bar::Bar;
 pub use icon_copy::IconCopy;
 pub use resident::{GIVEN_UP, MAX_RESTARTS, Resident};
 pub use slot::AppSlot;
-pub use start::{Nothing, Processes, Start, Started};
+pub use start::{GivenFile, Nothing, Processes, Start, Started};
 
 /// The height of the bar above an open app.
 pub const BAR_HEIGHT: f32 = 48.0;
@@ -344,7 +344,8 @@ impl Service {
                 (slot, system, menu)
             }
             None => {
-                let (app, system) = match self.start.start(entry) {
+                let files = self.given_files(entry);
+                let (app, system) = match self.start.start_with(entry, &files) {
                     Ok(started) => (started.app, started.system),
                     Err(error) => {
                         eprintln!("cannot start {}: {error}", entry.name);
@@ -436,7 +437,8 @@ impl Service {
             return self.kept[at].system.as_mut();
         }
         let entry = &self.registry[index];
-        let started = match self.start.start(entry) {
+        let files = self.given_files(entry);
+        let started = match self.start.start_with(entry, &files) {
             Ok(started) => started,
             Err(error) => {
                 eprintln!("cannot start {}: {error}", entry.name);
@@ -745,6 +747,23 @@ impl Service {
                 }
             }
         }
+    }
+
+    /// The files `entry` is given as it starts: its settings file, if it
+    /// is a port with an adapter, with the values it reads now.
+    fn given_files(&self, entry: &RegisteredApp) -> Vec<GivenFile> {
+        let Some(declaration) = self.settings.declaration(entry.id()) else {
+            return Vec::new();
+        };
+        let (Some(adapter), Some(values)) =
+            (&declaration.adapter, self.settings.values(entry.id()))
+        else {
+            return Vec::new();
+        };
+        vec![GivenFile {
+            inside: adapter.file.clone(),
+            contents: crate::settings::adapter::contents(adapter, &values),
+        }]
     }
 
     /// The entry of `asker` among the apps the user opens, if it is one.

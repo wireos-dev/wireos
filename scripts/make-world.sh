@@ -169,13 +169,14 @@ export VIEWWIRE_DIR="$root/world/viewwire"
 export WIREOS_DIR="$root"
 
 # Everything but the images is built into a directory of its own before
-# any of it is put in out/bin and out/web, so that a build that fails
-# leaves the last one whole. Each of the other repositories has a
-# scripts/build.sh that adds what it provides: programs in bin, the web
-# display in web.
+# any of it is put in out/bin, out/web, and out/settings, so that a
+# build that fails leaves the last one whole. Each of the other
+# repositories has a scripts/build.sh that adds what it provides:
+# programs in bin, the declaration of an app's settings in
+# settings/PROGRAM.json, and the web display in web.
 stage="$root/out/stage"
 rm -rf "$stage"
-mkdir -p "$stage/bin"
+mkdir -p "$stage/bin" "$stage/settings"
 
 echo "==> wireos"
 cargo build -p wireos-server -p wireos-launcher
@@ -264,9 +265,10 @@ for program in "$stage"/bin/*; do
     fi
 done
 
-# Replaces out/bin and out/web as wholes: nothing of an earlier build
-# stays, and a server that is running keeps the programs it has open.
-for part in bin web; do
+# Replaces out/bin, out/web, and out/settings as wholes: nothing of an
+# earlier build stays, and a server that is running keeps the programs it
+# has open.
+for part in bin web settings; do
     rm -rf "out/$part.old"
     if [ -e "out/$part" ]; then
         mv "out/$part" "out/$part.old"

@@ -9,8 +9,9 @@ use viewwire_sdk::{RemoteApp, SceneGraphApp};
 use crate::image::Image;
 use crate::limits::{Cgroups, Limits};
 use crate::process::ProcessLink;
-use crate::registry::{Kind, RegisteredApp, apps_dir, images_beside, images_dir};
+use crate::registry::{Kind, RegisteredApp, apps_dir, images_beside, images_dir, settings_beside};
 use crate::sandbox::Sandbox;
+use crate::settings::{self, Declaration, load};
 use crate::system_channel::SystemLink;
 
 /// An app that was started.
@@ -22,10 +23,32 @@ pub struct Started {
     pub system: Option<SystemLink>,
 }
 
+/// A file that an app is given in its sandbox, read-only: a port's
+/// settings, as its adapter writes them.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct GivenFile {
+    /// Its path in the sandbox.
+    pub inside: String,
+    pub contents: String,
+}
+
 /// How the service starts an app. Tests start stand-ins.
 pub trait Start: Send {
     /// Starts the app of `entry`.
     fn start(&mut self, entry: &RegisteredApp) -> io::Result<Started>;
+
+    /// Starts the app of `entry`, giving it `files`.
+    fn start_with(&mut self, entry: &RegisteredApp, files: &[GivenFile]) -> io::Result<Started> {
+        let _ = files;
+        self.start(entry)
+    }
+
+    /// The declarations of the settings of the apps of `registry`, and of
+    /// the system, as the apps came: none, unless the apps are files.
+    fn declarations(&self, registry: &[RegisteredApp]) -> Vec<Declaration> {
+        let _ = registry;
+        vec![settings::system_declaration()]
+    }
 }
 
 /// Starts each app as a process of its own, in a sandbox.
@@ -40,6 +63,52 @@ pub struct Processes {
     cgroups: Option<Cgroups>,
     /// The number of the next app's cgroup.
     started: u64,
+    /// The directory of the apps' declarations of their settings.
+    settings: PathBuf,
+    /// Where the files given to apps are written, once one is.
+    given: Option<GivenDir>,
+}
+
+/// A directory of this process's own, which only its user can enter,
+/// for the files given to apps. It is removed with the value.
+struct GivenDir {
+    path: PathBuf,
+    /// How many files were written.
+    written: u64,
+}
+
+impl GivenDir {
+    fn new() -> io::Result<GivenDir> {
+        use std::os::unix::fs::DirBuilderExt;
+        let path = std::env::temp_dir().join(format!("wireos-launcher-{}", std::process::id()));
+        // One left by an earlier process of the same ID.
+        if path.exists() {
+            std::fs::remove_dir_all(&path)?;
+        }
+        std::fs::DirBuilder::new().mode(0o700).create(&path)?;
+        Ok(GivenDir { path, written: 0 })
+    }
+
+    /// Writes `file` under a name of its own, which the app keeps open
+    /// for as long as it runs, however often another is written.
+    fn write(&mut self, file: &GivenFile) -> io::Result<PathBuf> {
+        use std::os::unix::fs::OpenOptionsExt;
+        self.written += 1;
+        let path = self.path.join(format!("{}.conf", self.written));
+        let mut written = std::fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .mode(0o400)
+            .open(&path)?;
+        std::io::Write::write_all(&mut written, file.contents.as_bytes())?;
+        Ok(path)
+    }
+}
+
+impl Drop for GivenDir {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.path);
+    }
 }
 
 impl Processes {
@@ -48,11 +117,13 @@ impl Processes {
     pub fn new(dir: PathBuf, sandbox: Sandbox) -> Processes {
         let images = images_beside(&dir);
         Processes {
+            settings: settings_beside(&dir),
             dir,
             images,
             sandbox,
             cgroups: None,
             started: 0,
+            given: None,
         }
     }
 
@@ -78,31 +149,68 @@ impl Processes {
         };
         Ok(Processes {
             images: images_dir(&dir),
+            settings: settings_beside(&dir),
             dir,
             sandbox: Sandbox::from_env()?,
             cgroups,
             started: 0,
+            given: None,
         })
     }
 
     /// The command that starts the app of `entry` in the sandbox. An
     /// image whose manifest is not as expected starts nothing.
-    fn command(&self, entry: &RegisteredApp) -> io::Result<Command> {
+    fn command(&mut self, entry: &RegisteredApp, files: &[GivenFile]) -> io::Result<Command> {
         match entry.kind {
             Kind::Program => self.sandbox.command(&self.dir.join(entry.program)),
             Kind::Image { port } => {
                 let image = Image::find(&self.images, port)?;
-                self.sandbox.image_command(&image)
+                let mut bound = Vec::with_capacity(files.len());
+                for file in files {
+                    let given = match &mut self.given {
+                        Some(given) => given,
+                        None => self.given.insert(GivenDir::new()?),
+                    };
+                    bound.push((given.write(file)?, file.inside.clone()));
+                }
+                self.sandbox.image_command(&image, &bound)
             }
         }
     }
 }
 
 impl Start for Processes {
+    fn start(&mut self, entry: &RegisteredApp) -> io::Result<Started> {
+        self.start_with(entry, &[])
+    }
+
+    /// The declarations in the directory of settings beside the directory
+    /// of apps, and in the images. One that is malformed is said in the
+    /// log, and its app has none.
+    fn declarations(&self, registry: &[RegisteredApp]) -> Vec<Declaration> {
+        let mut declarations = vec![settings::system_declaration()];
+        for entry in registry {
+            let read = match entry.kind {
+                Kind::Program => {
+                    let path = self.settings.join(format!("{}.json", entry.program));
+                    load::program(&path, entry.id())
+                }
+                // An image that is not built has no settings, and does
+                // not start; it is said when it is opened.
+                Kind::Image { port } => match Image::find(&self.images, port) {
+                    Ok(image) => load::image(&image.rootfs, entry.id()),
+                    Err(_) => Ok(None),
+                },
+            };
+            declarations.extend(load::logged(read));
+        }
+        declarations
+    }
+
     /// An app whose entry has no permission gets no system channel: its
     /// descriptor 3 is closed.
-    fn start(&mut self, entry: &RegisteredApp) -> io::Result<Started> {
-        let mut command = self.command(entry)?;
+    fn start_with(&mut self, entry: &RegisteredApp, files: &[GivenFile]) -> io::Result<Started> {
+        let mut command = self.command(entry, files)?;
         let cgroup = match &self.cgroups {
             Some(cgroups) => {
                 self.started += 1;
