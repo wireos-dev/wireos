@@ -153,8 +153,13 @@ export class Launcher implements App<Msg> {
   connect(send: (message: Msg) => void): void {
     this.send = send;
     this.area.onEvent((event) => send({ kind: "event", event }));
+    this.list();
+  }
+
+  /** Asks the system for the apps, again when they changed. */
+  private list(): void {
     this.area.list().then(
-      ({ apps, open }) => send({ kind: "listed", apps, open }),
+      ({ apps, open }) => this.send({ kind: "listed", apps, open }),
       (error: unknown) =>
         console.error(`launcher: cannot list the apps: ${error}`),
     );
@@ -286,6 +291,10 @@ export class Launcher implements App<Msg> {
         if (this.slot?.id === id && this.slot.closing) {
           this.slot = undefined;
         }
+        break;
+      case "changed":
+        // An app was added or replaced: the list says which are there.
+        this.list();
         break;
       default:
         unreachable(kind);

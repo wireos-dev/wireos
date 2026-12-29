@@ -66,3 +66,19 @@ test("what the system says before the list is answered is not lost", async () =>
   expect(third.launcher.closing).toBe(false);
   expect(third.system.moved).toEqual([]);
 });
+
+test("when the system says the apps changed, the list is asked for again and shown", async () => {
+  const harness = await Harness.listed();
+  const { system } = harness;
+  expect(harness.findText("Tip Calculator").length).toBe(0);
+  system.emit("changed", "generated-1");
+  const made = {
+    id: "generated-1",
+    name: "Tip Calculator",
+    color: 0x2f6fde,
+    face: ["%"] as const,
+  };
+  await system.answerList([...APPS, made]);
+  harness.rest();
+  expect(harness.findText("Tip Calculator").length).toBe(1);
+});

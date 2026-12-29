@@ -54,9 +54,12 @@ export interface Icon {
  * - `"closing"`: it has started to shrink back into its icon, because
  *   the user pressed Home or the app ended by itself.
  * - `"closed"`: it is gone.
+ * - `"changed"`: the list of apps changed, as when a model generated an
+ *   app (design decision 35): `id` is the app added or replaced, and
+ *   the list is to be asked for again.
  */
 export interface AppsEvent {
-  readonly kind: "opened" | "closing" | "closed";
+  readonly kind: "opened" | "closing" | "closed" | "changed";
   /** Which app. */
   readonly id: string;
 }
@@ -96,6 +99,7 @@ const EVENTS: ReadonlyMap<string, AppsEvent["kind"]> = new Map([
   ["apps.opened", "opened"],
   ["apps.closing", "closing"],
   ["apps.closed", "closed"],
+  ["apps.changed", "changed"],
 ]);
 
 function isObject(value: unknown): value is Record<string, unknown> {
