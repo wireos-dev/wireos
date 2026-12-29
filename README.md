@@ -368,6 +368,7 @@ so they are not built there and do not open.
 | `./scripts/make-world.sh --force` | Resets the checkouts to the pinned revisions, after asking, and builds |
 | `./scripts/make-world.sh --without-ports` | Builds without the ports, on a machine without podman. The ports, such as the Terminal, then do not open |
 | `./scripts/make-ports.sh linux-ports/ghostty` | Builds one port, here the Terminal, and nothing else. `--list` shows every port and whether its image is up to date |
+| `./scripts/start-world.sh` | Starts the server built in `out/` on `127.0.0.1:8080`, in a cgroup of its own, until it is stopped. `--listen ADDRESS` chooses the address, `--demo` runs it as the public demo does, and `WIREOS_LIMITS=none` starts it without limits where there is no systemd |
 | `./scripts/status-world.sh` | Shows the status of every repository: branch, commit, whether it matches the lock, and changed files. `--fetch` fetches from GitHub first |
 | `./scripts/check-world.sh` | Runs the checks of every repository. Needs `cargo install --locked cargo-deny` |
 | `./scripts/bump-world.sh` | Updates `world.lock` to the latest commits on GitHub, runs the checks, and commits |
