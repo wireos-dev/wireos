@@ -244,7 +244,13 @@ capabilities. `wireos/mcp`'s `McpServer` answers them, and the app's
 
 A response that answers no request the service made, or that is not a
 response, stops the app. An app that does not answer within 30 seconds
-is answered for, with an error to the agent.
+is answered for, with an error to the agent, and its answer, if it
+comes later, is dropped. A tool that asks the user before it changes
+anything says so in its declaration, with `"_meta":
+{"dev.wireos/asksUser": true}` (`wireos/mcp`'s `asksUser`), and a call
+of it is given 5 minutes: the app shows the user what it is to do and
+answers when the user has chosen
+([design decision 34](design-decisions.md#34-a-model-is-reached-by-an-agent-process-of-the-systems-and-acts-only-through-the-launcher-services-tools)).
 
 The service is one MCP server for the agent, which reaches the apps
 only through it: it lists every app's tools under the app's program and

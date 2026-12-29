@@ -246,9 +246,43 @@ fn an_app_that_does_not_answer_in_time_is_answered_for() {
     assert_eq!(late[0]["result"]["tools"], json!([{"name": "calendar.a"}]));
     assert_eq!(late[1]["error"]["code"], INTERNAL_ERROR);
     assert!(!relay.is_waiting());
-    // What comes later is no answer to anything.
+    // An answer that comes later is dropped, once; another app's, or
+    // a second, is no answer to anything.
     let call_id = parsed(&call.to_apps[0].message)["id"].clone();
+    assert!(relay.response(3, answer(&call_id, json!({}))).is_err());
+    assert_eq!(relay.response(5, answer(&call_id, json!({}))), Ok(None));
     assert!(relay.response(5, answer(&call_id, json!({}))).is_err());
+}
+
+#[test]
+fn a_call_of_a_tool_that_asks_the_user_is_given_minutes() {
+    let mut relay = Relay::new();
+    let now = Instant::now();
+    let list = ask(&mut relay, json!(1), "tools/list", json!({}), now);
+    let tools = json!({"tools": [
+        {"name": "create_event", "_meta": {ASKS_USER_KEY: true}},
+        {"name": "list_events"},
+    ]});
+    for to in &list.to_apps {
+        let id = parsed(&to.message)["id"].clone();
+        let _ = relay.response(to.index, answer(&id, tools.clone()));
+    }
+    let call = |relay: &mut Relay, id: i64, name: &str| {
+        let params = json!({"name": name});
+        ask(relay, json!(id), "tools/call", params, now);
+    };
+    call(&mut relay, 2, "calendar.create_event");
+    call(&mut relay, 3, "calendar.list_events");
+    let expired = |relay: &mut Relay, at| -> Vec<Value> {
+        relay
+            .expire(at)
+            .iter()
+            .map(|r| parsed(r)["id"].clone())
+            .collect()
+    };
+    assert_eq!(expired(&mut relay, now + ANSWER_WITHIN), [json!(3)]);
+    assert!(expired(&mut relay, now + ANSWER_USER_WITHIN / 2).is_empty());
+    assert_eq!(expired(&mut relay, now + ANSWER_USER_WITHIN), [json!(2)]);
 }
 
 #[test]

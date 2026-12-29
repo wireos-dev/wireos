@@ -14,7 +14,7 @@
 //! checked for its form, and a response that answers nothing the
 //! service asked of that app is the app's fault.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet, VecDeque};
 use std::time::{Duration, Instant};
 
 use serde_json::{Map, Value, json};
@@ -26,6 +26,21 @@ pub const PROTOCOL_VERSION: &str = "2026-07-28";
 
 /// How long an app has to answer before the agent is answered for it.
 pub const ANSWER_WITHIN: Duration = Duration::from_secs(30);
+
+/// How long an app has to answer a call of a tool that asks the user
+/// first, which it declares with [`ASKS_USER_KEY`] in the tool's
+/// `_meta`: the user reads what is to be done and chooses (design
+/// decision 34).
+pub const ANSWER_USER_WITHIN: Duration = Duration::from_secs(5 * 60);
+
+/// The key of a tool's `_meta` that says it asks the user before it
+/// changes anything, as `wireos/mcp` writes it.
+pub const ASKS_USER_KEY: &str = "dev.wireos/asksUser";
+
+/// How many requests that were answered for an app, which did not
+/// answer in time, are remembered, so that the app's late answer is
+/// dropped and does not stop it.
+const MAX_LATE: usize = 256;
 
 /// JSON-RPC's code for an error of the server's own.
 pub const INTERNAL_ERROR: i32 = -32603;
@@ -160,6 +175,11 @@ pub struct Relay {
     next_request: u64,
     sent: HashMap<i64, Sent>,
     pending: HashMap<u64, Pending>,
+    /// The tools that ask the user first, by the app's entry and the
+    /// tool's own name, as the apps last listed them.
+    asking: HashSet<(usize, String)>,
+    /// The requests to apps that were answered for, the newest last.
+    late: VecDeque<(usize, i64)>,
 }
 
 fn encode(message: &Value) -> Vec<u8> {
@@ -244,10 +264,9 @@ impl Relay {
 
     /// Starts waiting for the agent's request `id`, and returns its
     /// number.
-    fn wait(&mut self, id: Value, waiting: Waiting, now: Instant) -> u64 {
+    fn wait(&mut self, id: Value, waiting: Waiting, deadline: Instant) -> u64 {
         let request = self.next_request;
         self.next_request += 1;
-        let deadline = now + ANSWER_WITHIN;
         let pending = Pending {
             id,
             waiting,
@@ -299,7 +318,7 @@ impl Relay {
             apps: apps.iter().map(|app| app.index).collect(),
             tools: Vec::new(),
         };
-        let request = self.wait(id, waiting, now);
+        let request = self.wait(id, waiting, now + ANSWER_WITHIN);
         let to_apps = apps
             .iter()
             .map(|&app| self.send(app, "tools/list", &params, request))
@@ -325,8 +344,13 @@ impl Relay {
         let Some((app, tool)) = found else {
             return Steps::respond(error(&id, INVALID_PARAMS, "unknown tool"));
         };
+        let within = if self.asking.contains(&(app.index, tool.clone())) {
+            ANSWER_USER_WITHIN
+        } else {
+            ANSWER_WITHIN
+        };
         params.insert("name".into(), Value::String(tool));
-        let request = self.wait(id, Waiting::Call, now);
+        let request = self.wait(id, Waiting::Call, now + within);
         Steps {
             to_apps: vec![self.send(app, "tools/call", &params, request)],
             response: None,
@@ -343,6 +367,15 @@ impl Relay {
         response: AppResponse,
     ) -> Result<Option<Vec<u8>>, &'static str> {
         let Some(sent) = self.sent.remove(&response.id) else {
+            if let Some(at) = self
+                .late
+                .iter()
+                .position(|&late| late == (index, response.id))
+            {
+                // Answered for already: the user chose too late.
+                self.late.remove(at);
+                return Ok(None);
+            }
             return Err("it answered no request");
         };
         if sent.index != index {
@@ -360,7 +393,12 @@ impl Relay {
             Waiting::List { apps, tools } => {
                 apps.retain(|&waiting| waiting != index);
                 match response.answer {
-                    Answer::Result(ref result) => tools.extend(prefixed(sent.program, result)),
+                    Answer::Result(ref result) => {
+                        self.asking.retain(|(app, _)| *app != index);
+                        self.asking
+                            .extend(asking(result).into_iter().map(|tool| (index, tool)));
+                        tools.extend(prefixed(sent.program, result));
+                    }
                     Answer::Error(_) => eprintln!("{} did not list its tools", sent.program),
                 }
                 apps.is_empty()
@@ -396,7 +434,17 @@ impl Relay {
         let mut responses = Vec::new();
         for request in late {
             let pending = self.pending.remove(&request).expect("listed above");
-            self.sent.retain(|_, sent| sent.request != request);
+            let late = &mut self.late;
+            self.sent.retain(|&id, sent| {
+                let waits = sent.request == request;
+                if waits {
+                    late.push_back((sent.index, id));
+                    if late.len() > MAX_LATE {
+                        late.pop_front();
+                    }
+                }
+                !waits
+            });
             responses.push(match pending.waiting {
                 Waiting::List { tools, .. } => listed(&pending.id, tools),
                 Waiting::Call => error(
@@ -460,6 +508,19 @@ fn listed(id: &Value, tools: Vec<Value>) -> Vec<u8> {
     result.insert("ttlMs".into(), json!(TOOLS_TTL_MS));
     result.insert("cacheScope".into(), json!("private"));
     complete(id, result)
+}
+
+/// The names of the tools of a result of `tools/list` that ask the user
+/// first.
+fn asking(result: &Value) -> Vec<String> {
+    let tools = result.get("tools").and_then(Value::as_array);
+    tools
+        .map(Vec::as_slice)
+        .unwrap_or_default()
+        .iter()
+        .filter(|tool| tool.pointer("/_meta/dev.wireos~1asksUser") == Some(&Value::Bool(true)))
+        .filter_map(|tool| tool.get("name").and_then(Value::as_str).map(str::to_owned))
+        .collect()
 }
 
 /// The tools of a result of `tools/list` from the app `program`, each
