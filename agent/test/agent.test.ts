@@ -183,6 +183,8 @@ test("the system's prompt names the app and the time, and says tools give data",
   expect(text).toContain("without offsets");
   // A question is how the system UI knows the model waits for a reply.
   expect(text).toContain("end with no question");
+  // The user may have changed the app's data since an earlier prompt.
+  expect(text).toContain("Look data up with the tools");
 });
 
 test("a question ends with a question mark, in either width", () => {
