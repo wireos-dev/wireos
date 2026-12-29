@@ -676,3 +676,154 @@ fn the_terminal_starts_with_the_users_settings_and_keeps_them_in_step() {
     assert!(!live.display.draws_text_with("Theme"));
     assert!(live.display.find_text(GIVEN_UP).is_empty());
 }
+
+/// What the Terminal shows when its settings change, with nothing
+/// standing in: the launcher app, the system UI, the Settings app, and
+/// the port from its image.
+#[cfg(target_os = "linux")]
+mod terminal_settings {
+    use super::*;
+
+    const MENU_BUTTON: &str = "\u{2022}\u{2022}\u{2022}";
+    /// The background of Ghostty's theme Man Page, in its card in the
+    /// Settings app and in the Terminal.
+    const MAN_PAGE: u32 = 0xfef49c;
+
+    /// The service with the user's settings in memory, and the Terminal's
+    /// entry; `None`, with a note, where something is not built.
+    fn start() -> Option<(Live, &'static RegisteredApp)> {
+        let port = crate::registry::terminal_port();
+        let programs = [
+            LAUNCHER_APP.program,
+            SYSTEM_UI_APP.program,
+            registered("settings").program,
+        ];
+        let mut live = Live::start(&programs)?;
+        let built = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../out/bin");
+        let declarations = Processes::new(built, Sandbox::Bubblewrap).declarations(APPS);
+        if !declarations.iter().any(|found| found.app == port) {
+            eprintln!("skipped: the image of {port} and its declaration are not built");
+            return None;
+        }
+        live.service.settings = Settings::in_memory(declarations);
+        let terminal = APPS.iter().find(|app| app.name == "Terminal").unwrap();
+        Some((live, terminal))
+    }
+
+    impl Live {
+        /// Opens the Terminal from Home and waits for its prompt.
+        fn open_terminal(&mut self, terminal: &RegisteredApp) {
+            self.tap_icon(terminal);
+            self.until("the shell shows its prompt", |live| {
+                live.display.draws_text_with("app@wireos")
+            });
+        }
+
+        /// Waits for the open app to have grown into its slot, under the
+        /// bar.
+        fn until_opened(&mut self) {
+            self.until("the bar has faded in", |live| {
+                let on_bar = live.display.hit(40.0, 20.0);
+                on_bar == live.service.screen.as_ref().map(|screen| screen.bar.home())
+            });
+        }
+
+        /// Taps Home and waits for the home screen.
+        fn go_home(&mut self) {
+            self.until_opened();
+            self.tap((40.0, 20.0));
+            self.until("the home screen is back", |live| {
+                live.service.open.is_none() && live.drawn("\u{2039} Home") == 0
+            });
+        }
+
+        /// Opens the Settings app at the Terminal's page from Home, where
+        /// the folder of the Terminal may be open.
+        fn open_terminal_settings(&mut self) {
+            if self.drawn("Terminal") > 0 {
+                // A tap outside the folder's panel closes it.
+                let corner = (5.0, self.ui.viewport().1 - 5.0);
+                self.tap(corner);
+                self.until("the folder is closed", |live| live.drawn("Terminal") == 0);
+            }
+            self.tap_icon(registered("settings"));
+            self.until_opened();
+            self.until("the Settings app lists the Terminal", |live| {
+                live.drawn("Terminal") == 1
+            });
+            let row = self.display.find_text("Terminal")[0];
+            self.tap(row);
+            self.until("the Terminal's settings are drawn", |live| {
+                live.drawn("Man Page") == 1 && live.drawn("Font Size") == 1
+            });
+        }
+
+        /// In the Settings app, picks Man Page and makes the font a size
+        /// larger, and waits for both to be the user's settings.
+        fn pick_man_page_and_a_larger_font(&mut self) {
+            let port = crate::registry::terminal_port();
+            let card = self.display.find_text("Man Page")[0];
+            self.tap((card.0, card.1 - 60.0));
+            let larger = self.display.find_text("+")[0];
+            self.tap(larger);
+            self.until("the picks are the user's settings", |live| {
+                let values = live.service.settings.values(port).unwrap();
+                values["theme"] == "Man Page" && values["fontSize"] == 16
+            });
+        }
+
+        /// Asserts that the Terminal, in front, is drawn in Man Page's
+        /// colors and that its system menu says the larger font.
+        fn until_the_terminal_follows(&mut self) {
+            self.until_opened();
+            self.until("the terminal is drawn in Man Page's colors", |live| {
+                !live.display.fills(MAN_PAGE).is_empty()
+            });
+            let button = self.display.find_text(MENU_BUTTON)[0];
+            self.tap(button);
+            self.until("its menu says the larger font", |live| {
+                live.drawn("Font Size: 16") == 1
+            });
+            assert!(self.display.find_text(GIVEN_UP).is_empty());
+        }
+    }
+
+    /// The owner's path: the Terminal is opened, Home keeps it running,
+    /// the Settings app changes its theme and its font size, and opened
+    /// again it shows both.
+    #[test]
+    fn the_terminal_kept_at_home_follows_what_the_settings_app_sets() {
+        let Some((mut live, terminal)) = start() else {
+            return;
+        };
+        live.open_terminal(terminal);
+        assert!(live.display.fills(MAN_PAGE).is_empty());
+        live.go_home();
+        assert!(live.service.kept_running(terminal.program));
+        live.open_terminal_settings();
+        live.pick_man_page_and_a_larger_font();
+        live.go_home();
+        live.tap_icon(terminal);
+        live.until_the_terminal_follows();
+    }
+
+    /// A Terminal that has ended is started again with what the Settings
+    /// app set meanwhile, from the file it is given as it starts.
+    #[test]
+    fn the_terminal_started_again_has_what_the_settings_app_set() {
+        let Some((mut live, terminal)) = start() else {
+            return;
+        };
+        live.open_terminal(terminal);
+        let focused = live.focus_of_the_open_app().unwrap();
+        live.type_line(focused, "exit");
+        live.until("the Terminal has ended and is not kept", |live| {
+            live.service.open.is_none() && !live.service.kept_running(terminal.program)
+        });
+        live.open_terminal_settings();
+        live.pick_man_page_and_a_larger_font();
+        live.go_home();
+        live.open_terminal(terminal);
+        live.until_the_terminal_follows();
+    }
+}
