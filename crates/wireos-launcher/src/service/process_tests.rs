@@ -168,7 +168,19 @@ impl Live {
             }
         }
         self.until("the icon is drawn", |live| live.drawn(app.name) == 1);
-        let icon = self.display.find_text(app.name)[0];
+        // An icon in a folder moves while the folder opens: it is tapped
+        // where it has come to rest.
+        let mut icon = self.display.find_text(app.name)[0];
+        for _ in 0..100 {
+            std::thread::sleep(Duration::from_millis(100));
+            self.service.tick(&mut self.ui);
+            self.show();
+            let now = self.display.find_text(app.name)[0];
+            if now == icon {
+                break;
+            }
+            icon = now;
+        }
         self.tap(icon);
         icon
     }
