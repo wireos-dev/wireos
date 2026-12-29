@@ -1,7 +1,7 @@
 {
   "name": "orchestrator",
   "description": "The orchestrator: a home screen of cards, an experiment in UX with fake data.",
-  "version": "0.8.0",
+  "version": "0.8.1",
   "private": true,
   "type": "module",
   "license": "MIT",
