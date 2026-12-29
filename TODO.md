@@ -342,9 +342,10 @@ and run on Bun, each built into one executable
 - [x] CI: build the whole system and test the launcher and the apps. (P1)
 - [ ] The WebGPU and WebGL 2 renderers differ at hairlines and lines
   at fractions of a pixel: by up to 19 at Calendar's month grid, and
-  by up to 207 at its week's grid and the line of the time now, so
-  `scripts/screenshots.py` fails its scenes `calendar` and
-  `calendar-week`; the fix belongs in ViewWire's renderers. (P2)
+  by up to 93 at its week's grid, so `scripts/screenshots.py` fails
+  its scenes `calendar`, `calendar-week`, and the four `prompt` scenes,
+  which show the month under the field; the fix belongs in ViewWire's
+  renderers. (P2)
 - [ ] CI: compare screenshots of the whole system
   (`scripts/screenshots.py`). This repository holds the main CI;
   ViewWire keeps only the checks of its own library. (P1)

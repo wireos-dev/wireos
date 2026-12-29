@@ -28,8 +28,9 @@ changes there do before they are committed.
 Screenshots, and an image of each difference, go to out/screenshots/.
 The exit status is 1 if a comparison fails.
 
-Requires Python 3.10 or later, Playwright and Pillow, and fonts on the
-machine. With uv, which fetches the two packages for the run:
+Requires Python 3.10 or later, Playwright and Pillow, fonts on the
+machine, and libfaketime (`sudo apt install libfaketime`) for the scenes
+that show the apps' clock, as FIXED_CLOCK says. With uv, which fetches the two packages for the run:
 
     uv run --with playwright --with pillow playwright install chromium
     uv run --with playwright --with pillow scripts/screenshots.py
@@ -501,6 +502,16 @@ def fake_model():
         finally:
             httpd.shutdown()
 
+# Scenes that show the apps' clock, such as the week of today, and the
+# time it is set to there, in TIME_ZONE, by libfaketime: a Wednesday in
+# the middle of a month, in working hours. Each process's clock starts
+# at that time when the process starts, and runs from there, so an app
+# that a scene opens is a few seconds past it. libfaketime is preloaded
+# into the server, which passes it to the launcher service and the apps:
+# these scenes start the apps without a sandbox, which would keep it out.
+FIXED_CLOCK = {"calendar-week": "2026-12-16 10:20:00"}
+TIME_ZONE = "Asia/Taipei"
+FAKETIME = Path("/usr/lib/x86_64-linux-gnu/faketime/libfaketime.so.1")
 # Scenes that must draw the same pixels as another scene.
 SAME_AS = {"gpu-crash": "home"}
 # How long, in real time, the display may take to set its renderer up again.
@@ -603,29 +614,43 @@ def shoot(tree, out, scenes):
                 for name, steps in scenes.items()
                 if HOME_APPS.get(name, LAUNCHER) == home and (name in WITH_MODEL) == model
             }
-            if not of_home:
-                continue
-            with fake_model() if model else contextlib.nullcontext({"WIREOS_MODEL_CONFIG": ""}) as environment:
-                with server(tree, home, environment) as url:
-                    asyncio.run(shoot_all(url, out, of_home))
+            # Those with a fixed clock, each on a server of its own.
+            groups = [({k: v for k, v in of_home.items() if k not in FIXED_CLOCK}, None)]
+            groups += [({k: v}, FIXED_CLOCK[k]) for k, v in of_home.items() if k in FIXED_CLOCK]
+            for group, clock in groups:
+                if not group:
+                    continue
+                with fake_model() if model else contextlib.nullcontext({"WIREOS_MODEL_CONFIG": ""}) as environment:
+                    with server(tree, home, environment, clock) as url:
+                        asyncio.run(shoot_all(url, out, group, clock))
 
 
 @contextlib.contextmanager
-def server(tree, home=LAUNCHER, extra=None):
+def server(tree, home=LAUNCHER, extra=None, clock=None):
     """The system built in `tree`, with `home` as its home app, and
-    `extra` in its environment. The server passes its environment to
-    the launcher services it starts."""
+    `extra` in its environment, and its clock set to `clock` in
+    TIME_ZONE if given. The server passes its environment to the
+    launcher services it starts."""
     port = free_port()
     # Revisions before world.lock chose the checkouts built into world/.
     built = tree / "out" if (tree / "out" / "bin").exists() else tree / "world"
+    environment = {**os.environ, "WIREOS_HOME": home, **(extra or {})}
+    # libfaketime is preloaded by `env`, after systemd-run, whose own
+    # clock it would set too.
+    fixed = []
+    if clock is not None:
+        if not FAKETIME.exists():
+            raise SystemExit(f"{FAKETIME} is not there, which the scenes of {sorted(FIXED_CLOCK)} need: install libfaketime")
+        fixed = ["env", f"LD_PRELOAD={FAKETIME}", f"FAKETIME=@{clock}", f"TZ={TIME_ZONE}"]
+        environment["WIREOS_SANDBOX"] = "none"
     command = [
+        *fixed,
         str(built / "bin" / "wireos-server"),
         "--listen",
         f"127.0.0.1:{port}",
         "--web-dir",
         str(built / "web"),
     ]
-    environment = {**os.environ, "WIREOS_HOME": home, **(extra or {})}
     process = subprocess.Popen(delegated(command), env=environment, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     url = f"http://127.0.0.1:{port}"
     try:
@@ -670,7 +695,9 @@ def wait_until_served(url, timeout_s=30):
         time.sleep(0.2)
 
 
-async def shoot_all(url, out, scenes):
+async def shoot_all(url, out, scenes, clock=None):
+    """Draws `scenes` with both renderers; in TIME_ZONE, as the apps'
+    clock is, if it is set to `clock`, and else in the machine's."""
     async with async_playwright() as playwright:
         browser = await playwright.chromium.launch(args=BROWSER_FLAGS)
         try:
@@ -678,13 +705,14 @@ async def shoot_all(url, out, scenes):
                 for name, steps in scenes.items():
                     path = out / renderer / f"{name}.png"
                     print(f"==> {path}")
-                    await shoot_scene(browser, f"{url}/?renderer={renderer}", steps, path)
+                    zone = TIME_ZONE if clock is not None else None
+                    await shoot_scene(browser, f"{url}/?renderer={renderer}", steps, path, zone)
         finally:
             await browser.close()
 
 
-async def shoot_scene(browser, url, steps, path):
-    page = await browser.new_page(viewport=VIEWPORT, device_scale_factor=DEVICE_SCALE)
+async def shoot_scene(browser, url, steps, path, time_zone=None):
+    page = await browser.new_page(viewport=VIEWPORT, device_scale_factor=DEVICE_SCALE, timezone_id=time_zone)
     errors = []
     log = []
     # Warnings are expected while the GPU is lost.
