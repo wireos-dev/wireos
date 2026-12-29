@@ -6,8 +6,10 @@
 
 > 本文譯自英文版 README。內容以英文版為準，譯文可能落後於英文版。
 
-**試試 demo：<https://demo.wireos.dev>**。裡面有功能完整的終端機（Linux port）、計算機（WireOS 原生 app），
-以及幾個有即時動畫的 demo app（WireOS 原生 app）。
+**試試 demo：<https://demo.wireos.dev>**。裡面有 Calendar、Reminders 和 Notes，這些 WireOS
+原生 app 在你使用其他 app 時會繼續執行；有功能完整的終端機，也就是移植自 Linux 的 Ghostty；
+還有計算機，以及幾個有即時動畫的 demo app。這是 demo 網站：什麼都不會保存，關掉網頁後，
+所有 app 的資料都會消失。
 
 [![WireOS 導覽：Calendar 的月、週、日檢視，一邊輸入一邊自動變成清單的筆記，以及執行 fastfetch、從系統選單切換 theme 的 Terminal](https://raw.githubusercontent.com/wireos-dev/media/main/tour-small-v0_7_0-dev.webp)](https://demo.wireos.dev)
 
