@@ -17,6 +17,7 @@ libc = "0.2.192"
 prost = "0.14.6"
 rusqlite = { version = "0.44.0", features = ["bundled"] }
 serde_json = "1.0.157"
+toml = { version = "1.2.3", default-features = false, features = ["parse", "serde", "std"] }
 wireos-launcher = { path = "crates/wireos-launcher" }
 # ViewWire is used at a pinned revision; move all of them together.
 # scripts/make-world.sh builds the web display from the same revision.

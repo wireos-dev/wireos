@@ -1,0 +1,276 @@
+//! The settings of the model: one TOML file with the OpenRouter key,
+//! `api_key`, and the model to ask, `model` (design decision 34).
+//!
+//! The file is the one [`MODEL_CONFIG_VARIABLE`] names: a checkout's
+//! `.config/openrouter.toml`, which `start-world.sh` names, or the copy
+//! that systemd puts in the service's credentials directory. It is
+//! refused unless this process's user owns it and no one else can read
+//! or write it; the system then runs without a model. Nothing here says
+//! the key: not an error, not the log, not `Debug`.
+
+use std::fs::File;
+use std::io::Read;
+use std::os::unix::fs::MetadataExt;
+use std::path::Path;
+
+/// The variable that names the file.
+pub const MODEL_CONFIG_VARIABLE: &str = "WIREOS_MODEL_CONFIG";
+
+/// The longest file that is read: one of three keys is a few hundred
+/// bytes.
+const MAX_LENGTH: u64 = 16 * 1024;
+
+/// The longest key and model ID that are taken.
+const MAX_KEY_LENGTH: usize = 512;
+const MAX_MODEL_LENGTH: usize = 128;
+
+/// The OpenRouter key: kept, passed to the agent, and never shown.
+#[derive(Clone, PartialEq, Eq)]
+pub struct ApiKey(String);
+
+impl ApiKey {
+    /// The key itself, to pass to the agent and nowhere else.
+    pub fn expose(&self) -> &str {
+        &self.0
+    }
+}
+
+impl std::fmt::Debug for ApiKey {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "ApiKey({} bytes)", self.0.len())
+    }
+}
+
+/// What the file says.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ModelConfig {
+    pub api_key: ApiKey,
+    /// OpenRouter's ID of the model, such as `anthropic/claude-sonnet-5.6`.
+    pub model: String,
+    /// Where OpenRouter's API is, if not at `https://openrouter.ai/api/v1`:
+    /// for a test's fake server, or another server of the same API.
+    pub base_url: Option<String>,
+}
+
+impl ModelConfig {
+    /// The settings in the file [`MODEL_CONFIG_VARIABLE`] names, if it
+    /// names one that may be used. Why there is no model is written to
+    /// the log.
+    pub fn from_env() -> Option<ModelConfig> {
+        let Some(path) = std::env::var_os(MODEL_CONFIG_VARIABLE) else {
+            eprintln!("no model: {MODEL_CONFIG_VARIABLE} is not set");
+            return None;
+        };
+        let path = Path::new(&path);
+        match ModelConfig::read(path) {
+            Ok(config) => {
+                eprintln!("model {} from {}", config.model, path.display());
+                Some(config)
+            }
+            Err(why) => {
+                eprintln!("no model: {}: {why}", path.display());
+                None
+            }
+        }
+    }
+
+    /// Reads the file at `path`, which this process's user must own
+    /// and which must be readable by that user alone.
+    pub fn read(path: &Path) -> Result<ModelConfig, String> {
+        let file = File::open(path).map_err(|error| error.to_string())?;
+        // The file that was opened, not the path, which could change.
+        let metadata = file.metadata().map_err(|error| error.to_string())?;
+        if !metadata.is_file() {
+            return Err("not a regular file".to_owned());
+        }
+        // SAFETY: `geteuid` takes nothing and cannot fail.
+        let me = unsafe { libc::geteuid() };
+        private(metadata.uid(), metadata.mode(), me)?;
+        if metadata.len() > MAX_LENGTH {
+            return Err("too long".to_owned());
+        }
+        let mut text = String::new();
+        file.take(MAX_LENGTH)
+            .read_to_string(&mut text)
+            .map_err(|_| "not UTF-8".to_owned())?;
+        ModelConfig::parse(&text)
+    }
+
+    /// The settings that `text`, the file's TOML, says. An error never
+    /// quotes the file, which holds the key.
+    pub fn parse(text: &str) -> Result<ModelConfig, String> {
+        let table: toml::Table = text.parse().map_err(|error: toml::de::Error| {
+            let line = error
+                .span()
+                .map(|span| text[..span.start.min(text.len())].lines().count().max(1));
+            match line {
+                Some(line) => format!("not TOML, at line {line}"),
+                None => "not TOML".to_owned(),
+            }
+        })?;
+        if let Some(key) = table
+            .keys()
+            .find(|key| !matches!(key.as_str(), "api_key" | "model" | "base_url"))
+        {
+            return Err(format!(
+                "unknown key {key}: api_key, model, and base_url are known"
+            ));
+        }
+        let text_of = |key: &str| match table.get(key) {
+            None => Ok(None),
+            Some(toml::Value::String(value)) => Ok(Some(value.clone())),
+            Some(_) => Err(format!("{key} is not a string")),
+        };
+        let api_key = text_of("api_key")?.ok_or("no api_key")?;
+        if api_key.is_empty()
+            || api_key.len() > MAX_KEY_LENGTH
+            || !api_key.bytes().all(|byte| byte.is_ascii_graphic())
+        {
+            return Err("api_key is not a key".to_owned());
+        }
+        let model = text_of("model")?.ok_or("no model")?;
+        let model_ok = |byte: u8| byte.is_ascii_alphanumeric() || b"._:/-".contains(&byte);
+        if model.is_empty() || model.len() > MAX_MODEL_LENGTH || !model.bytes().all(model_ok) {
+            return Err(
+                "model is not a model's ID, such as anthropic/claude-sonnet-5.6".to_owned(),
+            );
+        }
+        let base_url = text_of("base_url")?;
+        if let Some(url) = &base_url {
+            let scheme_ok = url.starts_with("https://") || url.starts_with("http://");
+            if !scheme_ok || url.len() > 256 || !url.bytes().all(|byte| byte.is_ascii_graphic()) {
+                return Err("base_url is not an http or https URL".to_owned());
+            }
+        }
+        Ok(ModelConfig {
+            api_key: ApiKey(api_key),
+            model,
+            base_url,
+        })
+    }
+}
+
+/// Whether a file owned by `owner`, with `mode`, may hold the key for
+/// the user `me`: it must be that user's, and no one else may read or
+/// write it, as with mode 600 or 400.
+fn private(owner: u32, mode: u32, me: u32) -> Result<(), String> {
+    if owner != me {
+        return Err(format!("owned by the user {owner}, not by this one, {me}"));
+    }
+    if mode & 0o077 != 0 {
+        return Err(format!(
+            "others can read it, mode {:o}: make it chmod 600",
+            mode & 0o777
+        ));
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::os::unix::fs::PermissionsExt;
+
+    const KEY: &str = "sk-or-v1-test-0123456789";
+
+    fn written(test: &str, text: &str, mode: u32) -> std::path::PathBuf {
+        let path =
+            std::env::temp_dir().join(format!("wireos-model-{}-{test}.toml", std::process::id()));
+        std::fs::write(&path, text).unwrap();
+        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(mode)).unwrap();
+        path
+    }
+
+    #[test]
+    fn a_private_file_gives_the_key_and_the_model() {
+        let text = format!("# mine\napi_key = \"{KEY}\"\nmodel = 'anthropic/claude-sonnet-5.6'\n");
+        let path = written("private", &text, 0o600);
+        let config = ModelConfig::read(&path).unwrap();
+        std::fs::remove_file(&path).unwrap();
+        assert_eq!(config.api_key.expose(), KEY);
+        assert_eq!(config.model, "anthropic/claude-sonnet-5.6");
+        assert_eq!(config.base_url, None);
+    }
+
+    #[test]
+    fn a_file_others_can_read_is_refused() {
+        let text = format!("api_key = \"{KEY}\"\nmodel = \"a/b\"\n");
+        for mode in [0o644, 0o640, 0o604, 0o620] {
+            let path = written(&format!("open-{mode:o}"), &text, mode);
+            let error = ModelConfig::read(&path).unwrap_err();
+            std::fs::remove_file(&path).unwrap();
+            assert!(error.contains("others can read it"), "{error}");
+            assert!(!error.contains(KEY));
+        }
+        let path = written("read-only", &text, 0o400);
+        assert!(ModelConfig::read(&path).is_ok());
+        std::fs::remove_file(&path).unwrap();
+    }
+
+    #[test]
+    fn a_file_of_another_user_is_refused() {
+        assert!(private(1000, 0o100600, 1000).is_ok());
+        let error = private(0, 0o100600, 1000).unwrap_err();
+        assert!(error.contains("owned by the user 0"), "{error}");
+        assert!(private(1000, 0o100660, 1000).is_err());
+    }
+
+    #[test]
+    fn what_is_not_a_file_of_settings_is_refused_without_quoting_it() {
+        let cases = [
+            (format!("api_key = \"{KEY}"), "not TOML, at line 1"),
+            (
+                format!("model = \"a/b\"\napi_key = {KEY}"),
+                "not TOML, at line 2",
+            ),
+            ("model = \"a/b\"".to_owned(), "no api_key"),
+            (format!("api_key = \"{KEY}\""), "no model"),
+            (
+                format!("api_key = \"{KEY}\"\nmodel = 1"),
+                "model is not a string",
+            ),
+            (
+                format!("api_key = \"{KEY}\"\nmodel = \"a b\""),
+                "model is not",
+            ),
+            (
+                format!("api_key = \"{KEY} x\"\nmodel = \"a/b\""),
+                "api_key is not a key",
+            ),
+            (
+                format!("api_key = \"{KEY}\"\nmodel = \"a/b\"\nkey = 1"),
+                "unknown key key",
+            ),
+            (
+                format!("api_key = \"{KEY}\"\nmodel = \"a/b\"\nbase_url = \"file:///\""),
+                "base_url is not",
+            ),
+        ];
+        for (text, expected) in cases {
+            let error = ModelConfig::parse(&text).unwrap_err();
+            assert!(error.contains(expected), "{text:?}: {error}");
+            assert!(!error.contains(KEY), "{error}");
+        }
+    }
+
+    #[test]
+    fn the_key_is_not_shown_in_debug() {
+        let text = format!(
+            "api_key = \"{KEY}\"\nmodel = \"a/b\"\nbase_url = \"http://127.0.0.1:9/api/v1\""
+        );
+        let config = ModelConfig::parse(&text).unwrap();
+        assert_eq!(
+            config.base_url.as_deref(),
+            Some("http://127.0.0.1:9/api/v1")
+        );
+        let shown = format!("{config:?}");
+        assert!(!shown.contains(KEY), "{shown}");
+        assert!(shown.contains("ApiKey(24 bytes)"), "{shown}");
+    }
+
+    #[test]
+    fn a_missing_file_is_said() {
+        let error = ModelConfig::read(Path::new("/nonexistent/openrouter.toml")).unwrap_err();
+        assert!(error.contains("No such file"), "{error}");
+    }
+}

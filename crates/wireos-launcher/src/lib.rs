@@ -10,6 +10,7 @@
 //! bar that no app can draw on. It answers what an app asks of the system
 //! over the app's system channel.
 
+pub mod agent;
 mod descriptors;
 mod image;
 mod limits;
