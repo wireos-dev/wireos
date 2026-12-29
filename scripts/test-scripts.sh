@@ -79,8 +79,11 @@ if [ "$(id -u)" != 0 ]; then
 fi
 if command -v systemd-analyze >/dev/null; then
     # The program is not there before it is installed; nothing else may
-    # be wrong with the unit.
+    # be wrong with the unit. What it says of the machine's own units,
+    # such as an option that its systemd no longer supports, is not this
+    # unit's: only lines that name this unit count.
     problems=$(systemd-analyze verify system/wireos.service 2>&1 |
+        grep 'wireos' |
         grep -v 'Command /opt/wireos/bin/wireos-server is not executable' || true)
     expect "systemd-analyze verifies the unit" "$problems" ""
 fi
