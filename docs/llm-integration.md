@@ -1,7 +1,7 @@
 # LLM integration
 
 How WireOS calls a large language model, and how what the model asks
-for reaches an app. A draft for 0.9.0; the decision is
+for reaches an app, as 0.9.0 does it. The decision is
 [design decision 34](design-decisions.md#34-a-model-is-reached-by-an-agent-process-of-the-systems-and-acts-only-through-the-launcher-services-tools),
 and what is not decided is in
 [open question 12](open-questions.md#12-what-of-the-llm-integration-is-not-decided).
@@ -28,10 +28,50 @@ that app, in words:
   done", "What is overdue?"
 
 **The model reaches that one app's tools and no other's**: in Calendar,
-only `calendar.*`. Calendar and Reminders come first; Notes follows.
-Under the field, one line shows the answer as it streams, what was done
-("Created the event 'Lunch with Amy', Friday 12:00"), and what the
-request cost.
+only `calendar.*`. Calendar, Reminders, and Notes have tools, and each
+asks the user before a change. Above the field, a small conversation
+area shows the prompt and the answer as it streams, and what was done;
+under it, one line says what the request cost.
+
+## The conversation
+
+Most prompts take one round: the model calls a tool and says what it
+did. Some take more, because the model has to ask: "Lunch with Amy"
+says no day. **The question is asked in the system UI, and the user
+answers in the same field**, with no dialog:
+
+- **Above the field, attached to it, is a conversation area**: the
+  latest exchange, the prompt and the reply, a few lines at most, and
+  scrollable up to the earlier messages of this app's conversation. It
+  is drawn over the bottom of the app, on frosted glass, and does not
+  push the app up. Text in it wraps within the screen, between words,
+  and between characters in Chinese and Japanese.
+- **When the model asks something**, a reply in words that ends the
+  round with a question, the area stays open with the question, the
+  field's placeholder becomes "Reply…", and what the user types next
+  goes on with the same conversation.
+- **When the work is done, or the user taps ✕**, the area closes to the
+  one line under the field: the start of the answer and the cost. A
+  tap on the line opens it again. An answer longer than that line keeps
+  the area open until ✕.
+- **The model's words appear only in the system UI's conversation area;
+  an app's confirmation of a change appears only in the app.** A dialog
+  for the model's question was not chosen: it would cover the app that
+  the question is about, and it would be mistaken for the app's own
+  confirmation, which is the one place where the user agrees to a
+  change.
+- Buttons for quick replies, such as the days the model offers, are
+  for later ([TODO](../TODO.md)).
+
+The field says what the agent is doing without words, with animations
+of layers that the display plays on its own clock, and nothing moves
+while it is idle:
+
+- **While the model works**, waiting or streaming, a sheen of a few
+  colors, the app's among them, moves along the field, again and again.
+- **While the model waits for the user's reply**, the field glows
+  slowly in the app's color, brightening and dimming over a few
+  seconds, beside the "Reply…" placeholder. Nothing flashes fast.
 
 An assistant that reaches every app, its bounds, and agents that run
 for days come later (CLAUDE.md, "Direction under discussion").
@@ -61,7 +101,10 @@ flowchart LR
 ```
 
 - **The prompt field is the system UI's**, in its slot, under the open
-  app's, and the open app's slot is shorter by its height. The system
+  app's, and the open app's slot is shorter by its height, 64 points.
+  The system UI's slot covers the screen below the bar and lets presses
+  through where it draws nothing; it takes the keys while its field
+  has the focus. The system
   UI already draws the system menu for every app
   ([design decision 23](design-decisions.md#23-an-apps-system-menu-is-data-and-the-system-ui-draws-it)),
   and is made of widgets, with text fields: one field for every app,
@@ -69,7 +112,8 @@ flowchart LR
   an app with the permission `tools`, and only when a model is set.
 - **The agent is a process of the system's, apart from the launcher
   service**, started by it when the first prompt is sent and kept until
-  the service ends. It holds the key, speaks to OpenRouter over HTTPS,
+  the service ends; one that ends fails the prompts it had, and is
+  started again with the next. It holds the key, speaks to OpenRouter over HTTPS,
   and is an MCP client of the launcher service. It is written in
   TypeScript
   ([design decision 11](design-decisions.md#11-widgets-and-everything-above-them-are-written-in-typescript)),
@@ -79,16 +123,39 @@ flowchart LR
   Parsing it, an HTTP client, and TLS belong outside the one process
   that is trusted.
 - **Its sandbox has a network**, which no app's has, and nothing of the
-  machine but its program. The key comes on its standard input as it
-  starts, never in its environment, its arguments, or a file in its
-  sandbox.
+  machine but its program and what a resolver and TLS read: the
+  resolver's files under `/etc` and the CA certificates. It is limited
+  in a cgroup of its own as an app is. The key comes on its standard
+  input as it starts, never in its environment, its arguments, or a
+  file in its sandbox.
 - **The launcher service scopes each prompt to one app**: it sends the
   agent the prompt with the app it is for, answers the agent's
   `tools/list` with that app's tools only, and refuses a `tools/call`
   for any other app's. A prompt in Calendar cannot touch Reminders.
 - **A conversation is one app's**: the agent keeps the exchange for each
   app apart, so that a second prompt in Calendar can say "and move it
-  to 1 pm", until the service ends.
+  to 1 pm", until the service ends. One prompt runs at a time in an
+  app; another app's can run beside it.
+
+### The agent's channel
+
+The agent's standard input is a system channel
+([system-channel.md](system-channel.md)), JSON-RPC in frames, with the
+launcher service at the other end:
+
+| Message | From | What it carries |
+|---|---|---|
+| `agent.start`, an event | the service, first | `apiKey`, `model`, and `baseUrl` if the file names one |
+| `agent.prompt`, a request | the service | the prompt's number, the app's ID and name, the text, and the display's time zone; answered when the prompt is done, with the reply, whether it asks, what was done, the model, the tokens, and the cost |
+| `agent.progress`, a notification | the agent | the reply so far, and the tool being called, at most ten times a second |
+| `tools/list`, `tools/call` | the agent | MCP, revision 2026-07-28, with the prompt's number in `_meta["dev.wireos/prompt"]` |
+
+The service scopes an MCP request by that number: it answers for the
+app of the prompt, takes the key out of `_meta` before the request
+goes on to the app, and refuses a request with no prompt running that
+it names. The agent gives the model a tool's name without the app's
+prefix, `create_event` for `calendar.create_event`, since a function's
+name may not have a dot, and puts it back for the call.
 
 ## The model and its tools
 
@@ -115,8 +182,10 @@ flowchart LR
 
 OpenRouter reports each request's tokens and cost when asked
 (`usage: {include: true}`). The line under the field ends with them,
-after the answer: "Sonnet 5.6 · 1,240 tokens · $0.004", and the total
-for the connection when there was more than one request. A user who
+after the answer: "Claude Sonnet 5.6 · 1,240 tokens · $0.0040", for
+every request of the prompt together, and the total for the connection
+once there was more than one prompt: "· $0.0125 in all". The model's
+name is OpenRouter's, without the provider before the colon. A user who
 pays for the key sees what each request costs; a request that cost
 more than was thought is seen at once.
 
@@ -138,6 +207,15 @@ service waits for an answer while the app shows the question: a call
 that the app says awaits the user is given 5 minutes, not the 30
 seconds of design decision 30.
 
+**The app says so in the tool's declaration**, not in each call: a tool
+that asks has `"_meta": {"dev.wireos/asksUser": true}` in its
+`tools/list` entry, which the `wireos` package's MCP server writes for
+a tool declared with `asksUser: true`. The service gives each call of
+that tool 5 minutes. A question unanswered after 5 minutes is taken as
+Cancel by the app, and an answer that comes after the service gave up
+is dropped, without the app being stopped as one that does not answer
+is.
+
 An app called while hidden, which design decision 30 allows, cannot
 show a question: in this first version, prompts come only from under
 the open app, so the app called is the one on the screen.
@@ -153,7 +231,12 @@ model = "anthropic/claude-sonnet-5.6"
 
 The launcher service reads it as it starts, refuses one that others can
 read, a mode other than 600 or owned by another user, and then runs with
-no model, with no prompt field, and says why in the log. It passes the
+no model, with no prompt field, and says why in the log. It may also
+name `base_url`, another server with OpenRouter's API, as the tests'
+fake one is. A file in the directory where systemd puts the service's
+credentials is taken as private as it is: systemd gives it to the
+service's user with an ACL, on a file that root owns, which the mode
+shows as readable by the group. It passes the
 key to the agent and keeps nothing else of it.
 
 - **From a checkout**, with `start-world.sh`: `.config/openrouter.toml`
@@ -219,4 +302,21 @@ every child inherits an environment.
   the model's provider, is the provider's to keep by its terms. The
   line under the field names the model.
 - **A public demo has no model** unless its operator gives one: a
-  visitor could spend the key.
+  visitor could spend the key. `start-world.sh --demo` and
+  `install-world.sh --demo` set none, even when
+  `.config/openrouter.toml` is there, unless `--with-model` is given
+  too.
+
+## Where 0.9.0 differs from the draft
+
+- **Notes is there too**: its tools ask before a change as
+  Calendar's and Reminders' do, so it has a field as well.
+- **The conversation area and the cues** were added after the draft,
+  for prompts that take more than one round.
+- **The model's name** in the line is OpenRouter's, "Claude Sonnet
+  5.6", not a shorter one the system would have to keep a list of.
+- **That the model asks** is told by its reply ending in a question
+  mark, which the system prompt asks it to do. Asking the model for a
+  structured answer would cost a second request.
+- **A credential of systemd** is not checked for its mode, as said
+  above.

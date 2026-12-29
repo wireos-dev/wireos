@@ -391,3 +391,9 @@ has the design. Not decided:
 - **Agents that run on their own**, on a schedule, and how the user
   sees and stops one.
 - **More than one provider**: a local model, or a provider's own API.
+- **Telling that the model asks**: 0.9.0 takes a reply that ends in a
+  question mark as a question; a tool the model calls to ask, or a
+  structured answer, would not depend on punctuation.
+- **Wrapping text by the display's own measure**: the system UI wraps
+  the conversation by estimated widths; the display's `report_size`
+  would tell it where a line really ends.
