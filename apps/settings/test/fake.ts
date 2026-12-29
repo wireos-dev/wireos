@@ -5,6 +5,7 @@
 import type {
   AppSettings,
   Choices,
+  Preview,
   SettingInfo,
   SettingValue,
   SettingsApp,
@@ -19,6 +20,18 @@ const THEMES = [
     (_, index) => `Theme ${String(index).padStart(3, "0")}`,
   ),
 ];
+
+/** A drawing of a choice: its color as the frame, and a word in white. */
+export function drawing(background: string, word: string): Preview {
+  return [
+    { rect: [0, 0, 1, 1], color: background },
+    { rect: [0.1, 0.6, 0.3, 0.2], color: "#ff0000" },
+    { text: word, at: [0.1, 0.1], size: 0.2, color: "#ffffff" },
+  ];
+}
+
+const LOOKS = ["", "Dusk", "Dawn", "Paper", "Ink"];
+const LOOK_COLORS = ["#202020", "#303050", "#f0e0d0", "#ffffff", "#000000"];
 
 /** The settings of each app, as the service would describe them. */
 function declared(): Map<string, SettingInfo[]> {
@@ -75,6 +88,19 @@ function declared(): Map<string, SettingInfo[]> {
           type: "string",
           choiceCount: THEMES.length,
           enumDefaultTitle: "Ghostty's Colors",
+          default: "",
+          value: "",
+          isSet: false,
+        },
+        {
+          key: "look",
+          title: "Look",
+          type: "string",
+          enum: LOOKS,
+          enumTitles: ["Plain", "Dusk", "Dawn", "Paper", "Ink"],
+          enumPreviews: LOOKS.map((look, index) =>
+            drawing(LOOK_COLORS[index] ?? "#000000", `word ${index}`),
+          ),
           default: "",
           value: "",
           isSet: false,

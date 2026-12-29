@@ -136,3 +136,79 @@ test("a narrow screen shows the apps, then an app's settings", async () => {
   bench.tapText("‹ Settings");
   expect(bench.texts()).not.toContain("Text Size");
 });
+
+/** The rectangles filled with the color `rgb`, as `0xrrggbb`. */
+function filled(bench: Bench, rgb: number): [number, number, number, number][] {
+  const want = [rgb >> 16, (rgb >> 8) & 0xff, rgb & 0xff];
+  return bench
+    .draw()
+    .filter(
+      (one) =>
+        one.kind === "fill" &&
+        want.every(
+          (channel, index) =>
+            Math.abs((one.color?.[index] ?? -1) * 255 - channel) < 0.5,
+        ),
+    )
+    .flatMap((one) => (one.rect === undefined ? [] : [one.rect]));
+}
+
+/** Where the card titled `title` has its title: the last text so. */
+function titleOf(bench: Bench, title: string): [number, number] {
+  const found = bench
+    .draw()
+    .filter((one) => one.kind === "text" && one.text === title)
+    .at(-1)?.rect;
+  if (found === undefined) {
+    throw new Error(`no card ${title}`);
+  }
+  return [found[0], found[1]];
+}
+
+test("choices with previews are cards in rows, the chosen one ringed, and a tap picks one", async () => {
+  const { bench, editor } = await open(900, "linux-ports/ghostty");
+  // The title of what is chosen is at the end of the setting's row.
+  expect(bench.texts().filter((text) => text === "Plain").length).toBe(2);
+  // Each card draws its preview: its words, and its rectangles in their
+  // colors, in fractions of a frame of 4:3.
+  expect(bench.texts()).toContain("word 3");
+  const [frame] = filled(bench, 0x202020);
+  if (frame === undefined) {
+    throw new Error("the frame of the first card is not drawn");
+  }
+  const [x, y, width, height] = frame;
+  expect(width / height).toBeCloseTo(4 / 3, 2);
+  const [wordX, wordY] = bench.rectOf("word 0");
+  expect(wordX).toBeCloseTo(x + 0.1 * width, 3);
+  expect(wordY).toBeCloseTo(y + 0.1 * height, 3);
+  const red = filled(bench, 0xff0000);
+  expect(red.length).toBe(5);
+  expect(red[0]?.[0]).toBeCloseTo(x + 0.1 * width, 3);
+  expect(red[0]?.[1]).toBeCloseTo(y + 0.6 * height, 3);
+  expect(red[0]?.[2]).toBeCloseTo(0.3 * width, 3);
+  // A pane of 647 holds four cards of at least 150 in a row.
+  const [plainX, plainY] = titleOf(bench, "Plain");
+  const [paperX, paperY] = titleOf(bench, "Paper");
+  const [inkX, inkY] = titleOf(bench, "Ink");
+  expect(titleOf(bench, "Dawn")[1]).toBe(plainY);
+  expect(paperY).toBe(plainY);
+  expect(paperX).toBeGreaterThan(plainX + 3 * 150);
+  expect(inkY).toBeGreaterThan(plainY + 100);
+  expect(inkX).toBe(plainX);
+  // The one chosen is ringed in the accent color, the others are not.
+  const rings = () => filled(bench, 0x007aff).filter((one) => one[3] > 100);
+  expect(rings().map((one) => one[0])).toEqual([plainX]);
+  bench.tap(paperX + 40, paperY - 50);
+  await settle(bench);
+  expect(editor.asked).toEqual(['setFor linux-ports/ghostty look "Paper"']);
+  expect(rings().map((one) => one[0])).toEqual([paperX]);
+  expect(bench.texts().filter((text) => text === "Paper").length).toBe(2);
+});
+
+test("a narrow screen holds fewer cards in a row", async () => {
+  const { bench } = await open(400, "linux-ports/ghostty");
+  const [plainX, plainY] = titleOf(bench, "Plain");
+  expect(titleOf(bench, "Dusk")[1]).toBe(plainY);
+  expect(titleOf(bench, "Dawn")).toEqual([plainX, expect.any(Number)]);
+  expect(titleOf(bench, "Dawn")[1]).toBeGreaterThan(plainY);
+});

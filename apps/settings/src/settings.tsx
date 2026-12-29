@@ -3,7 +3,8 @@
 // settings; at the right, the settings of the one selected, each as a
 // control: a toggle for a boolean, − and + and a slider for a number, a
 // list of choices for a choice among few, a searchable list for a choice
-// among many, and a field for a string. A setting the user set has
+// among many, a grid of cards for a choice whose choices have previews,
+// and a field for a string. A setting the user set has
 // Reset, and each app's page ends with Restore Defaults.
 //
 // The app holds nothing of its own: it asks the system for each page,
@@ -22,11 +23,13 @@ import {
 import { views } from "viewwire/jsx";
 import type {
   AppSettings,
+  Preview,
   SettingInfo,
   SettingValue,
   SettingsApp,
   SettingsEditorArea,
 } from "wireos";
+import { Tap, previewView } from "./preview.tsx";
 import { atFraction, fraction, shown, stepped } from "./values.ts";
 
 export type Msg =
@@ -58,8 +61,18 @@ interface Chooser {
   };
 }
 
-const { Button, Column, Label, Row, Scroll, Slider, Stack, TextField, Toggle } =
-  views<Msg>();
+const {
+  Button,
+  Column,
+  Label,
+  Row,
+  Scroll,
+  Slider,
+  Stack,
+  TextField,
+  Toggle,
+  Widget,
+} = views<Msg>();
 
 const WHITE = hex(0xffffff);
 const TEXT = hex(0x1c1c1e);
@@ -103,6 +116,13 @@ export const NARROW = 640;
 const SEGMENTED_CHOICES = 4;
 const LISTED_CHOICES = 8;
 const CHECK = "\u2713";
+/** The padding of the settings' pane, on each side. */
+const PANE_PADDING = 16;
+/** The cards of choices with previews: none narrower than this, this
+ * far apart, and the one chosen ringed this thick. */
+const CARD_WIDTH = 150;
+const CARD_GAP = 12;
+const CARD_RING = 3;
 
 export interface SettingsOptions {
   /** The app whose settings are shown first, as when the Settings app
@@ -357,7 +377,7 @@ export class SettingsAppView implements App<Msg> {
       <Column
         sizing={FILL}
         gap={10}
-        padding={Insets.all(16)}
+        padding={Insets.all(PANE_PADDING)}
         horizontal="start"
         style={{ backgroundColor: WHITE }}
       >
@@ -481,6 +501,13 @@ export class SettingsAppView implements App<Msg> {
         </Row>
       );
     }
+    if (setting.enumPreviews !== undefined) {
+      return (
+        <Label font={ROW_FONT} color={SECONDARY}>
+          {shown(setting, value)}
+        </Label>
+      );
+    }
     if (setting.choiceCount !== undefined) {
       return (
         <Button colors={PLAIN} onTap={{ kind: "choose", key }}>
@@ -513,6 +540,9 @@ export class SettingsAppView implements App<Msg> {
     }
     if (setting.type !== "string") {
       return false;
+    }
+    if (setting.enum !== undefined && setting.enumPreviews !== undefined) {
+      return this.cards(setting, setting.enum, setting.enumPreviews);
     }
     if (
       setting.enum !== undefined &&
@@ -567,6 +597,76 @@ export class SettingsAppView implements App<Msg> {
           </Button>
         )}
       </Row>
+    );
+  }
+
+  /** The width the settings' pane has for what it shows. */
+  private paneWidth(): number {
+    const pane =
+      this.width < NARROW ? this.width : this.width - SIDEBAR_WIDTH - 1;
+    return Math.max(pane - 2 * PANE_PADDING, CARD_WIDTH);
+  }
+
+  /** The choices of a setting as cards, each its preview with its title
+   * under it, as many in a row as the pane holds; the one chosen is
+   * ringed. */
+  private cards(
+    setting: SettingInfo,
+    choices: readonly string[],
+    previews: readonly Preview[],
+  ): View<Msg> {
+    const width = this.paneWidth();
+    const columns = Math.max(
+      1,
+      Math.floor((width + CARD_GAP) / (CARD_WIDTH + CARD_GAP)),
+    );
+    const card = Math.floor((width - CARD_GAP * (columns - 1)) / columns);
+    const rows: View<Msg>[] = [];
+    for (let start = 0; start < choices.length; start += columns) {
+      rows.push(
+        <Row sizing={FILL_WIDTH} gap={CARD_GAP}>
+          {choices.slice(start, start + columns).map((choice, index) => {
+            const chosen = setting.value === choice;
+            return (
+              <Widget
+                widget={
+                  new Tap<Msg>({ kind: "set", key: setting.key, value: choice })
+                }
+                sizing={{ width: card, height: "fit" }}
+              >
+                <Column sizing={{ width: card, height: "fit" }} gap={6}>
+                  <Stack
+                    padding={Insets.all(CARD_RING)}
+                    style={{
+                      backgroundColor: chosen ? ACCENT : SEPARATOR,
+                      cornerRadius: 10,
+                    }}
+                  >
+                    {previewView(
+                      previews[start + index] ?? [],
+                      card - 2 * CARD_RING,
+                      7,
+                    )}
+                  </Stack>
+                  <Label
+                    font={SMALL_FONT}
+                    color={chosen ? ACCENT : TEXT}
+                    alignment={HorizontalAlignment.CENTER}
+                    sizing={FILL_WIDTH}
+                  >
+                    {shown(setting, choice)}
+                  </Label>
+                </Column>
+              </Widget>
+            );
+          })}
+        </Row>,
+      );
+    }
+    return (
+      <Column sizing={FILL_WIDTH} gap={CARD_GAP + 4}>
+        {rows}
+      </Column>
     );
   }
 
