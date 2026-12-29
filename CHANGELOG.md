@@ -22,6 +22,10 @@ one-line summary.
   knowing nothing of what it is a drawing of
   ([design decision 33](docs/design-decisions.md#33-a-choice-may-carry-a-preview-a-drawing-as-data-that-the-settings-app-draws-knowing-nothing-of-the-app)).
   `wireos` checks and types them as `Preview`.
+- The debug overlay at the bottom right of the web display shows the
+  round-trip time to the launcher service, the latest and the median of
+  the last 5, measured every 2 seconds with a ping that ViewWire's
+  protocol now carries, as `RTT: 42 ms (median 40 ms)`.
 
 ### Changed
 
