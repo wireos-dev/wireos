@@ -40,11 +40,16 @@ See "Development environment" in CLAUDE.md for the system's packages.
 import argparse
 import asyncio
 import contextlib
+import datetime
+import http.server
+import json
 import os
 import shutil
 import socket
 import subprocess
 import sys
+import tempfile
+import threading
 import time
 import urllib.request
 from dataclasses import dataclass
@@ -274,6 +279,19 @@ def key(label):
     return Click(*CALCULATOR_KEYS[label])
 
 
+# The prompt field under an app with tools, at the bottom of the
+# screen: apps/system-ui/src/prompt.ts.
+PROMPT_FIELD = (VIEWPORT["width"] / 2, VIEWPORT["height"] - 26)
+# Calendar's Add, in the question it asks before an agent's change.
+CALENDAR_ADD = (434, 300)
+
+
+def prompt(text):
+    """Types `text` in the prompt field and sends it, and gives the fake
+    model time to answer."""
+    return [Click(*PROMPT_FIELD), Idle(0.3), Type(text), Key("Enter"), Idle(2.0)]
+
+
 SCENES = {
     "home": [Wait(1000)],
     "hover": [Wait(500), Move(*icon("Calendar")), Wait(1000)],
@@ -362,6 +380,39 @@ SCENES = {
         Idle(1.0),
         Wait(500),
     ],
+    # The prompt field under Calendar, with a model set: the fake one of
+    # FakeModel, which answers at once and costs nothing.
+    "prompt": [Wait(500), *open_app("Calendar"), Wait(1500)],
+    # The model asks which day: the conversation over the app, and the
+    # field glowing for a reply.
+    "prompt-asking": [
+        Wait(500),
+        *open_app("Calendar"),
+        Wait(1500),
+        *prompt("Lunch with Amy"),
+        Wait(700),
+    ],
+    # The model makes the event, and Calendar asks first; the field's
+    # sheen moves while the call waits.
+    "prompt-confirm": [
+        Wait(500),
+        *open_app("Calendar"),
+        Wait(1500),
+        *prompt("Lunch with Amy on Friday at noon"),
+        Wait(600),
+    ],
+    # The user agreed: the event is in the calendar, and the line says
+    # what was done and what it cost.
+    "prompt-done": [
+        Wait(500),
+        *open_app("Calendar"),
+        Wait(1500),
+        *prompt("Lunch with Amy on Friday at noon"),
+        Wait(600),
+        Click(*CALENDAR_ADD),
+        Idle(2.0),
+        Wait(1000),
+    ],
     # Must draw what "home" draws.
     "gpu-crash": [Wait(500), CrashGpu(), Wait(500)],
     # The orchestrator: one card maximized and four minimized.
@@ -379,6 +430,76 @@ SCENES = {
 ORCHESTRATOR = "orchestrator"
 HOME_APPS = {name: ORCHESTRATOR for name in SCENES if name.startswith(ORCHESTRATOR)}
 LAUNCHER = "launcher"
+# The scenes drawn with a model set, the fake one; the others have none.
+WITH_MODEL = {name for name in SCENES if name.startswith("prompt")}
+
+
+class FakeModel(http.server.BaseHTTPRequestHandler):
+    """A fake OpenRouter on loopback, for the scenes with a model, so
+    that they need no key and no network and cost nothing: it lists one
+    model, and answers a completion by what it was asked. A prompt that
+    names a day makes the event the next Friday at noon; one that does
+    not is asked which day; a tool's result is answered with what was
+    done."""
+
+    MODEL = "anthropic/claude-sonnet-5.6"
+
+    def log_message(self, *args):
+        pass
+
+    def do_GET(self):
+        if self.path.endswith("/models"):
+            listed = {"id": self.MODEL, "name": "Anthropic: Claude Sonnet 5.6", "supported_parameters": ["tools"]}
+            self.reply("application/json", json.dumps({"data": [listed]}))
+        else:
+            self.send_error(404)
+
+    def do_POST(self):
+        length = int(self.headers.get("Content-Length", "0"))
+        asked = json.loads(self.rfile.read(length) or b"{}")
+        last = (asked.get("messages") or [{}])[-1]
+        if last.get("role") == "tool":
+            delta = {"content": "Added Lunch with Amy on Friday at 12:00."}
+        elif "friday" in str(last.get("content", "")).lower():
+            # Noon in the page's time zone, which is the machine's.
+            today = datetime.datetime.now().astimezone()
+            friday = (today + datetime.timedelta(days=(4 - today.weekday()) % 7 or 7)).replace(hour=12, minute=0, second=0, microsecond=0)
+            arguments = {"title": "Lunch with Amy", "start": friday.isoformat(), "end": (friday + datetime.timedelta(hours=1)).isoformat()}
+            call = {"index": 0, "id": "call_1", "type": "function", "function": {"name": "create_event", "arguments": json.dumps(arguments)}}
+            delta = {"tool_calls": [call]}
+        else:
+            delta = {"content": "Which day would you like to have lunch with Amy, and at what time?"}
+        chunks = [
+            {"choices": [{"delta": delta}]},
+            {"choices": [{"delta": {}, "finish_reason": "stop"}], "usage": {"total_tokens": 1240, "cost": 0.0041}},
+        ]
+        body = "".join(f"data: {json.dumps(chunk)}\n\n" for chunk in chunks) + "data: [DONE]\n\n"
+        self.reply("text/event-stream", body)
+
+    def reply(self, kind, body):
+        data = body.encode()
+        self.send_response(200)
+        self.send_header("Content-Type", kind)
+        self.send_header("Content-Length", str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
+
+
+@contextlib.contextmanager
+def fake_model():
+    """The environment that sets the fake model: a file of settings,
+    mode 600, that names it as its base_url."""
+    httpd = http.server.ThreadingHTTPServer(("127.0.0.1", 0), FakeModel)
+    threading.Thread(target=httpd.serve_forever, daemon=True).start()
+    with tempfile.TemporaryDirectory() as directory:
+        config = Path(directory) / "openrouter.toml"
+        url = f"http://127.0.0.1:{httpd.server_address[1]}/api/v1"
+        config.write_text(f'api_key = "sk-or-v1-fake"\nmodel = "{FakeModel.MODEL}"\nbase_url = "{url}"\n')
+        config.chmod(0o600)
+        try:
+            yield {"WIREOS_MODEL_CONFIG": str(config)}
+        finally:
+            httpd.shutdown()
 
 # Scenes that must draw the same pixels as another scene.
 SAME_AS = {"gpu-crash": "home"}
@@ -476,16 +597,24 @@ def shoot(tree, out, scenes):
     if out.exists():
         shutil.rmtree(out)
     for home in (LAUNCHER, ORCHESTRATOR):
-        of_home = {name: steps for name, steps in scenes.items() if HOME_APPS.get(name, LAUNCHER) == home}
-        if of_home:
-            with server(tree, home) as url:
-                asyncio.run(shoot_all(url, out, of_home))
+        for model in (False, True):
+            of_home = {
+                name: steps
+                for name, steps in scenes.items()
+                if HOME_APPS.get(name, LAUNCHER) == home and (name in WITH_MODEL) == model
+            }
+            if not of_home:
+                continue
+            with fake_model() if model else contextlib.nullcontext({"WIREOS_MODEL_CONFIG": ""}) as environment:
+                with server(tree, home, environment) as url:
+                    asyncio.run(shoot_all(url, out, of_home))
 
 
 @contextlib.contextmanager
-def server(tree, home=LAUNCHER):
-    """The system built in `tree`, with `home` as its home app. The
-    server passes its environment to the launcher services it starts."""
+def server(tree, home=LAUNCHER, extra=None):
+    """The system built in `tree`, with `home` as its home app, and
+    `extra` in its environment. The server passes its environment to
+    the launcher services it starts."""
     port = free_port()
     # Revisions before world.lock chose the checkouts built into world/.
     built = tree / "out" if (tree / "out" / "bin").exists() else tree / "world"
@@ -496,7 +625,7 @@ def server(tree, home=LAUNCHER):
         "--web-dir",
         str(built / "web"),
     ]
-    environment = {**os.environ, "WIREOS_HOME": home}
+    environment = {**os.environ, "WIREOS_HOME": home, **(extra or {})}
     process = subprocess.Popen(delegated(command), env=environment, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     url = f"http://127.0.0.1:{port}"
     try:
