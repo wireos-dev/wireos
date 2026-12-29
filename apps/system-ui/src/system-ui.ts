@@ -37,6 +37,7 @@ import {
   type View,
   type ViewportSize,
   element,
+  frosted,
   hex,
   rgba,
   shadow,
@@ -67,7 +68,10 @@ export type Msg =
 export const PANEL_WIDTH = 248;
 export const PANEL_MARGIN = 8;
 const PANEL_PADDING = 6;
-const PANEL_COLOR = hex(0x343944);
+/** The panel is frosted glass over the app: tinted enough that its
+ * text reads over anything, and on a display that cannot blur. */
+const PANEL_COLOR = rgba(0.2, 0.22, 0.27, 0.78);
+export const PANEL_BLUR = 30;
 const PANEL_RADIUS = 12;
 const SCRIM_COLOR = rgba(0, 0, 0, 0.18);
 const TEXT_COLOR = hex(0xe6e9ef);
@@ -371,7 +375,7 @@ export class SystemUi implements App<Msg> {
       {
         sizing: { width: PANEL_WIDTH, height: "fit" },
         style: {
-          backgroundColor: PANEL_COLOR,
+          ...frosted({ blur: PANEL_BLUR, tint: PANEL_COLOR }),
           cornerRadius: PANEL_RADIUS,
           shadow: shadow(rgba(0, 0, 0, 0.45), 0, 10, 30),
           opacity: 1,

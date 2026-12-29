@@ -2,6 +2,7 @@ import { expect, test } from "bun:test";
 import {
   CHECK,
   DOT,
+  PANEL_BLUR,
   PANEL_MARGIN,
   PANEL_WIDTH,
   shortcutText,
@@ -42,6 +43,14 @@ test("the panel says whose menu it is and shows its groups and marks", () => {
   expect(harness.texts()).toEqual(["Terminal", CHECK, "Wrap"]);
   // While it is open, it has the keys.
   expect(harness.bench.display.keyboardFocus).not.toBe(0);
+});
+
+test("the panel is frosted glass over the app", () => {
+  const harness = new Harness();
+  harness.open();
+  const blurs = harness.bench.draw().filter((one) => one.kind === "backdrop");
+  expect(blurs.map((one) => one.sigma)).toEqual([PANEL_BLUR / 2]);
+  expect(blurs[0]?.rect?.[2]).toBe(PANEL_WIDTH);
 });
 
 test("a tap on an item picks it and the menu goes at once", () => {
