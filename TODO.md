@@ -374,9 +374,9 @@ and run on Bun, each built into one executable
   `settings.changed` itself and needs neither. (P3)
 - [ ] Reminders' time of day for an alarm on a day, once Reminders has
   alarms. (P3)
-- [ ] Add to the README's "inspired by" SunView's defaults database, in
+- [x] Add to the README's "inspired by" SunView's defaults database, in
   SunOS 3.0 (1986), and NeXTSTEP's defaults (1989), from which unified
-  settings come. The owner asked that it wait. (P3)
+  settings come. (P3)
 
 ## Website
 

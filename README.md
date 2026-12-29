@@ -41,9 +41,15 @@ It is inspired by:
 5. **Apps in sandboxes**: we use [Bubblewrap](https://github.com/containers/bubblewrap),
    which has many historical roots that can be traced back to `chroot`
    in Version 7 Unix (1979).
-6. **Generative UI research**: user interfaces generated at runtime in
+6. **A defaults database**: SunView's, in SunOS 3.0 (1986), and
+   NeXTSTEP's defaults (1989) kept every program's settings in one
+   store, as (application, key) → value. WireOS keeps every app's
+   settings so, and adapts them to each port's own settings file: the
+   Terminal's font size and theme are set in the Settings app like any
+   other ([unified settings](docs/unified-settings.md)).
+7. **Generative UI research**: user interfaces generated at runtime in
    response to the user. See a [survey paper](https://arxiv.org/abs/2612.10732).
-7. **Computer-use agents and [OpenClaw](https://github.com/openclaw/openclaw)
+8. **Computer-use agents and [OpenClaw](https://github.com/openclaw/openclaw)
    (2025)**: see [MCPWorld](https://arxiv.org/abs/2506.07672), a benchmark
    of API, GUI, and hybrid computer-use agents.
 
