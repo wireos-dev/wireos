@@ -3,8 +3,9 @@
 # removes the links that systemctl link and systemctl enable made, and
 # removes /opt/wireos. Nothing of the installation is left behind. The
 # user wireos is not the installation's but the administrator's, who
-# made it before installing, and stays: sudo userdel wireos removes it. What the service wrote to the journal is
-# the service's data, and stays until the journal rotates it away.
+# made it before installing, and stays: sudo userdel wireos removes it.
+# What the service wrote to the journal is the service's data, and stays
+# until the journal rotates it away.
 #
 #   sudo scripts/uninstall-world.sh
 #   scripts/uninstall-world.sh --print   print the commands
