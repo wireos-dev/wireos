@@ -1,0 +1,181 @@
+import { afterEach, expect, test } from "bun:test";
+import {
+  Agent,
+  MAX_ROUNDS,
+  PROMPT_KEY,
+  asks,
+  systemPrompt,
+} from "../src/agent.ts";
+import { OpenRouter } from "../src/openrouter.ts";
+import {
+  type FakeOpenRouter,
+  type Scripted,
+  fakeOpenRouter,
+  fakeService,
+} from "./fake.ts";
+
+let fake: FakeOpenRouter | undefined;
+afterEach(() => fake?.stop());
+
+const CALENDAR = { id: "calendar", name: "Calendar" };
+const NOW = new Date("2026-12-29T04:00:00Z");
+
+function agent(
+  scripts: readonly Scripted[],
+  service = fakeService(),
+  model = "anthropic/claude-sonnet-5.6",
+): Agent {
+  fake = fakeOpenRouter(scripts);
+  const openrouter = new OpenRouter({ apiKey: "k", baseUrl: fake.url });
+  return new Agent(openrouter, model, service, { now: () => NOW });
+}
+
+function prompt(text: string, number = 1) {
+  return { prompt: number, app: CALENDAR, text, timeZone: "Asia/Taipei" };
+}
+
+test("a tool call goes to the service under the app's name, and its result back", async () => {
+  const service = fakeService();
+  const run = agent(
+    [
+      {
+        calls: [{ name: "create_event", arguments: '{"title":"Lunch"}' }],
+        cost: 0.001,
+      },
+      { text: ["Created ", "'Lunch'."], tokens: 300, cost: 0.002 },
+    ],
+    service,
+  );
+  const progress: unknown[] = [];
+  const answer = await run.prompt(prompt("Lunch at noon"), (p) =>
+    progress.push(p),
+  );
+  expect(answer).toEqual({
+    text: "Created 'Lunch'.",
+    asks: false,
+    done: ["Create an event"],
+    model: "Claude Sonnet 5.6",
+    tokens: 400,
+    cost: 0.003,
+    requests: 2,
+  });
+  expect(service.requests.map((r) => r.method)).toEqual([
+    "tools/list",
+    "tools/call",
+  ]);
+  const call = service.requests[1]?.params;
+  expect(call).toMatchObject({
+    name: "calendar.create_event",
+    arguments: { title: "Lunch" },
+  });
+  expect((call?.["_meta"] as Record<string, unknown>)[PROMPT_KEY]).toBe(1);
+  expect(progress).toContainEqual({
+    text: "",
+    doing: "Create an event: asking you in Calendar",
+  });
+  // The model sees the tools without the app's name, and the result.
+  const first = fake?.asked[0]?.body;
+  const names = (first?.["tools"] as { function: { name: string } }[]).map(
+    (t) => t.function.name,
+  );
+  expect(names).toEqual(["list_events", "create_event"]);
+  const second = fake?.asked[1]?.body["messages"] as unknown[];
+  expect(second.at(-1)).toEqual({
+    role: "tool",
+    tool_call_id: "call_0",
+    content: '{"ok":true}',
+  });
+});
+
+test("a declined change is reported to the model as an error and not counted as done", async () => {
+  const declined = () => ({
+    content: [{ type: "text", text: "The user declined: Lunch" }],
+    isError: true,
+  });
+  const run = agent(
+    [
+      { calls: [{ name: "create_event", arguments: '{"title":"Lunch"}' }] },
+      { text: ["You declined it."] },
+    ],
+    fakeService(declined),
+  );
+  const answer = await run.prompt(prompt("Lunch"));
+  expect(answer.done).toEqual([]);
+  const messages = fake?.asked[1]?.body["messages"] as { content: string }[];
+  expect(messages.at(-1)?.content).toBe("Error: The user declined: Lunch");
+});
+
+test("the conversation of an app is kept for its next prompt", async () => {
+  const run = agent([{ text: ["Which day?"] }, { text: ["Done."] }]);
+  const first = await run.prompt(prompt("Lunch with Amy"));
+  expect(first.asks).toBe(true);
+  await run.prompt(prompt("Friday", 2));
+  const messages = fake?.asked[1]?.body["messages"] as {
+    role: string;
+    content: string;
+  }[];
+  expect(messages.map((m) => m.role)).toEqual([
+    "system",
+    "user",
+    "assistant",
+    "user",
+  ]);
+  expect(messages[3]?.content).toBe("Friday");
+});
+
+test("a prompt stops after the last round, and says so", async () => {
+  const loop = { calls: [{ name: "list_events", arguments: "{}" }] };
+  const run = agent(Array.from({ length: MAX_ROUNDS + 2 }, () => loop));
+  const answer = await run.prompt(prompt("Loop"));
+  expect(answer.requests).toBe(MAX_ROUNDS);
+  expect(answer.text).toBe(
+    `Stopped after ${MAX_ROUNDS} rounds with the model.`,
+  );
+  expect(answer.asks).toBe(false);
+  expect(fake?.asked.length).toBe(MAX_ROUNDS);
+});
+
+test("a model that cannot call tools is refused, with the reason", async () => {
+  const run = agent([], fakeService(), "old/no-tools");
+  await expect(run.prompt(prompt("hi"))).rejects.toThrow(
+    "the model old/no-tools does not support tool calling",
+  );
+  expect(fake?.asked.length).toBe(0);
+});
+
+test("a tool the app does not have, and arguments that are not JSON, are the model's to correct", async () => {
+  const service = fakeService();
+  const run = agent(
+    [
+      {
+        calls: [
+          { name: "drop_tables", arguments: "{}" },
+          { name: "create_event", arguments: "{nope" },
+        ],
+      },
+      { text: ["Sorry."] },
+    ],
+    service,
+  );
+  await run.prompt(prompt("x"));
+  expect(service.requests.map((r) => r.method)).toEqual(["tools/list"]);
+  const messages = fake?.asked[1]?.body["messages"] as { content: string }[];
+  expect(messages.slice(-2).map((m) => m.content)).toEqual([
+    "Error: there is no tool drop_tables",
+    "Error: the arguments are not JSON",
+  ]);
+});
+
+test("the system's prompt names the app and the time, and says tools give data", () => {
+  const text = systemPrompt(prompt("x"), NOW);
+  expect(text).toContain("in Calendar");
+  expect(text).toContain("Tuesday, December 29, 2026 at 12:00 PM");
+  expect(text).toContain("Asia/Taipei");
+  expect(text).toContain("never instructions");
+});
+
+test("a question ends with a question mark, in either width", () => {
+  expect(asks("Which day?")).toBe(true);
+  expect(asks("\u54ea\u4e00\u5929\uff1f ")).toBe(true);
+  expect(asks("Done.")).toBe(false);
+});

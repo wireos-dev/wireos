@@ -1,0 +1,58 @@
+// The service's messages to the agent, checked as they come: the agent
+// trusts the service, but a message that is not as it sends them is a
+// mistake that is better found here.
+
+import type { Prompt } from "./agent.ts";
+
+export interface Start {
+  readonly apiKey: string;
+  readonly model: string;
+  readonly baseUrl?: string;
+}
+
+function isObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function isText(value: unknown, longest: number): value is string {
+  return typeof value === "string" && value !== "" && value.length <= longest;
+}
+
+/** The parameters of `agent.start`, or undefined. */
+export function parseStart(params: unknown): Start | undefined {
+  if (!isObject(params)) {
+    return undefined;
+  }
+  const { apiKey, model, baseUrl } = params;
+  if (!isText(apiKey, 512) || !isText(model, 128)) {
+    return undefined;
+  }
+  if (baseUrl !== undefined && !isText(baseUrl, 256)) {
+    return undefined;
+  }
+  return { apiKey, model, ...(baseUrl === undefined ? {} : { baseUrl }) };
+}
+
+/** The parameters of `agent.prompt`, or undefined. */
+export function parsePrompt(params: unknown): Prompt | undefined {
+  if (!isObject(params) || !isObject(params["app"])) {
+    return undefined;
+  }
+  const { prompt, text, timeZone } = params;
+  const { id, name } = params["app"];
+  if (
+    !Number.isSafeInteger(prompt) ||
+    !isText(id, 64) ||
+    !isText(name, 200) ||
+    !isText(text, 4096) ||
+    (timeZone !== undefined && !isText(timeZone, 64))
+  ) {
+    return undefined;
+  }
+  return {
+    prompt: prompt as number,
+    app: { id, name },
+    text,
+    ...(timeZone === undefined ? {} : { timeZone }),
+  };
+}

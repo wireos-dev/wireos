@@ -189,6 +189,9 @@ link_viewwire
 for app in launcher orchestrator system-ui settings; do
     (cd "apps/$app" && bun build --compile --minify src/main.ts --outfile "$stage/bin/$app") > /dev/null
 done
+# The agent, which asks the model for the prompts under an app, is the
+# system's too, and is built the same way, though it draws nothing.
+(cd agent && bun build --compile --minify src/main.ts --outfile "$stage/bin/agent") > /dev/null
 # The images of ports are not staged: a repository of ports builds each
 # into out/images/REPOSITORY/NAME itself, in a directory beside it that
 # takes its place in one step, and leaves an image that is up to date
