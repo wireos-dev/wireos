@@ -512,16 +512,15 @@ built into `out/` as a service of the machine, which systemd starts at
 boot and runs as the user `wireos`
 ([design decision 29](design-decisions.md#29-an-installation-is-files-under-optwireos-and-commands-that-register-them)).
 It needs a Linux with systemd, cgroup v2, bubblewrap, and unprivileged
-user namespaces, as the server does in development, and the user
-`wireos`, which the administrator makes first, a system user with no
-home and no login shell. The script refuses to install without it,
-and never adds an account itself: that is the administrator's decision,
-who may keep accounts in a directory service or under configuration
-management, or keep UIDs in a range.
+user namespaces, as the server does in development. The first time,
+it makes the user `wireos` with `useradd`, a system user with no home
+and no login shell, as a distribution's package makes the user of its
+service; an administrator who keeps accounts in a directory service or
+under configuration management makes it first, and the script uses it.
+`uninstall-world.sh` leaves the user, as a package does: files it owns
+may outlive the installation, and `sudo userdel wireos` removes it.
 
 ```sh
-sudo useradd --system --user-group --no-create-home --home-dir /nonexistent \
-    --shell /usr/sbin/nologin --comment "WireOS server" wireos
 ./scripts/make-world.sh
 sudo ./scripts/install-world.sh                          # on 127.0.0.1:8080
 sudo ./scripts/install-world.sh --listen 127.0.0.1:8090  # on another address

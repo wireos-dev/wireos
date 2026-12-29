@@ -54,7 +54,8 @@ expect "start-world.sh refuses an unknown option" "$status" 2
 
 nl='
 '
-installed="mkdir -p /opt/wireos/versions/V /opt/wireos/system
+installed="useradd --system --user-group --no-create-home --home-dir /nonexistent --shell /usr/sbin/nologin --comment WireOS wireos
+mkdir -p /opt/wireos/versions/V /opt/wireos/system
 cp -R out/bin out/web out/settings /opt/wireos/versions/V/
 cp -R out/images /opt/wireos/versions/V/
 sed s/127.0.0.1:8080/ADDRESS/ system/wireos.service > /opt/wireos/versions/V/wireos.service

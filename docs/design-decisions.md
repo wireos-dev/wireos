@@ -1169,21 +1169,26 @@ the installation's; a reverse proxy is the administrator's.
   it ran. Each version holds the
   images of the ports, some 600 MB, hence 3. Until 0.8.1 an upgrade
   replaced `/opt/wireos`, and there was nothing to go back to.
-- **The user `wireos` is the administrator's**, made with `useradd`
-  before installing, as the README and
-  [Building and running](building-and-running.md#installing) show; the
-  script refuses to install without it, and the uninstallation leaves
-  it. Adding an account to a machine is its administrator's decision,
-  who may keep accounts in a directory service or under configuration
-  management, or UIDs in a range, and removing one may leave files
-  that it owns elsewhere without an owner. Until 0.8.1 the script made
-  it, and removed it.
+- **The script makes the user `wireos`** the first time, with
+  `useradd --system`: no home, no login shell, a group of its own. A
+  distribution's package does the same for its service, in its
+  `postinst` or with `systemd-sysusers` (Debian's caddy, postgresql,
+  and redis), so it is what an administrator expects, and it takes a
+  step out of the installation. An account already there, made by an
+  administrator who keeps accounts in a directory service or under
+  configuration management, is used as it is. The uninstallation
+  leaves it, as packages leave theirs: removing one may leave files
+  that it owns elsewhere without an owner, and a UID used again would
+  own them. Until 0.8.1 the script made it and removed it; from 0.8.1
+  the administrator made it, which made the README's steps longer, and
+  0.9 goes back to making it.
 
 | Alternative | Why not |
 |---|---|
 | A package, `.deb` or the like | One for each distribution, with its own tools; the script does the same with the commands every systemd machine has |
 | Copy the unit into `/etc/systemd/system` | A file outside `/opt/wireos`, which the uninstallation must know about; `systemctl link` makes a link that `systemctl disable` removes |
-| The script makes the user, and removes it | Adds an account to the machine, as root, without the administrator deciding it |
+| The administrator makes the user before installing | One more step for everyone, for the few who keep accounts elsewhere, who can still make it first |
+| The uninstallation removes the user | Files it owns elsewhere would be left without an owner |
 | `DynamicUser=yes` in place of `useradd` | Its user and its files' owner change each time the service starts, and it implies options, such as `RestrictSUIDSGID`, that break bubblewrap |
 | Versions under `/var/lib/wireos` | A second place for the installation, which `/var/lib` keeps for a service's data |
 | A `--prefix` other than `/opt/wireos` | The rule names one place, and the unit names its paths; a test needs the commands only, which `--print` gives |

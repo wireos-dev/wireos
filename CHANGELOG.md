@@ -53,6 +53,10 @@ one-line summary.
 
 ### Changed
 
+- `install-world.sh` makes the system user `wireos` again the first
+  time, as a distribution's package makes the user of its service, so
+  installing takes two steps; an account already there is used.
+  `uninstall-world.sh` still leaves it.
 - The agent's system prompt has the model write offsets in a tool's
   arguments only, and say days and times to the user without them, and
   end a finished answer with no question, which would leave the field

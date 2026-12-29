@@ -1,9 +1,10 @@
 #!/bin/sh
 # Undoes scripts/install-world.sh: stops and disables the service, which
 # removes the links that systemctl link and systemctl enable made, and
-# removes /opt/wireos. Nothing of the installation is left behind. The
-# user wireos is not the installation's but the administrator's, who
-# made it before installing, and stays: sudo userdel wireos removes it.
+# removes /opt/wireos. Nothing of the installation is left behind but
+# the user wireos, which stays, as a distribution's package leaves the
+# user of its service: files it owns may outlive the installation, and
+# a UID used again would own them. sudo userdel wireos removes it.
 # What the service wrote to the journal is the service's data, and stays
 # until the journal rotates it away.
 #
@@ -53,5 +54,5 @@ if [ -n "$print" ] || [ -e "$prefix" ]; then
     run rm -rf "$prefix"
 fi
 if [ -z "$print" ] && getent passwd "$user" >/dev/null; then
-    echo "The user $user stays, as the administrator made it: sudo userdel $user removes it."
+    echo "The user $user stays, as a package leaves the user of its service: sudo userdel $user removes it."
 fi

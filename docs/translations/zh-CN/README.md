@@ -220,20 +220,10 @@ base image 和软件包；port 是移植过来的现有 Linux 软件，例如移
 
 ### 安装为服务
 
-在有 `systemd` 的 Linux 上，可以把 `make-world.sh` 构建好的系统安装为服务，开机时就会启动，共三个步骤：
+在有 `systemd` 的 Linux 上，可以把 `make-world.sh` 构建好的系统安装为服务，开机时就会启动，共两个步骤：
 
-1. **创建用户 `wireos`**，服务以这个用户运行：一个系统用户，没有 home，也不能登录
-   （shell 是 `nologin`），只用来运行服务。没有这个用户时，`install-world.sh`
-   会拒绝安装，它不会自己创建账号；`id wireos` 可以确认它是否存在。
-
-   ```sh
-   sudo useradd --system --user-group --no-create-home --home-dir /nonexistent \
-       --shell /usr/sbin/nologin --comment "WireOS server" wireos
-   id wireos
-   ```
-
-2. **安装**：把 `make-world.sh` 构建好的内容装进 `/opt/wireos` 并启动，
-   监听 127.0.0.1:8080，供 reverse proxy 使用。再运行一次就是升级：每次安装都是一个独立的版本，
+1. **安装**：把 `make-world.sh` 构建好的内容装进 `/opt/wireos` 并启动，
+   监听 127.0.0.1:8080，供 reverse proxy 使用，以系统用户 `wireos` 运行，第一次安装时会自动创建这个用户。再运行一次就是升级：每次安装都是一个独立的版本，
    保留最近 3 个，所以可以用 `--rollback` 回到上一版：
 
    ```sh
@@ -243,7 +233,7 @@ base image 和软件包；port 是移植过来的现有 Linux 软件，例如移
    sudo ./scripts/install-world.sh --rollback v0.8.0   # 回到其中一个版本
    ```
 
-3. **操作服务**：用 `systemctl` 控制，用 `journalctl` 查看日志：
+2. **操作服务**：用 `systemctl` 控制，用 `journalctl` 查看日志：
 
    ```sh
    sudo systemctl stop wireos                 # 停止服务器和所有 app
@@ -360,7 +350,7 @@ container image 里的 Linux 软件，需要沙箱才能启动，所以在那里
 | `./scripts/make-clean.sh` | 删除 `out/`，即所有构建产物；如果有服务器正从那里运行，或那里某个 port 的源代码有未保存的工作，则不删除 |
 | `./scripts/make-distclean.sh` | 连 `world/` 也一并删除；如果那里有工作成果会因此丢失，则不删除 |
 | `sudo ./scripts/install-world.sh` | 把 `out/` 里的系统安装到 `/opt/wireos`，作为服务 `wireos`，或升级它。`--listen ADDRESS` 指定地址，`--demo` 按公开 demo 的方式运行 |
-| `sudo ./scripts/uninstall-world.sh` | 删除服务、它的用户，以及 `/opt/wireos` |
+| `sudo ./scripts/uninstall-world.sh` | 删除服务和 `/opt/wireos`，保留用户 `wireos` |
 
 要修改 ViewWire 或某个 app，请在 `world/` 下它的检出里进行，用
 `make-world.sh --local` 测试改动，再从那里推送。

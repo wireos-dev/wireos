@@ -4,16 +4,12 @@
 # the web display, and the images of the ports, in /opt/wireos, run by
 # systemd as the user wireos (docs/building-and-running.md#installing).
 #
-# The user wireos is the administrator's to make, before installing, and
-# the script refuses to install without it:
-#
-#   sudo useradd --system --user-group --no-create-home --home-dir /nonexistent \
-#       --shell /usr/sbin/nologin --comment "WireOS server" wireos
-#
-# Adding an account to the machine is a decision of its administrator's,
-# who may keep accounts in a directory service or under configuration
-# management, or keep its UIDs in a range; a script that adds one
-# silently, as root, makes that decision for them.
+# The user wireos, a system user with no home and no login shell, is
+# made with useradd the first time, as a distribution's package makes the
+# user of its service (Debian's caddy, postgresql, and redis do), and
+# kept by the uninstallation, as theirs are: files it owns may outlive
+# the installation. An administrator who keeps accounts elsewhere makes
+# it before installing, and the script then uses it.
 #
 #   sudo scripts/install-world.sh                      on 127.0.0.1:8080
 #   sudo scripts/install-world.sh --listen 127.0.0.1:8090
@@ -237,12 +233,6 @@ if [ -z "$print" ]; then
         echo "the model's settings are not there: $model" >&2
         exit 1
     fi
-    if ! getent passwd "$user" >/dev/null; then
-        echo "There is no user $user for the service to run as. Make it first:" >&2
-        echo "  sudo useradd --system --user-group --no-create-home --home-dir /nonexistent \\" >&2
-        echo "      --shell /usr/sbin/nologin --comment \"WireOS server\" $user" >&2
-        exit 1
-    fi
     [ -d "$prefix" ] && installed=1
 fi
 
@@ -256,6 +246,13 @@ fi
 target="$prefix/versions/$version"
 
 umask 022
+# The user the service runs as, made the first time; --print lists it
+# for a machine where nothing is installed.
+if [ -n "$print" ] || ! getent passwd "$user" >/dev/null; then
+    run useradd --system --user-group --no-create-home --home-dir /nonexistent \
+        --shell /usr/sbin/nologin --comment WireOS "$user"
+    [ -n "$print" ] || echo "Made the system user $user, which the service runs as."
+fi
 run mkdir -p "$target" "$prefix/system"
 run cp -R out/bin out/web out/settings "$target/"
 if [ -n "$print" ] || [ -d out/images ]; then

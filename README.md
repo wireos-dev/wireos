@@ -272,22 +272,11 @@ ports.
 ### Installing as a service
 
 On Linux with `systemd`, the system that `make-world.sh` built can be
-installed as a service, which starts at boot, in three steps:
+installed as a service, which starts at boot, in two steps:
 
-1. **Make the user `wireos`**, which the service runs as: a system user
-   with no home that cannot log in (its shell is `nologin`), there only
-   to run the service. `install-world.sh` refuses to install without
-   it, and never adds an account itself; `id wireos` shows whether it
-   is there.
-
-   ```sh
-   sudo useradd --system --user-group --no-create-home --home-dir /nonexistent \
-       --shell /usr/sbin/nologin --comment "WireOS server" wireos
-   id wireos
-   ```
-
-2. **Install** what `make-world.sh` built into `/opt/wireos`, and start
-   it, on 127.0.0.1:8080, for a reverse proxy. Run again, it upgrades:
+1. **Install** what `make-world.sh` built into `/opt/wireos`, and start
+   it, on 127.0.0.1:8080, for a reverse proxy, as the system user
+   `wireos`, which it makes the first time. Run again, it upgrades:
    each installation is a version of its own, and the last 3 are kept,
    so that `--rollback` can go back to the one before:
 
@@ -298,7 +287,7 @@ installed as a service, which starts at boot, in three steps:
    sudo ./scripts/install-world.sh --rollback v0.8.0   # to one of them
    ```
 
-3. **Run it** with `systemctl`, and read its log with `journalctl`:
+2. **Run it** with `systemctl`, and read its log with `journalctl`:
 
    ```sh
    sudo systemctl stop wireos                 # stops the server and every app
@@ -429,7 +418,7 @@ so they are not built there and do not open.
 | `./scripts/make-clean.sh` | Removes `out/`, all build artifacts, unless a server is running from it or a port's source there has unsaved work |
 | `./scripts/make-distclean.sh` | Removes `world/` too, unless work there would be lost |
 | `sudo ./scripts/install-world.sh` | Installs what is in `out/` into `/opt/wireos` as the service `wireos`, or upgrades it. `--listen ADDRESS` chooses the address, and `--demo` runs it as the public demo does |
-| `sudo ./scripts/uninstall-world.sh` | Removes the service, its user, and `/opt/wireos` |
+| `sudo ./scripts/uninstall-world.sh` | Removes the service and `/opt/wireos`, and leaves the user `wireos` |
 
 To change ViewWire or an app, work in its checkout under `world/`, test
 the change with `make-world.sh --local`, and push from there.

@@ -357,10 +357,11 @@ back to Sun Microsystems' Project Looking Glass.
   command-line tools, never by writing a file there: the service with
   `systemctl link` and `systemctl enable` on the unit file under
   `/opt/wireos`, lingering or other settings with their own commands.
-  The user `wireos` is the administrator's to make, before installing;
-  the script refuses without it and never adds or removes an account. So
+  The script makes the system user `wireos` the first time, as a
+  package makes the user of its service, and uses one already there;
+  the uninstallation leaves it, as packages do. So
   an uninstallation is those commands undone and `/opt/wireos` removed,
-  and nothing is left behind. What systemd makes at run time for the
+  and nothing is left behind but that user. What systemd makes at run time for the
   service, such as a `StateDirectory=` under `/var/lib`, is the
   service's data, not the installation's. A reverse proxy such as Caddy
   is configured by the machine's administrator, not by the installation.
