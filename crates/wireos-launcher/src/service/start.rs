@@ -69,8 +69,8 @@ pub struct Processes {
     given: Option<GivenDir>,
 }
 
-/// A directory of this process's own, which only its user can enter,
-/// for the files given to apps. It is removed with the value.
+/// A directory of this value's own, which only its user can enter, for
+/// the files given to apps. It is removed with the value.
 struct GivenDir {
     path: PathBuf,
     /// How many files were written.
@@ -80,7 +80,13 @@ struct GivenDir {
 impl GivenDir {
     fn new() -> io::Result<GivenDir> {
         use std::os::unix::fs::DirBuilderExt;
-        let path = std::env::temp_dir().join(format!("wireos-launcher-{}", std::process::id()));
+        use std::sync::atomic::{AtomicU64, Ordering};
+        // Each has a number of its own in the process: the tests start
+        // several services in one.
+        static MADE: AtomicU64 = AtomicU64::new(0);
+        let made = MADE.fetch_add(1, Ordering::Relaxed);
+        let name = format!("wireos-launcher-{}-{made}", std::process::id());
+        let path = std::env::temp_dir().join(name);
         // One left by an earlier process of the same ID.
         if path.exists() {
             std::fs::remove_dir_all(&path)?;
@@ -256,4 +262,28 @@ pub struct Nothing;
 
 impl SceneGraphApp for Nothing {
     fn start(&mut self, _ui: &mut viewwire_sdk::SceneProxy) {}
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Two services in one process, as in the tests, each keep their
+    /// files: one that ends does not take the other's.
+    #[test]
+    fn each_has_a_directory_of_its_own_for_the_files_given_to_apps() {
+        let file = GivenFile {
+            inside: "/etc/app.conf".to_owned(),
+            contents: "size = 15\n".to_owned(),
+        };
+        let mut first = GivenDir::new().unwrap();
+        let mut second = GivenDir::new().unwrap();
+        assert_ne!(first.path, second.path);
+        let kept = first.write(&file).unwrap();
+        second.write(&file).unwrap();
+        let gone = second.path.clone();
+        drop(second);
+        assert!(!gone.exists());
+        assert_eq!(std::fs::read_to_string(kept).unwrap(), "size = 15\n");
+    }
 }
