@@ -192,11 +192,17 @@ INIT = """
   });
 
   const Real = window.WebSocket;
+  // Each message waits in a queue of its direction: timers due within a
+  // millisecond of each other can fire out of order, since their delays
+  // are rounded, and each timer delivers the oldest message, as a
+  // WebSocket keeps their order.
   const later = (socket, key, max, run) => {
     state.pending += 1;
     const due = Math.max(socket[key], performance.now()) + random() * max;
     socket[key] = due;
-    setTimeout(() => { state.pending -= 1; state.last = performance.now(); run(); },
+    const queue = socket.queues[key];
+    queue.push(run);
+    setTimeout(() => { state.pending -= 1; state.last = performance.now(); queue.shift()(); },
       due - performance.now());
   };
   class Watched extends Real {
@@ -204,6 +210,7 @@ INIT = """
       super(url, protocols);
       this.upDue = 0;
       this.downDue = 0;
+      this.queues = { upDue: [], downDue: [] };
       this.handler = null;
       super.onmessage = (event) => {
         state.last = performance.now();
@@ -560,7 +567,8 @@ class Editor:
         got = self.page.evaluate("() => window.__traffic.shown")
         if got != self.expected:
             raise Failure(
-                f"the note opened again holds {got!r}, not {self.expected!r}: {self.html()!r}"
+                f"the note opened again holds {got!r}, not {self.expected!r}: {self.html()!r}; "
+                f"what happened last: {self.log()}"
             )
         self.expect_safe()
 
