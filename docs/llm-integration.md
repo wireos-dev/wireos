@@ -335,6 +335,13 @@ every child inherits an environment.
   `.config/openrouter.toml` is there, unless `--with-model` is given
   too.
 
+## Apps a model writes
+
+The same agent writes an app from a description typed in the home
+screen's field, with the launcher service's tools of the generator and
+the model `generator_model`; [Generated apps](generative-apps.md) has
+the design.
+
 ## Where 0.9.0 differs from the draft
 
 - **Notes is there too**: its tools ask before a change as

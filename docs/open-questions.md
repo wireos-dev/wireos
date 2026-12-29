@@ -397,3 +397,30 @@ has the design. Not decided:
 - **Wrapping text by the display's own measure**: the system UI wraps
   the conversation by estimated widths; the display's `report_size`
   would tell it where a line really ends.
+
+## 13. What of generated apps is not decided?
+
+**Raised:** 2026-12-30
+
+[Design decision 35](design-decisions.md#35-a-model-writes-an-app-from-a-description-which-is-built-offline-and-runs-as-an-untrusted-app-without-a-jit)
+decides that apps are generated, offline, and run without a JIT;
+[Generated apps](generative-apps.md#security) lays out the proposals.
+Not decided:
+
+- **The security proposals**, each of them: the threat model, the
+  sandbox (another user, tighter limits, seccomp), the build, the
+  network and its grants, the pictures, what the model sees, cost,
+  persistence, sharing, and the demo.
+- **W^X enforced by the kernel**, with a seccomp filter, on top of the
+  JIT being off.
+- **The user's location**: the model is told SFO. The display could
+  ask the browser, with the user's consent, or the user could set it.
+- **Whether a trial may fetch**, so that the model sees the data its
+  app shows, at the price of letting a web page reach the model.
+- **Keeping and sharing an app** once users log in, and whether a
+  shared app keeps the hosts it was allowed.
+- **Changing an app the user did not make with this conversation**,
+  such as a built-in one: a model that rewrites any app.
+- **A mark on a generated app's icon**, so that it is not mistaken for
+  one of the system's.
+

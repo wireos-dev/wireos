@@ -1424,3 +1424,51 @@ left open: where the agent runs, and what the user approves.
 | Each model provider's own API | One client for each; OpenRouter reaches them all in one format |
 | The key in an environment variable of the unit | The unit file is world-readable, and every child inherits the environment |
 | The settings in `/etc/wireos` | A file outside `/opt/wireos`, which the uninstallation either leaves behind with the key in it or removes from under the administrator |
+
+## 35. A model writes an app from a description, which is built offline and runs as an untrusted app without a JIT
+
+**Decided:** 2026-12-30, for 0.9.0; the security proposals in
+[Generated apps](generative-apps.md#security) are not decided
+
+The user types what app they want in a field on the home screen, and a
+model writes it; [Generated apps](generative-apps.md) has the design.
+
+- **The field is the system UI's**, a pill near the bottom of the home
+  screen, as a phone's search bar, whenever a model is set and the
+  generator's kit is built. The service tells the system UI to draw it
+  with `place: "home"`, and the prompt goes to the agent as a prompt of
+  the kind `generate`. The launcher app knows nothing of it.
+- **The model works through the launcher service's tools**, under the
+  name `generator`: it writes files, builds and tries the app, and
+  finishes. It is given a compact reference of ViewWire's widgets and
+  the `wireos` package, with complete apps, which a test type-checks
+  against the libraries.
+- **The build is offline**: the native `tsc` and `bun build`, each in
+  bubblewrap with no network, the kit read-only, no install, no macros.
+- **The trial** runs the bundle in its sandbox, in a scene nobody sees,
+  taps and types as the model asks, and answers with the screen as
+  text.
+- **A generated app is an untrusted app**: bubblewrap, an app's limits,
+  the permission `net` alone, its data in memory, for the session.
+- **Generated apps run without a JIT**: `BUN_JSC_useJIT=0` for their
+  process only, which a test verifies by the absence of writable and
+  executable memory.
+- **The internet is mediated**: `net.fetch`, answered by the service,
+  which allows only hosts the app declared and the user allowed in a
+  question the service draws itself, over the bar; the fetcher, a
+  process of the system's with a network, fetches from public addresses
+  only, and a picture is served on the WireOS origin.
+- **The model is configurable apart**: `generator_model`, or
+  `WIREOS_GENERATOR_MODEL`, or else `model`. A budget of $2 and 40
+  rounds a prompt.
+- **The user's location is SFO** until there is a real one.
+
+| Alternative | Why not |
+|---|---|
+| The launcher app draws the field and relays the prompt | The launcher app is replaceable and untrusted; a field that starts code that runs on the server, and spends the owner's money, belongs to the system, as the prompt field under an app does |
+| The model writes HTML for a web view | The display has no web view, and an app of the system is a ViewWire app; HTML would run on the user's device, not in the sandbox |
+| The generated app runs in the agent's process, or in the service | Untrusted code next to the key, or in the one process that is trusted |
+| Installing packages from npm for the app | The network in the build, and code nobody chose |
+| A generated app with its own network | It could reach the server's network and send what it has anywhere; the fetcher refuses private addresses, and the user sees each host |
+| A fetch of any host, without a question | A prompt-injected app could send its data anywhere |
+| The JIT on, for speed | A JIT is the most common way from a bug in the engine to code execution, and the apps are untrusted; a UI does not need the speed |
