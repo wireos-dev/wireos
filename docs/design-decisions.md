@@ -1313,8 +1313,10 @@ display or of the app alone.
 - **Nothing in the display is there for the tests.** The script reads
   only what any page could: the DOM, and the messages on the socket.
 - **It runs apart from `check.sh`**, as `screenshots.py` does: it needs
-  browsers and takes minutes. CI runs it after the checks, in a step
-  that is allowed to fail until it has been seen to pass there.
+  browsers and takes minutes, half an hour on CI's runner. CI runs it
+  after the checks once a day on main, and when a run is started by
+  hand, not on each push, in a step that is allowed to fail until it
+  has been seen to pass there.
 - A failure that is known and not yet fixed is marked in the scenario,
   for its engine, and recorded in ViewWire's TODO list: it is reported,
   and does not fail the run.

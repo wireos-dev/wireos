@@ -13,6 +13,12 @@ one-line summary.
 
 ## [Unreleased]
 
+### Changed
+
+- CI tests the rich text editor in browsers once a day on main, and in
+  a run started by hand, instead of on each push, where it took half an
+  hour.
+
 ## [0.8.1] - 2026-12-29
 
 The Terminal's theme picked from previews in Settings, the round-trip

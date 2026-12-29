@@ -4,7 +4,14 @@ name: CI
 # that changed is a document. A feature branch is named for the minor
 # release it is for and the feature, as RELEASE/FEATURE: 0.8/settings
 # (CLAUDE.md, "Where work is done"). Other branches are not checked.
+#
+# Once a day, and when started by hand, on main, the run tests the rich
+# text editor in browsers too, which takes half an hour, too long for
+# every push. GitHub runs a schedule on the default branch only.
 on:
+  schedule:
+    - cron: '0 18 * * *'
+  workflow_dispatch:
   push:
     branches:
       - main
@@ -88,15 +95,19 @@ jobs:
         run: ./scripts/check-world.sh
       # NOT VERIFIED ON THIS RUNNER. The end-to-end tests of rich text
       # run Notes in Playwright's Chromium and WebKit, which are
-      # downloaded here with the libraries WebKit needs. The apps run
+      # downloaded here with the libraries WebKit needs. They take half
+      # an hour, so they run in the daily run on main and in one started
+      # by hand, not on each push. The apps run
       # without limits, since the systemd manager above may not work.
       # Until this step has been seen to pass here, its failure does not
       # fail the job: the next step says so in the run's summary
       # instead. Once it passes, remove continue-on-error and the next
       # step.
       - uses: astral-sh/setup-uv@v6
+        if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
       - name: Test the rich text editor in Chromium and WebKit (allowed to fail)
         id: rich-text
+        if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
         continue-on-error: true
         timeout-minutes: 60
         env:
@@ -105,7 +116,7 @@ jobs:
           uv run --with playwright playwright install --with-deps chromium webkit
           uv run --with playwright scripts/test-rich-text.py --no-build
       - name: Say that the rich text editor was not tested
-        if: steps.rich-text.outcome != 'success'
+        if: steps.rich-text.outcome == 'failure'
         run: |
           echo "::warning title=The rich text editor was not tested::scripts/test-rich-text.py failed or could not run; see its step."
           echo "**The rich text editor was not tested**, or a scenario failed: see the step of scripts/test-rich-text.py." >> "$GITHUB_STEP_SUMMARY"

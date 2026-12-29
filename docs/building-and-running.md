@@ -145,6 +145,11 @@ uv run --with playwright scripts/test-rich-text.py --local --engine webkit -k to
 uv run --with playwright scripts/test-rich-text.py --list        # the scenarios
 ```
 
+CI runs it once a day on main, and in a run started by hand with
+`gh workflow run ci.yml`, not on each push, since it takes half an hour
+there. Run it after a change to rich text fields, in the display or in
+Notes, before pushing.
+
 Without `--no-build` it runs `make-world.sh --without-ports`, with
 `--local` on the checkouts as they are. `--url` tests a server that
 runs already, such as one started from another build. `--variant`
