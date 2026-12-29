@@ -102,7 +102,24 @@ CALENDAR_DAY = (41, 78)
 CALENDAR_MONTH = (181, 78)
 NOTES_NEW = (636, 78)
 START = (430, 340)
+# The calendar's button to the next day, and in its day, scrolled to
+# start a little before 9:00, the middle of the hour from 9:00 on.
+CALENDAR_NEXT = (619, 78)
+CALENDAR_SCROLL = 850
 
+
+def calendar_hour(hour):
+    return (400, 171 + (hour - 9) * 48)
+
+
+# The New Reminder field at the top of Reminders.
+NEW_REMINDER = (350, 128)
+# The toolbar of a note in Notes, and the box of the first item of the
+# checklist in the note of the "notes" clip.
+NOTES_HEADING = (214, 75)
+NOTES_BOLD = (34, 113)
+NOTES_CHECKLIST = (355, 113)
+NOTES_FIRST_BOX = (24, 297)
 
 
 @dataclass
@@ -210,6 +227,11 @@ def tap(at, ms=400):
     return [Glide(*at, ms), Tap()]
 
 
+def new_event(hour, title):
+    """Makes an event of an hour at `hour` in the calendar's day."""
+    return [*tap(calendar_hour(hour)), Hold(500), Type(title), Key("Enter"), Hold(500)]
+
+
 def menu_pick(item):
     """Opens the menu of the app in front and picks `item`."""
     return [*tap(MENU_BUTTON, 350), Hold(250), *tap(item, 300), Hold(500)]
@@ -260,6 +282,112 @@ CLIPS = {
         *tap(HOME_BUTTON, 450),
         Hold(700),
     ],
+    # The model under Calendar: tomorrow has three meetings, and the
+    # model is asked to move them all. It lists them and moves each, and
+    # Calendar asks before each change.
+    "calendar-llm": [
+        Offstage(
+            [
+                *tap(shots.icon("Calendar")),
+                Hold(1000),
+                *tap(CALENDAR_DAY),
+                Hold(500),
+                *tap(CALENDAR_NEXT),
+                Hold(600),
+                Glide(*calendar_hour(12)),
+                Wheel(-5000),
+                Hold(500),
+                Wheel(CALENDAR_SCROLL),
+                Hold(800),
+                *new_event(9, "Team standup"),
+                *new_event(10, "Design review"),
+                *new_event(12, "1:1 with Amy"),
+                Glide(*START),
+                Hold(500),
+            ]
+        ),
+        Hold(1200),
+        Prompt("Move all of tomorrow's meetings an hour later"),
+        Hold(1200),
+        Close(),
+        Hold(1800),
+    ],
+    # The model under Reminders, asked for what to do before a trip. It
+    # asks back what it means to add, and adds each, with a due day
+    # before the flight, once the user agrees; Reminders asks first.
+    "reminders-llm": [
+        Offstage([*tap(shots.icon("Reminders")), Hold(1500), Glide(*START), Hold(300)]),
+        Hold(1000),
+        Prompt(
+            "I fly to Tokyo next Friday for a week. Add reminders for what I need to do before I leave",
+            answer="Yes, please",
+            pause_ms=500,
+        ),
+        Hold(1200),
+        Close(),
+        Hold(1800),
+    ],
+    # A note in Notes: a list made as its Markdown is typed, bold, two
+    # headings, and a checklist from the toolbar, one item of it checked.
+    "notes": [
+        Hold(600),
+        *tap(shots.icon("Notes"), 600),
+        Hold(1000),
+        *tap(NOTES_NEW, 450),
+        Hold(600),
+        Type("Tokyo trip"),
+        Key("Enter"),
+        Type("Flight "),
+        *tap(NOTES_BOLD, 350),
+        Type("Friday, 9:40 AM"),
+        *tap(NOTES_BOLD, 300),
+        Key("Enter"),
+        Type("Before I go"),
+        *tap(NOTES_HEADING, 400),
+        Key("Enter"),
+        Type("- Passport"),
+        Key("Enter"),
+        Type("Yen and a Suica card"),
+        Key("Enter"),
+        Type("Charger"),
+        Key("Enter"),
+        Key("Enter"),
+        Type("Packing"),
+        *tap(NOTES_HEADING, 400),
+        Key("Enter"),
+        *tap(NOTES_CHECKLIST, 400),
+        Type("Jacket"),
+        Key("Enter"),
+        Type("Umbrella"),
+        Key("Enter"),
+        Type("Camera"),
+        Hold(400),
+        *tap(NOTES_FIRST_BOX, 450),
+        Hold(1500),
+    ],
+    # The Terminal out of Utilities: fastfetch, btop, and themes from its
+    # system menu.
+    "terminal": [
+        Hold(600),
+        *tap(shots.icon("Utilities"), 600),
+        Hold(600),
+        *tap(shots.TERMINAL_ICON, 350),
+        Hold(1000),
+        Type("fastfetch -l small"),
+        Key("Enter"),
+        Hold(1500),
+        Type("btop -p 1"),
+        Key("Enter"),
+        Hold(2500),
+        Type("q"),
+        Hold(500),
+        *menu_pick(DRACULA),
+        Hold(300),
+        *menu_pick(SOLARIZED_LIGHT),
+        Hold(300),
+        *menu_pick(TOKYO_NIGHT),
+        Hold(800),
+    ],
     # The orchestrator: a minimized card under the pointer, and cards
     # swapping with the maximized one.
     "orchestrator": [
@@ -291,10 +419,10 @@ CLIPS = {
 # The home app of each clip that is not the launcher app's.
 HOME_APPS = {"orchestrator": shots.ORCHESTRATOR}
 # The clips that open a port, which starts only in the sandbox.
-SANDBOXED = {"tour"}
+SANDBOXED = {"tour", "terminal"}
 # The clips that ask the model, which .config/openrouter.toml, or the
 # file WIREOS_MODEL_CONFIG names, sets. They cost money.
-WITH_MODEL = set()
+WITH_MODEL = {"calendar-llm", "reminders-llm"}
 # How long, in real time, a prompt and its questions may take.
 PROMPT_TIMEOUT_S = 900
 
