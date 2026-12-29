@@ -83,9 +83,16 @@ impl ModelConfig {
         if !metadata.is_file() {
             return Err("not a regular file".to_owned());
         }
-        // SAFETY: `geteuid` takes nothing and cannot fail.
-        let me = unsafe { libc::geteuid() };
-        private(metadata.uid(), metadata.mode(), me)?;
+        // A credential that systemd passed, with LoadCredential=, is
+        // private to the service already: systemd keeps it in a
+        // directory of the service's own that only it can read, owned by
+        // root and given to the service's user with an ACL, which the mode
+        // would show as readable by the group.
+        if !credential(path, std::env::var_os("CREDENTIALS_DIRECTORY").as_deref()) {
+            // SAFETY: `geteuid` takes nothing and cannot fail.
+            let me = unsafe { libc::geteuid() };
+            private(metadata.uid(), metadata.mode(), me)?;
+        }
         if metadata.len() > MAX_LENGTH {
             return Err("too long".to_owned());
         }
@@ -153,6 +160,14 @@ impl ModelConfig {
 /// Whether a file owned by `owner`, with `mode`, may hold the key for
 /// the user `me`: it must be that user's, and no one else may read or
 /// write it, as with mode 600 or 400.
+/// Whether `path` is a file in `credentials`, the directory where
+/// systemd put the service's credentials.
+fn credential(path: &Path, credentials: Option<&std::ffi::OsStr>) -> bool {
+    credentials.is_some_and(|directory| {
+        !directory.is_empty() && path.parent() == Some(Path::new(directory))
+    })
+}
+
 fn private(owner: u32, mode: u32, me: u32) -> Result<(), String> {
     if owner != me {
         return Err(format!("owned by the user {owner}, not by this one, {me}"));
@@ -266,6 +281,26 @@ mod tests {
         let shown = format!("{config:?}");
         assert!(!shown.contains(KEY), "{shown}");
         assert!(shown.contains("ApiKey(24 bytes)"), "{shown}");
+    }
+
+    #[test]
+    fn a_credential_of_systemd_is_taken_as_private() {
+        let directory = std::ffi::OsStr::new("/run/credentials/wireos.service");
+        let file = Path::new("/run/credentials/wireos.service/openrouter.toml");
+        assert!(credential(file, Some(directory)));
+        assert!(!credential(
+            Path::new("/tmp/openrouter.toml"),
+            Some(directory)
+        ));
+        assert!(!credential(
+            Path::new("/run/credentials/wireos.service/a/openrouter.toml"),
+            Some(directory)
+        ));
+        assert!(!credential(file, None));
+        assert!(!credential(
+            Path::new("openrouter.toml"),
+            Some(std::ffi::OsStr::new(""))
+        ));
     }
 
     #[test]
