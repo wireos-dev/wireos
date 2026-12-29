@@ -289,6 +289,17 @@ ssh -N -L 8080:localhost:8080 user@host
 sudo apt install caddy
 sudo tee /etc/caddy/Caddyfile <<'END'
 wireos.example.com {
+    encode zstd gzip {
+        # Caddy's default types, plus WebAssembly.
+        match {
+            header Content-Type text/*
+            header Content-Type application/javascript*
+            header Content-Type application/json*
+            header Content-Type application/xml*
+            header Content-Type image/svg+xml*
+            header Content-Type application/wasm*
+        }
+    }
     reverse_proxy 127.0.0.1:8080
 }
 END
@@ -298,7 +309,8 @@ sudo systemctl reload caddy
 之後 `https://wireos.example.com/` 就會開啟 launcher。目前還沒有登入功能：任何能開啟
 這個頁面的人，都會在這台機器上執行 app，每個 app 各自在沙箱裡。
 [Serving it over HTTPS](../../building-and-running.md#serving-it-over-https)
-有更多說明，例如壓縮傳送的內容。
+逐行說明這份設定。`encode` 會壓縮傳送的內容，包括 display 的
+WebAssembly，大約只剩四分之一。
 
 ### macOS（Outdated）
 

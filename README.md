@@ -350,6 +350,17 @@ firewall, and then:
 sudo apt install caddy
 sudo tee /etc/caddy/Caddyfile <<'END'
 wireos.example.com {
+    encode zstd gzip {
+        # Caddy's default types, plus WebAssembly.
+        match {
+            header Content-Type text/*
+            header Content-Type application/javascript*
+            header Content-Type application/json*
+            header Content-Type application/xml*
+            header Content-Type image/svg+xml*
+            header Content-Type application/wasm*
+        }
+    }
     reverse_proxy 127.0.0.1:8080
 }
 END
@@ -358,8 +369,10 @@ sudo systemctl reload caddy
 
 `https://wireos.example.com/` then opens the launcher. There is no login
 yet: anyone who can open the page runs apps on the machine, each in its
-sandbox. [Serving it over HTTPS](docs/building-and-running.md#serving-it-over-https)
-has more, such as compressing what is served.
+sandbox. `encode` compresses what is served, the display's WebAssembly
+too, to about a quarter of its size;
+[Serving it over HTTPS](docs/building-and-running.md#serving-it-over-https)
+explains each line.
 
 ### macOS (Outdated)
 
