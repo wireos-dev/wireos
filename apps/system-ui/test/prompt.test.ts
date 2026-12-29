@@ -1,0 +1,210 @@
+import { expect, test } from "bun:test";
+import type { PromptExchange, PromptView } from "wireos";
+import { FIELD_HEIGHT, GLOW_MS, SHEEN_MS, costText } from "../src/prompt.ts";
+import { Harness } from "./harness.ts";
+
+const CALENDAR = { name: "Calendar", color: 0xff3b30 };
+
+function view(
+  state: PromptView["state"],
+  exchanges: PromptExchange[] = [],
+  usage?: PromptView["usage"],
+): PromptView {
+  return {
+    app: CALENDAR,
+    model: "anthropic/claude-sonnet-5.6",
+    height: 64,
+    state,
+    exchanges,
+    ...(usage === undefined ? {} : { usage }),
+    total: { cost: usage?.cost ?? 0, requests: usage?.requests ?? 0 },
+  };
+}
+
+function exchange(prompt: string, reply: string, more = {}): PromptExchange {
+  return { prompt, reply, done: [], failed: false, ...more };
+}
+
+function show(harness: Harness, prompt: PromptView | undefined): void {
+  harness.system.emit({ kind: "prompt", prompt });
+  harness.bench.sync();
+}
+
+const USAGE = {
+  model: "Claude Sonnet 5.6",
+  tokens: 1240,
+  cost: 0.004,
+  requests: 2,
+};
+
+test("the field is at the bottom, in its strip, and sends what is typed", async () => {
+  const harness = new Harness();
+  show(harness, view("idle"));
+  const field = harness.bench.field("Ask Calendar\u2026");
+  const [, y, , height] = field.rect;
+  expect(height).toBe(FIELD_HEIGHT);
+  expect(y).toBeGreaterThan(600 - 64);
+  expect(y + height).toBeLessThanOrEqual(600);
+  harness.bench.typeInto("Ask Calendar\u2026", "Lunch with Amy on Friday");
+  harness.bench.submit();
+  harness.bench.sync();
+  expect(harness.system.said).toEqual(["prompt Lunch with Amy on Friday"]);
+  // The field is cleared, and an empty one sends nothing.
+  expect(harness.bench.field("Ask Calendar\u2026").value).toBe("");
+  harness.bench.submit();
+  expect(harness.system.said.length).toBe(1);
+});
+
+test("presses above the strip go through to the app, and nothing is drawn there", () => {
+  const harness = new Harness();
+  show(harness, view("idle"));
+  expect(harness.bench.display.hitTest(400, 200, harness.bench.now)).toBe(0);
+  expect(harness.bench.display.hitTest(400, 580, harness.bench.now)).not.toBe(
+    0,
+  );
+});
+
+test("the conversation opens over the app while the model works, and wraps", () => {
+  const harness = new Harness();
+  const long =
+    "Your week has a standup every morning at nine, lunch with Amy on Friday at noon, and the dentist on Thursday afternoon at three.";
+  show(
+    harness,
+    view("working", [
+      exchange("What do I have next week?", long, { doing: "List events" }),
+    ]),
+  );
+  const texts = harness.texts();
+  expect(texts).toContain("\u203a What do I have next week?");
+  expect(texts).toContain("List events\u2026");
+  // The reply is on more than one line, none of them wider than the screen.
+  const replyLines = texts.filter((text) => long.includes(text) && text !== "");
+  expect(replyLines.length).toBeGreaterThan(1);
+  expect(replyLines.join(" ")).toBe(long);
+  for (const line of replyLines) {
+    const [x, , width] = harness.bench.rectOf(line);
+    expect(x + width).toBeLessThanOrEqual(800);
+  }
+  // The strip's line says what is being done.
+  expect(texts.filter((text) => text === "List events").length).toBe(1);
+});
+
+test("done, a short answer closes to one line with the cost, and a tap opens it", () => {
+  const harness = new Harness();
+  show(harness, view("working", [exchange("Lunch at noon", "")]));
+  show(
+    harness,
+    view(
+      "idle",
+      [
+        exchange("Lunch at noon", "Created 'Lunch'.", {
+          done: ["Create an event"],
+        }),
+      ],
+      USAGE,
+    ),
+  );
+  const line =
+    "Created 'Lunch'. \u00b7 Claude Sonnet 5.6 \u00b7 1,240 tokens \u00b7 $0.0040";
+  expect(harness.texts()).toEqual([line]);
+  harness.bench.tapText(line);
+  harness.bench.sync();
+  expect(harness.texts()).toContain("\u2713 Create an event");
+  // ✕ closes it again.
+  harness.bench.tapText("\u2715");
+  harness.bench.sync();
+  expect(harness.texts()).toEqual([line]);
+});
+
+test("the cost names the connection's total once there was more than one prompt", () => {
+  expect(costText(USAGE, { cost: 0.004 })).toBe(
+    "Claude Sonnet 5.6 \u00b7 1,240 tokens \u00b7 $0.0040",
+  );
+  expect(costText({ ...USAGE, cost: 0.02 }, { cost: 0.125 })).toBe(
+    "Claude Sonnet 5.6 \u00b7 1,240 tokens \u00b7 $0.020 \u00b7 $0.125 in all",
+  );
+});
+
+test("a question of the model asks for a reply in the same field", () => {
+  const harness = new Harness();
+  show(
+    harness,
+    view("asking", [exchange("Lunch with Amy", "Which day?")], USAGE),
+  );
+  expect(harness.texts()).toContain("Which day?");
+  harness.bench.typeInto("Reply\u2026", "Friday");
+  harness.bench.submit();
+  expect(harness.system.said).toEqual(["prompt Friday"]);
+});
+
+test("a refusal is said in the line", async () => {
+  const harness = new Harness();
+  harness.system.refuse =
+    "systemUi.prompt: a prompt in this app is not done yet";
+  show(harness, view("idle"));
+  harness.bench.typeInto("Ask Calendar\u2026", "Again");
+  harness.bench.submit();
+  await Promise.resolve();
+  await Promise.resolve();
+  harness.bench.sync();
+  expect(harness.texts()).toContain(
+    "systemUi.prompt: a prompt in this app is not done yet",
+  );
+});
+
+/** The rectangles of the gradients drawn now. */
+function gradients(harness: Harness): number[] {
+  return harness.bench
+    .draw()
+    .filter((drawn) => drawn.kind === "gradient")
+    .map((drawn) => drawn.rect?.[0] ?? Number.NaN);
+}
+
+/** The colors of the shadows drawn now. */
+function shadows(harness: Harness): string[] {
+  return harness.bench
+    .draw()
+    .filter((drawn) => drawn.kind === "shadow")
+    .map((drawn) => JSON.stringify(drawn.color));
+}
+
+test("while the model works, a sheen moves along the field, and stops after", () => {
+  const harness = new Harness();
+  show(harness, view("idle"));
+  harness.bench.now += 1000;
+  expect(harness.bench.display.isAnimating(harness.bench.now)).toBe(false);
+  expect(gradients(harness)).toEqual([]);
+  show(harness, view("working", [exchange("x", "")]));
+  harness.bench.now += SHEEN_MS / 4;
+  const early = gradients(harness);
+  harness.bench.now += SHEEN_MS / 2;
+  const later = gradients(harness);
+  expect(early.length).toBe(1);
+  expect(later[0]).toBeGreaterThan(early[0] ?? 0);
+  // Forever, until the work is done.
+  expect(harness.bench.display.isAnimating(harness.bench.now + 60_000)).toBe(
+    true,
+  );
+  show(harness, view("idle", [exchange("x", "Done.")], USAGE));
+  harness.bench.now += 1000;
+  expect(gradients(harness)).toEqual([]);
+  expect(harness.bench.display.isAnimating(harness.bench.now)).toBe(false);
+});
+
+test("while the model waits for a reply, the field glows slowly in the app's color", () => {
+  const harness = new Harness();
+  show(harness, view("asking", [exchange("x", "Which day?")], USAGE));
+  harness.bench.now += 10;
+  const dim = shadows(harness);
+  harness.bench.now += GLOW_MS - 20;
+  const bright = shadows(harness);
+  expect(dim).not.toEqual(bright);
+  expect(gradients(harness)).toEqual([]);
+  expect(harness.bench.display.isAnimating(harness.bench.now + 60_000)).toBe(
+    true,
+  );
+  show(harness, undefined);
+  harness.bench.now += 1000;
+  expect(harness.bench.display.isAnimating(harness.bench.now)).toBe(false);
+  expect(harness.texts()).toEqual([]);
+});

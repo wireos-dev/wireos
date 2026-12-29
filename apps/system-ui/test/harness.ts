@@ -51,6 +51,17 @@ export class FakeSystemUi implements SystemUiArea {
     return Promise.resolve();
   }
 
+  /** Why the next prompt is refused, if it is to be. */
+  refuse: string | undefined;
+
+  prompt(text: string): Promise<void> {
+    this.said.push(`prompt ${text}`);
+    const why = this.refuse;
+    return why === undefined
+      ? Promise.resolve()
+      : Promise.reject(new Error(why));
+  }
+
   onEvent(handler: (event: SystemUiEvent) => void): void {
     this.handlers.push(handler);
   }

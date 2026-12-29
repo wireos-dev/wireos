@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+import { Commands } from "viewwire";
 import {
   CHECK,
   DOT,
@@ -247,8 +248,8 @@ test("other keys, and picks and dismissals with no menu open, do nothing", () =>
   harness.press("Escape");
   // Once the menu is gone, a pick or a dismissal that was on its way,
   // such as a second tap, asks the system for nothing.
-  harness.app.update({ kind: "pick", id: "font.larger" });
-  harness.app.update({ kind: "dismiss" });
+  harness.app.update({ kind: "pick", id: "font.larger" }, new Commands());
+  harness.app.update({ kind: "dismiss" }, new Commands());
   expect(harness.system.said).toEqual(["dismiss"]);
 });
 

@@ -19,10 +19,17 @@
 // While the system menu is open this app has the keys: the arrows move a
 // highlight over the items that can be picked, Enter or Space picks
 // the one highlighted, and Escape closes the system menu.
+//
+// Under an app with tools, while a model is set, it also draws the
+// prompt field, in a strip at the bottom of its viewport, and the app's
+// conversation with the model above it; see prompt.ts. Its slot is then
+// shown with the menu closed, and lets presses through what it leaves
+// empty to the app.
 
 import {
   type App,
   Button,
+  type Commands,
   Column,
   HorizontalAlignment,
   Insets,
@@ -53,6 +60,7 @@ import {
   type SystemUiEvent,
   isGroup,
 } from "wireos";
+import { CONVERSATION, PromptArea, type PromptMsg } from "./prompt.ts";
 import { MenuRow, ROW_HEIGHT, type RowLooks } from "./row.ts";
 
 /** What the system UI's widgets and the system send it. */
@@ -62,7 +70,10 @@ export type Msg =
   | { readonly kind: "pick"; readonly id: string }
   /** The user tapped the scrim, outside the panel. */
   | { readonly kind: "dismiss" }
-  | { readonly kind: "key"; readonly event: KeyEvent };
+  | { readonly kind: "key"; readonly event: KeyEvent }
+  | { readonly kind: "prompt"; readonly message: PromptMsg }
+  /** The service refused a prompt, for this reason. */
+  | { readonly kind: "refused"; readonly why: string };
 
 /** The width of the panel, and the space around it. */
 export const PANEL_WIDTH = 248;
@@ -161,6 +172,9 @@ export class SystemUi implements App<Msg> {
   private opened = 0;
   /** The item the keys highlight, by its id. */
   private highlighted: string | undefined;
+  /** The prompt field under the open app, if it has one. */
+  readonly prompt = new PromptArea();
+  private send: (message: Msg) => void = () => {};
 
   /** A system UI that hears the system menu from `area`, the area `systemUi`
    * of the system channel, and says there what the user picked. */
@@ -177,6 +191,7 @@ export class SystemUi implements App<Msg> {
   }
 
   connect(send: (message: Msg) => void): void {
+    this.send = send;
     this.area.onEvent((event) => send({ kind: "event", event }));
   }
 
@@ -184,10 +199,20 @@ export class SystemUi implements App<Msg> {
     this.viewport = viewport;
   }
 
-  update(message: Msg): void {
+  update(message: Msg, commands: Commands<Msg>): void {
     switch (message.kind) {
       case "event":
         this.follow(message.event);
+        if (message.event.kind === "prompt") {
+          // The newest of the conversation is at its end.
+          commands.scrollTo(CONVERSATION, Number.MAX_SAFE_INTEGER);
+        }
+        break;
+      case "prompt":
+        this.promptMessage(message.message);
+        break;
+      case "refused":
+        this.prompt.refusal = message.why;
         break;
       case "pick":
         this.pick(message.id);
@@ -227,6 +252,9 @@ export class SystemUi implements App<Msg> {
       case "closed":
         this.open = undefined;
         break;
+      case "prompt":
+        this.prompt.follow(event.prompt, this.viewport[0]);
+        break;
       default:
         unreachable(event);
     }
@@ -242,6 +270,32 @@ export class SystemUi implements App<Msg> {
     this.area.pick(id).catch(() => {
       // The system menu closed or changed meanwhile: nothing was picked.
     });
+  }
+
+  private promptMessage(message: PromptMsg): void {
+    switch (message.kind) {
+      case "draft":
+        this.prompt.draft = message.text;
+        break;
+      case "submit": {
+        const text = this.prompt.submit();
+        if (text !== undefined) {
+          this.area.prompt(text).catch((error: unknown) => {
+            const why = error instanceof Error ? error.message : String(error);
+            this.send({ kind: "refused", why });
+          });
+        }
+        break;
+      }
+      case "collapse":
+        this.prompt.expanded = false;
+        break;
+      case "expand":
+        this.prompt.expanded = this.prompt.view !== undefined;
+        break;
+      default:
+        unreachable(message);
+    }
   }
 
   private dismiss(): void {
@@ -447,10 +501,14 @@ export class SystemUi implements App<Msg> {
 
   view(): View<Msg> {
     const open = this.open;
-    if (!open) {
-      return element(new Stack(), { sizing: Sizing.FILL });
-    }
     const [width] = this.viewport;
+    const prompt = this.prompt.render<Msg>(width, (message) => ({
+      kind: "prompt",
+      message,
+    }));
+    if (!open) {
+      return prompt;
+    }
     const { anchor } = open;
     // Under the button, its right edge at the button's, and on the
     // screen.
@@ -493,7 +551,7 @@ export class SystemUi implements App<Msg> {
       new Keys<Msg>({ onKey: (event) => ({ kind: "key", event }) }),
       {
         sizing: Sizing.FILL,
-        children: [scrim, place],
+        children: [prompt, scrim, place],
       },
     );
   }
