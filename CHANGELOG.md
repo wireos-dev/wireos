@@ -13,6 +13,12 @@ one-line summary.
 
 ## [Unreleased]
 
+## [0.7.1] - 2026-12-29
+
+Calendar shows a week, and a drag after a long press makes an event;
+Calendar, Reminders, and Notes offer their tools to an AI agent
+through the launcher service, as MCP.
+
 ### Added
 
 - Calendar shows a week, beside its month and its day: Day, Week, and
@@ -29,7 +35,9 @@ one-line summary.
   requests on their system channels (design decision 30). It merges
   their tools, each named with its app, such as
   `calendar.create_event`, and starts an app that does not run, hidden,
-  for a call. Only tests are its client yet. An app's `SystemChannel`
+  for a call. Calendar, Reminders, and Notes have tools: events,
+  reminders, and notes and folders to list, search, make, change,
+  and delete. Only tests are its client yet. An app's `SystemChannel`
   answers the service's requests with the handler `serve()` gives,
   such as `McpServer.handle` from `wireos/mcp`.
 
@@ -414,7 +422,8 @@ sandbox.
 - The calculator, in `builtin-apps`, and the 3D cards, the controls,
   and the list, in `demo-apps`, each a binary of its own.
 
-[Unreleased]: https://github.com/wireos-dev/wireos/compare/v0.7.0...HEAD
+[Unreleased]: https://github.com/wireos-dev/wireos/compare/v0.7.1...HEAD
+[0.7.1]: https://github.com/wireos-dev/wireos/compare/v0.7.0...v0.7.1
 [0.7.0]: https://github.com/wireos-dev/wireos/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/wireos-dev/wireos/compare/v0.5.1...v0.6.0
 [0.5.1]: https://github.com/wireos-dev/wireos/compare/v0.5.0...v0.5.1
