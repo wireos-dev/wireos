@@ -254,3 +254,34 @@ test("the system is told where the open app's icon is when the viewport changes"
   expect(system.moved.length).toBe(2);
   expect(harness.findText("Calculator").length).toBe(1);
 });
+
+test("a list the system refuses leaves the home screen empty, and says why", async () => {
+  const harness = new Harness();
+  const errors: unknown[] = [];
+  const error = console.error;
+  console.error = (...args: unknown[]) => errors.push(args.join(" "));
+  try {
+    await harness.system.refuseList();
+  } finally {
+    console.error = error;
+  }
+  harness.rest();
+  expect(errors).toEqual([
+    "launcher: cannot list the apps: RequestError: no permission",
+  ]);
+  expect(harness.findText("Calculator")).toEqual([]);
+});
+
+test("no app is asked for while another is open", async () => {
+  const harness = await Harness.listed();
+  const { launcher, system } = harness;
+  harness.tapText("Calculator");
+  launcher.update({ kind: "open", id: "cards" });
+  expect(launcher.running).toBe("calculator");
+  expect(system.opened.map(([id]) => id)).toEqual(["calculator"]);
+  // Nor one that has no icon.
+  system.emit("closing", "calculator");
+  system.emit("closed", "calculator");
+  launcher.update({ kind: "open", id: "nothing" });
+  expect(system.opened.length).toBe(1);
+});

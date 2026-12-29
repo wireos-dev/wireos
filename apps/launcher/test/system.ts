@@ -24,12 +24,20 @@ export class FakeApps implements AppsArea {
   private held: ((refused: boolean) => void) | undefined;
   private readonly handlers: ((event: AppsEvent) => void)[] = [];
   private listed: ((list: AppList) => void) | undefined;
+  private unlisted: ((error: Error) => void) | undefined;
 
   /** Answers `apps.list`, which waits until then. */
   list(): Promise<AppList> {
-    return new Promise((resolve) => {
+    return new Promise((resolve, reject) => {
       this.listed = resolve;
+      this.unlisted = reject;
     });
+  }
+
+  /** Refuses `apps.list`. */
+  async refuseList(): Promise<void> {
+    this.unlisted?.(new RequestError(-32001, "no permission"));
+    await settled();
   }
 
   /** Gives the launcher app its list, with the app that is `open`. */
