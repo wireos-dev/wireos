@@ -72,6 +72,10 @@ pub enum Permission {
     /// Drawing the system menu of the app in front and saying what the user
     /// picked from it, for the system UI alone.
     SystemUi,
+    /// Being an MCP server: answering the requests for its tools that the
+    /// service sends, for an AI agent (design decision 30). The area has
+    /// no method an app calls.
+    Tools,
 }
 
 impl Permission {
@@ -81,6 +85,7 @@ impl Permission {
             Permission::Apps => "apps",
             Permission::Menu => "menu",
             Permission::SystemUi => "systemUi",
+            Permission::Tools => "tools",
         }
     }
 }
@@ -374,6 +379,18 @@ mod tests {
                 _ => &[],
             };
             assert_eq!(app.permissions, expected, "{}", app.name);
+        }
+    }
+
+    #[test]
+    fn an_mcp_server_keeps_running_and_its_program_names_its_tools() {
+        for app in APPS {
+            if app.permissions.contains(&Permission::Tools) {
+                // An app started for a tool is kept, and its tools'
+                // names begin with its program and a dot.
+                assert!(app.keeps_running, "{}", app.name);
+                assert!(!app.program.contains('.'), "{}", app.name);
+            }
         }
     }
 

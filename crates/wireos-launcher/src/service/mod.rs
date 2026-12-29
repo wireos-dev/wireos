@@ -52,7 +52,8 @@ use viewwire_sdk::{
 
 use crate::registry::{APPS, Permission, RegisteredApp, SYSTEM_UI_APP};
 use crate::system_channel::menu::{self, Menu};
-use crate::system_channel::{Action, Apps, SystemLink, answer, system_ui};
+use crate::system_channel::tools::{self, Relay, ToolApp};
+use crate::system_channel::{Action, Apps, SystemLink, answer, no_such_method, system_ui};
 use bar::{Tapped, menu_button_frame};
 use pointers::{Pointers, Target};
 
@@ -191,6 +192,8 @@ enum Asker {
     Home,
     Open,
     SystemUi,
+    /// The kept app at this place in the list.
+    Kept(usize),
 }
 
 /// The launcher service's screen, as a ViewWire app: to the server it is
@@ -216,6 +219,11 @@ pub struct Service {
     pointers: Pointers,
     /// Whether the system menu is open, and what the system UI was told of it.
     menu_shown: Option<MenuShown>,
+    /// The service as one MCP server for an agent, in front of the apps
+    /// that are MCP servers.
+    relay: Relay,
+    /// The responses to the agent's requests that it has not taken yet.
+    mcp_responses: Vec<Vec<u8>>,
 }
 
 impl Service {
@@ -244,6 +252,8 @@ impl Service {
             openings: 0,
             pointers: Pointers::default(),
             menu_shown: None,
+            relay: Relay::new(),
+            mcp_responses: Vec::new(),
         }
     }
 
@@ -352,7 +362,77 @@ impl Service {
             });
         } else {
             closed.slot.remove(ui);
+            self.stopped(closed.index);
         }
+    }
+
+    /// Answers for app `index`, which has stopped, what the agent waits
+    /// for from it.
+    fn stopped(&mut self, index: usize) {
+        let responses = self.relay.stopped(index, Instant::now());
+        self.mcp_responses.extend(responses);
+    }
+
+    /// Takes a request from an AI agent, a message of MCP in JSON: the
+    /// service answers it, or sends it on to the apps that are MCP
+    /// servers, starting those that do not run, hidden. The responses
+    /// are taken with [`Service::mcp_responses`].
+    pub fn mcp(&mut self, ui: &mut SceneProxy, message: &[u8]) {
+        let apps: Vec<ToolApp> = (self.registry.iter().enumerate())
+            .filter(|(_, entry)| entry.permissions.contains(&Permission::Tools))
+            .map(|(index, entry)| ToolApp {
+                index,
+                program: entry.program,
+            })
+            .collect();
+        let steps = self.relay.request(message, &apps, Instant::now());
+        self.mcp_responses.extend(steps.response);
+        for to in steps.to_apps {
+            match self.tool_link(ui, to.index) {
+                Some(link) => link.send(&to.message),
+                None => self.stopped(to.index),
+            }
+        }
+    }
+
+    /// The responses to the agent's requests since this was last called,
+    /// in the order they were made.
+    pub fn mcp_responses(&mut self) -> Vec<Vec<u8>> {
+        std::mem::take(&mut self.mcp_responses)
+    }
+
+    /// The system channel of app `index`, which is started, hidden and
+    /// kept, if it does not run. `None` if it cannot be started or has
+    /// no channel.
+    fn tool_link(&mut self, ui: &mut SceneProxy, index: usize) -> Option<&mut SystemLink> {
+        if self.open.as_ref().is_some_and(|open| open.index == index) {
+            return self.open.as_mut()?.system.as_mut();
+        }
+        if let Some(at) = self.kept.iter().position(|kept| kept.index == index) {
+            return self.kept[at].system.as_mut();
+        }
+        let entry = &self.registry[index];
+        let started = match self.start.start(entry) {
+            Ok(started) => started,
+            Err(error) => {
+                eprintln!("cannot start {}: {error}", entry.name);
+                return None;
+            }
+        };
+        let frame = slot_frame(ui.viewport());
+        let middle = rect(
+            frame.x + frame.width / 2.0,
+            frame.y + frame.height / 2.0,
+            0.0,
+            0.0,
+        );
+        self.kept.push(Kept {
+            index,
+            slot: AppSlot::open(ui, started.app, frame, middle),
+            system: started.system,
+            menu: None,
+        });
+        self.kept.last_mut()?.system.as_mut()
     }
 
     /// Whether the app whose program is `program` is kept running,
@@ -372,6 +452,7 @@ impl Service {
         self.kept = kept;
         for gone in ended {
             gone.slot.remove(ui);
+            self.stopped(gone.index);
         }
     }
 
@@ -503,6 +584,17 @@ impl Service {
                 .filter(|open| open.closes_at.is_none())?
                 .system
                 .as_mut(),
+            Asker::Kept(at) => self.kept.get_mut(at)?.system.as_mut(),
+        }
+    }
+
+    /// Which entry of the registry `asker` is, if it is one of the apps
+    /// the user opens.
+    fn index_of(&self, asker: Asker) -> Option<usize> {
+        match asker {
+            Asker::Home | Asker::SystemUi => None,
+            Asker::Open => self.open.as_ref().map(|open| open.index),
+            Asker::Kept(at) => self.kept.get(at).map(|kept| kept.index),
         }
     }
 
@@ -515,6 +607,10 @@ impl Service {
                 Some(open) => self.registry[open.index].permissions,
                 None => &[],
             },
+            Asker::Kept(at) => match self.kept.get(at) {
+                Some(kept) => self.registry[kept.index].permissions,
+                None => &[],
+            },
         }
     }
 
@@ -525,6 +621,11 @@ impl Service {
         for asker in [Asker::Home, Asker::Open, Asker::SystemUi] {
             self.answer_requests_of(ui, asker);
         }
+        for at in 0..self.kept.len() {
+            self.answer_requests_of(ui, Asker::Kept(at));
+        }
+        let late = self.relay.expire(Instant::now());
+        self.mcp_responses.extend(late);
     }
 
     /// Answers the requests of `asker`, at most [`MAX_REQUESTS_PER_PASS`].
@@ -539,6 +640,10 @@ impl Service {
 
     /// Answers one request of `asker`, and does what it asked for.
     fn answer_one(&mut self, ui: &mut SceneProxy, asker: Asker, request: &[u8]) {
+        if let Some(response) = tools::response_of(request) {
+            self.take_response(asker, response);
+            return;
+        }
         let permissions = self.permissions(asker);
         let apps = &mut self.apps;
         let shown = self.menu_shown.is_some();
@@ -551,6 +656,7 @@ impl Service {
                 Permission::Apps => apps.handle(action, params),
                 Permission::Menu => menu::handle(action, params),
                 Permission::SystemUi => system_ui::handle(action, params, menu),
+                Permission::Tools => Err(no_such_method()),
             },
         );
         if let Some(link) = self.link(asker) {
@@ -566,10 +672,33 @@ impl Service {
             // The system menu of an app that is open: no home app has the
             // permission yet, and the system menu of one would be dropped.
             Some(Action::SetMenu(menu)) if asker == Asker::Open => self.set_menu(ui, menu),
-            Some(Action::SetMenu(_)) => {}
+            // A kept app has it when it is opened.
+            Some(Action::SetMenu(menu)) => {
+                if let Asker::Kept(at) = asker {
+                    self.kept[at].menu = (!menu.is_empty()).then_some(menu);
+                }
+            }
             Some(Action::Pick(id)) => self.pick(ui, &id),
             Some(Action::Dismiss) => self.close_menu(ui),
             None => {}
+        }
+    }
+
+    /// Takes a response from `asker`, to a request the service sent it
+    /// for the agent. One that answers nothing it was asked, or that is
+    /// not one, stops it.
+    fn take_response(&mut self, asker: Asker, response: Result<tools::AppResponse, &str>) {
+        let taken = response.and_then(|response| {
+            let index = self.index_of(asker).ok_or("it answered no request")?;
+            self.relay.response(index, response)
+        });
+        match taken {
+            Ok(response) => self.mcp_responses.extend(response),
+            Err(why) => {
+                if let Some(link) = self.link(asker) {
+                    link.close(why);
+                }
+            }
         }
     }
 
@@ -943,7 +1072,11 @@ impl SceneGraphApp for Service {
         // The system UI asks for something only while the system menu shows:
         // otherwise what it sends is answered with the next event.
         let shown = self.menu_shown.is_some() && screen.system_ui.has_system();
-        let waiting = screen.home.has_system() || shown || self.open.is_some();
+        let waiting = screen.home.has_system()
+            || shown
+            || self.open.is_some()
+            || self.relay.is_waiting()
+            || self.kept.iter().any(|kept| kept.system.is_some());
         [
             screen.home.tick_interval(),
             screen.system_ui.tick_interval(),
@@ -992,6 +1125,8 @@ mod process_tests;
 mod report_tests;
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod tools_tests;
 #[cfg(test)]
 mod wheel_tests;
 

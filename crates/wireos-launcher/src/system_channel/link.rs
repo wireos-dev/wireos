@@ -67,7 +67,7 @@ impl SystemLink {
     }
 
     /// Closes the channel and stops the app.
-    fn close(&mut self, why: &str) {
+    pub fn close(&mut self, why: &str) {
         if self.closed {
             return;
         }

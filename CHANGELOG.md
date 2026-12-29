@@ -20,6 +20,14 @@ one-line summary.
   day, with its all-day events on top and its timed events where their
   times are; a tap on an hour makes an event on that day then.
   `scripts/screenshots.py` draws it as the scene `calendar-week`.
+- The launcher service is one MCP server for an AI agent, in front of
+  the apps with the new permission `tools`, which answer MCP's
+  requests on their system channels (design decision 30). It merges
+  their tools, each named with its app, such as
+  `calendar.create_event`, and starts an app that does not run, hidden,
+  for a call. Only tests are its client yet. An app's `SystemChannel`
+  answers the service's requests with the handler `serve()` gives,
+  such as `McpServer.handle` from `wireos/mcp`.
 
 ## [0.7.0] - 2026-12-29
 
