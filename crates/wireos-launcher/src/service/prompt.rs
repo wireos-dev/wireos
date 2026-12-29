@@ -12,7 +12,9 @@
 use serde_json::{Value, json};
 use viewwire_sdk::SceneProxy;
 
-use super::{PROMPT_HEIGHT, PROMPT_KEY, Service};
+use super::generate::{GENERATOR_APP_NAME, GENERATOR_COLOR};
+use super::{GENERATOR, HOME_PROMPT_HEIGHT, PROMPT_HEIGHT, PROMPT_KEY, Service};
+use crate::generator::tools::PREFIX as GENERATOR_ID;
 use crate::system_channel::{INVALID_PARAMS, system_ui};
 
 /// How many of the agent's messages are taken in one pass.
@@ -28,6 +30,9 @@ impl Service {
         let Some(model) = self.model.clone() else {
             return;
         };
+        if index == GENERATOR && self.generator().is_none() {
+            return;
+        }
         let Ok(prompt) = self.prompts.begin(index, text) else {
             return;
         };
@@ -43,12 +48,21 @@ impl Service {
                 }
             }
         }
-        let entry = &self.registry[index];
-        let mut params = json!({
-            "prompt": prompt,
-            "app": {"id": entry.program, "name": entry.name},
-            "text": text,
-        });
+        let mut params = if index == GENERATOR {
+            json!({
+                "prompt": prompt,
+                "kind": "generate",
+                "app": {"id": GENERATOR_ID, "name": GENERATOR_APP_NAME},
+                "text": text,
+            })
+        } else {
+            let entry = &self.registry[index];
+            json!({
+                "prompt": prompt,
+                "app": {"id": entry.program, "name": entry.name},
+                "text": text,
+            })
+        };
         if let Some(zone) = ui.capabilities().and_then(|c| c.time_zone.clone()) {
             params["timeZone"] = json!(zone);
         }
@@ -122,6 +136,11 @@ impl Service {
                 {
                     meta.remove(PROMPT_KEY);
                 }
+                // The generator's tools, which are the service's own.
+                if index == GENERATOR {
+                    self.generator_mcp(ui, message);
+                    return;
+                }
                 let forwarded = Value::Object(message).to_string();
                 self.mcp_of(ui, forwarded.as_bytes(), Some(index));
             }
@@ -157,7 +176,10 @@ impl Service {
     pub(super) fn update_prompt(&mut self, ui: &mut SceneProxy) {
         let index = self.prompt_app();
         let registry = self.registry;
-        let model = self.model.as_ref().map(|model| model.model.clone());
+        let model = self.model.as_ref().map(|model| match index {
+            Some(GENERATOR) => model.generator().to_owned(),
+            _ => model.model.clone(),
+        });
         let shown = index.map(|index| self.prompts.shown(index));
         let revision = self.prompts.revision();
         let screen = self.screen.as_mut().expect("started");
@@ -166,6 +188,16 @@ impl Service {
         // Without a model there is never a field, and nothing to tell.
         if has_system && model.is_some() && self.prompt_told != Some(told) {
             let event = match (index, model, shown) {
+                (Some(GENERATOR), Some(model), Some(mut shown)) => {
+                    shown["place"] = json!("home");
+                    system_ui::prompt_changed(Some((
+                        "New app",
+                        GENERATOR_COLOR,
+                        &model,
+                        HOME_PROMPT_HEIGHT,
+                        shown,
+                    )))
+                }
                 (Some(index), Some(model), Some(shown)) => {
                     let entry = &registry[index];
                     system_ui::prompt_changed(Some((

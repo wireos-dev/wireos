@@ -60,6 +60,9 @@ fn main() {
                 match app.kind {
                     Kind::Program => println!("{program} {repository} program"),
                     Kind::Image { port } => println!("{program} {repository} image {port}"),
+                    // None is compiled in: a model writes them as the
+                    // system runs.
+                    Kind::Generated { .. } => {}
                 }
             }
             return;

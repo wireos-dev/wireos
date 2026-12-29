@@ -136,6 +136,100 @@ impl Sandbox {
         }
     }
 
+    /// The command that runs `bundle`, the JavaScript of an app a model
+    /// generated, on `runtime`, the generator's Bun, in this sandbox:
+    /// as a program's, with the two files and nothing else of the
+    /// generator, and with JavaScriptCore's JIT off (design decision 35).
+    pub fn generated_command(self, runtime: &Path, bundle: &Path) -> io::Result<Command> {
+        if self == Sandbox::None {
+            return Err(io::Error::new(
+                io::ErrorKind::Unsupported,
+                format!(
+                    "an app a model wrote runs in bubblewrap only: \
+                     {SANDBOX_VARIABLE}=none starts no sandbox"
+                ),
+            ));
+        }
+        let mut command = isolated();
+        command.args(NO_JIT);
+        for path in SYSTEM_PATHS {
+            command.args(["--ro-bind-try", path, path]);
+        }
+        command
+            .args(["--proc", "/proc", "--dev", "/dev"])
+            .arg("--ro-bind")
+            .arg(runtime.canonicalize()?)
+            .arg(GENERATED_RUNTIME)
+            .arg("--ro-bind")
+            .arg(bundle.canonicalize()?)
+            .arg(GENERATED_BUNDLE)
+            .args(["--remount-ro", "/dev", "--remount-ro", "/"])
+            .args(["--chdir", "/", "--", GENERATED_RUNTIME])
+            .args(RUNTIME_FLAGS)
+            .arg(GENERATED_BUNDLE);
+        Ok(command)
+    }
+
+    /// The command that runs `step` of a generated app's build, in a
+    /// sandbox with no network: `kit`, the generator's tools and the
+    /// libraries an app may use, read-only at `/kit`; `src`, the app's
+    /// sources, read-only at `/kit/src`; and `out`, the one directory it
+    /// may write, at `/kit/out`. Without a sandbox there is no such
+    /// command: code a model wrote is built in one or not at all.
+    pub fn build_command(
+        self,
+        kit: &Path,
+        src: &Path,
+        out: &Path,
+        step: BuildStep,
+    ) -> io::Result<Command> {
+        if self == Sandbox::None {
+            return Err(io::Error::new(
+                io::ErrorKind::Unsupported,
+                format!(
+                    "an app a model wrote is built in bubblewrap only: \
+                     {SANDBOX_VARIABLE}=none starts no sandbox"
+                ),
+            ));
+        }
+        let mut command = isolated();
+        for path in SYSTEM_PATHS {
+            command.args(["--ro-bind-try", path, path]);
+        }
+        command
+            .args(["--proc", "/proc", "--dev", "/dev"])
+            .arg("--ro-bind")
+            .arg(kit.canonicalize()?)
+            .arg("/kit")
+            .arg("--ro-bind")
+            .arg(src.canonicalize()?)
+            .arg("/kit/src")
+            .arg("--bind")
+            .arg(out.canonicalize()?)
+            .arg("/kit/out")
+            // What the tools may write besides: in memory, and small.
+            .args(["--size", &BUILD_TMP_BYTES.to_string(), "--tmpfs", "/tmp"])
+            .args(["--setenv", "HOME", "/tmp", "--setenv", "TMPDIR", "/tmp"])
+            .args(["--remount-ro", "/dev"])
+            .args(["--chdir", "/kit", "--"]);
+        match step {
+            BuildStep::TypeCheck => command.args([
+                "/kit/bin/tsc",
+                "-p",
+                "/kit/tsconfig.json",
+                "--pretty",
+                "false",
+            ]),
+            BuildStep::Bundle => command.args(NO_JIT_RUNTIME_ARGS).args([
+                "build",
+                "/kit/src/main.ts",
+                "--target=bun",
+                "--outfile=/kit/out/app.js",
+            ]),
+        };
+        Ok(command)
+    }
+
     /// Says what to do about `error`, which starting [`Sandbox::command`]
     /// gave. The program itself was found when the command was made, so
     /// with bubblewrap, what was not found is bubblewrap.
@@ -152,6 +246,37 @@ impl Sandbox {
         error
     }
 }
+
+/// The steps of a generated app's build.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum BuildStep {
+    /// The TypeScript compiler checks the sources, against the
+    /// libraries' declarations, and writes nothing.
+    TypeCheck,
+    /// Bun bundles the sources and the libraries into one file,
+    /// `out/app.js`, with no macros, which would run code as it builds.
+    Bundle,
+}
+
+/// Where a generated app's runtime and its bundle are in its sandbox.
+const GENERATED_RUNTIME: &str = "/app/bun";
+const GENERATED_BUNDLE: &str = "/app/app.js";
+
+/// JavaScriptCore's option that turns its JIT off, as Bun reads it from
+/// the environment, for `--setenv`: the JavaScript of a generated app
+/// is interpreted, and no memory is both writable and executable in its
+/// process (design decision 35).
+pub const NO_JIT: [&str; 3] = ["--setenv", "BUN_JSC_useJIT", "0"];
+
+/// Bun's flags for a generated app: nothing is installed from the
+/// network, which it has not, and no macro runs.
+const RUNTIME_FLAGS: [&str; 2] = ["--no-install", "--no-macros"];
+
+/// What the build's Bun is run with, before `build`.
+const NO_JIT_RUNTIME_ARGS: [&str; 3] = ["/kit/bin/bun", "--no-install", "--no-macros"];
+
+/// How many bytes the build may write to its `/tmp`, which is in memory.
+pub const BUILD_TMP_BYTES: u64 = 16 * 1024 * 1024;
 
 /// bubblewrap for `program`, with the machine's network if `network`.
 fn bubblewrap_with(program: &Path, network: bool) -> io::Result<Command> {
@@ -362,6 +487,109 @@ mod tests {
         assert!(agent.contains("--ro-bind-try /etc/ssl /etc/ssl"));
         assert!(!agent.contains("/etc/passwd") && !agent.contains(" /home "));
         assert!(!app.contains("--share-net") && !app.contains("/etc/resolv.conf"));
+    }
+
+    /// A kit and a work directory, as files, since the commands bind
+    /// what the paths resolve to.
+    fn kit() -> (PathBuf, PathBuf) {
+        let root = std::env::temp_dir().join(format!("wireos-sandbox-test-{}", std::process::id()));
+        std::fs::create_dir_all(&root).unwrap();
+        let root = root.canonicalize().unwrap();
+        for dir in ["kit/bin", "work/src", "work/out", "work/apps"] {
+            std::fs::create_dir_all(root.join(dir)).unwrap();
+        }
+        std::fs::write(root.join("kit/bin/bun"), "").unwrap();
+        std::fs::write(root.join("work/apps/1-3.js"), "").unwrap();
+        (root.join("kit"), root.join("work"))
+    }
+
+    #[test]
+    fn a_generated_app_runs_without_a_jit_with_its_bundle_and_bun_alone() {
+        let (kit, work) = kit();
+        let (bun, bundle) = (kit.join("bin/bun"), work.join("apps/1-3.js"));
+        let command = Sandbox::Bubblewrap
+            .generated_command(&bun, &bundle)
+            .unwrap();
+        let joined = arguments(&command);
+        assert!(joined.contains("--setenv BUN_JSC_useJIT 0"), "{joined}");
+        assert!(
+            joined.contains(&format!("--ro-bind {} /app/bun", bun.display())),
+            "{joined}"
+        );
+        assert!(
+            joined.contains(&format!("--ro-bind {} /app/app.js", bundle.display())),
+            "{joined}"
+        );
+        assert!(
+            joined.ends_with("-- /app/bun --no-install --no-macros /app/app.js"),
+            "{joined}"
+        );
+        assert!(!joined.contains("--share-net") && !joined.contains("node_modules"));
+        // Never without a sandbox.
+        let error = Sandbox::None.generated_command(&bun, &bundle).unwrap_err();
+        assert_eq!(error.kind(), io::ErrorKind::Unsupported);
+    }
+
+    /// With the JIT off, JavaScriptCore maps no memory that is writable
+    /// and executable, which it does as soon as it compiles a hot loop
+    /// with it on. Skipped, with a note, unless make-world.sh built the
+    /// generator's kit, whose Bun it runs.
+    #[test]
+    fn a_generated_app_has_no_writable_and_executable_memory() {
+        let bun = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../out/generator/bin/bun");
+        if !bun.is_file() || !Path::new("/usr/bin/bwrap").exists() {
+            eprintln!("skipped: no generator kit in out/generator, or no bubblewrap");
+            return;
+        }
+        let (_, work) = kit();
+        let bundle = work.join("apps/jit.js");
+        std::fs::write(
+            &bundle,
+            "let s = 0; for (let i = 0; i < 3e7; i++) s += i % 7;\n\
+             const maps = require('fs').readFileSync('/proc/self/maps', 'utf8');\n\
+             console.log(maps.split('\\n').filter(l => /rwxp/.test(l)).length);\n",
+        )
+        .unwrap();
+        let output = Sandbox::Bubblewrap
+            .generated_command(&bun, &bundle)
+            .unwrap()
+            .output()
+            .unwrap();
+        let said = String::from_utf8_lossy(&output.stdout);
+        assert!(
+            output.status.success(),
+            "{said} {}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        assert_eq!(said.trim(), "0", "writable and executable mappings");
+    }
+
+    #[test]
+    fn a_build_has_no_network_and_sees_the_kit_read_only_and_writes_only_out() {
+        let (kit, work) = kit();
+        let (src, out) = (work.join("src"), work.join("out"));
+        for step in [BuildStep::TypeCheck, BuildStep::Bundle] {
+            let command = Sandbox::Bubblewrap
+                .build_command(&kit, &src, &out, step)
+                .unwrap();
+            let joined = arguments(&command);
+            assert!(!joined.contains("--share-net"), "{joined}");
+            assert!(
+                joined.contains(&format!("--ro-bind {} /kit", kit.display())),
+                "{joined}"
+            );
+            assert!(
+                joined.contains(&format!("--ro-bind {} /kit/src", src.display())),
+                "{joined}"
+            );
+            assert!(
+                joined.contains(&format!("--bind {} /kit/out", out.display())),
+                "{joined}"
+            );
+            assert_eq!(joined.matches("--bind ").count(), 1, "{joined}");
+            assert!(!joined.contains("/etc/resolv.conf"), "{joined}");
+            assert!(Sandbox::None.build_command(&kit, &src, &out, step).is_err());
+        }
     }
 
     #[test]

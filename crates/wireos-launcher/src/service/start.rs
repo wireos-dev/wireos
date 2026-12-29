@@ -1,22 +1,29 @@
 //! Starting the programs of the registry.
 
 use std::io;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use viewwire_sdk::{RemoteApp, SceneGraphApp};
 
 use crate::agent::{AgentLink, ModelConfig};
+use crate::generator::{AppLog, Step};
 use crate::image::Image;
 use crate::limits::{Cgroups, Limits};
 use crate::process::ProcessLink;
-use crate::registry::{Kind, RegisteredApp, apps_dir, images_beside, images_dir, settings_beside};
-use crate::sandbox::Sandbox;
+use crate::registry::{
+    Kind, RegisteredApp, apps_dir, generator_beside, generator_dir, images_beside, images_dir,
+    settings_beside,
+};
+use crate::sandbox::{BuildStep, Sandbox};
 use crate::settings::{self, Declaration, load};
 use crate::system_channel::SystemLink;
 
 /// The agent's program, in the directory of the programs.
 pub const AGENT_PROGRAM: &str = "agent";
+
+/// The Bun that a generated app runs on, in the generator's kit.
+pub const GENERATED_RUNTIME: &str = "bin/bun";
 
 /// An app that was started.
 pub struct Started {
@@ -25,6 +32,9 @@ pub struct Started {
     /// The service's end of the app's system channel, if the app's entry
     /// in the registry has a permission.
     pub system: Option<SystemLink>,
+    /// What the app writes to its standard error, if it is kept: for an
+    /// app a model generated.
+    pub log: Option<AppLog>,
 }
 
 /// A file that an app is given in its sandbox, read-only: a port's
@@ -63,6 +73,23 @@ pub trait Start: Send {
             "no agent is started here",
         ))
     }
+
+    /// Whether apps can be generated here: whether the generator's kit
+    /// is there, and apps run in a sandbox.
+    fn can_generate(&self) -> bool {
+        false
+    }
+
+    /// The command of `step` of a generated app's build, of the sources
+    /// in `src`, into `out`, in a sandbox and a cgroup with an app's
+    /// limits: none, unless the programs are files.
+    fn build_step(&mut self, src: &Path, out: &Path, step: BuildStep) -> io::Result<Step> {
+        let _ = (src, out, step);
+        Err(io::Error::new(
+            io::ErrorKind::Unsupported,
+            "no app is built here",
+        ))
+    }
 }
 
 /// Starts each app as a process of its own, in a sandbox.
@@ -81,6 +108,11 @@ pub struct Processes {
     settings: PathBuf,
     /// Where the files given to apps are written, once one is.
     given: Option<GivenDir>,
+    /// The generator's kit: its Bun and compiler, and the libraries a
+    /// generated app is built with.
+    generator: PathBuf,
+    /// Whether apps can be generated, once it was looked at.
+    can_generate: std::cell::OnceCell<bool>,
 }
 
 /// A directory of this value's own, which only its user can enter, for
@@ -138,6 +170,8 @@ impl Processes {
         let images = images_beside(&dir);
         Processes {
             settings: settings_beside(&dir),
+            generator: generator_beside(&dir),
+            can_generate: std::cell::OnceCell::new(),
             dir,
             images,
             sandbox,
@@ -170,6 +204,8 @@ impl Processes {
         Ok(Processes {
             images: images_dir(&dir),
             settings: settings_beside(&dir),
+            generator: generator_dir(&dir),
+            can_generate: std::cell::OnceCell::new(),
             dir,
             sandbox: Sandbox::from_env()?,
             cgroups,
@@ -183,6 +219,9 @@ impl Processes {
     fn command(&mut self, entry: &RegisteredApp, files: &[GivenFile]) -> io::Result<Command> {
         match entry.kind {
             Kind::Program => self.sandbox.command(&self.dir.join(entry.program)),
+            Kind::Generated { bundle } => self
+                .sandbox
+                .generated_command(&self.generator.join(GENERATED_RUNTIME), Path::new(bundle)),
             Kind::Image { port } => {
                 let image = Image::find(&self.images, port)?;
                 let mut bound = Vec::with_capacity(files.len());
@@ -215,6 +254,8 @@ impl Start for Processes {
                     let path = self.settings.join(format!("{}.json", entry.program));
                     load::program(&path, entry.id())
                 }
+                // A generated app declares no settings.
+                Kind::Generated { .. } => Ok(None),
                 // An image that is not built has no settings, and does
                 // not start; it is said when it is opened.
                 Kind::Image { port } => match Image::find(&self.images, port) {
@@ -239,6 +280,39 @@ impl Start for Processes {
             None => None,
         };
         AgentLink::spawn(&mut command, cgroup, config).map_err(|error| self.sandbox.explain(error))
+    }
+
+    /// Asked on every frame, and so looked at once.
+    fn can_generate(&self) -> bool {
+        *self.can_generate.get_or_init(|| {
+            self.sandbox == Sandbox::Bubblewrap
+                && self.generator.join(GENERATED_RUNTIME).is_file()
+                && self.generator.join("bin/tsc").is_file()
+        })
+    }
+
+    /// The step in bubblewrap, with no network, in a cgroup with an
+    /// app's limits.
+    fn build_step(&mut self, src: &Path, out: &Path, step: BuildStep) -> io::Result<Step> {
+        let command = self
+            .sandbox
+            .build_command(&self.generator, src, out, step)?;
+        let cgroup = match &self.cgroups {
+            Some(cgroups) => {
+                self.started += 1;
+                Some(cgroups.create_app(&format!("build-{}", self.started))?)
+            }
+            None => None,
+        };
+        let name = match step {
+            BuildStep::TypeCheck => "tsc",
+            BuildStep::Bundle => "bun build",
+        };
+        Ok(Step {
+            name,
+            command,
+            cgroup,
+        })
     }
 
     /// An app whose entry has no permission gets no system channel: its
@@ -273,14 +347,26 @@ impl Start for Processes {
             return Ok(Started {
                 app: Box::new(RemoteApp::new(link)),
                 system: None,
+                log: None,
             });
         }
+        // What a generated app writes is kept for the model to read, and
+        // is not all passed to the log.
+        let (log, stderr) = match entry.kind {
+            Kind::Generated { .. } => {
+                let (log, stderr) = AppLog::capture(&name)?;
+                (Some(log), Some(stderr))
+            }
+            _ => (None, None),
+        };
         let (link, system) =
-            ProcessLink::spawn_with_system_channel_in(&command, cgroup).map_err(explain)?;
+            ProcessLink::spawn_with_system_channel_logged_in(&command, cgroup, stderr)
+                .map_err(explain)?;
         let link = started(link);
         Ok(Started {
             app: Box::new(RemoteApp::new(link)),
             system: Some(system),
+            log,
         })
     }
 }

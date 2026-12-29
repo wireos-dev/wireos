@@ -428,6 +428,7 @@ impl Start for StandIns {
         Ok(Started {
             app: Box::new(app),
             system,
+            log: None,
         })
     }
 }

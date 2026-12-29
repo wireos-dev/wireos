@@ -51,6 +51,7 @@ use viewwire_sdk::{
 };
 
 use crate::agent::{AgentLink, ModelConfig, Prompts, State};
+use crate::generator::Generator;
 use crate::registry::{APPS, Permission, RegisteredApp, SYSTEM_UI_APP};
 use crate::settings::{Change, Settings, system_declaration};
 use crate::system_channel::menu::{self, Menu};
@@ -67,6 +68,7 @@ mod bar;
 mod capabilities_log;
 #[cfg(test)]
 mod fake_openrouter;
+mod generate;
 mod icon_copy;
 mod notice;
 mod pointers;
@@ -106,6 +108,15 @@ const PRESSED_OPACITY: f32 = 0.6;
 /// while a model is set: the system UI draws it, and the app's slot is
 /// shorter by it (design decision 34).
 pub const PROMPT_HEIGHT: f32 = 64.0;
+
+/// The height of the home screen's field that generates apps, and the
+/// space under it, at the bottom of the system UI's viewport (design
+/// decision 35).
+pub const HOME_PROMPT_HEIGHT: f32 = 96.0;
+
+/// What stands for the home screen's field among the indexes of the
+/// registry, where a conversation is kept by its app: no app is there.
+pub const GENERATOR: usize = usize::MAX;
 
 /// The key of an MCP request's `_meta` that names the prompt the agent
 /// asks for, which scopes it to that prompt's app.
@@ -264,6 +275,13 @@ pub struct Service {
     prompt_told: Option<(u64, usize, Option<usize>)>,
     /// Whether the system UI's slot is shown.
     system_ui_shown: bool,
+    /// The generator of apps, once a prompt asked for one.
+    generator: Option<Generator>,
+    /// Whether it could not be made, which is said once.
+    generator_failed: bool,
+    /// The ID of the agent's call of the generator that waits for its
+    /// build or trial.
+    generator_waiting: Option<serde_json::Value>,
 }
 
 impl Service {
@@ -302,6 +320,9 @@ impl Service {
             prompts: Prompts::new(),
             prompt_told: None,
             system_ui_shown: false,
+            generator: None,
+            generator_failed: false,
+            generator_waiting: None,
         }
     }
 
@@ -331,9 +352,16 @@ impl Service {
         rect(frame.x, frame.y, frame.width, height)
     }
 
-    /// The open app, if it is not closing and has a prompt field.
+    /// The open app, if it is not closing and has a prompt field; or
+    /// with no app open, [`GENERATOR`], the home screen's field that
+    /// generates apps, if apps can be generated.
     fn prompt_app(&self) -> Option<usize> {
-        let open = self.open.as_ref().filter(|open| open.closes_at.is_none())?;
+        let Some(open) = &self.open else {
+            return self.can_generate().then_some(GENERATOR);
+        };
+        if open.closes_at.is_some() {
+            return None;
+        }
         self.prompted(open.index).then_some(open.index)
     }
 
@@ -771,6 +799,8 @@ impl Service {
                 Permission::Menu => menu::handle(action, params),
                 Permission::SystemUi => system_ui::handle(action, params, menu, prompt),
                 Permission::Tools => Err(no_such_method()),
+                // Not answered yet.
+                Permission::Net => Err(no_such_method()),
                 Permission::Settings | Permission::SettingsEditor => {
                     settings::handle(permission, action, params, settings, entry, registry)
                 }
@@ -1088,6 +1118,7 @@ impl Service {
             self.closed(ui);
         }
         self.update_menu(ui);
+        self.pump_generator(ui);
         self.pump_agent(ui);
         self.update_prompt(ui);
         let wanted = self.front(ui).and_then(|app| app.keyboard_focus(ui));
@@ -1305,6 +1336,7 @@ impl SceneGraphApp for Service {
             || self.open.is_some()
             || self.relay.is_waiting()
             || self.agent.is_some()
+            || self.generator.as_ref().is_some_and(Generator::is_running)
             || self.kept.iter().any(|kept| kept.system.is_some());
         [
             screen.home.tick_interval(),

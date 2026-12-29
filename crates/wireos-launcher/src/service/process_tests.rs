@@ -907,8 +907,13 @@ fn a_prompt_under_the_built_calendar_makes_an_event_through_the_built_agent_once
     );
     live.service.model = Some(crate::agent::ModelConfig::parse(&config).unwrap());
     live.tap_icon(calendar);
+    // The calendar's, not the home screen's field that generates apps,
+    // where the generator's kit is built.
     live.until("the field is shown", |live| {
-        live.service.prompt_app().is_some() && live.service.system_ui_shown
+        live.service
+            .prompt_app()
+            .is_some_and(|index| index != GENERATOR)
+            && live.service.system_ui_shown
     });
     live.service
         .send_prompt(&mut live.ui, "Lunch with Amy at noon on Jan 4, 2030");

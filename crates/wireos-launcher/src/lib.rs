@@ -12,6 +12,7 @@
 
 pub mod agent;
 mod descriptors;
+mod generator;
 mod image;
 mod limits;
 #[cfg(all(test, target_os = "linux"))]

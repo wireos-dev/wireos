@@ -135,6 +135,19 @@ impl ProcessLink {
         command: &Command,
         cgroup: Option<Cgroup>,
     ) -> io::Result<(ProcessLink, SystemLink)> {
+        ProcessLink::spawn_with_system_channel_logged_in(command, cgroup, None)
+    }
+
+    /// Starts `command` like [`ProcessLink::spawn_with_system_channel_in`],
+    /// with its standard error, and so its standard output, going to
+    /// `log` if one is given, and not to this process's standard error:
+    /// for an app whose words are not to fill the log, and are kept to
+    /// be read, as a generated app's are.
+    pub fn spawn_with_system_channel_logged_in(
+        command: &Command,
+        cgroup: Option<Cgroup>,
+        log: Option<Stdio>,
+    ) -> io::Result<(ProcessLink, SystemLink)> {
         let (ours, theirs) = UnixStream::pair()?;
         let (system_ours, system_theirs) = UnixStream::pair()?;
         ours.set_nonblocking(true)?;
@@ -155,6 +168,9 @@ impl ProcessLink {
             .args(command.get_args())
             .stdin(Stdio::from(OwnedFd::from(theirs)))
             .stdout(Stdio::from(OwnedFd::from(system_theirs)));
+        if let Some(log) = log {
+            shell.stderr(log);
+        }
         let child = shell.spawn()?;
         Ok((ProcessLink::new(child, ours, cgroup), system))
     }

@@ -173,6 +173,17 @@ impl Apps {
         event(method, json!({"id": self.registry[index].program}))
     }
 
+    /// The registry is `registry` now, which holds every app the one
+    /// before did, at the same place, and more or other apps after: an
+    /// app a model generated (design decision 35). Returns the event
+    /// `apps.changed`, which tells the launcher app to list the apps
+    /// again, naming the app at `index`, which is new or was replaced.
+    pub fn set_registry(&mut self, registry: &'static [RegisteredApp], index: usize) -> Vec<u8> {
+        debug_assert!(registry.len() >= self.registry.len());
+        self.registry = registry;
+        self.event("apps.changed", index)
+    }
+
     /// The open app has started to shrink back into its icon, because
     /// the user pressed Home or the app ended by itself. Returns the
     /// event to send, unless no app is open.

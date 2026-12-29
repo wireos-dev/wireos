@@ -36,6 +36,11 @@ pub enum Kind {
     /// as `linux-ports/st`, which is also where its image is in the
     /// directory of images.
     Image { port: &'static str },
+    /// An app that a model wrote from the user's description, for this
+    /// session only (design decision 35): `bundle` is the JavaScript
+    /// that the generator built, which runs on the generator's Bun,
+    /// without a JIT.
+    Generated { bundle: &'static str },
 }
 
 /// An app in the registry: what is shown for it and where it comes from.
@@ -68,7 +73,7 @@ impl RegisteredApp {
     /// for the image of a port, the port, as `linux-ports/ghostty`.
     pub fn id(&self) -> &'static str {
         match self.kind {
-            Kind::Program => self.program,
+            Kind::Program | Kind::Generated { .. } => self.program,
             Kind::Image { port } => port,
         }
     }
@@ -96,6 +101,10 @@ pub enum Permission {
     /// Reading and setting every app's settings, for the Settings app
     /// alone. Its area is `settings` too: no app has both.
     SettingsEditor,
+    /// Fetching from the internet through the system, which asks the
+    /// user once for each host (design decision 35): for an app a model
+    /// generated, which has no network of its own.
+    Net,
 }
 
 impl Permission {
@@ -107,6 +116,7 @@ impl Permission {
             Permission::SystemUi => "systemUi",
             Permission::Tools => "tools",
             Permission::Settings | Permission::SettingsEditor => "settings",
+            Permission::Net => "net",
         }
     }
 }
@@ -373,6 +383,21 @@ pub(crate) fn settings_beside(apps_dir: &std::path::Path) -> std::path::PathBuf 
     apps_dir.join("..").join("settings")
 }
 
+/// The generator's kit (design decision 35): `WIREOS_GENERATOR_DIR`, or
+/// else `generator` beside `apps_dir`, as `scripts/make-world.sh` builds
+/// it: `out/generator` beside `out/bin`.
+pub(crate) fn generator_dir(apps_dir: &std::path::Path) -> std::path::PathBuf {
+    match std::env::var_os("WIREOS_GENERATOR_DIR") {
+        Some(dir) => dir.into(),
+        None => generator_beside(apps_dir),
+    }
+}
+
+/// `generator` beside the directory `apps_dir`.
+pub(crate) fn generator_beside(apps_dir: &std::path::Path) -> std::path::PathBuf {
+    apps_dir.join("..").join("generator")
+}
+
 /// `images` beside the directory `apps_dir`.
 pub(crate) fn images_beside(apps_dir: &std::path::Path) -> std::path::PathBuf {
     apps_dir.join("..").join("images")
@@ -485,7 +510,7 @@ mod tests {
     fn the_terminal_is_the_one_app_that_comes_as_an_image() {
         let port = |app: &RegisteredApp| match app.kind {
             Kind::Image { port } => Some(port),
-            Kind::Program => None,
+            Kind::Program | Kind::Generated { .. } => None,
         };
         let ports: Vec<&str> = APPS.iter().filter_map(port).collect();
         assert_eq!(ports, ["linux-ports/ghostty"]);
