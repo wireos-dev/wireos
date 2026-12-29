@@ -78,6 +78,9 @@ impl AgentLink {
         if config.trace {
             params["trace"] = json!(true);
         }
+        if let Some(model) = &config.generator_model {
+            params["generatorModel"] = json!(model);
+        }
         let message = json!({"jsonrpc": "2.0", "method": "agent.start", "params": params});
         self.link.send(message.to_string().as_bytes());
     }

@@ -22,6 +22,11 @@ pub const MODEL_CONFIG_VARIABLE: &str = "WIREOS_MODEL_CONFIG";
 /// user's prompts and the apps' data.
 pub const TRACE_VARIABLE: &str = "WIREOS_AGENT_TRACE";
 
+/// The variable that names the model that generates apps, in place of
+/// the file's `generator_model` (design decision 35): for trying one
+/// model after another without editing the file, which holds the key.
+pub const GENERATOR_MODEL_VARIABLE: &str = "WIREOS_GENERATOR_MODEL";
+
 /// The longest file that is read: one of three keys is a few hundred
 /// bytes.
 const MAX_LENGTH: u64 = 16 * 1024;
@@ -59,6 +64,9 @@ pub struct ModelConfig {
     /// Whether the agent writes its trace to the log: from
     /// [`TRACE_VARIABLE`], not from the file.
     pub trace: bool,
+    /// The model that generates apps, if not `model`: the file's
+    /// `generator_model`, or [`GENERATOR_MODEL_VARIABLE`], which wins.
+    pub generator_model: Option<String>,
 }
 
 impl ModelConfig {
@@ -73,7 +81,18 @@ impl ModelConfig {
         let path = Path::new(&path);
         match ModelConfig::read(path) {
             Ok(mut config) => {
+                if let Some(model) = std::env::var_os(GENERATOR_MODEL_VARIABLE) {
+                    match model.to_str().filter(|model| model_ok(model)) {
+                        Some(model) => config.generator_model = Some(model.to_owned()),
+                        None => {
+                            eprintln!("{GENERATOR_MODEL_VARIABLE} is not a model's ID: ignored")
+                        }
+                    }
+                }
                 eprintln!("model {} from {}", config.model, path.display());
+                if let Some(model) = &config.generator_model {
+                    eprintln!("model {model} generates apps");
+                }
                 config.trace = std::env::var_os(TRACE_VARIABLE).is_some_and(|value| value == "1");
                 if config.trace {
                     eprintln!(
@@ -131,12 +150,14 @@ impl ModelConfig {
                 None => "not TOML".to_owned(),
             }
         })?;
-        if let Some(key) = table
-            .keys()
-            .find(|key| !matches!(key.as_str(), "api_key" | "model" | "base_url"))
-        {
+        if let Some(key) = table.keys().find(|key| {
+            !matches!(
+                key.as_str(),
+                "api_key" | "model" | "base_url" | "generator_model"
+            )
+        }) {
             return Err(format!(
-                "unknown key {key}: api_key, model, and base_url are known"
+                "unknown key {key}: api_key, model, generator_model, and base_url are known"
             ));
         }
         let text_of = |key: &str| match table.get(key) {
@@ -152,10 +173,19 @@ impl ModelConfig {
             return Err("api_key is not a key".to_owned());
         }
         let model = text_of("model")?.ok_or("no model")?;
-        let model_ok = |byte: u8| byte.is_ascii_alphanumeric() || b"._:/-".contains(&byte);
-        if model.is_empty() || model.len() > MAX_MODEL_LENGTH || !model.bytes().all(model_ok) {
+        if !model_ok(&model) {
             return Err(
                 "model is not a model's ID, such as anthropic/claude-sonnet-5.6".to_owned(),
+            );
+        }
+        let generator_model = text_of("generator_model")?;
+        if generator_model
+            .as_deref()
+            .is_some_and(|model| !model_ok(model))
+        {
+            return Err(
+                "generator_model is not a model's ID, such as anthropic/claude-sonnet-5.6"
+                    .to_owned(),
             );
         }
         let base_url = text_of("base_url")?;
@@ -170,8 +200,20 @@ impl ModelConfig {
             model,
             base_url,
             trace: false,
+            generator_model,
         })
     }
+
+    /// The model that generates apps.
+    pub fn generator(&self) -> &str {
+        self.generator_model.as_deref().unwrap_or(&self.model)
+    }
+}
+
+/// Whether `model` is a model's ID as OpenRouter writes them.
+fn model_ok(model: &str) -> bool {
+    let byte_ok = |byte: u8| byte.is_ascii_alphanumeric() || b"._:/-~".contains(&byte);
+    !model.is_empty() && model.len() <= MAX_MODEL_LENGTH && model.bytes().all(byte_ok)
 }
 
 /// Whether a file owned by `owner`, with `mode`, may hold the key for
@@ -318,6 +360,21 @@ mod tests {
             Path::new("openrouter.toml"),
             Some(std::ffi::OsStr::new(""))
         ));
+    }
+
+    #[test]
+    fn the_model_that_generates_apps_is_the_files_or_else_the_model() {
+        let text = format!("api_key = \"{KEY}\"\nmodel = \"a/b\"");
+        assert_eq!(ModelConfig::parse(&text).unwrap().generator(), "a/b");
+        let text = format!("{text}\ngenerator_model = \"deepseek/deepseek-v4.1-flash-1214\"");
+        let config = ModelConfig::parse(&text).unwrap();
+        assert_eq!(config.generator(), "deepseek/deepseek-v4.1-flash-1214");
+        let bad = format!("api_key = \"{KEY}\"\nmodel = \"a/b\"\ngenerator_model = \"a b\"");
+        assert!(
+            ModelConfig::parse(&bad)
+                .unwrap_err()
+                .contains("generator_model is not")
+        );
     }
 
     #[test]
