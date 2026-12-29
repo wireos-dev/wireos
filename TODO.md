@@ -77,6 +77,20 @@ Priorities: `(P1)` next, `(P2)` later, `(P3)` only if time allows.
   ([open question 12](docs/open-questions.md#12-what-of-the-llm-integration-is-not-decided)). (P2)
 - [ ] Ask the user before a change in an app that is called while
   hidden. (P3)
+- [x] Apps generated from a description typed on the home screen,
+  built offline and run without a JIT, with the internet through the
+  system
+  ([design decision 35](docs/design-decisions.md#35-a-model-writes-an-app-from-a-description-which-is-built-offline-and-runs-as-an-untrusted-app-without-a-jit)). (P1)
+- [ ] Decide the security proposals for generated apps
+  ([open question 13](docs/open-questions.md#13-what-of-generated-apps-is-not-decided)). (P1)
+- [ ] Refuse writable and executable memory to a generated app with a
+  seccomp filter, on top of the JIT being off. (P2)
+- [ ] The user's real location for generated apps, instead of SFO. (P2)
+- [ ] Copy the generator's kit, `out/generator`, into an installation,
+  which `install-world.sh` does not yet. (P2)
+- [ ] Mark a generated app's icon as generated. (P3)
+- [ ] Send the agent's traffic through the fetcher, with OpenRouter as
+  its one host. (P2)
 - [x] Tools for Calendar, Reminders, and Notes. (P1)
 - [ ] Keep an app that keeps its data in memory running when it is
   closed, until the launcher service ends

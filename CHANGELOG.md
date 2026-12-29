@@ -51,6 +51,26 @@ one-line summary.
 - `SystemChannel.notify` in the `wireos` package, and the system UI's
   `prompt` and its `prompt` event.
 
+- Apps generated from a description: a field at the bottom of the home
+  screen, "Describe an app…", where a model, through the agent, writes
+  an app in TypeScript, builds it offline in a sandbox, tries it, and
+  puts it on the home screen for the session
+  ([design decision 35](docs/design-decisions.md#35-a-model-writes-an-app-from-a-description-which-is-built-offline-and-runs-as-an-untrusted-app-without-a-jit),
+  [Generated apps](docs/generative-apps.md)). A generated app runs as
+  an untrusted app, without a JIT. `generator_model` in
+  `openrouter.toml`, or `WIREOS_GENERATOR_MODEL`, names its model.
+- The area `net` of the system channel, and `Net` in the `wireos`
+  package: an app with the permission fetches text and pictures
+  through the system, from hosts it declared and the user allowed in a
+  question the launcher service draws over everything. The fetcher,
+  `wireos-fetcher`, fetches over HTTPS from public addresses only, and
+  the server serves the pictures on its own origin, for the
+  connection.
+- The event `apps.changed`, which tells the launcher app that the list
+  of apps changed.
+- `scripts/test-generated-apps.py`, which generates apps through the UI
+  with a real model and takes screenshots of them.
+
 ### Changed
 
 - Notes' system menu leaves the text's format and style to the
@@ -61,6 +81,9 @@ one-line summary.
   time, as a distribution's package makes the user of its service, so
   installing takes two steps; an account already there is used.
   `uninstall-world.sh` still leaves it.
+- An event the service sends an app before the app listens, as the
+  system UI's first, is kept for the app's first handler instead of
+  being dropped.
 - The agent's system prompt has the model write offsets in a tool's
   arguments only, and say days and times to the user without them, and
   end a finished answer with no question, which would leave the field

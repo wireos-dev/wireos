@@ -7,7 +7,7 @@ here is ignored, so nothing added here is committed or pushed, and
 
 | File | What it holds |
 | --- | --- |
-| `openrouter.toml` | The OpenRouter API key, `api_key`, and the model to ask, `model`. Must be mode 600 |
+| `openrouter.toml` | The OpenRouter API key, `api_key`, the model to ask, `model`, and the model that writes apps, `generator_model`, if another. Must be mode 600 |
 
 ## openrouter.toml
 
@@ -39,3 +39,15 @@ system then runs without a model, and says why in its log.
 An ID with a date, as DeepSeek's here, names one release, which does
 not change under you; `deepseek/deepseek-v4.1-flash` follows the
 newest. <https://openrouter.ai/models> lists them all.
+
+`generator_model`, optional, is the model that writes an app from what
+the user types on the home screen
+([Generated apps](../docs/generative-apps.md)); without it, `model` does.
+`WIREOS_GENERATOR_MODEL` in the server's environment names another for
+a run, without editing the file. DeepSeek V4.1 Flash writes the apps of
+the examples for about a cent each; Claude Sonnet for about 15 cents.
+
+```toml
+generator_model = "deepseek/deepseek-v4.1-flash-1214"
+```
+

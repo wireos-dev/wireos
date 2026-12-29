@@ -10,3 +10,7 @@ api_key = "sk-or-v1-replace-with-your-key"
 #   anthropic/claude-sonnet-5.6
 #   deepseek/deepseek-v4.1-flash-1214
 model = "anthropic/claude-sonnet-5.6"
+
+# The model that writes an app from a description on the home screen, if
+# not the one above (docs/generative-apps.md).
+# generator_model = "deepseek/deepseek-v4.1-flash-1214"
