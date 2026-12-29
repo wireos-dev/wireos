@@ -18,6 +18,11 @@ one-line summary.
 - A public demo, started with `--demo`, says as it starts that every
   app's data is lost once the page is closed, in a notice the launcher
   service draws over everything until OK is tapped.
+- `scripts/test-rich-text.py`, end-to-end tests of the rich text editor
+  in Chromium and WebKit: it edits notes in Notes with the pointer,
+  touch, the keyboard, and the shortcuts, as on a Mac too, and with a
+  slow network, and checks the Markdown that Notes is given and keeps
+  ([design decision 32](docs/design-decisions.md#32-rich-text-is-tested-end-to-end-in-chromium-and-webkit)).
 
 ### Changed
 
@@ -35,6 +40,14 @@ one-line summary.
   row: its scenes in the Demo folder had drawn the home screen since
   Notes was added. A new scene, `system-menu`, draws Notes' system
   menu.
+- Notes' toolbar on an iPad: after a new note, Body and the other
+  commands went to the start of the note instead of the caret's line,
+  so that they seemed to do nothing, and "- " typed after them made no
+  list; and a second tap on the toolbar did nothing before the first
+  command came back. A dashed or checklist item that is indented or
+  outdented no longer becomes bulleted or unchecked, and a list made
+  of another kind with the toolbar is kept so (ViewWire's changelog has
+  the details).
 
 ## [0.7.1] - 2026-12-29
 

@@ -333,6 +333,13 @@ and run on Bun, each built into one executable
 - [ ] CI: compare screenshots of the whole system
   (`scripts/screenshots.py`). This repository holds the main CI;
   ViewWire keeps only the checks of its own library. (P1)
+- [x] End-to-end tests of the rich text editor in Chromium and WebKit
+  (`scripts/test-rich-text.py`). (P1)
+- [ ] See the step of CI that runs `scripts/test-rich-text.py` pass, and
+  let its failure fail the job. (P1)
+- [ ] Test the rich text editor in Notes' wide layout, with the list of
+  notes beside it, and with input methods that compose, as a Chinese
+  keyboard does, which Playwright drives only in Chromium. (P2)
 
 ## Website
 
