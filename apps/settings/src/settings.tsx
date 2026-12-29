@@ -346,6 +346,9 @@ export class SettingsAppView implements App<Msg> {
   private settingsPane(narrow: boolean): View<Msg> {
     const settings = this.settings;
     const anySet = settings?.settings.some((setting) => setting.isSet) ?? false;
+    const chosen = settings?.settings.find(
+      (setting) => setting.key === this.chooser?.key,
+    );
     const heading =
       settings?.name ??
       this.apps.find((app) => app.app === this.selected)?.name ??
@@ -371,7 +374,9 @@ export class SettingsAppView implements App<Msg> {
             {this.error}
           </Label>
         )}
-        {settings === undefined ? (
+        {settings !== undefined && chosen !== undefined && this.chooser ? (
+          this.chooserView(chosen, this.chooser)
+        ) : settings === undefined ? (
           <Label font={ROW_FONT} color={SECONDARY}>
             {this.selected === undefined ? "No App" : "Loading…"}
           </Label>
@@ -535,13 +540,13 @@ export class SettingsAppView implements App<Msg> {
       );
     }
     if (setting.enum !== undefined || setting.choiceCount !== undefined) {
-      return this.chooser?.key === key
-        ? this.chooserView(setting, this.chooser)
-        : setting.enum !== undefined && (
-            <Button colors={PLAIN} onTap={{ kind: "choose", key }}>
-              {`${shown(setting, setting.value)} ›`}
-            </Button>
-          );
+      return (
+        setting.enum !== undefined && (
+          <Button colors={PLAIN} onTap={{ kind: "choose", key }}>
+            {`${shown(setting, setting.value)} ›`}
+          </Button>
+        )
+      );
     }
     const draft = this.drafts.get(key);
     const text = draft ?? String(setting.value);
@@ -584,12 +589,10 @@ export class SettingsAppView implements App<Msg> {
   private chooserView(setting: SettingInfo, chooser: Chooser): View<Msg> {
     const { choices, total } = chooser.page;
     return (
-      <Column
-        sizing={FILL_WIDTH}
-        gap={6}
-        padding={Insets.all(8)}
-        style={{ backgroundColor: SIDEBAR, cornerRadius: 10 }}
-      >
+      <Column sizing={FILL} gap={8} horizontal="start">
+        <Label font={ROW_FONT} color={TEXT} sizing={FILL_WIDTH}>
+          {`${setting.title}: ${shown(setting, setting.value)}`}
+        </Label>
         <Row sizing={FILL_WIDTH} gap={6} vertical="center">
           <TextField
             text={chooser.query}
@@ -598,7 +601,7 @@ export class SettingsAppView implements App<Msg> {
             color={TEXT}
             onChange={(typed) => ({ kind: "query", text: typed })}
             sizing={FILL_WIDTH}
-            style={{ backgroundColor: WHITE, cornerRadius: 8 }}
+            style={{ backgroundColor: FIELD, cornerRadius: 8 }}
           />
           <Button colors={PLAIN} onTap={{ kind: "closeChooser" }}>
             Done
@@ -607,16 +610,16 @@ export class SettingsAppView implements App<Msg> {
         <Label font={SMALL_FONT} color={SECONDARY}>
           {total === 1 ? "1 choice" : `${total} choices`}
         </Label>
-        <Scroll sizing={{ width: "fill", height: 320 }}>
+        <Scroll sizing={FILL}>
           <Column sizing={FILL_WIDTH} gap={2}>
             {choices.map((choice) => this.choiceRow(setting, choice))}
+            {choices.length < total && (
+              <Button colors={PLAIN} onTap={{ kind: "more" }}>
+                {`Show More (${total - choices.length})`}
+              </Button>
+            )}
           </Column>
         </Scroll>
-        {choices.length < total && (
-          <Button colors={PLAIN} onTap={{ kind: "more" }}>
-            {`Show More (${total - choices.length})`}
-          </Button>
-        )}
       </Column>
     );
   }

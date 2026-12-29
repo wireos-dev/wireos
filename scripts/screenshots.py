@@ -265,11 +265,13 @@ CALENDAR_WEEK = (106, 78)
 MENU_BUTTON = (VIEWPORT["width"] - 32, 24)
 
 
-# In the Settings app: Notes and the Terminal in its list of apps, and
-# the button of the Terminal's theme, at the end of its row.
+# In the Settings app: Notes and the Terminal in its list of apps, the
+# button of the Terminal's theme, at the end of its row, and the field
+# that searches the themes once it is tapped.
 SETTINGS_NOTES = (110, 224)
 SETTINGS_TERMINAL = (110, 261)
-SETTINGS_THEME = (620, 140)
+SETTINGS_THEME = (588, 232)
+SETTINGS_SEARCH = (420, 158)
 
 
 def key(label):
@@ -302,25 +304,27 @@ SCENES = {
     "settings": [
         Wait(500),
         *open_app("Settings"),
-        Idle(0.5),
+        Idle(1.5),
         Wait(1500),
         Click(*SETTINGS_NOTES),
-        Idle(0.5),
+        Idle(1.0),
         Wait(500),
     ],
     "settings-themes": [
         Wait(500),
         *open_app("Settings"),
-        Idle(0.5),
+        Idle(1.5),
         Wait(1500),
         Click(*SETTINGS_TERMINAL),
-        Idle(0.5),
+        Idle(1.0),
         Wait(500),
         Click(*SETTINGS_THEME),
-        Idle(0.5),
+        Idle(1.0),
         Wait(500),
+        Click(*SETTINGS_SEARCH),
+        Idle(0.3),
         Type("solar"),
-        Idle(0.5),
+        Idle(1.0),
         Wait(500),
     ],
     "calculator": [

@@ -94,15 +94,15 @@ test("what the system refuses is said", async () => {
 });
 
 test("a choice among many is searched and picked from a list", async () => {
-  const { bench, editor } = await open();
+  const { bench, editor, view } = await open();
   bench.tapText("Terminal");
   await settle(bench);
   expect(bench.texts()).toContain("Ghostty's Colors ›");
   bench.tapText("Ghostty's Colors ›");
   await settle(bench);
   expect(bench.texts()).toContain("251 choices");
-  expect(bench.texts()).toContain("Show More (151)");
-  bench.tapText("Show More (151)");
+  // Show More ends the list, scrolled out of sight.
+  view.update({ kind: "more" });
   await settle(bench);
   expect(bench.texts()).toContain("Show More (51)");
   const search = bench.field("Search");
