@@ -43,6 +43,21 @@ const SYSTEM_PATHS: [&str; 6] = [
     "/etc/ld.so.cache",
 ];
 
+/// What the agent reads besides the system's libraries, where they
+/// exist: what names and finds hosts, and the certificates of the
+/// authorities that TLS trusts. Nothing else of `/etc`.
+const NETWORK_PATHS: [&str; 9] = [
+    "/etc/resolv.conf",
+    "/etc/hosts",
+    "/etc/host.conf",
+    "/etc/nsswitch.conf",
+    "/etc/gai.conf",
+    "/etc/services",
+    "/etc/ssl",
+    "/etc/ca-certificates",
+    "/etc/pki",
+];
+
 /// How many bytes the home directory of an app in an image can hold. The
 /// directory is in memory, which no cgroup counts, so this is what each
 /// such app that is open can take from the machine that way.
@@ -83,7 +98,18 @@ impl Sandbox {
     pub fn command(self, program: &Path) -> io::Result<Command> {
         match self {
             Sandbox::None => Ok(Command::new(program)),
-            Sandbox::Bubblewrap => bubblewrap(program),
+            Sandbox::Bubblewrap => bubblewrap_with(program, false),
+        }
+    }
+
+    /// The command that starts the agent, `program`, in this sandbox:
+    /// as an app's, but with the machine's network, which no app has,
+    /// and what finds hosts and checks certificates (design decision
+    /// 34).
+    pub fn agent_command(self, program: &Path) -> io::Result<Command> {
+        match self {
+            Sandbox::None => Ok(Command::new(program)),
+            Sandbox::Bubblewrap => bubblewrap_with(program, true),
         }
     }
 
@@ -127,7 +153,8 @@ impl Sandbox {
     }
 }
 
-fn bubblewrap(program: &Path) -> io::Result<Command> {
+/// bubblewrap for `program`, with the machine's network if `network`.
+fn bubblewrap_with(program: &Path, network: bool) -> io::Result<Command> {
     // Inside, the program keeps the name it was asked for by.
     let name = program.file_name().ok_or_else(|| {
         io::Error::new(io::ErrorKind::InvalidInput, "the program has no file name")
@@ -138,8 +165,16 @@ fn bubblewrap(program: &Path) -> io::Result<Command> {
     let inside = Path::new(APP_DIR).join(name);
 
     let mut command = isolated();
+    if network {
+        command.arg("--share-net");
+    }
     for path in SYSTEM_PATHS {
         command.args(["--ro-bind-try", path, path]);
+    }
+    if network {
+        for path in NETWORK_PATHS {
+            command.args(["--ro-bind-try", path, path]);
+        }
     }
     command
         .args(["--proc", "/proc", "--dev", "/dev"])
@@ -306,6 +341,27 @@ mod tests {
             said.contains("cannot be started without a sandbox"),
             "{said}"
         );
+    }
+
+    fn arguments(command: &Command) -> String {
+        let arguments: Vec<&str> = command
+            .get_args()
+            .map(|argument| argument.to_str().unwrap())
+            .collect();
+        arguments.join(" ")
+    }
+
+    #[test]
+    fn the_agent_has_the_network_and_what_finds_hosts_and_an_app_has_neither() {
+        let program = Path::new("/bin/sh");
+        let agent = arguments(&Sandbox::Bubblewrap.agent_command(program).unwrap());
+        let app = arguments(&Sandbox::Bubblewrap.command(program).unwrap());
+        assert!(agent.starts_with("--unshare-all --unshare-user"), "{agent}");
+        assert!(agent.contains(" --share-net "), "{agent}");
+        assert!(agent.contains("--ro-bind-try /etc/resolv.conf /etc/resolv.conf"));
+        assert!(agent.contains("--ro-bind-try /etc/ssl /etc/ssl"));
+        assert!(!agent.contains("/etc/passwd") && !agent.contains(" /home "));
+        assert!(!app.contains("--share-net") && !app.contains("/etc/resolv.conf"));
     }
 
     #[test]

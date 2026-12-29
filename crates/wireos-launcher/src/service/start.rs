@@ -6,6 +6,7 @@ use std::process::Command;
 
 use viewwire_sdk::{RemoteApp, SceneGraphApp};
 
+use crate::agent::{AgentLink, ModelConfig};
 use crate::image::Image;
 use crate::limits::{Cgroups, Limits};
 use crate::process::ProcessLink;
@@ -13,6 +14,9 @@ use crate::registry::{Kind, RegisteredApp, apps_dir, images_beside, images_dir, 
 use crate::sandbox::Sandbox;
 use crate::settings::{self, Declaration, load};
 use crate::system_channel::SystemLink;
+
+/// The agent's program, in the directory of the programs.
+pub const AGENT_PROGRAM: &str = "agent";
 
 /// An app that was started.
 pub struct Started {
@@ -48,6 +52,16 @@ pub trait Start: Send {
     fn declarations(&self, registry: &[RegisteredApp]) -> Vec<Declaration> {
         let _ = registry;
         vec![settings::system_declaration()]
+    }
+
+    /// Starts the agent, and tells it the key and the model of `config`:
+    /// none, unless the programs are files.
+    fn start_agent(&mut self, config: &ModelConfig) -> io::Result<AgentLink> {
+        let _ = config;
+        Err(io::Error::new(
+            io::ErrorKind::Unsupported,
+            "no agent is started here",
+        ))
     }
 }
 
@@ -211,6 +225,20 @@ impl Start for Processes {
             declarations.extend(load::logged(read));
         }
         declarations
+    }
+
+    /// The agent, `agent` in the directory of the programs, in a sandbox
+    /// with the network, and in a cgroup with an app's limits.
+    fn start_agent(&mut self, config: &ModelConfig) -> io::Result<AgentLink> {
+        let mut command = self.sandbox.agent_command(&self.dir.join(AGENT_PROGRAM))?;
+        let cgroup = match &self.cgroups {
+            Some(cgroups) => {
+                self.started += 1;
+                Some(cgroups.create_app(&format!("agent-{}", self.started))?)
+            }
+            None => None,
+        };
+        AgentLink::spawn(&mut command, cgroup, config).map_err(|error| self.sandbox.explain(error))
     }
 
     /// An app whose entry has no permission gets no system channel: its

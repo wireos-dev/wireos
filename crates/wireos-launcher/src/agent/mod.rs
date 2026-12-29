@@ -3,5 +3,7 @@
 //! through this service (design decision 34, `docs/llm-integration.md`).
 
 pub mod config;
+mod process;
 
 pub use config::{ApiKey, MODEL_CONFIG_VARIABLE, ModelConfig};
+pub use process::AgentLink;
