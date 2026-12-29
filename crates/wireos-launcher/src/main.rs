@@ -2,7 +2,7 @@
 //! input.
 
 use viewwire_sdk::SceneGraphApp;
-use wireos_launcher::service::{Processes, Service};
+use wireos_launcher::service::{Processes, Service, demo_from_env};
 use wireos_launcher::{APPS, HOME_APPS, Kind, SYSTEM_UI_APP, home_app_from_env};
 
 const USAGE: &str = "\
@@ -24,6 +24,9 @@ opens.
 The home app is the one WIREOS_HOME names: launcher, the default, the
 grid of icons that opens the apps, or orchestrator, whose cards show
 fake data and open no app.
+
+WIREOS_DEMO=1 says the system runs as a public demo: as it starts, it
+shows that no app's data is kept once the page is closed.
 
 Apps are started from the directory in WIREOS_APPS_DIR, or the one this
 program is in. An app that comes as a container image is started from
@@ -70,7 +73,8 @@ fn main() {
     }
     let served = home_app_from_env().and_then(|home_app| {
         let start = Processes::from_env()?;
-        let service: Box<dyn SceneGraphApp> = Box::new(Service::new(start, home_app));
+        let service: Box<dyn SceneGraphApp> =
+            Box::new(Service::new(start, home_app).demo(demo_from_env()));
         viewwire_sdk::serve::serve_on_stdin(service)
     });
     if let Err(error) = served {

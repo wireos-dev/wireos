@@ -55,11 +55,14 @@ use crate::system_channel::menu::{self, Menu};
 use crate::system_channel::tools::{self, Relay, ToolApp};
 use crate::system_channel::{Action, Apps, SystemLink, answer, no_such_method, system_ui};
 use bar::{Tapped, menu_button_frame};
+use notice::Notice;
+pub use notice::demo_from_env;
 use pointers::{Pointers, Target};
 
 mod bar;
 mod capabilities_log;
 mod icon_copy;
+mod notice;
 mod pointers;
 mod resident;
 mod slot;
@@ -224,6 +227,11 @@ pub struct Service {
     relay: Relay,
     /// The responses to the agent's requests that it has not taken yet.
     mcp_responses: Vec<Vec<u8>>,
+    /// Whether the system runs as a public demo, which shows a notice
+    /// that nothing is kept as it starts.
+    demo: bool,
+    /// The demo's notice, until the user taps OK.
+    notice: Option<Notice>,
 }
 
 impl Service {
@@ -254,7 +262,16 @@ impl Service {
             menu_shown: None,
             relay: Relay::new(),
             mcp_responses: Vec::new(),
+            demo: false,
+            notice: None,
         }
+    }
+
+    /// The service as a public demo runs it, if `demo`: it shows, as it
+    /// starts, that nothing is kept.
+    pub fn demo(mut self, demo: bool) -> Service {
+        self.demo = demo;
+        self
     }
 
     /// Lets a closing app be removed now, as if its animation had ended.
@@ -273,12 +290,13 @@ impl Service {
     /// between the copy of its icon and the bar.
     fn arrange(&mut self, ui: &mut SceneProxy) {
         let slot = self.open.as_ref().map(|open| open.slot.layer());
-        let screen = self.screen();
+        let screen = self.screen.as_ref().expect("started");
         let below = [screen.home.layer(), screen.copy.layer()];
         let layers: Vec<LayerId> = below
             .into_iter()
             .chain(slot)
             .chain([screen.bar.layer(), screen.system_ui.layer()])
+            .chain(self.notice.as_ref().map(Notice::layer))
             .collect();
         ui.set_children(screen.root, &layers);
     }
@@ -684,6 +702,14 @@ impl Service {
         }
     }
 
+    /// Removes the demo's notice.
+    fn dismiss_notice(&mut self, ui: &mut SceneProxy) {
+        if let Some(notice) = self.notice.take() {
+            notice.remove(ui);
+            self.arrange(ui);
+        }
+    }
+
     /// Takes a response from `asker`, to a request the service sent it
     /// for the agent. One that answers nothing it was asked, or that is
     /// not one, stops it.
@@ -906,6 +932,9 @@ impl SceneGraphApp for Service {
         let bar = Bar::new(ui, width);
         let system_ui = Resident::system_ui(ui, slot_frame((width, height)));
         ui.set_root(root);
+        if self.demo {
+            self.notice = Some(Notice::new(ui, (width, height)));
+        }
         self.screen = Some(Screen {
             root,
             home,
@@ -926,6 +955,9 @@ impl SceneGraphApp for Service {
         screen.home.set_frame(ui, whole);
         screen.system_ui.set_frame(ui, frame);
         screen.bar.resize(ui, width);
+        if let Some(notice) = &mut self.notice {
+            notice.resize(ui, (width, height));
+        }
         // The menu button moved with the bar's end.
         if let Some(shown) = &mut self.menu_shown {
             shown.changed = true;
@@ -972,6 +1004,14 @@ impl SceneGraphApp for Service {
     }
 
     fn pointer(&mut self, ui: &mut SceneProxy, event: &PointerEvent) {
+        // The demo's notice takes every press while it shows.
+        if let Some(notice) = &mut self.notice {
+            if notice.pointer(ui, event) {
+                self.dismiss_notice(ui);
+            }
+            self.settle(ui);
+            return;
+        }
         let hit = self.target(ui, event.layer);
         let (target, left) = self.pointers.route(event, hit);
         if let Some(left) = left {
@@ -1007,6 +1047,15 @@ impl SceneGraphApp for Service {
     /// lost the focus. A shortcut of the open app's system menu is not: it
     /// picks its item instead.
     fn key(&mut self, ui: &mut SceneProxy, event: &KeyEvent) {
+        if self.notice.is_some() {
+            // Return or Escape dismisses it; no other key reaches an app.
+            let dismisses = matches!(event.key.as_str(), "Enter" | "Escape");
+            if dismisses && event.phase == viewwire_sdk::KeyPhase::Down {
+                self.dismiss_notice(ui);
+            }
+            self.settle(ui);
+            return;
+        }
         if !self.shortcut(ui, event)
             && let Some(app) = self.front()
         {
@@ -1020,7 +1069,9 @@ impl SceneGraphApp for Service {
     /// open, else the open app's, or the home app's with no app open.
     /// The service's own layers ask for none.
     fn wheel(&mut self, ui: &mut SceneProxy, event: &WheelEvent) {
-        if let Some(app) = self.front() {
+        if self.notice.is_none()
+            && let Some(app) = self.front()
+        {
             app.wheel(ui, event);
         }
         self.settle(ui);
@@ -1119,6 +1170,8 @@ mod keep_tests;
 mod key_tests;
 #[cfg(test)]
 mod menu_tests;
+#[cfg(test)]
+mod notice_tests;
 #[cfg(test)]
 mod process_tests;
 #[cfg(test)]
