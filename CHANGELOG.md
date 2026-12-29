@@ -33,6 +33,9 @@ one-line summary.
 - CI tests the rich text editor in browsers once a day on main, and in
   a run started by hand, instead of on each push, where it took half an
   hour.
+- The page of the display is titled WireOS, and WireOS Demo for a
+  public demo, instead of ViewWire's "ViewWire demo": the server serves
+  ViewWire's `index.html` with the system's title.
 
 ## [0.8.1] - 2026-12-29
 

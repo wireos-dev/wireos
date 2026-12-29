@@ -4,9 +4,11 @@
 //! `/ws`. Each WebSocket connection gets a launcher process of its own,
 //! which the server only passes messages to and from; see [`relay`]. The
 //! launcher's background photo is published elsewhere, and is downloaded
-//! and served by [`remote_images`].
+//! and served by [`remote_images`]. The display's page is served with the
+//! system's title by [`page`].
 
 mod origin;
+mod page;
 mod relay;
 mod remote_images;
 
@@ -156,6 +158,15 @@ async fn main() {
             started: AtomicU64::new(0),
         }))
         .merge(remote_images.routes(IMAGES))
+        .merge(
+            Router::new()
+                .route("/", get(page::serve))
+                .route("/index.html", get(page::serve))
+                .with_state(Arc::new(page::Page::new(
+                    &config.web_dir,
+                    wireos_launcher::service::demo_from_env(),
+                ))),
+        )
         .fallback_service(static_files);
 
     let listener = match tokio::net::TcpListener::bind(config.listen).await {
