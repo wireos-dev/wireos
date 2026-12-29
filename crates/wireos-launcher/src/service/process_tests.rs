@@ -468,3 +468,99 @@ fn a_press_on_an_icon_of_the_built_launcher_app_opens_the_app_and_home_closes_it
     assert!(found.is_some_and(|layer| live.ui.is_within(layer, screen.home.layer())));
     assert!(screen.home.has_system() && live.display.find_text(GIVEN_UP).is_empty());
 }
+
+#[cfg(target_os = "linux")]
+impl Live {
+    /// Sends the agent's request `id` for `method` with `params`, and
+    /// returns the response, when it comes.
+    fn mcp(&mut self, id: u32, method: &str, params: serde_json::Value) -> serde_json::Value {
+        let meta = serde_json::json!({
+            "io.modelcontextprotocol/protocolVersion": tools::PROTOCOL_VERSION,
+            "io.modelcontextprotocol/clientCapabilities": {},
+        });
+        let mut params = params;
+        params["_meta"] = meta;
+        let request =
+            serde_json::json!({"jsonrpc": "2.0", "id": id, "method": method, "params": params});
+        self.service
+            .mcp(&mut self.ui, request.to_string().as_bytes());
+        let deadline = Instant::now() + Duration::from_secs(30);
+        loop {
+            if let Some(response) = self.service.mcp_responses().pop() {
+                return serde_json::from_slice(&response).unwrap();
+            }
+            assert!(Instant::now() < deadline, "no answer to {method}");
+            std::thread::sleep(POLL_INTERVAL);
+            self.service.tick(&mut self.ui);
+            self.show();
+        }
+    }
+}
+
+#[test]
+fn an_agent_makes_an_event_in_the_built_calendar_which_shows_it_when_opened() {
+    let calendar = registered("calendar");
+    let Some(mut live) = Live::start(&[LAUNCHER_APP.program, calendar.program]) else {
+        return;
+    };
+    let listed = live.mcp(1, "tools/list", serde_json::json!({}));
+    let names: Vec<&str> = listed["result"]["tools"]
+        .as_array()
+        .expect("tools")
+        .iter()
+        .filter_map(|tool| tool["name"].as_str())
+        .collect();
+    assert!(names.contains(&"calendar.create_event"), "{names:?}");
+    // Started for the list, hidden.
+    assert!(live.service.kept_running("calendar"));
+    assert!(live.service.open.is_none());
+
+    let today = live.mcp(
+        2,
+        "tools/call",
+        serde_json::json!({"name": "calendar.list_events", "arguments": {"from": "2000-01-01", "to": "2000-01-02"}}),
+    );
+    assert_eq!(
+        today["result"]["structuredContent"]["events"],
+        serde_json::json!([])
+    );
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap()
+        .as_secs();
+    let day = now / 86_400;
+    // Noon in UTC of today, as a civil date from days since the epoch.
+    let (year, month, date) = civil(day as i64);
+    let start = format!("{year:04}-{month:02}-{date:02}T12:00:00Z");
+    let made = live.mcp(
+        3,
+        "tools/call",
+        serde_json::json!({"name": "calendar.create_event", "arguments": {"title": "Lunch", "start": start}}),
+    );
+    assert_eq!(made["result"]["isError"], false, "{made}");
+
+    live.tap_icon(calendar);
+    // A day of the month shows as much of a title as fits.
+    live.until("the event is drawn", |live| {
+        live.display.draws_text_with("Lunch")
+    });
+    assert_eq!(
+        live.service.apps.slot().map(|(_, closing)| closing),
+        Some(false)
+    );
+}
+
+/// The year, month, and day of `days` since 1970-01-01, after Howard
+/// Hinnant's `civil_from_days`.
+#[cfg(target_os = "linux")]
+fn civil(days: i64) -> (i64, i64, i64) {
+    let z = days + 719_468;
+    let era = z.div_euclid(146_097);
+    let doe = z - era * 146_097;
+    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let day = doy - (153 * mp + 2) / 5 + 1;
+    let month = if mp < 10 { mp + 3 } else { mp - 9 };
+    (yoe + era * 400 + i64::from(month <= 2), month, day)
+}

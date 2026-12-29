@@ -190,7 +190,8 @@ pub const APPS: &[RegisteredApp] = &[
         kind: Kind::Program,
         repository: BUILTIN_APPS,
         folder: None,
-        permissions: &[],
+        // An AI agent reaches its events through its tools.
+        permissions: &[Permission::Tools],
         keeps_running: true,
     },
     // Its reminders are in memory too, and its alarms go off only while
@@ -203,7 +204,7 @@ pub const APPS: &[RegisteredApp] = &[
         kind: Kind::Program,
         repository: BUILTIN_APPS,
         folder: None,
-        permissions: &[],
+        permissions: &[Permission::Tools],
         keeps_running: true,
     },
     // Its notes are Markdown files, in memory as well.
@@ -215,8 +216,9 @@ pub const APPS: &[RegisteredApp] = &[
         kind: Kind::Program,
         repository: BUILTIN_APPS,
         folder: None,
-        // Its system menu formats the note and makes folders.
-        permissions: &[Permission::Menu],
+        // Its system menu formats the note and makes folders, and an AI
+        // agent reaches its notes through its tools.
+        permissions: &[Permission::Menu, Permission::Tools],
         keeps_running: true,
     },
     RegisteredApp {
@@ -375,7 +377,9 @@ mod tests {
         // draw the system menu.
         for app in APPS {
             let expected: &[Permission] = match app.program {
-                "ghostty" | "notes" => &[Permission::Menu],
+                "ghostty" => &[Permission::Menu],
+                "notes" => &[Permission::Menu, Permission::Tools],
+                "calendar" | "reminders" => &[Permission::Tools],
                 _ => &[],
             };
             assert_eq!(app.permissions, expected, "{}", app.name);
