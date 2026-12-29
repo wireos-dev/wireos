@@ -43,9 +43,17 @@ test("a prompt field that is not as the service sends it is dropped", () => {
     { ...PROMPT, exchanges: [{ prompt: 1 }] },
     { ...PROMPT, usage: { tokens: "many" } },
     { ...PROMPT, total: undefined },
+    { ...PROMPT, place: "dock" },
   ]) {
     expect(
       systemUiEvent("systemUi.promptChanged", { prompt: broken }),
     ).toBeUndefined();
   }
+});
+
+test("the home screen's field says that it is the home screen's", () => {
+  const event = systemUiEvent("systemUi.promptChanged", {
+    prompt: { ...PROMPT, place: "home" },
+  });
+  expect(event).toMatchObject({ kind: "prompt", prompt: { place: "home" } });
 });

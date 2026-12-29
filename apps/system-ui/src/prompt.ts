@@ -19,6 +19,7 @@ import {
   Button,
   Column,
   FieldId,
+  HorizontalAlignment,
   Insets,
   Keyed,
   Label,
@@ -55,6 +56,17 @@ const MARGIN = 8;
 /** The most lines the conversation shows before it scrolls. */
 export const VISIBLE_LINES = 6;
 const CLOSE_WIDTH = 28;
+
+/** The home screen's field, where the user describes an app for a model
+ * to write (WireOS's design decision 35): a pill, as a phone's search
+ * bar on its home screen, centered near the bottom, with margins. */
+export const PILL_HEIGHT = 48;
+/** At most this wide, and this far from the sides of the screen. */
+export const PILL_MAX_WIDTH = 640;
+export const PILL_MARGIN = 24;
+/** What the pill's leading mark is. */
+export const PILL_MARK = "\u2726";
+const PILL = rgba(0.13, 0.14, 0.18, 0.78);
 
 const TEXT = hex(0xe6e9ef);
 const DIM = hex(0x8b93a1);
@@ -269,13 +281,17 @@ export class PromptArea {
     view: PromptView,
     width: number,
     wrapIn: (message: PromptMsg) => Msg,
+    height = FIELD_HEIGHT,
+    radius = 10,
   ): View<Msg> {
     const placeholder =
       view.state === "asking"
         ? "Reply\u2026"
         : view.state === "working"
           ? "Working\u2026"
-          : `Ask ${view.app.name}\u2026`;
+          : view.place === "home"
+            ? "Describe an app\u2026"
+            : `Ask ${view.app.name}\u2026`;
     const input = element<Msg>(
       new TextField<Msg>(this.draft, {
         id: FIELD_ID,
@@ -285,7 +301,7 @@ export class PromptArea {
         onChange: (text) => wrapIn({ kind: "draft", text }),
         onSubmit: () => wrapIn({ kind: "submit" }),
       }),
-      { sizing: { width: "fill", height: FIELD_HEIGHT } },
+      { sizing: { width: "fill", height } },
     );
     const accent = hex(view.app.color);
     // The cues are keyed by the state, so that each starts its animation
@@ -294,11 +310,11 @@ export class PromptArea {
     // model's question and the reply.
     const cue = (child: View<Msg>, clips: boolean) =>
       element<Msg>(new Stack({ horizontal: "start" }), {
-        sizing: { width: "fill", height: FIELD_HEIGHT },
+        sizing: { width: "fill", height },
         style: {
           pointerTransparent: true,
           clipsChildren: clips,
-          cornerRadius: 10,
+          cornerRadius: radius,
         },
         children: new Keyed<Msg>([[view.state, child]]),
       });
@@ -311,16 +327,20 @@ export class PromptArea {
           }
         : {};
     const ground = element<Msg>(new Stack(), {
-      sizing: { width: "fill", height: FIELD_HEIGHT },
+      sizing: { width: "fill", height },
       ...glow,
-      style: { backgroundColor: FIELD, cornerRadius: 10, ...glow.style },
+      style: {
+        backgroundColor: view.place === "home" ? PILL : FIELD,
+        cornerRadius: radius,
+        ...glow.style,
+      },
     });
     // A band of colors that moves along the field, again and again.
     const band = Math.round(width * 0.4);
     const sheen =
       view.state === "working"
         ? element<Msg>(new Stack(), {
-            sizing: { width: band, height: FIELD_HEIGHT },
+            sizing: { width: band, height },
             style: {
               backgroundGradient: linearGradient(
                 [0, 0.5],
@@ -337,9 +357,106 @@ export class PromptArea {
             enterFrom: { transform: { translate: [-band, 0, 0] } },
           })
         : element<Msg>(new Stack(), { sizing: { width: 0, height: 0 } });
+    // The pill has a mark before the text, inside its rounded end.
+    const text =
+      view.place === "home"
+        ? element<Msg>(
+            new Row({
+              gap: 4,
+              padding: { left: 16, right: 12, top: 0, bottom: 0 },
+            }),
+            {
+              sizing: { width: "fill", height },
+              children: [
+                element<Msg>(
+                  new Label(PILL_MARK, { font: { size: 18 }, color: accent }),
+                  { style: { pointerTransparent: true } },
+                ),
+                input,
+              ],
+            },
+          )
+        : input;
     return element<Msg>(new Stack({ horizontal: "start" }), {
-      sizing: { width: "fill", height: FIELD_HEIGHT },
-      children: [cue(ground, false), cue(sheen, true), input],
+      sizing: { width: "fill", height },
+      children: [cue(ground, false), cue(sheen, true), text],
+    });
+  }
+
+  /** The home screen's field: a pill, centered at the bottom with
+   * margins, over the home screen, with the line of its status under
+   * it and the conversation above it when it is open. Nothing else is
+   * drawn, and presses beside it go to the home screen. */
+  private renderHome<Msg>(
+    view: PromptView,
+    width: number,
+    wrapIn: (message: PromptMsg) => Msg,
+  ): View<Msg> {
+    const pillWidth = Math.max(
+      Math.min(width - 2 * PILL_MARGIN, PILL_MAX_WIDTH),
+      120,
+    );
+    const line = wrap(
+      this.status(view, pillWidth - 32),
+      pillWidth - 32,
+      STATUS_SIZE,
+      1,
+    )[0];
+    const status = element<Msg>(
+      new MenuRow<Msg>(wrapIn({ kind: "expand" }), {
+        hover: CLEAR,
+        pressed: FIELD,
+      }),
+      {
+        sizing: {
+          width: pillWidth,
+          height: view.height - PILL_HEIGHT - 2 * MARGIN,
+        },
+        children: element<Msg>(
+          new Label(line ?? "", {
+            font: { size: STATUS_SIZE },
+            color: DIM,
+            alignment: HorizontalAlignment.CENTER,
+          }),
+          {
+            sizing: { width: "fill", height: "fit" },
+            style: { pointerTransparent: true },
+          },
+        ),
+      },
+    );
+    const pill = element<Msg>(new Stack(), {
+      sizing: { width: pillWidth, height: PILL_HEIGHT },
+      style: { shadow: shadow(rgba(0, 0, 0, 0.35), 0, 6, 18) },
+      children: this.field(
+        view,
+        pillWidth,
+        wrapIn,
+        PILL_HEIGHT,
+        PILL_HEIGHT / 2,
+      ),
+    });
+    const children: [string, View<Msg>][] = [
+      ["pill", pill],
+      ["status", status],
+    ];
+    if (this.expanded) {
+      children.unshift([
+        "conversation",
+        element<Msg>(
+          new Stack({ padding: { left: 0, right: 0, top: 0, bottom: MARGIN } }),
+          {
+            sizing: { width: pillWidth, height: "fit" },
+            style: { pointerTransparent: true },
+            children: this.conversation(view, pillWidth, wrapIn),
+          },
+        ),
+      ]);
+    }
+    return element<Msg>(new Column({ vertical: "end", horizontal: "center" }), {
+      sizing: { width: "fill", height: "fill" },
+      style: { pointerTransparent: true },
+      children: new Keyed<Msg>(children),
     });
   }
 
@@ -352,6 +469,9 @@ export class PromptArea {
         sizing: { width: "fill", height: "fill" },
         style: { pointerTransparent: true },
       });
+    }
+    if (view.place === "home") {
+      return this.renderHome(view, width, wrapIn);
     }
     const room = width - 2 * MARGIN;
     const line = wrap(this.status(view, room), room, STATUS_SIZE, 1)[0];

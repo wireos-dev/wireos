@@ -97,6 +97,10 @@ export interface PromptView {
   readonly usage?: PromptUsage;
   /** What the connection's prompts cost in all. */
   readonly total: { readonly cost: number; readonly requests: number };
+  /** `"home"` for the home screen's field, where the user describes an
+   * app for a model to write (design decision 35); else the field is
+   * under the open app. */
+  readonly place?: "home";
 }
 
 /** The modifier that the shortcuts of the system menu are pressed with, the
@@ -298,7 +302,12 @@ function promptOf(value: unknown): PromptView | undefined {
     throw new NotAMenu();
   }
   const usage = usageOf(value["usage"]);
+  const place = value["place"];
+  if (place !== undefined && place !== "home") {
+    throw new NotAMenu();
+  }
   return {
+    ...(place === undefined ? {} : { place }),
     app: ownerOf(value["app"]),
     model: textOf(value["model"], 200),
     height,

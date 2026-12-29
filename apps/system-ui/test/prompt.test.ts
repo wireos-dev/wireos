@@ -1,6 +1,14 @@
 import { expect, test } from "bun:test";
 import type { PromptExchange, PromptView } from "wireos";
-import { FIELD_HEIGHT, GLOW_MS, SHEEN_MS, costText } from "../src/prompt.ts";
+import {
+  FIELD_HEIGHT,
+  GLOW_MS,
+  PILL_MARGIN,
+  PILL_MARK,
+  PILL_MAX_WIDTH,
+  SHEEN_MS,
+  costText,
+} from "../src/prompt.ts";
 import { Harness } from "./harness.ts";
 
 const CALENDAR = { name: "Calendar", color: 0xff3b30 };
@@ -257,4 +265,26 @@ test("while the model waits for a reply, the field glows slowly in the app's col
   harness.bench.now += 1000;
   expect(harness.bench.display.isAnimating(harness.bench.now)).toBe(false);
   expect(harness.texts()).toEqual([]);
+});
+
+test("on the home screen the field is a pill, centered near the bottom, that asks for an app", () => {
+  const harness = new Harness();
+  show(harness, { ...view("idle"), place: "home", height: 96 });
+  const field = harness.bench.field("Describe an app\u2026");
+  const [x, y, width] = field.rect;
+  // Centered with margins, near the bottom, and never under a screen's edge.
+  expect(x).toBeGreaterThanOrEqual(PILL_MARGIN);
+  expect(x + width).toBeLessThanOrEqual(800 - PILL_MARGIN);
+  expect(y).toBeGreaterThan(600 - 96);
+  expect(harness.texts()).toContain(PILL_MARK);
+  const [pillX, , pillWidth] = harness.bench.rectOf(PILL_MARK);
+  expect(pillX).toBeGreaterThanOrEqual((800 - PILL_MAX_WIDTH) / 2);
+  expect(pillWidth).toBeLessThan(40);
+  // Presses beside the pill go through to the home screen.
+  expect(harness.bench.display.hitTest(10, 580, harness.bench.now)).toBe(0);
+  expect(harness.bench.display.hitTest(400, 300, harness.bench.now)).toBe(0);
+  harness.bench.typeInto("Describe an app\u2026", "a tip calculator");
+  harness.bench.submit();
+  harness.bench.sync();
+  expect(harness.system.said).toEqual(["prompt a tip calculator"]);
 });
