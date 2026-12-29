@@ -3,7 +3,7 @@
 
 import { expect, test } from "bun:test";
 import { folderIconRect } from "../src/items.ts";
-import { CLOSE_MS, FOLDER_MS } from "../src/launcher.ts";
+import { CLOSE_MS, FOLDER_MS, FOLDER_PANEL_BLUR } from "../src/launcher.ts";
 import { folderPanel, folderTileRect } from "../src/layout.ts";
 import { ITEMS } from "./apps.ts";
 import { Harness } from "./harness.ts";
@@ -34,6 +34,22 @@ test("the folder opens over the home screen and closes when tapped outside", asy
   expect(harness.findText("Cards")).toEqual([]);
   harness.tapText("Calculator");
   expect(launcher.running).toBe("calculator");
+});
+
+test("the folder's panel is frosted glass over the home screen", async () => {
+  const harness = await Harness.listed();
+  expect(harness.draw().some((one) => one.kind === "backdrop")).toBe(false);
+  harness.openFolder();
+  harness.rest();
+  const blurs = harness.draw().filter((one) => one.kind === "backdrop");
+  expect(blurs.length).toBe(1);
+  expect(blurs[0]?.sigma).toBeCloseTo(FOLDER_PANEL_BLUR / 2, 4);
+  const panel = folderPanel([800, 600], 3);
+  const [x, y, width, height] = blurs[0]?.rect ?? [];
+  expect(x).toBeCloseTo(panel.x, 3);
+  expect(y).toBeCloseTo(panel.y, 3);
+  expect(width).toBeCloseTo(panel.width, 3);
+  expect(height).toBeCloseTo(panel.height, 3);
 });
 
 test("the folder's panel grows out of the folder's icon", async () => {

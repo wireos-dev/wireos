@@ -33,6 +33,7 @@ import {
   type View,
   type ViewportSize,
   element,
+  frosted,
   hex,
   radialGradient,
   rgba,
@@ -66,8 +67,10 @@ export const CLOSE_MS = 360;
 const ZOOM_EASING: CubicBezier = { x1: 0.2, y1: 0.9, x2: 0.3, y2: 1.0 };
 /** How much the home screen grows toward the display as an app opens. */
 export const HOME_ZOOM = 1.15;
-/** An open folder's panel: white glass over the dimmed home screen. */
+/** An open folder's panel: frosted white glass over the dimmed home
+ * screen, which blurs the icons and the particles behind it. */
 const FOLDER_PANEL_COLOR = rgba(1, 1, 1, 0.16);
+export const FOLDER_PANEL_BLUR = 24;
 const FOLDER_SCRIM_COLOR = rgba(0, 0, 0, 0.45);
 const FOLDER_PANEL_RADIUS = 0.36 * TILE_SIZE;
 const FOLDER_TITLE_FONT_SIZE = 0.34 * TILE_SIZE;
@@ -343,7 +346,7 @@ export class Launcher implements App<Msg> {
     });
     const panel = element<Msg>(new FolderPanel(), {
       style: {
-        backgroundColor: FOLDER_PANEL_COLOR,
+        ...frosted({ blur: FOLDER_PANEL_BLUR, tint: FOLDER_PANEL_COLOR }),
         cornerRadius: FOLDER_PANEL_RADIUS,
         transform: open ? IDENTITY : closed,
       },
