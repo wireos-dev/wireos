@@ -49,6 +49,10 @@ one-line summary.
   app's tile laid out at full size and scaled down as one, instead of
   tiles of their colors only.
 
+- Calendar's icon is blue, Reminders' green, and Notes' a darker amber,
+  so that none is a full red, no two share a hue, and white reads on
+  each.
+
 - The home screen that is started by default is the launcher app
   again, so that the apps can be opened.
   `WIREOS_HOME=orchestrator` starts the orchestrator, which is
