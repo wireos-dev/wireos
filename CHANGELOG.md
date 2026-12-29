@@ -13,6 +13,12 @@ one-line summary.
 
 ## [Unreleased]
 
+## [0.8.2] - 2026-12-30
+
+Labels as wide as the display measures them, so the system menu's
+shortcuts are no longer cut on a Mac and read as a Mac's menus do, and
+the page titled WireOS.
+
 ### Fixed
 
 - The shortcuts of the system menu, such as the Terminal's `⌘=`, `⌘-`,
@@ -585,7 +591,8 @@ sandbox.
 - The calculator, in `builtin-apps`, and the 3D cards, the controls,
   and the list, in `demo-apps`, each a binary of its own.
 
-[Unreleased]: https://github.com/wireos-dev/wireos/compare/v0.8.0...HEAD
+[Unreleased]: https://github.com/wireos-dev/wireos/compare/v0.8.2...HEAD
+[0.8.2]: https://github.com/wireos-dev/wireos/compare/v0.8.1...v0.8.2
 [0.8.1]: https://github.com/wireos-dev/wireos/compare/v0.8.0...v0.8.1
 [0.8.0]: https://github.com/wireos-dev/wireos/compare/v0.7.2...v0.8.0
 [0.7.2]: https://github.com/wireos-dev/wireos/compare/v0.7.1...v0.7.2
