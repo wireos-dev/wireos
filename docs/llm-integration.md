@@ -213,6 +213,10 @@ with no headers. **The trace holds the user's prompts and the apps'
 data**, which the log otherwise never does, so it is for development
 only, and off by default; `start-world.sh --demo` refuses it.
 
+The journeys that the prompt field must get right, and how they fared
+against a real model, are in [Agent CUJs](agent-cujs.md); its script
+runs with the trace on.
+
 ## Asking before a change
 
 **The app asks, not the system.** A tool that changes or deletes data,

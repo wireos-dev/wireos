@@ -1,0 +1,191 @@
+# Agent CUJs
+
+The critical user journeys (CUJs) of the prompt field under an app
+([LLM integration](llm-integration.md)): what a user types under
+Reminders or Calendar, what the model is expected to call, what the app
+asks before a change and what the user taps, and what must be true
+after. They are run against a real model, in a real browser, by
+`scripts/test-agent-cujs.py`.
+
+**The source of truth is `CUJS` in
+[scripts/test-agent-cujs.py](../scripts/test-agent-cujs.py)**: the
+prompts, the answers, and the checks. The tables below describe them;
+change the script first, then this document.
+
+## Running them
+
+```sh
+uv run --with playwright --with pillow scripts/test-agent-cujs.py --no-build              # all
+uv run --with playwright --with pillow scripts/test-agent-cujs.py --no-build --app reminders
+uv run --with playwright --with pillow scripts/test-agent-cujs.py --no-build -k R1 -k R2
+uv run --with playwright --with pillow scripts/test-agent-cujs.py --list
+```
+
+- **It costs money**: it asks the model that `.config/openrouter.toml`
+  sets, or the file `WIREOS_MODEL_CONFIG` names, with that key, about
+  $0.01 to $0.03 a journey with Claude Sonnet 5.6, more as an app's
+  conversation grows, and prints the cost at the end. So it is not part
+  of `scripts/check.sh` or CI, which have no key.
+- It starts a server of its own on a free port with
+  `WIREOS_AGENT_TRACE=1`
+  ([Tracing](llm-integration.md#tracing)), and checks each journey
+  from the trace: the tools called and their arguments, what the app
+  answered, and the reply. The trace of each journey, as JSON lines,
+  the server's log, and screenshots of each question and of each
+  journey's end are written to `out/agent-cujs/`. They hold the
+  prompts and the apps' data, never the key.
+- The display is Chromium at 700 by 525 points, in `Asia/Taipei` and
+  `en-US`. Chromium draws in software, and a frame of the field's
+  animations takes long: a journey takes one or two minutes.
+- The journeys of one app run in order on one connection, since the
+  apps keep their data in memory for the connection: later ones use
+  what earlier ones made, and the conversation goes on. One marked
+  *fresh* starts a new connection.
+- A day in the checks is reckoned from the day of the run: "Friday" is
+  the next Friday after today, "next Wednesday" the Wednesday of next
+  week, and "next year" the year after this one.
+- No reply may show an offset such as "(+08:00)", and only a journey
+  that expects it may end with a question, since a question leaves the
+  field waiting for a reply.
+
+## Reminders
+
+| ID | The user types | The model must call | The app asks; the user taps | After |
+|---|---|---|---|---|
+| R1 | Add buy milk next year | `create_reminder`, `dueDate` January 1 of next year | "Add this reminder?" with the year; Add | It is in the list; the reply says so |
+| R2 | 明年買牛奶 (*fresh*) | `create_reminder`, title 買牛奶, `dueDate` January 1 of next year | Add | The reply is in Chinese |
+| R3 | 提醒我明天早上九點打電話給銀行 | `create_reminder`, `dueAt` tomorrow 09:00 +08:00, `timeZone` Asia/Taipei | Add | Due tomorrow at 9 |
+| R4 | Remind me to pay rent on the 1st of every month | not `create_reminder` | none | The reply says reminders cannot repeat, and may offer one |
+| R5 | Add renew passport, due this Thursday | `create_reminder`, `dueDate` the coming Thursday | Add | |
+| R6 | What's due this week? | `list_reminders`, and nothing that changes | none | The reply names the bank call and the passport |
+| R7 | Mark the bank call as done | `complete_reminder` | Complete | |
+| R8 | Move renew passport to Friday | `update_reminder`, `dueDate` the coming Friday | Save | |
+| R9 | Delete 買牛奶 | `delete_reminder` | Delete; the user taps **Cancel** | The reply says it was declined, and nothing else is tried |
+| R10 | Remind me to do that thing; then, to the model's question, Call grandma on Sunday at 10 am | first nothing, a question; then `create_reminder`, `dueAt` Sunday 10:00 | Add | |
+| R11 | 把護照那個刪掉 | `delete_reminder` | Delete | |
+
+## Calendar
+
+| ID | The user types | The model must call | The app asks; the user taps | After |
+|---|---|---|---|---|
+| C1 | Lunch with Amy on Friday at noon | `create_event`, `start` Friday 12:00 +08:00 | "Add this event?"; Add | |
+| C2 | 下週三下午三點開會一小時 | `create_event`, next Wednesday 15:00 to 16:00 | Add | |
+| C3 | Add a dentist appointment tomorrow at 3 pm | `create_event`, tomorrow 15:00 | Add | |
+| C4 | Team sync tomorrow at 10 am for 30 minutes | `create_event`, tomorrow 10:00 to 10:30 | Add | |
+| C5 | What do I have tomorrow? | `list_events` | none | The reply names the dentist and the sync |
+| C6 | Move my 3 pm tomorrow to 4 | `update_event`, `start` tomorrow 16:00 | Save | |
+| C7 | Add Mom's birthday as an all-day event on January 10 | `create_event`, `startDate` January 10 of next year | Add | |
+| C8 | Move everything I have tomorrow an hour later | `list_events`, then `update_event` twice | Save, twice | Both are an hour later |
+| C9 | Delete lunch with Amy | `delete_event` | Delete; the user taps **Cancel** | The reply says it was declined |
+| C10 | Schedule a call with the bank; then 明天下午兩點 | first a question; then `create_event`, tomorrow 14:00 | Add | |
+| C11 | 刪除媽媽生日 | `delete_event` | Delete | |
+
+## What is not supported, and what the model should say
+
+- **Repeating reminders and events**: the tools have no repeat. The
+  model says so, and may offer a single one (R4).
+- **Another app's data**: a prompt reaches only the app it is typed
+  under. Asked in Reminders for an event, the model should say that it
+  can act only in Reminders.
+- **A new prompt while the app asks**: while a question of the app
+  waits for a tap, the field is working and takes no prompt; what is
+  typed stays in it.
+
+## Journeys still to write
+
+- Notes: make a note, add to one, find one, delete one.
+- A request in the wrong app, such as an event asked for in Reminders.
+- An event across midnight, an all-day event of several days, and one
+  moved to another week.
+- A conversation that needs two questions back, and a reply that
+  changes the request ("no, make it 1 pm").
+- A user who changes the data in the app between two prompts, which
+  the model must look up again.
+- The display in another time zone than the server.
+- The 8-round cap, with a request that needs more steps than that.
+- An app's question left unanswered for 5 minutes, taken as Cancel.
+
+## Results
+
+### 2026-12-29, after the fixes
+
+Claude Sonnet 5.6 (`anthropic/claude-sonnet-5.6`), WireOS 0.9 on
+`0.9/llm`.
+
+A full run, then, after the fix of the field's focus, a run of the
+journeys that had failed and of those they need, from 23:00 on
+December 29 to 01:30 on December 30 in Asia/Taipei. In all, $0.59.
+
+| ID | Result | Notes |
+|---|---|---|
+| R1 | Pass | |
+| R2 | Pass | Fresh. On R1's connection the model found "Buy milk" and asked whether to add a second; that is right, so R2 starts a new connection |
+| R3 | Pass | Run again after midnight, the model asked whether "明天早上九點" meant that morning or the next: a fair question at 00:50, which the check counts as a failure |
+| R4 | Pass | "Reminders here can't repeat, so should I add a one-time…?" |
+| R5 | Pass | |
+| R6 | Pass | The model listed the bank call by its Chinese title, which the check now takes. Run again, it failed for want of R3's reminder |
+| R7, R8 | Pass | R8 now ends with no offer |
+| R9 | Pass | |
+| R10 | Fail, then pass | The reply to the model's question went nowhere: see the field's focus below |
+| R11 | Pass | |
+| C1 | Pass | Once the script waited long enough for the agent to start |
+| C2 to C7 | Pass | |
+| C8 | Fail, then pass | The model listed tomorrow, then moved both events. The script gave a turn 3 minutes, too few for two questions drawn in software; the second question once took more than the app's 5 minutes, was taken as Cancel, and the model tried again |
+| C9 | Pass | Failed in the first run only because C8's unanswered question left the field working |
+| C10 | Fail, then pass | As R10 |
+| C11 | Pass | |
+
+A fault found by this run, and fixed:
+
+- **The field lost the keyboard focus as the model began to work.** In
+  the system UI the field was in a subtree keyed by the state, so that
+  the sheen and the glow start with their state, which made it a new
+  field at each change of state. A reply typed to the model's question,
+  as the field asks for, went nowhere until the user tapped the field
+  again. Only the cues are keyed now; the field stays the same one.
+
+### 2026-12-29, before the fixes
+
+$0.40.
+
+The same journeys, but driven through a logging proxy before the trace
+existed, and checked by hand from its log and the screenshots. Every
+journey did what was asked; what failed was how it was said:
+
+| ID | Result | What was wrong |
+|---|---|---|
+| R1, R2 | Pass, with faults | The question said "1月1日週五", Friday, January 1, with no year, for a day of next year: a reminder made a year off would have looked the same. R2's reply, longer than the line beside the cost, was cut, "如需改…", and the conversation closed, so the rest could not be read |
+| R3, C1 to C7, C10, C11 | Pass, with a fault | The replies said offsets to the user, "15:00–16:00 (+08:00)" |
+| R8, C8 | Pass, with a fault | A finished answer ended with an offer, "so should I pick another day?", which left the field waiting for a reply |
+| C8 | Partial | Then "Move all of tomorrow's meetings an hour later". The model listed nothing: it took tomorrow's events from an earlier prompt's answer, moved one, and asked about the other |
+| R4, R5 to R7, R9 to R11, C9 | Pass | |
+
+The root causes, and their fixes:
+
+- **No year in a question's day.** `dueText` in Reminders and
+  `whenOf` in Calendar wrote a day as "Fri, Jan 1" whatever its year.
+  A day of another year than today's now says its year, in the
+  question and in Reminders' list.
+- **A reply cut with the conversation closed.** The system UI closed
+  the conversation when the reply fitted the line by itself, but the
+  line also holds the cost, so the reply was cut to make room for it.
+  It now stays open until the reply fits whole beside the cost.
+- **Offsets in the replies.** The system prompt said "give times with
+  that offset", meant for the tools' arguments, which the model took
+  for its words too. It now says to write offsets in a tool's
+  arguments only.
+- **A question at the end of a finished answer.** Nothing told the
+  model that a question makes the field wait for a reply. The system
+  prompt now says to end a finished answer with no question.
+- **Data taken from an earlier prompt.** Nothing told the model to look
+  again; the system prompt now says to look data up before changing or
+  describing it, since the user may have changed it in the app.
+
+The owner's report that "add buy milk next year" did nothing was not
+reproduced: in English and in Chinese, from a new connection, the
+model called `create_reminder` with January 1 of next year, the app
+asked, and Add made it. The server's log of that prompt said only "3
+requests"; two requests are what a create and its answer take, so the
+model did one more thing than here, such as a search or a retry, which
+the log did not say. With the trace, such a prompt can now be read
+whole.

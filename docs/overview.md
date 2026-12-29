@@ -14,6 +14,9 @@
   OpenRouter by an agent process of the system's, which acts only
   through the launcher service's tools; the prompt field under an app,
   its conversation, and where the key is kept (0.9.0)
+- [Agent CUJs](agent-cujs.md): the critical user journeys of the prompt
+  field in Reminders and Calendar, what each must do, and the latest
+  run against a real model
 - [Unified settings](unified-settings.md): every app's settings as (app, key)
   → value in one store that the system keeps, declared by each app and
   adapted to each port's own settings file, and the Settings app (0.8.0)
