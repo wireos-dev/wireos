@@ -176,6 +176,20 @@ target：
 ```sh
 sudo apt install git curl build-essential bubblewrap podman
 curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh
+```
+
+rustup 詢問時，選擇標準安裝，也就是 1。只有載入過 `~/.cargo/env` 的 shell 才找得到
+Rust 的指令；如果你的 shell 啟動檔（例如 `~/.bashrc`）沒有載入它，請加上：
+
+```sh
+if [ -d "$HOME/.cargo" ]; then
+  . "$HOME/.cargo/env"
+fi
+```
+
+接著在新的 shell 裡加上 Rust 的 WebAssembly target：
+
+```sh
 rustup target add wasm32-unknown-unknown
 ```
 
@@ -199,6 +213,33 @@ cd wireos
 cgroup 裡啟動伺服器，伺服器在其中限制每個 app 的資源（[建置與執行](../../building-and-running.md#resource-limits)）。第一次建置會為 Terminal 的 image 下載 Debian 的
 base image 和套件。沒有 podman 時，`./scripts/make-world.sh --without-ports` 會建置
 Terminal 以外的所有東西。
+
+### 安裝成服務
+
+在有 systemd 的 Linux 上，可以把 `make-world.sh` 建置好的系統安裝成服務，開機時就會啟動：
+
+```sh
+sudo ./scripts/install-world.sh            # 在 127.0.0.1:8080，給 reverse proxy 用
+sudo systemctl stop wireos                 # 停止伺服器和所有 app
+sudo systemctl start wireos
+sudo systemctl disable --now wireos        # 停止，開機時也不再啟動
+sudo systemctl enable --now /opt/wireos/system/wireos.service
+journalctl -u wireos -f                    # 伺服器和 app 的 log
+sudo ./scripts/uninstall-world.sh          # 不留下任何東西
+```
+
+所有檔案都放在 `/opt/wireos`，服務以使用者 `wireos` 執行，受強化過的 systemd unit
+限制。[建置與執行 WireOS](../../building-and-running.md#installing) 有詳細說明。
+
+服務的 log 就是 journal：包括伺服器、每個 launcher service 和每個 app，記錄每個
+app 何時啟動和停止、怎麼放進 sandbox、為什麼停止，以及用了多少資源。
+
+```sh
+journalctl -u wireos -f                    # 即時顯示
+journalctl -u wireos -b                    # 這次開機以來
+journalctl -u wireos --since "1 hour ago"  # 最近一小時
+journalctl -u wireos | grep 'app Terminal' # 單一 app
+```
 
 ### macOS（Outdated）
 
@@ -232,33 +273,6 @@ WIREOS_LIMITS=none ./scripts/start-world.sh
 macOS 上也沒有 bubblewrap，所以 launcher service 在那裡啟動 app 時既沒有沙箱，也
 沒有資源限制。拿來開發沒問題，但不適合用於正式環境。Terminal 是放在 container
 image 裡的 Linux 軟體，需要沙箱才能啟動，所以在那裡不會建置，也打不開。
-
-### 安裝成服務
-
-在有 systemd 的 Linux 上，可以把 `make-world.sh` 建置好的系統安裝成服務，開機時就會啟動：
-
-```sh
-sudo ./scripts/install-world.sh            # 在 127.0.0.1:8080，給 reverse proxy 用
-sudo systemctl stop wireos                 # 停止伺服器和所有 app
-sudo systemctl start wireos
-sudo systemctl disable --now wireos        # 停止，開機時也不再啟動
-sudo systemctl enable --now /opt/wireos/system/wireos.service
-journalctl -u wireos -f                    # 伺服器和 app 的 log
-sudo ./scripts/uninstall-world.sh          # 不留下任何東西
-```
-
-所有檔案都放在 `/opt/wireos`，服務以使用者 `wireos` 執行，受強化過的 systemd unit
-限制。[建置與執行 WireOS](../../building-and-running.md#installing) 有詳細說明。
-
-服務的 log 就是 journal：包括伺服器、每個 launcher service 和每個 app，記錄每個
-app 何時啟動和停止、怎麼放進 sandbox、為什麼停止，以及用了多少資源。
-
-```sh
-journalctl -u wireos -f                    # 即時顯示
-journalctl -u wireos -b                    # 這次開機以來
-journalctl -u wireos --since "1 hour ago"  # 最近一小時
-journalctl -u wireos | grep 'app Terminal' # 單一 app
-```
 
 ### 指令
 

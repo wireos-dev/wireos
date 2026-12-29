@@ -212,12 +212,28 @@ Terminal, and Rust with its WebAssembly target:
 ```sh
 sudo apt install git curl build-essential bubblewrap podman
 curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh
+```
+
+When rustup asks, choose the standard installation, 1. Rust's commands
+are found only in a shell that has loaded `~/.cargo/env`; if your
+shell's startup file, such as `~/.bashrc`, does not load it, add:
+
+```sh
+if [ -d "$HOME/.cargo" ]; then
+  . "$HOME/.cargo/env"
+fi
+```
+
+Then, in a new shell, add Rust's WebAssembly target:
+
+```sh
 rustup target add wasm32-unknown-unknown
 ```
 
-ViewWire's web display also needs the `wasm-bindgen` CLI, in exactly the
-version it requires. The build fails if another version is installed,
-and prints the command that installs the right one. Today that is:
+ViewWire's web display also needs the `wasm-bindgen` CLI, in exactly
+the version it requires. The build fails if another version is
+installed, and prints the command that installs the right one. Today
+that is:
 
 ```sh
 cargo install --locked wasm-bindgen-cli --version 0.2.130
@@ -239,6 +255,36 @@ app
 base image and packages for the Terminal's image. Without podman,
 `./scripts/make-world.sh --without-ports` builds everything but the
 Terminal.
+
+### Installing as a service
+
+On Linux with systemd, the system that `make-world.sh` built can be
+installed as a service, which starts at boot:
+
+```sh
+sudo ./scripts/install-world.sh            # on 127.0.0.1:8080, for a reverse proxy
+sudo systemctl stop wireos                 # stops the server and every app
+sudo systemctl start wireos
+sudo systemctl disable --now wireos        # stops it, and at boot too
+sudo systemctl enable --now /opt/wireos/system/wireos.service
+journalctl -u wireos -f                    # the log of the server and the apps
+sudo ./scripts/uninstall-world.sh          # leaves nothing behind
+```
+
+Everything goes into `/opt/wireos`, and the service runs as the user
+`wireos`, confined by a hardened systemd unit. [Building and running
+WireOS](docs/building-and-running.md#installing) has the details.
+
+The service's log is the journal: the server, each launcher service,
+and each app, with when each app started and stopped, how it is
+sandboxed, why it stopped, and what it used.
+
+```sh
+journalctl -u wireos -f                    # as it is written
+journalctl -u wireos -b                    # since the machine booted
+journalctl -u wireos --since "1 hour ago"  # of the last hour
+journalctl -u wireos | grep 'app Terminal' # of one app
+```
 
 ### macOS (Outdated)
 
@@ -277,36 +323,6 @@ apps there without a sandbox and without limits. That is fine for
 development, and not for production. The Terminal is Linux software in
 a container image and needs the sandbox to start, so it is not built
 there and does not open.
-
-### Installing as a service
-
-On Linux with systemd, the system that `make-world.sh` built can be
-installed as a service, which starts at boot:
-
-```sh
-sudo ./scripts/install-world.sh            # on 127.0.0.1:8080, for a reverse proxy
-sudo systemctl stop wireos                 # stops the server and every app
-sudo systemctl start wireos
-sudo systemctl disable --now wireos        # stops it, and at boot too
-sudo systemctl enable --now /opt/wireos/system/wireos.service
-journalctl -u wireos -f                    # the log of the server and the apps
-sudo ./scripts/uninstall-world.sh          # leaves nothing behind
-```
-
-Everything goes into `/opt/wireos`, and the service runs as the user
-`wireos`, confined by a hardened systemd unit. [Building and running
-WireOS](docs/building-and-running.md#installing) has the details.
-
-The service's log is the journal: the server, each launcher service,
-and each app, with when each app started and stopped, how it is
-sandboxed, why it stopped, and what it used.
-
-```sh
-journalctl -u wireos -f                    # as it is written
-journalctl -u wireos -b                    # since the machine booted
-journalctl -u wireos --since "1 hour ago"  # of the last hour
-journalctl -u wireos | grep 'app Terminal' # of one app
-```
 
 ### Commands
 

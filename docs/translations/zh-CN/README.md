@@ -174,6 +174,20 @@ podman（用来构建 Terminal 的 container image），以及 Rust 及其 WebAs
 ```sh
 sudo apt install git curl build-essential bubblewrap podman
 curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh
+```
+
+rustup 询问时，选择标准安装，也就是 1。只有加载过 `~/.cargo/env` 的 shell 才能找到
+Rust 的命令；如果你的 shell 启动文件（例如 `~/.bashrc`）没有加载它，请加上：
+
+```sh
+if [ -d "$HOME/.cargo" ]; then
+  . "$HOME/.cargo/env"
+fi
+```
+
+然后在新的 shell 里添加 Rust 的 WebAssembly target：
+
+```sh
 rustup target add wasm32-unknown-unknown
 ```
 
@@ -197,6 +211,33 @@ cd wireos
 cgroup 里启动服务器，服务器在其中限制每个 app 的资源（[构建与运行](../../building-and-running.md#resource-limits)）。第一次构建会为 Terminal 的 image 下载 Debian 的
 base image 和软件包。没有 podman 时，`./scripts/make-world.sh --without-ports` 会构建
 Terminal 以外的所有内容。
+
+### 安装为服务
+
+在有 systemd 的 Linux 上，可以把 `make-world.sh` 构建好的系统安装为服务，开机时就会启动：
+
+```sh
+sudo ./scripts/install-world.sh            # 在 127.0.0.1:8080，供 reverse proxy 使用
+sudo systemctl stop wireos                 # 停止服务器和所有 app
+sudo systemctl start wireos
+sudo systemctl disable --now wireos        # 停止，开机时也不再启动
+sudo systemctl enable --now /opt/wireos/system/wireos.service
+journalctl -u wireos -f                    # 服务器和 app 的日志
+sudo ./scripts/uninstall-world.sh          # 不留下任何东西
+```
+
+所有文件都放在 `/opt/wireos`，服务以用户 `wireos` 运行，受加固过的 systemd unit
+限制。[构建与运行 WireOS](../../building-and-running.md#installing) 里有详细说明。
+
+服务的日志就是 journal：包括服务器、每个 launcher service 和每个 app，记录每个
+app 何时启动和停止、怎样放进 sandbox、为什么停止，以及用了多少资源。
+
+```sh
+journalctl -u wireos -f                    # 实时显示
+journalctl -u wireos -b                    # 本次开机以来
+journalctl -u wireos --since "1 hour ago"  # 最近一小时
+journalctl -u wireos | grep 'app Terminal' # 单个 app
+```
 
 ### macOS（Outdated）
 
@@ -230,33 +271,6 @@ WIREOS_LIMITS=none ./scripts/start-world.sh
 macOS 上也没有 bubblewrap，所以 launcher service 在那里启动 app 时既没有沙箱，也
 没有资源限制。用于开发没有问题，但不适合用于生产环境。Terminal 是放在 container
 image 里的 Linux 软件，需要沙箱才能启动，所以在那里不会构建，也打不开。
-
-### 安装为服务
-
-在有 systemd 的 Linux 上，可以把 `make-world.sh` 构建好的系统安装为服务，开机时就会启动：
-
-```sh
-sudo ./scripts/install-world.sh            # 在 127.0.0.1:8080，供 reverse proxy 使用
-sudo systemctl stop wireos                 # 停止服务器和所有 app
-sudo systemctl start wireos
-sudo systemctl disable --now wireos        # 停止，开机时也不再启动
-sudo systemctl enable --now /opt/wireos/system/wireos.service
-journalctl -u wireos -f                    # 服务器和 app 的日志
-sudo ./scripts/uninstall-world.sh          # 不留下任何东西
-```
-
-所有文件都放在 `/opt/wireos`，服务以用户 `wireos` 运行，受加固过的 systemd unit
-限制。[构建与运行 WireOS](../../building-and-running.md#installing) 里有详细说明。
-
-服务的日志就是 journal：包括服务器、每个 launcher service 和每个 app，记录每个
-app 何时启动和停止、怎样放进 sandbox、为什么停止，以及用了多少资源。
-
-```sh
-journalctl -u wireos -f                    # 实时显示
-journalctl -u wireos -b                    # 本次开机以来
-journalctl -u wireos --since "1 hour ago"  # 最近一小时
-journalctl -u wireos | grep 'app Terminal' # 单个 app
-```
 
 ### 命令
 
