@@ -8,7 +8,6 @@
 
 **試試 demo：<https://demo.wireos.dev>**。裡面有 WireOS 原生 app Calendar、Reminders 和
 Notes；功能完整的終端機 Ghostty，移植自 Linux 世界；計算機；以及幾個有即時動畫的 demo app。
-這是 demo 網站：什麼都不會保存，關掉網頁後，所有 app 的資料都會消失。
 
 [![WireOS 導覽：Calendar 的月、週、日檢視，一邊輸入一邊自動變成清單的筆記，以及執行 fastfetch、從系統選單切換 theme 的 Terminal](https://raw.githubusercontent.com/wireos-dev/media/main/tour-small-v0_7_0-dev.webp)](https://demo.wireos.dev)
 

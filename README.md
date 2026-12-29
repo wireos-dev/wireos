@@ -7,8 +7,7 @@
 **Try the demo: <https://demo.wireos.dev>**. It has Calendar,
 Reminders, and Notes, native WireOS apps; a fully functional terminal,
 Ghostty, ported from the Linux world; a calculator; and a few demo apps
-with live animations. It is a demo site: nothing is saved, and every
-app's data is gone once you close the page.
+with live animations.
 
 [![A tour of WireOS: Calendar in month, week, and day, a note whose list is made as it is typed, and the Terminal running fastfetch, with themes from its system menu](https://raw.githubusercontent.com/wireos-dev/media/main/tour-small-v0_7_0-dev.webp)](https://demo.wireos.dev)
 
