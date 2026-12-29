@@ -13,6 +13,15 @@ one-line summary.
 
 ## [Unreleased]
 
+### Fixed
+
+- The shortcuts of the system menu, such as the Terminal's `⌘=`, `⌘-`,
+  and `⌘0`, are no longer cut after the `⌘` on a Mac: labels and
+  buttons in every app are as wide as the display measures their text,
+  with ViewWire's text size reports, not as an estimate of the number
+  of characters, which was too narrow for wide symbols, CJK, and bold
+  text in some fonts.
+
 ### Changed
 
 - CI tests the rich text editor in browsers once a day on main, and in
