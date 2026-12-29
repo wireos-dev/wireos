@@ -22,6 +22,7 @@ export {
   SystemChannel,
   connectSystemChannel,
 } from "./system-channel.ts";
+export { MAX_URL_LENGTH, Net, NetError, type NetImage } from "./net.ts";
 export {
   MAX_ID_LENGTH,
   MAX_SHORTCUTS,
