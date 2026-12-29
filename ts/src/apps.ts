@@ -11,8 +11,12 @@ export interface AppInfo {
   readonly name: string;
   /** The color of its icon, as 0xrrggbb. */
   readonly color: number;
-  /** What its icon shows: one text, or four, in two rows of two. */
-  readonly face: readonly [string] | readonly [string, string, string, string];
+  /** What its icon shows: one text; three, one large and two small; or
+   * four, in two rows of two. */
+  readonly face:
+    | readonly [string]
+    | readonly [string, string, string]
+    | readonly [string, string, string, string];
   /** The folder its icon is kept in, if it is in one. */
   readonly folder?: string;
 }
@@ -123,7 +127,7 @@ function appInfo(value: unknown): AppInfo {
     throw new InvalidResult(`the color of ${id}`);
   }
   const face = value["face"];
-  if (!Array.isArray(face) || (face.length !== 1 && face.length !== 4)) {
+  if (!Array.isArray(face) || ![1, 3, 4].includes(face.length)) {
     throw new InvalidResult(`the face of ${id}`);
   }
   const texts = face.map((one) => text(one, `the face of ${id}`, true));

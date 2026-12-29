@@ -100,8 +100,9 @@ permission.
 | `apps.setIcon` | `id`, and `icon` | Nothing. Updates the position of the icon, as after the screen was resized, for the app that is open or closing: an app that is closing shrinks to there, and one that is open will. Error -32000 for another app |
 
 An app in the list has an `id`, the name of its binary; a `name` to
-display; a `color`, such as `"#ff9f0a"`; a `face`, one or four short
-strings for its icon; and, if it is kept in a folder, the `folder`'s
+display; a `color`, such as `"#ff9f0a"`; a `face`, one, three, or four
+short strings for its icon: one large; one large and two small, at the
+right; or four in two rows of two; and, if it is kept in a folder, the `folder`'s
 name. An `icon` is a rectangle, `x`, `y`, `width`, and `height`, in the
 coordinates of the launcher app's own viewport, which is the whole
 screen. Each is a number: `x` and `y` from -100,000 to 100,000, and

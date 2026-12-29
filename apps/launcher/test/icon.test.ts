@@ -3,17 +3,24 @@
 import { expect, test } from "bun:test";
 import {
   GLOSS_REST_LIGHT as DOME_LIGHT,
+  Sizing,
+  element,
   glossReflection as reflection,
 } from "viewwire";
+import { Bench } from "viewwire/testing";
 import { ICON_OPACITY } from "../src/glass.ts";
 import {
   HOVER_FOLLOW_MS,
   JELLY_KEYFRAMES,
   JELLY_MS,
   PRESSED_OPACITY,
+  Icon,
   SMALL_TILE_SCALE,
+  TRIO,
 } from "../src/icon.ts";
-import { TILE_SIZE } from "../src/layout.ts";
+import { homeItems } from "../src/items.ts";
+import { TILE_SIZE, homeTileRect } from "../src/layout.ts";
+import { HomeScreen } from "../src/screens.ts";
 import { Icons } from "./icons.ts";
 
 test("the calculator's icon shows the four operators", () => {
@@ -194,4 +201,48 @@ test("a folder's icon shows small copies of its apps' icons", () => {
     );
   });
   expect(cards?.rect?.[2]).toBeCloseTo(SMALL_TILE_SCALE * TILE_SIZE, 3);
+});
+
+test("a face of three draws one large glyph and two small at the right", () => {
+  const gear = "\u2699\ufe0e";
+  const [settings] = homeItems([
+    {
+      id: "settings",
+      name: "Settings",
+      color: 0x636366,
+      face: [gear, gear, gear],
+    },
+  ]);
+  if (settings === undefined) {
+    throw new Error("no item");
+  }
+  const bench = new Bench({
+    update() {},
+    view: () =>
+      element(new HomeScreen(), {
+        sizing: Sizing.FILL,
+        children: [new Icon(settings, 0)],
+      }),
+  });
+  const gears = bench
+    .draw()
+    .filter((one) => one.kind === "text" && one.text === gear)
+    .map((one): readonly [number, number, number, number] =>
+      one.rect ? [...one.rect] : [NaN, NaN, NaN, NaN],
+    );
+  expect(gears.length).toBe(3);
+  const [large, upper, lower] = gears.map(([x, y, width, height]) => ({
+    x: x + width / 2,
+    y: y + height / 2,
+    size: width,
+  }));
+  // Each is where TRIO puts it on the tile, as a tile's size is 88.
+  const tile = homeTileRect(800, 1, 0);
+  TRIO.forEach(([u, v], index) => {
+    const one = [large, upper, lower][index];
+    expect(one?.x).toBeCloseTo(tile.x + u * TILE_SIZE, 3);
+    expect(one?.y).toBeCloseTo(tile.y + v * TILE_SIZE, 3);
+  });
+  expect(large?.size ?? 0).toBeGreaterThan(upper?.size ?? Infinity);
+  expect(upper?.size ?? 0).toBeGreaterThan(lower?.size ?? Infinity);
 });

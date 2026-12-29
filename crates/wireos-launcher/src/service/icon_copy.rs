@@ -20,6 +20,9 @@ use crate::registry::{Face, RegisteredApp};
 const GLYPH_FONT_SIZE: f32 = 0.42;
 const QUAD_FONT_SIZE: f32 = 0.27;
 const QUAD_INSET: f32 = 0.21;
+/// The glyphs of a trio, each as its center and its font's size, in
+/// fractions of the tile's size; the same as the launcher app's.
+pub const TRIO: [(f32, f32, f32); 3] = [(0.40, 0.58, 0.62), (0.74, 0.30, 0.34), (0.76, 0.76, 0.26)];
 const TILE_CORNER_RADIUS: f32 = 0.225;
 
 /// The size of the tile that is the rectangle `icon`, which the launcher
@@ -61,6 +64,17 @@ fn glyph_layers(ui: &mut SceneProxy, face: Face, size: f32) -> Vec<LayerId> {
                 .map(|index| glyph(texts[index], QUAD_FONT_SIZE * size, place(index)))
                 .collect()
         }
+        Face::Trio(texts) => texts
+            .iter()
+            .zip(TRIO)
+            .map(|(text, (x, y, font))| {
+                // A square twice the font's size, centered on the glyph's
+                // center, which the text is centered in.
+                let side = 2.0 * font * size;
+                let frame = rect(x * size - side / 2.0, y * size - side / 2.0, side, side);
+                glyph(text, font * size, frame)
+            })
+            .collect(),
     }
 }
 
@@ -320,6 +334,31 @@ mod tests {
         assert!((divide.0 - plus.0 - spacing(ICON) * 2.0).abs() < 0.01);
         assert!((plus.0 + divide.0 - 2.0 * 388.0).abs() < 0.01);
         assert!((radius(&display) - 0.225 * 176.0).abs() < 0.01);
+    }
+
+    #[test]
+    fn a_trio_has_its_large_glyph_and_two_small_where_the_launcher_app_has_them() {
+        let (mut display, mut ui, mut copy) = screen();
+        copy.grow(&mut ui, registered("settings"), ICON, SLOT);
+        display.apply(&mut ui);
+        let gears = display.find_text("\u{2699}\u{fe0e}");
+        assert_eq!(gears.len(), 3);
+        for (found, (x, y, _)) in gears.iter().zip(TRIO) {
+            assert!(
+                (found.0 - (ICON.x + x * ICON.width)).abs() < 0.01,
+                "{found:?}"
+            );
+            assert!(
+                (found.1 - (ICON.y + y * ICON.height)).abs() < 0.01,
+                "{found:?}"
+            );
+        }
+        // The launcher app draws its icon with the same numbers.
+        let launcher = include_str!("../../../../apps/launcher/src/icon.ts");
+        for (x, y, font) in TRIO {
+            let row = format!("[{x}, {y}, {font}]");
+            assert!(launcher.contains(&row), "{row} is not in icon.ts");
+        }
     }
 
     #[test]

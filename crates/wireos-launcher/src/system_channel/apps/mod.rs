@@ -85,6 +85,7 @@ impl Apps {
                 let face: Vec<&str> = match &app.face {
                     Face::Glyph(text) => vec![text],
                     Face::Quad(texts) => texts.to_vec(),
+                    Face::Trio(texts) => texts.to_vec(),
                 };
                 let mut listed = json!({
                     "id": app.program,

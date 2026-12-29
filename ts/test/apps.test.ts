@@ -51,6 +51,14 @@ test("the list has each app, with its color as a number", async () => {
   });
 });
 
+test("a face is one text, three, or four", async () => {
+  const gear = "\u2699";
+  const settings = { ...CARDS, id: "settings", face: [gear, gear, gear] };
+  expect(await listed({ apps: [settings] })).toEqual({
+    apps: [{ ...settings, color: 0x3d5a80 }],
+  });
+});
+
 test("the list says which app is open or closing, if one is", async () => {
   const apps = [CALCULATOR, CARDS];
   for (const closing of [false, true]) {

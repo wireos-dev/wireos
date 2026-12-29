@@ -43,6 +43,15 @@ const GLYPH_FONT_SIZE = 0.42 * TILE_SIZE;
  * four. */
 const QUAD_FONT_SIZE = 0.27 * TILE_SIZE;
 const QUAD_INSET = 0.21 * TILE_SIZE;
+/** The glyphs of a face of three, each as its center and its font's
+ * size, in fractions of a tile's size: one large, low on the left, and
+ * two small at the right, as of gears that mesh. The launcher service
+ * draws the copy of an icon with the same. */
+export const TRIO: readonly (readonly [number, number, number])[] = [
+  [0.4, 0.58, 0.62],
+  [0.74, 0.3, 0.34],
+  [0.76, 0.76, 0.26],
+];
 /** The small tiles on a folder's icon: their size and the space between
  * them, two to a row, near the middle, where the glass bends them
  * least. */
@@ -85,6 +94,21 @@ function glyphLayers(ui: SceneProxy, face: readonly string[]): LayerId[] {
       textColor: hex(0xffffff),
       pointerTransparent: true,
     });
+  if (face.length === 3) {
+    return face.map((content, index) => {
+      const [x, y, font] = TRIO[index] ?? [0.5, 0.5, 0];
+      // A square twice the font's size, centered on the glyph's center,
+      // which the text is centered in.
+      const side = 2 * font * TILE_SIZE;
+      const frame = rect(
+        x * TILE_SIZE - side / 2,
+        y * TILE_SIZE - side / 2,
+        side,
+        side,
+      );
+      return glyph(content, font * TILE_SIZE, frame);
+    });
+  }
   if (face.length !== 4) {
     const whole = rect(0, 0, TILE_SIZE, TILE_SIZE);
     return [glyph(face[0] ?? "", GLYPH_FONT_SIZE, whole)];

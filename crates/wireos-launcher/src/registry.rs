@@ -19,6 +19,9 @@ pub enum Face {
     Glyph(&'static str),
     /// Four glyphs, in two rows of two.
     Quad([&'static str; 4]),
+    /// Three glyphs: one large, low on the left, and two small at the
+    /// right, above and below, as of gears that mesh.
+    Trio([&'static str; 3]),
 }
 
 /// What an app is started from.
@@ -308,7 +311,7 @@ pub const APPS: &[RegisteredApp] = &[
     // the last on the home screen.
     RegisteredApp {
         name: "Settings",
-        face: Face::Glyph("\u{2699}\u{fe0e}"),
+        face: Face::Trio(["\u{2699}\u{fe0e}"; 3]),
         color: 0x636366,
         program: "settings",
         kind: Kind::Program,
