@@ -15,8 +15,9 @@ principle behind both is
 | The server and the launcher service | The user, and every app | They are the system. The launcher service sees everything every app draws and all input, and is a user's only process that is not sandboxed |
 | The launcher app, the home screen | Nobody, with one exception | It is sandboxed and validated like any app, and draws below the other apps only. But it has the `apps` permission: it may request that the service open an app, so it is trusted not to open what the user did not ask for. It has no dependencies but ViewWire's library and WireOS's own ([design decision 15](design-decisions.md#15-the-launcher-is-a-service-and-an-app)) |
 | The orchestrator, the home screen with `WIREOS_HOME=orchestrator` | Nobody | It is sandboxed and validated like any app, and has no permission: it has no system channel, and cannot open an app. `WIREOS_HOME` chooses between it and the launcher app ([design decision 17](design-decisions.md#17-the-home-app-is-replaceable-and-the-orchestrator-is-the-default)) |
-| The system UI, which draws the system menu of the app in front | Nobody, with one exception | It is sandboxed and validated like any app, its slot is hidden unless the service shows it, and it never covers the bar. It has the `systemUi` permission: it is sent the system menu of the app in front, and may say which of its items the user picked, so it is trusted not to pick what the user did not. The service checks that the item is in that system menu and enabled ([design decision 23](design-decisions.md#23-an-apps-system-menu-is-data-and-the-system-ui-draws-it)) |
+| The system UI, which draws the system menu of the app in front | Nobody, with one exception | It is sandboxed and validated like any app, its slot is hidden unless the service shows it, and it never covers the bar. It has the `systemUi` permission: it is sent the system menu of the app in front, and may say which of its items the user picked, so it is trusted not to pick what the user did not. It is also sent the conversation of the prompt field, and sends the user's prompts, so it is trusted not to send what the user did not type; a prompt can only ask, since the app asks the user before a change. The service checks that the item is in that system menu and enabled ([design decision 23](design-decisions.md#23-an-apps-system-menu-is-data-and-the-system-ui-draws-it)) |
 | The Settings app, which shows and changes every app's settings | Nobody, with one exception | It is sandboxed and validated like any app. It has the `settingsEditor` permission, which no other app has: it reads every app's settings and sets them, so it is trusted not to change what the user did not ask it to. Every value it sets is checked against the app's declaration, as an app's own are, and it cannot read or change anything but settings ([design decision 31](design-decisions.md#31-every-apps-settings-are-app-key-value-in-one-store-that-the-system-keeps)) |
+| The agent, which calls the model | Nobody, with the key | It is a process of the system's, not an app, but runs in a sandbox and a cgroup as an app does, with a network and the files a resolver and TLS read, and nothing else of the machine. It holds the OpenRouter key, which it is given on its standard input, and reads what the model returns, which anyone who can put words in an event can steer. It can call only the tools of the app whose prompt runs, and each change asks the user in that app ([LLM integration](llm-integration.md#security)) |
 | An app | Nobody | The launcher service validates what an app sends before the display sees it, and starts it in a sandbox, where it sees no files and no processes but its own. What the sandbox does not do yet is below |
 
 ## What is in place
@@ -336,6 +337,12 @@ set it for each app, not the unit for all.
   user is not otherwise warned. The system UI can pick any enabled
   item of the system menu that is open without a tap, which the service
   cannot tell from one that follows a tap.
+- **The agent reaches the whole internet**, where it should reach
+  OpenRouter alone, and a public demo given a model spends its key for
+  every visitor, with no limit on rate or spending but 8 rounds with
+  the model for a prompt. The model's words, shown in the system UI's
+  conversation area, are the model's, and can say anything
+  ([open question 12](open-questions.md#12-what-of-the-llm-integration-is-not-decided)).
 - **An app can name any image path** on the server's origin, which the
   display then fetches with the user's cookies.
 - **The server speaks plain HTTP.** It must be put behind a reverse proxy

@@ -13,6 +13,40 @@ one-line summary.
 
 ## [Unreleased]
 
+### Added
+
+- A prompt field under an app with tools, Calendar, Reminders, and
+  Notes, when a model is set: the user says what to do in that app, in
+  words, and a model, through OpenRouter, does it with that app's tools
+  and no other's
+  ([design decision 34](docs/design-decisions.md#34-a-model-is-reached-by-an-agent-process-of-the-systems-and-acts-only-through-the-launcher-services-tools),
+  [LLM integration](docs/llm-integration.md)). The system UI draws it,
+  with a conversation area above it, over the app, where the model's
+  answer streams and its question is answered in the same field, and a
+  line that says what each prompt cost. A sheen moves along the field
+  while the model works, and it glows slowly while the model waits for
+  a reply.
+- The agent, `out/bin/agent`, a process of the system's in TypeScript,
+  in a sandbox with a network: it holds the key, calls OpenRouter's chat
+  completions with tool calling, streamed, refuses a model without tool
+  calling, keeps one conversation for each app, stops after 8 rounds
+  with the model for a prompt, and is the MCP client of the launcher
+  service, which scopes each prompt to its app.
+- The model's settings, `api_key` and `model`, in one TOML file, mode
+  600: `.config/openrouter.toml` in a checkout, which `start-world.sh`
+  passes as `WIREOS_MODEL_CONFIG`; installed, a copy in
+  `/opt/wireos/config`, root's, which the unit loads with
+  `LoadCredential=`. A demo has no model unless `--with-model` is
+  given.
+- Calendar, Reminders, and Notes ask the user, in their own UI, before
+  an agent's tool adds, changes, or deletes anything, with Add, Save,
+  or Delete, and Cancel, which the model is told the user declined.
+- An MCP tool may say that it asks the user, `asksUser` in the
+  `wireos` package, `dev.wireos/asksUser` in its `_meta`; the launcher
+  service gives its calls 5 minutes, not 30 seconds.
+- `SystemChannel.notify` in the `wireos` package, and the system UI's
+  `prompt` and its `prompt` event.
+
 ## [0.8.2] - 2026-12-30
 
 Labels as wide as the display measures them, so the system menu's

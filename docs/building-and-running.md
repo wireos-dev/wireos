@@ -47,8 +47,15 @@ Then open `http://localhost:8080/`. `scripts/start-world.sh` runs the
 server in the foreground, on `127.0.0.1:8080` unless `--listen` names
 another address, in a cgroup delegated to it as below; `--print` shows
 the command it runs. `--demo` starts the system as a public demo runs
-it, with the launcher app as the home screen; later it is also to leave
-out registration and login.
+it, with the launcher app as the home screen and no model; later it is
+also to leave out registration and login.
+
+With `.config/openrouter.toml` in the checkout, the model's key and ID
+([.config/README.md](../.config/README.md)), the script passes its path
+as `WIREOS_MODEL_CONFIG`, and an app with tools has a prompt field
+under it ([LLM integration](llm-integration.md)). `--demo` sets no
+model unless `--with-model` is given too, since every visitor would
+spend the key.
 
 The script first prints the commit each repository is at. What it builds
 depends on how it is called:
@@ -429,6 +436,7 @@ launcher 2105990 ended: the display went away
 | `launcher`, the launcher app, the home app by default | The launcher service, at startup, and again if it exits | |
 | `orchestrator` | The same, in place of the launcher app, with `WIREOS_HOME=orchestrator` | |
 | An app, such as `calculator` | The launcher service, when the launcher app requests it because the user tapped its icon | |
+| `agent`, which calls the model | The launcher service, when the first prompt is sent, in a sandbox with a network | OpenRouter, or the `base_url` of the model's settings |
 | The Terminal, `/usr/bin/ghostty-vw` of the image `out/images/linux-ports/ghostty` | The same | The shell that the image's passwd entry names, `/bin/bash`, in the same sandbox |
 
 The server prints what the launcher services and the apps write to their
@@ -492,6 +500,11 @@ receive the variable: the environment in a sandbox is empty.
 `scripts/screenshots.py` and `scripts/record.py` set it themselves, for
 each scene and each clip.
 
+`WIREOS_MODEL_CONFIG` names the file of the model's settings, which a
+launcher service reads at startup. It says in its log which model it
+has, or why it has none: not set, missing, not TOML, or readable by
+others than its owner.
+
 ## Installing
 
 `scripts/install-world.sh` installs the system that `make-world.sh`
@@ -513,6 +526,7 @@ sudo useradd --system --user-group --no-create-home --home-dir /nonexistent \
 sudo ./scripts/install-world.sh                          # on 127.0.0.1:8080
 sudo ./scripts/install-world.sh --listen 127.0.0.1:8090  # on another address
 sudo ./scripts/install-world.sh --demo                   # as demo.wireos.dev runs
+sudo ./scripts/install-world.sh --demo --with-model      # ... with a model
 ./scripts/install-world.sh --print                       # the commands only
 ```
 
@@ -524,7 +538,8 @@ the system's own commands:
 | `/opt/wireos/versions/TIME-VERSION/bin`, `web`, `settings`, `images` | Copied from `out/`, one directory for each installation, named for when it was installed and the version `make-world.sh` built, with `-demo` after it for one installed with `--demo`, owned by root and read-only to the service, with no set-user-ID or set-group-ID bit |
 | `/opt/wireos/versions/TIME-VERSION/wireos.service` | The unit as that version was installed, with its address and mode, which going back to it puts back |
 | `/opt/wireos/current` | A link to the version that runs, which the unit names |
-| `/opt/wireos/system/wireos.service` | The unit, [`system/wireos.service`](../system/wireos.service), with the address of `--listen`, and with `--demo` the line that makes the launcher app the home screen |
+| `/opt/wireos/config/openrouter.toml` | The model's settings, copied from the checkout's `.config/openrouter.toml` if it is there, not with `--demo` unless `--with-model` is given; owned by root, mode 600, in a directory of mode 700, which the service cannot read: the unit loads it with `LoadCredential=` ([LLM integration](llm-integration.md#where-the-settings-are)) |
+| `/opt/wireos/system/wireos.service` | The unit, [`system/wireos.service`](../system/wireos.service), with the address of `--listen`, with `--demo` the lines that make the launcher app the home screen, and with a model the lines that load its settings |
 | The service | `systemctl link` on the unit, then `systemctl enable --now` |
 
 Run again, it upgrades: it copies the new version beside the others

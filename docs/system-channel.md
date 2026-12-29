@@ -202,20 +202,25 @@ checked; the system menu that is open on the screen is then drawn again.
 
 ## The area `systemUi`
 
-For the system UI alone, which draws the system menu of the app in front. It
-is told the system menu, and says which item was picked; it never talks to the
-app, and the service decides when its slot is seen.
+For the system UI alone, which draws the system menu of the app in front, and
+the prompt field under an app with tools
+([LLM integration](llm-integration.md)). It is told the system menu, and says
+which item was picked; it is told the prompt field's conversation, and sends
+what the user typed; it never talks to the app or to the agent, and the service
+decides when its slot is seen.
 
 | Method | Parameters | Result |
 |---|---|---|
 | `systemUi.pick` | `id`: the item the user picked | Nothing. The system menu closes, and the app is sent `menu.picked`. Error -32000 if no system menu is open; error -32001 if the open system menu has no such item, or it is disabled |
 | `systemUi.dismiss` | None | Nothing. The system menu closes, if it is open |
+| `systemUi.prompt` | `text`: what the user typed, 1 to 2,000 characters, not only spaces | Nothing, once the prompt is on its way to the agent for the app of the field. Error -32602 for another text; error -32000 if no prompt field is shown, or the app's last prompt is not done |
 
 | Event | Parameters | When |
 |---|---|---|
 | `systemUi.menuOpened` | `app`: the `name` and the `color` of the app whose system menu it is, from the registry, not from the app; `items`, as in `menu.set`, with every field written out; `anchor`, the menu button's rectangle in the system UI's viewport, which begins below the bar, so its `y` is negative; and `shortcutModifier`, `"meta"` or `"control"`, what the shortcuts are pressed with on the display's platform | The user tapped the menu button. The slot is shown with it |
 | `systemUi.menuChanged` | `items`, `anchor`, and `shortcutModifier` | The app set its system menu again while it was open, the screen was resized, or the display said another modifier: one event for each pass of the service, however many changes there were |
 | `systemUi.menuClosed` | None | The system menu closed: the app closed or took its system menu away, the user tapped the menu button again or Home, or the system UI asked. The slot is hidden with it |
+| `systemUi.promptChanged` | `prompt`: `null` when no field is shown; or the field's `app`, its `name` and `color`; `model`, the model's ID; `height`, the strip's height at the bottom of the viewport, which the app's slot leaves free; `state`, `"idle"`, `"working"`, or `"asking"`, when the model waits for a reply; `exchanges`, the app's conversation, oldest first, each with its `prompt`, `reply`, what it is `doing`, if anything, the tools it has `done`, and whether it `failed`; `usage`, the last prompt's `model` name, `tokens`, `cost` in dollars, and `requests`, or `null`; and `total`, the `cost` and `requests` of the connection | Only while a model is set: an app with tools came to the front or went, or its conversation changed, at most once for each pass of the service. The slot is shown while a field is or a system menu is open |
 
 While the system menu is open the system UI has the keys: the service asks the
 display for the focus that the system UI asks for, and gives the app in

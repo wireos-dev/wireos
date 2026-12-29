@@ -62,9 +62,21 @@ Priorities: `(P1)` next, `(P2)` later, `(P3)` only if time allows.
   MCP server, on the system channel, with the service as one MCP
   server in front of them
   ([design decision 30](docs/design-decisions.md#30-mcp-travels-on-the-system-channel-and-the-launcher-service-merges-the-apps-tools)). (P1)
-- [ ] An AI agent as the service's MCP client: where it runs, which
-  model it calls, and what the user approves
-  ([open question 10](docs/open-questions.md#10-how-does-an-ai-agent-reach-the-apps)). (P1)
+- [x] An AI agent as the service's MCP client, under the open app: a
+  prompt field that the system UI draws, an agent process that calls a
+  model through OpenRouter, and the app asking before a change
+  ([design decision 34](docs/design-decisions.md#34-a-model-is-reached-by-an-agent-process-of-the-systems-and-acts-only-through-the-launcher-services-tools)). (P1)
+- [ ] Buttons for quick replies above the prompt field, such as the days
+  the model offers when it asks. (P2)
+- [ ] Wrap the prompt's conversation by the display's measure of the
+  text, `report_size`, not by an estimate. (P3)
+- [ ] Let the agent reach OpenRouter and no other host, with rules for
+  the network of its sandbox. (P2)
+- [ ] An assistant that reaches every app, with bounds on rate, tokens,
+  and spending
+  ([open question 12](docs/open-questions.md#12-what-of-the-llm-integration-is-not-decided)). (P2)
+- [ ] Ask the user before a change in an app that is called while
+  hidden. (P3)
 - [x] Tools for Calendar, Reminders, and Notes. (P1)
 - [ ] Keep an app that keeps its data in memory running when it is
   closed, until the launcher service ends

@@ -12,8 +12,8 @@
   the system, with JSON-RPC 2.0, and which requests its permissions allow
 - [LLM integration](llm-integration.md): how a model is called through
   OpenRouter by an agent process of the system's, which acts only
-  through the launcher service's tools, and where its key is kept (a
-  draft for 0.9.0)
+  through the launcher service's tools; the prompt field under an app,
+  its conversation, and where the key is kept (0.9.0)
 - [Unified settings](unified-settings.md): every app's settings as (app, key)
   → value in one store that the system keeps, declared by each app and
   adapted to each port's own settings file, and the Settings app (0.8.0)
