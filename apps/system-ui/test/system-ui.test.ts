@@ -11,6 +11,7 @@ import {
   shortcutParts,
   shownKey,
 } from "../src/system-ui.ts";
+import { ROW_HEIGHT } from "../src/row.ts";
 import { ANCHOR, Harness, TERMINAL } from "./harness.ts";
 
 test("nothing is drawn until a menu opens, and nothing takes the keys", () => {
@@ -262,4 +263,38 @@ test("the scrim under the panel covers the screen to its corners", () => {
     .find((one) => one.kind === "fill" && one.rect?.[2] === 800);
   expect(scrim?.rect).toEqual([0, 0, 800, 600]);
   expect(scrim?.cornerRadius ?? 0).toBe(0);
+});
+
+/** A system menu taller than the screen, as Notes' is: five groups of
+ * twenty items. */
+const TALL = ["Note", "Format", "Style", "Lists", "Edit"].map((label) => ({
+  label,
+  items: [1, 2, 3, 4].map((n) => ({
+    id: `${label}.${n}`,
+    label: `${label} ${n}`,
+  })),
+}));
+
+test("a menu taller than the screen scrolls under the app's name, no row squeezed", () => {
+  const harness = new Harness();
+  harness.open(TALL);
+  // Every row is as high as ever, the last ones beyond the screen.
+  const [, first] = harness.bench.rectOf("Note 1");
+  const [, second] = harness.bench.rectOf("Note 2");
+  expect(second - first).toBe(ROW_HEIGHT);
+  expect(harness.bench.rectOf("Edit 4")[1]).toBeGreaterThan(600);
+  // The panel stays on the screen.
+  const panel = harness.bench.draw().find((one) => one.kind === "backdrop");
+  const [, top, , height] = panel?.rect ?? [0, 0, 0, 0];
+  expect(top + height).toBeLessThanOrEqual(600 - PANEL_MARGIN);
+  // Scrolled to its end, the last item is on the panel, and picked with a tap.
+  const [nameX, nameY] = harness.bench.rectOf("Terminal");
+  harness.bench.wheel(nameX, 300, 0, 2000);
+  harness.bench.now += 2000;
+  harness.bench.sync();
+  expect(harness.bench.rectOf("Terminal")[1]).toBe(nameY);
+  const [, last, , lastHeight] = harness.bench.rectOf("Edit 4");
+  expect(last + lastHeight).toBeLessThanOrEqual(top + height);
+  harness.bench.tapText("Edit 4");
+  expect(harness.system.said).toEqual(["pick Edit.4"]);
 });

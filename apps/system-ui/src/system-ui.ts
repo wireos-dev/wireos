@@ -38,6 +38,7 @@ import {
   Keys,
   Label,
   Row,
+  ScrollView,
   Sizing,
   Stack,
   type Transition,
@@ -441,10 +442,13 @@ export class SystemUi implements App<Msg> {
   }
 
   /** The panel: whose system menu it is, then the entries, a group under its
-   * heading and between rules. */
+   * heading and between rules. The entries scroll under the app's name
+   * when they are taller than the screen leaves the panel, so that no
+   * row is squeezed or left out. */
   private panel(open: Open): View<Msg> {
-    const children: View<Msg>[] = [
-      element(new Row({ gap: 8, padding: Insets.symmetric(10, 6) }), {
+    const owner = element<Msg>(
+      new Row({ gap: 8, padding: Insets.symmetric(10, 6) }),
+      {
         sizing: { width: "fill", height: "fit" },
         style: { pointerTransparent: true },
         children: [
@@ -454,8 +458,9 @@ export class SystemUi implements App<Msg> {
           }),
           this.heading(open.app.name, TEXT_COLOR),
         ],
-      }),
-    ];
+      },
+    );
+    const children: View<Msg>[] = [];
     for (const entry of open.entries) {
       if (!isGroup(entry)) {
         children.push(this.row(entry, false, open.shortcutModifier));
@@ -494,7 +499,17 @@ export class SystemUi implements App<Msg> {
           opacity: 0,
           transform: { scale: [0.96, 0.96], anchor: [1, 0] },
         },
-        children,
+        children: [
+          owner,
+          element(new ScrollView("vertical"), {
+            // As tall as the entries, or as the panel has room for.
+            sizing: { width: "fill", height: "fit" },
+            children: element(new Column({ horizontal: "start" }), {
+              sizing: { width: "fill", height: "fit" },
+              children,
+            }),
+          }),
+        ],
       },
     );
   }

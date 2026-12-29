@@ -65,6 +65,13 @@ one-line summary.
   question asked before an agent's change and in Reminders' list, so
   that a reminder for "next year" made a year off is seen.
 
+### Fixed
+
+- A system menu taller than the screen, such as Notes', scrolls under
+  the app's name in the system UI. Its rows were squeezed to fit the
+  panel: Notes' "Strikethrough" was cut off, and its Lists and Edit
+  groups could not be reached.
+
 ## [0.8.2] - 2026-12-30
 
 Labels as wide as the display measures them, so the system menu's
