@@ -35,6 +35,12 @@ Priorities: `(P1)` next, `(P2)` later, `(P3)` only if time allows.
 - [ ] Leave out of the installation what is only for building, such as
   the ports' shared `base/` image, 83 MB that the launcher service
   never reads. (P3)
+- [ ] A Docker image to try the system with one `docker run`, on macOS
+  too, where Docker Desktop's Linux VM gives the sandbox. Bubblewrap
+  and the delegated cgroup need `seccomp=unconfined`,
+  `apparmor=unconfined`, and a private cgroup namespace, which take
+  away Docker's own isolation: for trying and developing, not for
+  deployment, which stays `install-world.sh`. (P4)
 
 ## Apps
 

@@ -31,7 +31,8 @@ decision goes in [docs/experiments/](docs/experiments), one document for
 each experiment. List every document in
 [docs/overview.md](docs/overview.md). Planned work is tracked in
 [TODO.md](TODO.md), by section, each item marked `[ ]` or `[x]` and ending
-with its priority, `(P1)`, `(P2)`, or `(P3)`.
+with its priority, `(P1)`, `(P2)`, `(P3)`, or `(P4)` for what is
+kept in mind but not planned.
 
 ## Repositories
 
