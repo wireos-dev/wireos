@@ -179,8 +179,8 @@ rm -rf "$stage"
 mkdir -p "$stage/bin" "$stage/settings"
 
 echo "==> wireos"
-cargo build -p wireos-server -p wireos-launcher
-cp out/target/debug/wireos-server out/target/debug/wireos-launcher "$stage/bin/"
+cargo build -p wireos-server -p wireos-launcher -p wireos-fetcher
+cp out/target/debug/wireos-server out/target/debug/wireos-launcher out/target/debug/wireos-fetcher "$stage/bin/"
 # The home apps, the orchestrator and the launcher app, the system UI,
 # and the Settings app are in this repository, and each is, as every app
 # is, one executable that holds Bun and its code.
@@ -192,6 +192,9 @@ done
 # The agent, which asks the model for the prompts under an app, is the
 # system's too, and is built the same way, though it draws nothing.
 (cd agent && bun build --compile --minify src/main.ts --outfile "$stage/bin/agent") > /dev/null
+# The generator's kit, which the launcher service builds an app that a
+# model wrote with, and runs it on (design decision 35).
+agent/generate/kit.sh "$stage/generator"
 # The images of ports are not staged: a repository of ports builds each
 # into out/images/REPOSITORY/NAME itself, in a directory beside it that
 # takes its place in one step, and leaves an image that is up to date
@@ -271,7 +274,7 @@ done
 # Replaces out/bin, out/web, and out/settings as wholes: nothing of an
 # earlier build stays, and a server that is running keeps the programs it
 # has open.
-for part in bin web settings; do
+for part in bin web settings generator; do
     rm -rf "out/$part.old"
     if [ -e "out/$part" ]; then
         mv "out/$part" "out/$part.old"

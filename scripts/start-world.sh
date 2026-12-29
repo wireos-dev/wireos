@@ -24,6 +24,12 @@
 # is also to leave out what a public demo must not offer, such as
 # registration and login.
 #
+# WIREOS_GENERATOR_MODEL names the model that writes an app from what
+# the user types in the home screen's field (docs/generative-apps.md),
+# instead of the file's generator_model, or its model. It reaches the
+# server as the other variables do; a demo with no model generates
+# nothing.
+#
 # WIREOS_AGENT_TRACE=1 has the agent write each request to the model,
 # its answer, and each call of a tool and its result to the log, for
 # development: the log then holds the user's prompts and the apps'
