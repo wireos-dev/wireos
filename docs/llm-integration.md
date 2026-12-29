@@ -2,7 +2,7 @@
 
 How WireOS calls a large language model, and how what the model asks
 for reaches an app. A draft for 0.9.0; the decision is
-[design decision 33](design-decisions.md#33-a-model-is-reached-by-an-agent-process-of-the-systems-and-acts-only-through-the-launcher-services-tools),
+[design decision 34](design-decisions.md#34-a-model-is-reached-by-an-agent-process-of-the-systems-and-acts-only-through-the-launcher-services-tools),
 and what is not decided is in
 [open question 12](open-questions.md#12-what-of-the-llm-integration-is-not-decided).
 

@@ -1369,7 +1369,7 @@ each.
 | The Settings app drawing a terminal from a theme's colors | Terminal logic in the Settings app, which the owner refused: every app with a look to choose would add its own |
 | Circles, paths, gradients | Not needed for a first preview; rects and text are enough to show colors and their pairing, and a smaller format is a smaller attack surface |
 
-## 33. A model is reached by an agent process of the system's, and acts only through the launcher service's tools
+## 34. A model is reached by an agent process of the system's, and acts only through the launcher service's tools
 
 **Decided:** 2026-12-29 (a draft, for 0.9.0)
 

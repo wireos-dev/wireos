@@ -304,7 +304,7 @@ Decided so far
 MCP travels on the system channel, the service merges every app's
 tools into one server, each name prefixed by its app, and an app that
 is not running is started hidden for a call. Where the agent runs and
-what the user approves: [design decision 33](design-decisions.md#33-a-model-is-reached-by-an-agent-process-of-the-systems-and-acts-only-through-the-launcher-services-tools),
+what the user approves: [design decision 34](design-decisions.md#34-a-model-is-reached-by-an-agent-process-of-the-systems-and-acts-only-through-the-launcher-services-tools),
 a draft for 0.9.0.
 
 ### Options and parts
@@ -370,7 +370,7 @@ the design. Not decided:
 
 **Raised:** 2026-12-29
 
-[Design decision 33](design-decisions.md#33-a-model-is-reached-by-an-agent-process-of-the-systems-and-acts-only-through-the-launcher-services-tools)
+[Design decision 34](design-decisions.md#34-a-model-is-reached-by-an-agent-process-of-the-systems-and-acts-only-through-the-launcher-services-tools)
 decides the first version and where the key is; [LLM integration](llm-integration.md)
 has the design. Not decided:
 
