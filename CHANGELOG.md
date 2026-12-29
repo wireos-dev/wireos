@@ -19,6 +19,23 @@ one-line summary.
   app's data is lost once the page is closed, in a notice the launcher
   service draws over everything until OK is tapped.
 
+### Changed
+
+- An open folder's panel and the system menu are frosted glass: they
+  blur what lies behind them, the home screen or the app, with
+  ViewWire's new backdrop blur.
+- The launcher app's icons are drawn with ViewWire's `Gloss`, the
+  glass that was the launcher's own, and look as before. Calendar's
+  `+` is blue and under the same glass, the one glossy button on its
+  screen.
+
+### Fixed
+
+- `scripts/screenshots.py` finds the icons on the home screen's second
+  row: its scenes in the Demo folder had drawn the home screen since
+  Notes was added. A new scene, `system-menu`, draws Notes' system
+  menu.
+
 ## [0.7.1] - 2026-12-29
 
 Calendar shows a week, and a drag after a long press makes an event;

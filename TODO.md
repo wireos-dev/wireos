@@ -250,7 +250,11 @@ The home screen of cards
   the system UI as an app, the bar kept in the service, the bounds of
   a system menu. Confirmed on 2026-12-29. (P1)
 - [ ] A screenshot scene of the Terminal's system menu in
-  `scripts/screenshots.py`. (P2)
+  `scripts/screenshots.py`; Notes' is the scene `system-menu`. (P2)
+- [x] Frosted glass on an open folder's panel and on the system menu,
+  and the launcher's icons drawn with ViewWire's gloss. (P2)
+- [ ] Frosted glass on the bar, if apps come to draw beneath it: today
+  nothing is behind it to blur. (P3)
 - [ ] System menus for the other apps, and for the home app, which has no bar
   to put the menu button in. (P3)
 - [ ] Shortcuts, submenus, and icons in a system menu; a shortcut shown is one
