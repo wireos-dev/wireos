@@ -1,0 +1,7 @@
+# Everything in this folder stays out of git, except the skeleton: this
+# file, the README, and the *.example templates. A key put here is never
+# committed or pushed.
+*
+!.gitignore
+!README.md
+!*.example

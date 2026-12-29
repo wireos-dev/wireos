@@ -137,6 +137,17 @@ git -C "$repo" add src
 expect "check-tracked.sh refuses a large file in the index" "$(tracked)" 1
 git -C "$repo" rm -q --cached src/big.bin
 expect "check-tracked.sh passes once they are out of the index" "$(tracked)" 0
+mkdir -p "$repo/.config"
+echo '*' > "$repo/.config/.gitignore"
+echo notes > "$repo/.config/README.md"
+echo sk-or-v1-replace-with-your-key > "$repo/.config/openrouter_api_key.example"
+git -C "$repo" add -f .config
+expect "check-tracked.sh passes the skeleton of .config" "$(tracked)" 0
+echo sk-or-v1-secret > "$repo/.config/openrouter_api_key"
+git -C "$repo" add -f .config/openrouter_api_key
+expect "check-tracked.sh refuses a key in .config" "$(tracked)" 1
+git -C "$repo" rm -q --cached .config/openrouter_api_key
+expect "check-tracked.sh passes once the key is out of the index" "$(tracked)" 0
 
 [ "$failed" = 0 ] || exit 1
 echo "The scripts' tests passed."
