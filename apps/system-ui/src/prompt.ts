@@ -155,9 +155,15 @@ export class PromptArea {
     if (next.state !== "idle") {
       this.expanded = true;
     } else if (before?.state === "working") {
-      const last = next.exchanges.at(-1);
-      const reply = last?.reply ?? "";
-      this.expanded = widthOf(reply, FONT_SIZE) > width - 4 * MARGIN;
+      // Open while the reply does not fit whole in the line, beside the
+      // cost, so that no answer is only ever seen cut.
+      const reply = next.exchanges.at(-1)?.reply ?? "";
+      const cost = next.usage
+        ? ` \u00b7 ${costText(next.usage, next.total)}`
+        : "";
+      const room = width - 2 * MARGIN - widthOf(cost, STATUS_SIZE);
+      this.expanded =
+        reply.includes("\n") || wrap(reply, room, STATUS_SIZE, 1)[0] !== reply;
     }
   }
 

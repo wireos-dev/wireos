@@ -116,17 +116,38 @@ test("done, a short answer closes to one line with the cost, and a tap opens it"
   expect(harness.texts()).toEqual([line]);
 });
 
-test("a reply too long for the line is cut, and the cost is kept whole", () => {
+test("a reply too long for the line beside the cost stays open, and once closed is cut", () => {
   const harness = new Harness();
   show(harness, view("working", [exchange("Lunch at noon", "")]));
+  // It would fit in the line alone, but not beside the cost.
   const long = `Added "Lunch with Amy" on Friday, January 1, 2027, 12:00 to 13:00, in your calendar.`;
   show(harness, view("idle", [exchange("Lunch at noon", long)], USAGE));
+  expect(harness.texts()).toContain("\u2715");
+  expect(harness.texts().join(" ")).toContain("in your calendar.");
+  // Closed with ✕, the reply is cut and the cost kept whole.
+  harness.bench.tapText("\u2715");
+  harness.bench.sync();
   const [line] = harness.texts();
   expect(
     line?.endsWith(
       "\u2026 \u00b7 Claude Sonnet 5.6 \u00b7 1,240 tokens \u00b7 $0.0040",
     ),
   ).toBe(true);
+});
+
+test("a reply in Chinese that does not fit beside the cost stays open", () => {
+  const harness = new Harness();
+  show(
+    harness,
+    view("working", [exchange("\u660e\u5e74\u8cb7\u725b\u5976", "")]),
+  );
+  const reply =
+    "\u5df2\u5efa\u7acb\u63d0\u9192\u4e8b\u9805\u300c\u8cb7\u725b\u5976\u300d\uff0c\u5230\u671f\u65e5\u8a2d\u70ba 2027 \u5e74 1 \u6708 1 \u65e5\u3002\u5982\u9700\u6539\u6210\u660e\u5e74\u7684\u5176\u4ed6\u65e5\u671f\uff0c\u8acb\u544a\u8a34\u6211\u3002";
+  show(
+    harness,
+    view("idle", [exchange("\u660e\u5e74\u8cb7\u725b\u5976", reply)], USAGE),
+  );
+  expect(harness.texts()).toContain("\u2715");
 });
 
 test("the cost names the connection's total once there was more than one prompt", () => {
