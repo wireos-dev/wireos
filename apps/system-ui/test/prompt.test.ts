@@ -171,6 +171,22 @@ test("a question of the model asks for a reply in the same field", () => {
   expect(harness.system.said).toEqual(["prompt Friday"]);
 });
 
+test("the field keeps the keyboard focus while the model works and asks, for the reply", () => {
+  const harness = new Harness();
+  show(harness, view("idle"));
+  harness.bench.typeInto("Ask Calendar\u2026", "Lunch with Amy");
+  harness.bench.submit();
+  harness.bench.sync();
+  const focused = harness.bench.display.keyboardFocus;
+  expect(focused).not.toBe(0);
+  show(harness, view("working", [exchange("Lunch with Amy", "")]));
+  expect(harness.bench.display.keyboardFocus).toBe(focused);
+  show(harness, view("asking", [exchange("Lunch with Amy", "Which day?")]));
+  // The same field, now asking for the reply, still has the focus.
+  expect(harness.bench.field("Reply\u2026").layer).toBe(focused);
+  expect(harness.bench.display.keyboardFocus).toBe(focused);
+});
+
 test("a refusal is said in the line", async () => {
   const harness = new Harness();
   harness.system.refuse =

@@ -288,32 +288,20 @@ export class PromptArea {
       { sizing: { width: "fill", height: FIELD_HEIGHT } },
     );
     const accent = hex(view.app.color);
-    const children: View<Msg>[] = [];
-    if (view.state === "working") {
-      // A band of colors that moves along the field, again and again.
-      const band = Math.round(width * 0.4);
-      children.push(
-        element<Msg>(new Stack(), {
-          sizing: { width: band, height: FIELD_HEIGHT },
-          style: {
-            pointerTransparent: true,
-            backgroundGradient: linearGradient(
-              [0, 0.5],
-              [1, 0.5],
-              [0, rgba(1, 1, 1, 0)],
-              [0.35, { ...accent, alpha: 0.35 }],
-              [0.5, rgba(1, 1, 1, 0.28)],
-              [0.65, rgba(0.55, 0.45, 1, 0.3)],
-              [1, rgba(1, 1, 1, 0)],
-            ),
-            transform: { translate: [width, 0, 0] },
-          },
-          animate: SHEEN,
-          enterFrom: { transform: { translate: [-band, 0, 0] } },
-        }),
-      );
-    }
-    children.push(input);
+    // The cues are keyed by the state, so that each starts its animation
+    // as the state begins; the text field is not, so that it stays the
+    // same field, and keeps the keyboard focus, from a prompt to the
+    // model's question and the reply.
+    const cue = (child: View<Msg>, clips: boolean) =>
+      element<Msg>(new Stack({ horizontal: "start" }), {
+        sizing: { width: "fill", height: FIELD_HEIGHT },
+        style: {
+          pointerTransparent: true,
+          clipsChildren: clips,
+          cornerRadius: 10,
+        },
+        children: new Keyed<Msg>([[view.state, child]]),
+      });
     const glow =
       view.state === "asking"
         ? {
@@ -322,22 +310,37 @@ export class PromptArea {
             enterFrom: { shadow: shadow({ ...accent, alpha: 0.15 }, 0, 0, 4) },
           }
         : {};
-    return new Keyed<Msg>([
-      [
-        view.state,
-        element<Msg>(new Stack({ horizontal: "start" }), {
-          sizing: { width: "fill", height: FIELD_HEIGHT },
-          ...glow,
-          style: {
-            backgroundColor: FIELD,
-            cornerRadius: 10,
-            clipsChildren: view.state === "working",
-            ...glow.style,
-          },
-          children,
-        }),
-      ],
-    ]) as unknown as View<Msg>;
+    const ground = element<Msg>(new Stack(), {
+      sizing: { width: "fill", height: FIELD_HEIGHT },
+      ...glow,
+      style: { backgroundColor: FIELD, cornerRadius: 10, ...glow.style },
+    });
+    // A band of colors that moves along the field, again and again.
+    const band = Math.round(width * 0.4);
+    const sheen =
+      view.state === "working"
+        ? element<Msg>(new Stack(), {
+            sizing: { width: band, height: FIELD_HEIGHT },
+            style: {
+              backgroundGradient: linearGradient(
+                [0, 0.5],
+                [1, 0.5],
+                [0, rgba(1, 1, 1, 0)],
+                [0.35, { ...accent, alpha: 0.35 }],
+                [0.5, rgba(1, 1, 1, 0.28)],
+                [0.65, rgba(0.55, 0.45, 1, 0.3)],
+                [1, rgba(1, 1, 1, 0)],
+              ),
+              transform: { translate: [width, 0, 0] },
+            },
+            animate: SHEEN,
+            enterFrom: { transform: { translate: [-band, 0, 0] } },
+          })
+        : element<Msg>(new Stack(), { sizing: { width: 0, height: 0 } });
+    return element<Msg>(new Stack({ horizontal: "start" }), {
+      sizing: { width: "fill", height: FIELD_HEIGHT },
+      children: [cue(ground, false), cue(sheen, true), input],
+    });
   }
 
   /** The field's strip, and the conversation above it if it is open,
