@@ -138,7 +138,10 @@ validates every message it sends before the display sees it. An app
 makes requests to the system over a second connection, the system
 channel, and only the requests its permissions allow: the launcher app
 may request that an app be opened, and the other apps have no such
-connection at all.
+connection at all. A native app runs on the server's own `/usr`, read
+only; a port, such as the Terminal, runs on its own container image, the
+root file system that its recipe built, and sees nothing of the
+server's.
 
 ```mermaid
 flowchart LR
@@ -153,15 +156,15 @@ flowchart LR
             home("Launcher app<br/>the home screen")
         end
         subgraph sandbox1["Sandbox"]
-            app1("App")
+            app1("Native app")
         end
-        subgraph sandbox2["Sandbox"]
-            app2("App")
+        subgraph sandbox2["Sandbox, on the port's container image"]
+            app2("Ported app<br/>such as the Terminal")
         end
 
     end
 
-    planned("To be added:<br/>limits for each user,<br/>an image for each app,<br/>rules for the network,<br/>a filter for system calls,<br/>login")
+    planned("To be added:<br/>limits for each user,<br/>an image for each native app,<br/>rules for the network,<br/>a filter for system calls,<br/>login")
 
     display <-- "WebSocket" --> server
     server <-- "socket" --> service

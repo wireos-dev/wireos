@@ -103,7 +103,9 @@ MIT 的 Project Athena（X11 的诞生地）当年想为一座校园做到的事
 orchestrator（一个实验，目前还不能打开任何 app）；用户打开的每个 app 也各是一个独立的进程。launcher service 把它们全都启动在沙箱里，并在显示端
 看到之前，先校验它们发出的每一条消息。App 通过第二条连接，也就是 system
 channel（系统通道），向系统发出请求，而且只能发出其权限允许的请求：launcher app
-可以请求打开某个 app，其他 app 则根本没有这条连接。
+可以请求打开某个 app，其他 app 则根本没有这条连接。原生 app 在服务器自己的 `/usr`
+上运行，而且是只读的；port（例如 Terminal）则在它自己的 container image 上运行，也就是
+它的 recipe 构建出来的 root file system，完全看不到服务器的文件。
 
 ```mermaid
 flowchart LR
@@ -118,15 +120,15 @@ flowchart LR
             home("Launcher app<br/>主屏幕")
         end
         subgraph sandbox1["沙箱"]
-            app1("App")
+            app1("原生 app")
         end
-        subgraph sandbox2["沙箱"]
-            app2("App")
+        subgraph sandbox2["沙箱，使用 port 自己的 container image"]
+            app2("移植的 app<br/>例如 Terminal")
         end
 
     end
 
-    planned("有待加入：<br/>每个用户的限制、<br/>每个 app 各自的镜像、<br/>网络规则、<br/>系统调用过滤器、<br/>登录")
+    planned("有待加入：<br/>每个用户的限制、<br/>每个原生 app 各自的镜像、<br/>网络规则、<br/>系统调用过滤器、<br/>登录")
 
     display <-- "WebSocket" --> server
     server <-- "socket" --> service

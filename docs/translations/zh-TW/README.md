@@ -104,7 +104,9 @@ app，或是 orchestrator（一項實驗，目前還不能開啟任何 app）；
 也各自是一個行程。launcher service 把它們全都啟動在沙箱
 裡，並且在顯示端看到之前，先驗證它們送出的每一則訊息。App 透過第二條連線，也就是
 system channel（系統通道），向系統送出請求，而且只能送出它的權限所允許的請求：
-launcher app 可以請求開啟某個 app，其他 app 則根本沒有這條連線。
+launcher app 可以請求開啟某個 app，其他 app 則根本沒有這條連線。原生 app 在伺服器自己的
+`/usr` 上執行，而且是唯讀的；port（例如 Terminal）則在它自己的 container image 上執行，
+也就是它的 recipe 建出來的 root file system，完全看不到伺服器的檔案。
 
 ```mermaid
 flowchart LR
@@ -119,15 +121,15 @@ flowchart LR
             home("Launcher app<br/>主畫面")
         end
         subgraph sandbox1["沙箱"]
-            app1("App")
+            app1("原生 app")
         end
-        subgraph sandbox2["沙箱"]
-            app2("App")
+        subgraph sandbox2["沙箱，使用 port 自己的 container image"]
+            app2("移植的 app<br/>例如 Terminal")
         end
 
     end
 
-    planned("尚待加入：<br/>每位使用者的上限、<br/>每個 app 各自的映像檔、<br/>網路規則、<br/>系統呼叫過濾器、<br/>登入")
+    planned("尚待加入：<br/>每位使用者的上限、<br/>每個原生 app 各自的映像檔、<br/>網路規則、<br/>系統呼叫過濾器、<br/>登入")
 
     display <-- "WebSocket" --> server
     server <-- "socket" --> service
