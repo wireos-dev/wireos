@@ -49,6 +49,12 @@ one-line summary.
   app's tile laid out at full size and scaled down as one, instead of
   tiles of their colors only.
 
+- Notes shows its formatting toolbar only while a note is edited, and
+  follows Apple Notes: typing `- `, `* `, or `1. ` at the start of a
+  line makes a list, a new checklist item after a checked one starts
+  unchecked, and Apple Notes' keyboard shortcuts work, with Cmd on a Mac
+  and Ctrl elsewhere.
+
 - Buttons are rounded rectangles, as ViewWire's `Button` now is by
   default; the system UI's scrim keeps square corners.
 
