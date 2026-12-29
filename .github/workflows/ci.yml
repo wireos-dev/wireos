@@ -1,9 +1,21 @@
 name: CI
 
+# On main, on a feature branch, and on a pull request, unless every file
+# that changed is a document. A feature branch is named for the minor
+# release it is for and the feature, as RELEASE/FEATURE: 0.8/settings
+# (CLAUDE.md, "Where work is done"). Other branches are not checked.
 on:
   push:
-    branches: [main]
+    branches:
+      - main
+      - '[0-9]+.[0-9]+/**'
+    paths-ignore:
+      - 'docs/**'
+      - '**.md'
   pull_request:
+    paths-ignore:
+      - 'docs/**'
+      - '**.md'
 
 permissions:
   contents: read
