@@ -222,27 +222,37 @@ base image 和套件；port 是移植過來的現有 Linux 軟體，例如移植
 
 ### 安裝成服務
 
-在有 `systemd` 的 Linux 上，可以把 `make-world.sh` 建置好的系統安裝成服務，開機時就會啟動：
+在有 `systemd` 的 Linux 上，可以把 `make-world.sh` 建置好的系統安裝成服務，開機時就會啟動，共三個步驟：
 
-```sh
-sudo ./scripts/install-world.sh            # 在 127.0.0.1:8080，給 reverse proxy 用
-sudo systemctl stop wireos                 # 停止伺服器和所有 app
-sudo systemctl start wireos
-sudo systemctl disable --now wireos        # 停止，開機時也不再啟動
-sudo systemctl enable --now /opt/wireos/system/wireos.service
-journalctl -u wireos -f                    # 伺服器和 app 的 log
-sudo ./scripts/uninstall-world.sh          # 不留下任何東西
-```
+1. **建立使用者 `wireos`**，服務以這個使用者執行：一個系統使用者，沒有 home，也不能登入
+   （shell 是 `nologin`），只用來執行服務。如果還沒有這個使用者，`install-world.sh`
+   會自己建立，所以這一步可以省略；`id wireos` 可以確認它是否存在。
 
-所有檔案都放在 `/opt/wireos`，服務以使用者 `wireos` 執行，受強化過的 `systemd` unit
-限制。如果還沒有這個使用者，script 會自己建立：一個沒有 home、也不能登入的系統使用者。
-`./scripts/install-world.sh --print` 會列出它要執行的每一個指令（包括下面這個），
-但不會真的執行：
+   ```sh
+   sudo useradd --system --user-group --no-create-home --home-dir /nonexistent \
+       --shell /usr/sbin/nologin --comment "WireOS server" wireos
+   id wireos
+   ```
 
-```sh
-sudo useradd --system --user-group --no-create-home --home-dir /nonexistent \
-    --shell /usr/sbin/nologin --comment "WireOS server" wireos
-```
+2. **安裝**：把 `make-world.sh` 建置好的東西裝進 `/opt/wireos` 並啟動，
+   聽在 127.0.0.1:8080，給 reverse proxy 用：
+
+   ```sh
+   sudo ./scripts/install-world.sh
+   ```
+
+3. **操作服務**：用 `systemctl` 控制，用 `journalctl` 看 log：
+
+   ```sh
+   sudo systemctl stop wireos                 # 停止伺服器和所有 app
+   sudo systemctl start wireos
+   sudo systemctl disable --now wireos        # 停止，開機時也不再啟動
+   sudo systemctl enable --now /opt/wireos/system/wireos.service
+   journalctl -u wireos -f                    # 伺服器和 app 的 log
+   ```
+
+服務受強化過的 `systemd` unit 限制。`./scripts/install-world.sh --print` 會列出它要執行的每一個指令，
+但不會真的執行。`sudo ./scripts/uninstall-world.sh` 會移除服務、使用者和 `/opt/wireos`，不留下任何東西。
 
 [建置與執行 WireOS](../../building-and-running.md#installing) 有詳細說明。
 

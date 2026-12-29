@@ -220,27 +220,37 @@ base image 和软件包；port 是移植过来的现有 Linux 软件，例如移
 
 ### 安装为服务
 
-在有 `systemd` 的 Linux 上，可以把 `make-world.sh` 构建好的系统安装为服务，开机时就会启动：
+在有 `systemd` 的 Linux 上，可以把 `make-world.sh` 构建好的系统安装为服务，开机时就会启动，共三个步骤：
 
-```sh
-sudo ./scripts/install-world.sh            # 在 127.0.0.1:8080，供 reverse proxy 使用
-sudo systemctl stop wireos                 # 停止服务器和所有 app
-sudo systemctl start wireos
-sudo systemctl disable --now wireos        # 停止，开机时也不再启动
-sudo systemctl enable --now /opt/wireos/system/wireos.service
-journalctl -u wireos -f                    # 服务器和 app 的日志
-sudo ./scripts/uninstall-world.sh          # 不留下任何东西
-```
+1. **创建用户 `wireos`**，服务以这个用户运行：一个系统用户，没有 home，也不能登录
+   （shell 是 `nologin`），只用来运行服务。如果还没有这个用户，`install-world.sh`
+   会自己创建，所以这一步可以省略；`id wireos` 可以确认它是否存在。
 
-所有文件都放在 `/opt/wireos`，服务以用户 `wireos` 运行，受加固过的 `systemd` unit
-限制。如果还没有这个用户，脚本会自己创建：一个没有 home、也不能登录的系统用户。
-`./scripts/install-world.sh --print` 会列出它要执行的每一条命令（包括下面这条），
-但不会真的执行：
+   ```sh
+   sudo useradd --system --user-group --no-create-home --home-dir /nonexistent \
+       --shell /usr/sbin/nologin --comment "WireOS server" wireos
+   id wireos
+   ```
 
-```sh
-sudo useradd --system --user-group --no-create-home --home-dir /nonexistent \
-    --shell /usr/sbin/nologin --comment "WireOS server" wireos
-```
+2. **安装**：把 `make-world.sh` 构建好的内容装进 `/opt/wireos` 并启动，
+   监听 127.0.0.1:8080，供 reverse proxy 使用：
+
+   ```sh
+   sudo ./scripts/install-world.sh
+   ```
+
+3. **操作服务**：用 `systemctl` 控制，用 `journalctl` 查看日志：
+
+   ```sh
+   sudo systemctl stop wireos                 # 停止服务器和所有 app
+   sudo systemctl start wireos
+   sudo systemctl disable --now wireos        # 停止，开机时也不再启动
+   sudo systemctl enable --now /opt/wireos/system/wireos.service
+   journalctl -u wireos -f                    # 服务器和 app 的日志
+   ```
+
+服务受加固过的 `systemd` unit 限制。`./scripts/install-world.sh --print` 会列出它要执行的每一条命令，
+但不会真的执行。`sudo ./scripts/uninstall-world.sh` 会移除服务、用户和 `/opt/wireos`，不留下任何东西。
 
 [构建与运行 WireOS](../../building-and-running.md#installing) 里有详细说明。
 

@@ -272,28 +272,40 @@ ports.
 ### Installing as a service
 
 On Linux with `systemd`, the system that `make-world.sh` built can be
-installed as a service, which starts at boot:
+installed as a service, which starts at boot, in three steps:
 
-```sh
-sudo ./scripts/install-world.sh            # on 127.0.0.1:8080, for a reverse proxy
-sudo systemctl stop wireos                 # stops the server and every app
-sudo systemctl start wireos
-sudo systemctl disable --now wireos        # stops it, and at boot too
-sudo systemctl enable --now /opt/wireos/system/wireos.service
-journalctl -u wireos -f                    # the log of the server and the apps
-sudo ./scripts/uninstall-world.sh          # leaves nothing behind
-```
+1. **Make the user `wireos`**, which the service runs as: a system user
+   with no home that cannot log in (its shell is `nologin`), there only
+   to run the service. `install-world.sh` makes it if there is none, so
+   this step may be left out; `id wireos` shows whether it is there.
 
-Everything goes into `/opt/wireos`, and the service runs as the user
-`wireos`, confined by a hardened `systemd` unit. The script makes that
-user if there is none, a system user with no home and no login shell;
-`./scripts/install-world.sh --print` shows every command it would
-run, this one among them, without running them:
+   ```sh
+   sudo useradd --system --user-group --no-create-home --home-dir /nonexistent \
+       --shell /usr/sbin/nologin --comment "WireOS server" wireos
+   id wireos
+   ```
 
-```sh
-sudo useradd --system --user-group --no-create-home --home-dir /nonexistent \
-    --shell /usr/sbin/nologin --comment "WireOS server" wireos
-```
+2. **Install** what `make-world.sh` built into `/opt/wireos`, and start
+   it, on 127.0.0.1:8080, for a reverse proxy:
+
+   ```sh
+   sudo ./scripts/install-world.sh
+   ```
+
+3. **Run it** with `systemctl`, and read its log with `journalctl`:
+
+   ```sh
+   sudo systemctl stop wireos                 # stops the server and every app
+   sudo systemctl start wireos
+   sudo systemctl disable --now wireos        # stops it, and at boot too
+   sudo systemctl enable --now /opt/wireos/system/wireos.service
+   journalctl -u wireos -f                    # the log of the server and the apps
+   ```
+
+The service is confined by a hardened `systemd` unit.
+`./scripts/install-world.sh --print` shows every command it would run,
+without running them. `sudo ./scripts/uninstall-world.sh` removes the
+service, the user, and `/opt/wireos`, and leaves nothing behind.
 
 [Building and running WireOS](docs/building-and-running.md#installing)
 has the details.
