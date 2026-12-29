@@ -124,6 +124,40 @@ of a port under `out/linux-ports` holds work that is not saved, which
 they ask linux-ports for, with its `scripts/port.sh unsaved`. With
 `--force` either script lists what it found, asks, and continues.
 
+## Testing the rich text editor
+
+`scripts/test-rich-text.py` tests the rich text editor end to end, in
+Chromium and WebKit
+([design decision 32](design-decisions.md#32-rich-text-is-tested-end-to-end-in-chromium-and-webkit)):
+it opens Notes in each browser, on a server of its own on a free port,
+and edits notes as a person does, with the pointer, with touch, with
+the keyboard, and with each message of the WebSocket delayed. It checks
+the Markdown the display gave the app, and the Markdown of the note
+opened again. Playwright's browsers are downloaded once; WebKit needs
+libraries of the system, which `install-deps` installs with `sudo`:
+
+```sh
+uv run --with playwright playwright install chromium webkit
+sudo $(which uv) run --with playwright playwright install-deps webkit
+uv run --with playwright scripts/test-rich-text.py               # builds the world first
+uv run --with playwright scripts/test-rich-text.py --no-build    # with out/ as it is
+uv run --with playwright scripts/test-rich-text.py --local --engine webkit -k toolbar
+uv run --with playwright scripts/test-rich-text.py --list        # the scenarios
+```
+
+Without `--no-build` it runs `make-world.sh --without-ports`, with
+`--local` on the checkouts as they are. `--url` tests a server that
+runs already, such as one started from another build. `--variant`
+picks the mouse, touch, mac, or slow runs, `-k` scenarios by name, and
+`--seed` the delays of the slow run. A failure prints the Markdown it
+expected and got, the editor's content, and what the page saw and sent
+last, and leaves a screenshot in `out/rich-text/`. A failure that is
+known, marked in its scenario for its engine, is listed apart and does
+not fail the run.
+
+WebKit runs every scenario in about seven minutes here; Chromium, which
+draws in software and is the slower, in about half an hour.
+
 ## Ports
 
 A **port** is software written elsewhere, made a ViewWire app by a

@@ -88,6 +88,7 @@ takes the plain name.
 | `scripts/viewwire.sh` | Makes this repository's scripts use the ViewWire in `VIEWWIRE_DIR`; the apps' repositories have the same file |
 | `scripts/screenshots.py` | Draws scenes of the whole system in headless Chrome with both renderers and compares them |
 | `scripts/record.py` | Records a clip of the whole system in headless Chrome, frame by frame, into `out/recordings/` |
+| `scripts/test-rich-text.py` | Tests the rich text editor end to end: edits notes in Notes in Chromium and WebKit, with the pointer, touch, the keyboard, and a slow network, and checks the Markdown the app is given and keeps |
 
 ## Build and run
 
@@ -132,7 +133,8 @@ What is passed down to a repository of ports, the names of the ports
 to build and its work directory, is listed in that decision: add to
 the list there before adding to the scripts. Run `./scripts/screenshots.py` after a change
 to what is drawn; it is slow, and its output in `out/screenshots/` is
-never committed.
+never committed. Run `scripts/test-rich-text.py` after a change to rich
+text fields, in the display or in Notes.
 
 `world.lock` names the revision of ViewWire, of each repository of
 apps, and of linux-ports that the system is built from; no other
@@ -205,6 +207,15 @@ is downloaded once:
 uv run --with playwright --with pillow playwright install chromium
 uv run --with playwright --with pillow scripts/screenshots.py            # every scene
 uv run --with playwright --with pillow scripts/screenshots.py --scene home --scene calculator
+```
+
+The end-to-end tests of rich text, with Playwright's own Chromium and
+WebKit; WebKit needs libraries that `install-deps` installs, as root:
+
+```sh
+uv run --with playwright playwright install chromium webkit
+sudo $(which uv) run --with playwright playwright install-deps webkit
+uv run --with playwright scripts/test-rich-text.py --no-build
 ```
 
 A clip of the system, as an animated WebP and an MP4, in

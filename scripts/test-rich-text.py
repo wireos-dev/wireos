@@ -1,0 +1,907 @@
+#!/usr/bin/env python3
+"""Tests the rich text editor end to end, in Chromium and WebKit.
+
+Each scenario edits a note of the Notes app the way a person does, with
+the pointer, a finger, or the keyboard, on the system that
+scripts/make-world.sh built, served by a server of its own on a free
+port. It then checks the Markdown that the web display reported to the
+app, and, once the note is closed and opened again, the Markdown that
+the app kept and the display built the note from again. Checks of the
+page's content itself, such as that pasted markup never becomes
+elements, are made where a scenario says so.
+
+The scenarios run in variants, each in a page of its own that is used
+again from one scenario to the next:
+
+- mouse: every scenario, with the pointer and the keyboard.
+- touch: the scenarios that tap, with a touch screen, as on an iPad.
+- mac: the keyboard shortcuts, with Command, as on a Mac.
+- slow: the scenarios that race, with a random delay on each message of
+  the WebSocket in each direction, which keeps their order, from a fixed
+  seed, so that a failure happens again with the same seed; in Chromium
+  with its CPU slowed down too.
+
+The system is built with scripts/make-world.sh --without-ports; with
+--local, from the checkouts under world/ as they are. --url tests a
+server that runs already instead, and builds nothing.
+
+Requires Python 3.10 or later, Playwright, and its Chromium and WebKit,
+which uv fetches and installs once:
+
+    uv run --with playwright playwright install chromium webkit
+    uv run --with playwright playwright install-deps webkit   # as root, once
+    uv run --with playwright scripts/test-rich-text.py
+
+The exit status is 1 if a scenario fails. Chromium draws in software
+here, and each frame takes a while: it is the slower of the two.
+"""
+
+import argparse
+import contextlib
+import dataclasses
+import json
+import os
+import socket
+import subprocess
+import sys
+import time
+import urllib.request
+from dataclasses import dataclass, field
+from pathlib import Path
+
+from playwright.sync_api import Error as PlaywrightError
+from playwright.sync_api import sync_playwright
+
+ROOT = Path(__file__).resolve().parent.parent
+
+# The page in CSS pixels, at one device pixel each. The display draws two
+# device pixels per logical pixel, so the screen is 700 logical pixels
+# wide: Notes shows one pane at a time and the whole toolbar, and below
+# 720 it stays that way.
+VIEWPORT = {"width": 1400, "height": 600}
+
+# Where Notes and its controls are, in CSS pixels of that viewport: the
+# launcher app's icon, the list's New Note, the editor's back button, the
+# first note of the list (the one changed last), and the toolbar's
+# buttons, in the order app.tsx lays them out.
+NOTES_ICON = (790, 210)
+NEW_NOTE = (1270, 155)
+BACK = (118, 150)
+FIRST_NOTE = (300, 330)
+SECOND_NOTE = (300, 438)
+# Part of the toolbar's first row with no button, right of Redo.
+TOOLBAR_GAP = (1250, 150)
+# A place in the editor below its text, which puts the caret at the end.
+EDITOR_END = (1300, 560)
+TOOLS = {
+    "title": (300, 150),
+    "heading": (478, 150),
+    "subheading": (639, 150),
+    "body": (774, 150),
+    "monospaced": (918, 150),
+    "undo": (1035, 150),
+    "redo": (1125, 150),
+    "bold": (65, 226),
+    "italic": (155, 226),
+    "underline": (245, 226),
+    "strikethrough": (335, 226),
+    "bulleted": (425, 226),
+    "dashed": (515, 226),
+    "numbered": (614, 226),
+    "checklist": (713, 226),
+    "outdent": (803, 226),
+    "indent": (893, 226),
+}
+
+# How long the page must have sent and received nothing for it to count
+# as settled, in milliseconds, besides having drawn a frame since.
+QUIET_MS = 200
+SETTLE_TIMEOUT_MS = 60_000
+
+# The most a message waits in the slow variant, in each direction, in
+# milliseconds, and how much Chromium's CPU is slowed down there.
+SLOW_UP_MS = 120
+SLOW_DOWN_MS = 120
+SLOW_CPU = 2
+
+# Runs in the page before its scripts. It counts frames, notes when the
+# WebSocket last carried a message, delays messages in the slow variant,
+# keeps the value of the last text field event the display sent, decoded from its Protocol Buffers, and can make the page look
+# like a Mac's.
+INIT = """
+(() => {
+  const params = window.__richText || {};
+  if (params.mac) {
+    Object.defineProperty(navigator, 'platform', { get: () => 'MacIntel' });
+    Object.defineProperty(navigator, 'userAgentData', { get: () => undefined });
+  }
+  window.__xss = false;
+  window.alert = () => { window.__xss = true; };
+  let seed = (params.seed || 1) >>> 0;
+  const random = () => {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    return seed / 4294967296;
+  };
+  const state = window.__traffic = {
+    pending: 0, last: performance.now(), frames: 0, open: false, value: null, shown: null, log: [], rebuilds: 0,
+  };
+  // Keys and presses the page has seen: Playwright's WebKit can return
+  // from a key press before the page has it.
+  state.keyups = 0;
+  state.pointerups = 0;
+  addEventListener('keyup', () => { state.keyups += 1; }, true);
+  addEventListener('pointerup', () => { state.pointerups += 1; }, true);
+  // What happened last, to say in a failure.
+  const note = (what) => {
+    state.log.push([Math.round(performance.now()), ...what]);
+    state.log.splice(0, state.log.length - 30);
+  };
+  for (const name of ['keydown', 'keyup', 'input', 'pointerdown', 'pointerup', 'focusin', 'focusout']) {
+    addEventListener(name, (event) => note([name, event.key || event.inputType || '']), true);
+  }
+  const frame = () => { state.frames += 1; requestAnimationFrame(frame); };
+  requestAnimationFrame(frame);
+
+  // DisplayToApp.text_field (8): layer_id (1), kind (2), value (3).
+  const varint = (bytes, at) => {
+    let value = 0, shift = 0, byte;
+    do { byte = bytes[at++]; value += (byte & 0x7f) * 2 ** shift; shift += 7; } while (byte & 0x80);
+    return [value, at];
+  };
+  const fields = (bytes) => {
+    const out = {};
+    let at = 0;
+    while (at < bytes.length) {
+      let tag; [tag, at] = varint(bytes, at);
+      const number = Math.floor(tag / 8), type = tag & 7;
+      if (type === 0) { let v; [v, at] = varint(bytes, at); out[number] = v; }
+      else if (type === 2) { let n; [n, at] = varint(bytes, at); out[number] = bytes.subarray(at, at + n); at += n; }
+      else if (type === 1) at += 8;
+      else if (type === 5) at += 4;
+      else break;
+    }
+    return out;
+  };
+  const sent = (data) => {
+    const bytes = ArrayBuffer.isView(data)
+      ? new Uint8Array(data.buffer, data.byteOffset, data.byteLength)
+      : new Uint8Array(data);
+    const top = fields(bytes);
+    if (!(top[8] instanceof Uint8Array)) return;
+    const event = fields(top[8]);
+    const value = event[3] ? new TextDecoder().decode(event[3]) : '';
+    // Only a change (1) gives the app the text; a focus (2) or a blur
+    // (3) carries it too.
+    if (event[2] === 1) state.value = value;
+    state.shown = value;
+    note(['sent', event[2] || 0, value]);
+  };
+
+  // The display builds the editor's content from the app's text by
+  // emptying it first: the app's text then replaced what the user did.
+  const content = Object.getOwnPropertyDescriptor(Node.prototype, 'textContent');
+  Object.defineProperty(Node.prototype, 'textContent', {
+    get: content.get,
+    set(value) {
+      if (this.classList?.contains('viewwire-rich')) {
+        state.rebuilds += 1;
+        note(['rebuilt']);
+      }
+      content.set.call(this, value);
+    },
+  });
+
+  const Real = window.WebSocket;
+  const later = (socket, key, max, run) => {
+    state.pending += 1;
+    const due = Math.max(socket[key], performance.now()) + random() * max;
+    socket[key] = due;
+    setTimeout(() => { state.pending -= 1; state.last = performance.now(); run(); },
+      due - performance.now());
+  };
+  class Watched extends Real {
+    constructor(url, protocols) {
+      super(url, protocols);
+      this.upDue = 0;
+      this.downDue = 0;
+      this.handler = null;
+      super.onmessage = (event) => {
+        state.last = performance.now();
+        if (params.down) later(this, 'downDue', params.down, () => this.handler?.(event));
+        else this.handler?.(event);
+      };
+      this.addEventListener('open', () => { state.open = true; });
+    }
+    set onmessage(handler) { this.handler = handler; }
+    get onmessage() { return this.handler; }
+    send(data) {
+      state.last = performance.now();
+      try { sent(data); } catch (error) { console.warn('test: cannot decode', error); }
+      if (!params.up) return Real.prototype.send.call(this, data);
+      const copy = ArrayBuffer.isView(data) ? data.slice() : data.slice(0);
+      later(this, 'upDue', params.up, () => {
+        if (this.readyState === Real.OPEN) Real.prototype.send.call(this, copy);
+      });
+    }
+  }
+  window.WebSocket = Watched;
+})();
+"""
+
+# Whether the page has settled: nothing waits to be delivered, nothing
+# was sent or received for a while, and a frame was drawn since, so that
+# the display has reported what its controls did.
+SETTLED = """([quiet, id]) => {
+  const s = window.__traffic;
+  if (!s || !s.open || s.pending > 0 || performance.now() - s.last < quiet) {
+    if (s) s.mark = undefined;
+    return false;
+  }
+  // A frame runs this page's callbacks and then the display's, which may
+  // send what its controls did: settled once one ran with no message
+  // since this wait, `id`, began.
+  if (s.mark === undefined || s.markId !== id || s.markLast !== s.last) {
+    s.mark = s.frames;
+    s.markId = id;
+    s.markLast = s.last;
+    return false;
+  }
+  return s.frames > s.mark;
+}"""
+
+# Helpers in the page, on the editor, the rich text field's control.
+HELPERS = """
+window.__rt = {
+  editor: () => document.querySelector('.viewwire-rich'),
+  shown: () => {
+    const editor = __rt.editor();
+    return !!editor && editor.parentElement.style.display !== 'none';
+  },
+  // The text nodes of the editor, in order.
+  texts: () => {
+    const walker = document.createTreeWalker(__rt.editor(), NodeFilter.SHOW_TEXT);
+    const out = [];
+    while (walker.nextNode()) out.push(walker.currentNode);
+    return out;
+  },
+  // The text node holding `text` and where `text` starts in it.
+  find: (text) => {
+    for (const node of __rt.texts()) {
+      const at = node.data.indexOf(text);
+      if (at >= 0) return [node, at];
+    }
+    throw new Error('no text ' + JSON.stringify(text) + ' in ' + __rt.editor().innerHTML);
+  },
+  focus: () => { if (document.activeElement !== __rt.editor()) __rt.editor().focus(); },
+  select: ([from, to]) => {
+    __rt.focus();
+    const [a, at] = __rt.find(from);
+    const [b, bt] = __rt.find(to);
+    getSelection().setBaseAndExtent(a, at, b, bt + to.length);
+  },
+  caret: ([text, after]) => {
+    __rt.focus();
+    const [node, at] = __rt.find(text);
+    const offset = after ? at + text.length : at;
+    getSelection().setBaseAndExtent(node, offset, node, offset);
+  },
+  // The middle of `text` on the screen, or of a checklist item's box.
+  point: ([text, box]) => {
+    const [node, at] = __rt.find(text);
+    if (box) {
+      const item = node.parentElement.closest('li');
+      const rect = item.getBoundingClientRect();
+      return [rect.left + 6, rect.top + rect.height / 2];
+    }
+    const range = document.createRange();
+    range.setStart(node, at);
+    range.setEnd(node, at + text.length);
+    const rect = range.getBoundingClientRect();
+    return [rect.left + rect.width / 2, rect.top + rect.height / 2];
+  },
+  paste: ([text, html]) => {
+    const data = new DataTransfer();
+    if (text !== null) data.setData('text/plain', text);
+    if (html !== null) data.setData('text/html', html);
+    const event = new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true });
+    document.activeElement.dispatchEvent(event);
+  },
+  // What of the editor's content no Markdown makes: elements and
+  // attributes the display does not build, nor the browser's commands.
+  unsafe: () => {
+    const allowed = new Set(['H1', 'H2', 'H3', 'PRE', 'DIV', 'P', 'BR', 'UL', 'OL', 'LI',
+      'B', 'STRONG', 'I', 'EM', 'U', 'S', 'STRIKE', 'SPAN', 'FONT']);
+    const attributes = new Set(['data-marker', 'data-checked', 'style']);
+    const out = [];
+    for (const element of __rt.editor().querySelectorAll('*')) {
+      if (!allowed.has(element.tagName)) out.push(element.tagName);
+      for (const attribute of element.attributes) {
+        if (!attributes.has(attribute.name)) out.push(element.tagName + '[' + attribute.name + ']');
+      }
+    }
+    return out;
+  },
+};
+"""
+
+
+@dataclass
+class Variant:
+    name: str
+    touch: bool = False
+    mac: bool = False
+    slow: bool = False
+
+
+VARIANTS = {
+    "mouse": Variant("mouse"),
+    "touch": Variant("touch", touch=True),
+    "mac": Variant("mac", mac=True),
+    "slow": Variant("slow", slow=True),
+}
+
+
+@dataclass
+class Scenario:
+    name: str
+    run: object
+    variants: tuple = ("mouse",)
+    engines: tuple = ("chromium", "webkit")
+    # Whether it starts in a new session, as the first thing done after
+    # opening Notes, and not after other scenarios.
+    fresh: bool = False
+    # Engines in which it fails for a reason that is known and not yet
+    # fixed, which the TODO list of ViewWire records: a failure there is
+    # reported as known and does not fail the run.
+    known: dict = field(default_factory=dict)
+
+
+SCENARIOS: list = []
+
+
+def scenario(name, variants=("mouse",), engines=("chromium", "webkit"), fresh=False, known=None):
+    """Registers a scenario, run in each of `variants` in each of
+    `engines`."""
+
+    def register(run):
+        SCENARIOS.append(Scenario(name, run, tuple(variants), tuple(engines), fresh, known or {}))
+        return run
+
+    return register
+
+
+class Failure(Exception):
+    pass
+
+
+class Editor:
+    """A page that shows Notes, and what a person does to its editor."""
+
+    def __init__(self, page, engine, variant, seed):
+        self.page = page
+        self.engine = engine
+        self.variant = variant
+        self.seed = seed
+        # The Markdown the scenario expects the note to hold now.
+        self.expected = None
+        self.settles = 0
+        self.rebuilds = 0
+
+    # -- The page ---------------------------------------------------------
+
+    def settle(self):
+        """Waits until the page has settled, from now."""
+        self.settles += 1
+        self.page.wait_for_function(
+            SETTLED, arg=[QUIET_MS, self.settles], polling=50, timeout=SETTLE_TIMEOUT_MS
+        )
+
+    def js(self, name, *args):
+        return self.page.evaluate(f"(args) => __rt.{name}(args)", list(args))
+
+    def html(self):
+        return self.page.evaluate("() => __rt.editor()?.innerHTML ?? null")
+
+    def markdown(self):
+        """The Markdown of the last change that the display sent, which
+        is the editor's: no other field is edited."""
+        return self.page.evaluate("() => window.__traffic.value")
+
+    def seen(self, counter, count):
+        """Waits until the page has seen `count` of `counter`: keys
+        released, or presses ended, since it opened."""
+        self.page.wait_for_function(
+            f"(n) => window.__traffic.{counter} >= n", arg=count, timeout=SETTLE_TIMEOUT_MS
+        )
+
+    def counted(self, counter):
+        return self.page.evaluate(f"() => window.__traffic.{counter}")
+
+    def log(self):
+        """What the page saw and sent last, oldest first."""
+        return self.page.evaluate("() => window.__traffic.log")
+
+    def tap_at(self, x, y):
+        before = self.counted("pointerups")
+        if self.variant.touch:
+            self.page.touchscreen.tap(x, y)
+        else:
+            self.page.mouse.click(x, y)
+        self.seen("pointerups", before + 1)
+
+    def open(self, url):
+        self.page.goto(url)
+        self.page.evaluate("() => { const d = document.getElementById('viewwire-debug'); if (d) d.style.display = 'none'; }")
+        self.settle()
+        self.tap_at(*NOTES_ICON)
+        self.settle()
+
+    def new_note(self):
+        """Starts a new note, from wherever Notes is, and waits until its
+        editor has the focus."""
+        if self.page.evaluate("() => __rt.shown()"):
+            self.tap_at(*BACK)
+            self.settle()
+        self.tap_at(*NEW_NOTE)
+        self.page.wait_for_function(
+            "() => document.activeElement === __rt.editor()", timeout=SETTLE_TIMEOUT_MS
+        )
+        self.settle()
+        self.opened()
+        self.expected = "# "
+
+    # -- What a person does ---------------------------------------------
+
+    def type(self, text, settle=True):
+        before = self.counted("keyups")
+        self.page.keyboard.type(text, delay=15)
+        # Playwright types what no key of a US keyboard makes as text,
+        # without keys.
+        keys = sum(1 for c in text if c.isascii() and c.isprintable())
+        self.seen("keyups", before + keys)
+        if settle:
+            self.settle()
+
+    def press(self, *keys, settle=True):
+        for key in keys:
+            before = self.counted("keyups")
+            self.page.keyboard.press(key)
+            self.seen("keyups", before + len(key.split("+")))
+        if settle:
+            self.settle()
+
+    def shortcut(self, keys, settle=True):
+        """Presses `keys` with the platform's modifier of shortcuts:
+        Command on a Mac, Control elsewhere."""
+        modifier = "Meta" if self.variant.mac else "Control"
+        self.press(f"{modifier}+{keys}", settle=settle)
+
+    def tool(self, name, settle=True):
+        """Taps the toolbar's button `name`."""
+        self.tap_at(*TOOLS[name])
+        if settle:
+            self.settle()
+
+    def tap_text(self, text, box=False):
+        """Taps the middle of `text`, or the box of the checklist item
+        that holds it."""
+        x, y = self.js("point", text, box)
+        self.tap_at(x, y)
+        self.settle()
+
+    def select(self, start, end=None):
+        """Selects from the start of `start` to the end of `end`, or
+        `start` alone, as a drag over it would."""
+        self.js("select", start, end or start)
+        self.settle()
+
+    def caret(self, text, after=True):
+        """Puts the caret after `text`, or before it."""
+        self.js("caret", text, after)
+        self.settle()
+
+    def paste(self, text=None, html=None):
+        self.js("paste", text, html)
+        self.settle()
+
+    # -- Checks -----------------------------------------------------------
+
+    def expect(self, markdown):
+        """Checks that the display last gave the app `markdown`, with a
+        change, and that it has not built the editor's content from the
+        app's text since the note was opened, which would replace what
+        was done in it."""
+        self.settle()
+        got = self.markdown()
+        rebuilds = self.counted("rebuilds") - self.rebuilds
+        if got != markdown or rebuilds:
+            rebuilt = f"; the display rebuilt it {rebuilds} time(s)" if rebuilds else ""
+            raise Failure(
+                f"expected the Markdown {markdown!r}, the display gave the app {got!r}{rebuilt}; "
+                f"the editor holds {self.html()!r}; what happened last: {self.log()}"
+            )
+        self.expected = markdown
+
+    def expect_shown(self, markdown):
+        """Checks that the display last sent `markdown` with any event, as
+        it does when the editor takes the focus."""
+        self.settle()
+        got = self.page.evaluate("() => window.__traffic.shown")
+        if got != markdown:
+            raise Failure(f"expected the editor to show {markdown!r}, it showed {got!r}: {self.html()!r}")
+        self.expected = markdown
+
+    def opened(self):
+        """Notes that the editor was built from the app's text just now,
+        as when a note is opened."""
+        self.rebuilds = self.counted("rebuilds")
+
+    def expect_safe(self):
+        unsafe = self.js("unsafe")
+        if unsafe:
+            raise Failure(f"the editor holds {unsafe}: {self.html()!r}")
+        if self.page.evaluate("() => window.__xss"):
+            raise Failure("a script of the content ran")
+
+    def expect_kept(self):
+        """Closes the note and opens it again, and checks that it holds
+        what the scenario expects: the app kept the Markdown, and the
+        display built the same from it."""
+        if self.expected is None:
+            return
+        self.tap_at(*BACK)
+        self.settle()
+        self.tap_at(*FIRST_NOTE)
+        self.page.wait_for_function("() => __rt.shown()", timeout=SETTLE_TIMEOUT_MS)
+        # Focusing the editor makes the display report what it shows.
+        self.page.evaluate("() => { window.__traffic.shown = null; }")
+        self.tap_at(*EDITOR_END)
+        self.settle()
+        got = self.page.evaluate("() => window.__traffic.shown")
+        if got != self.expected:
+            raise Failure(
+                f"the note opened again holds {got!r}, not {self.expected!r}: {self.html()!r}"
+            )
+        self.expect_safe()
+
+
+# -- Scenarios -------------------------------------------------------------
+
+TAPS = ("mouse", "touch")
+RACES = ("mouse", "slow")
+
+
+@scenario("typing", variants=TAPS)
+def _(e):
+    e.type("Hello")
+    e.press("Enter")
+    e.type("World")
+    e.expect("# Hello\nWorld")
+
+
+@scenario("body after a heading, at the caret", variants=("mouse", "touch", "slow"), fresh=True)
+def _(e):
+    # The reported bug: in WebKit, a tap on the toolbar took the
+    # selection away before the editor lost the focus, as long as the
+    # editor had not been touched since the page opened, and the command
+    # went to the start of the note.
+    e.type("Hello")
+    e.press("Enter")
+    e.type("World")
+    e.tool("heading")
+    e.expect("# Hello\n## World")
+    e.tool("body")
+    e.expect("# Hello\nWorld")
+    e.tool("subheading")
+    e.expect("# Hello\n### World")
+    e.tool("body")
+    e.expect("# Hello\nWorld")
+    e.tool("monospaced")
+    e.expect("# Hello\n```\nWorld\n```")
+    e.tool("body")
+    e.expect("# Hello\nWorld")
+
+
+@scenario("a list typed after a toolbar command", variants=("mouse", "touch", "slow"), fresh=True)
+def _(e):
+    # The other half of the report: after a command, Enter and "- "
+    # start a list on the line after the caret's.
+    e.type("Hello")
+    e.press("Enter")
+    e.type("World")
+    e.tool("heading")
+    e.tool("body")
+    e.press("Enter")
+    e.type("-")
+    e.type(" ")
+    e.type("milk")
+    e.expect("# Hello\nWorld\n- milk")
+
+
+def lines(e, *texts):
+    """Types the title "T" and then `texts`, a line each."""
+    e.type("T")
+    for text in texts:
+        e.press("Enter")
+        e.type(text)
+
+
+# Typing and Enter.
+
+
+@scenario("enter after a heading starts body text", variants=TAPS)
+def _(e):
+    lines(e, "Head")
+    e.tool("heading")
+    e.press("Enter")
+    e.type("body")
+    e.expect("# T\n## Head\nbody")
+
+
+@scenario("enter in a list continues it")
+def _(e):
+    lines(e, "- a")
+    e.press("Enter")
+    e.type("b")
+    e.expect("# T\n- a\n- b")
+
+
+@scenario("enter on an empty item ends the list")
+def _(e):
+    lines(e, "- a")
+    e.press("Enter", "Enter")
+    e.type("c")
+    e.expect("# T\n- a\nc")
+
+
+@scenario("backspace joins two lines")
+def _(e):
+    lines(e, "ab", "cd")
+    e.caret("cd", after=False)
+    e.press("Backspace")
+    e.expect("# T\nabcd")
+
+
+@scenario("empty lines are kept")
+def _(e):
+    lines(e, "a", "", "b")
+    e.expect("# T\na\n\nb")
+
+
+@scenario("text in other scripts and emoji")
+def _(e):
+    lines(e, "你好 café 😀 ½")
+    e.expect("# T\n你好 café 😀 ½")
+
+
+@scenario("Markdown typed in body text stays text")
+def _(e):
+    lines(e, "# no", "**b** and ~~s~~ and `c`", "1) one")
+    e.expect("# T\n\\# no\n\\*\\*b\\*\\* and \\~\\~s\\~\\~ and \\`c\\`\n1) one")
+
+
+# -- Running ---------------------------------------------------------------
+
+
+@dataclass
+class Result:
+    engine: str
+    variant: str
+    name: str
+    error: str | None
+    seconds: float
+    # Why a failure was expected, if it was.
+    known: str | None = None
+
+
+def run_all(url, engines, scenarios, seed, out):
+    results = []
+    with sync_playwright() as playwright:
+        for engine in engines:
+            browser = getattr(playwright, engine).launch()
+            try:
+                for variant in VARIANTS.values():
+                    chosen = [
+                        s for s in scenarios if variant.name in s.variants and engine in s.engines
+                    ]
+                    if chosen:
+                        results += run_variant(browser, engine, variant, chosen, url, seed, out)
+            finally:
+                browser.close()
+    return results
+
+
+def run_variant(browser, engine, variant, scenarios, url, seed, out):
+    results = []
+    page = None
+    editor = None
+    for index, chosen in enumerate(scenarios):
+        if chosen.fresh and page is not None:
+            page.context.close()
+            page = None
+        if page is None:
+            page, editor = open_page(browser, engine, variant, url, seed + index)
+        start = time.monotonic()
+        error = None
+        try:
+            editor.new_note()
+            chosen.run(editor)
+            editor.expect_kept()
+        except (Failure, PlaywrightError, AssertionError) as failure:
+            error = str(failure).splitlines()[0] if isinstance(failure, PlaywrightError) else str(failure)
+            shot = out / f"{engine}-{variant.name}-{slug(chosen.name)}.png"
+            with contextlib.suppress(PlaywrightError):
+                shot.parent.mkdir(parents=True, exist_ok=True)
+                page.screenshot(path=shot)
+            # The next scenario starts from a new session.
+            with contextlib.suppress(PlaywrightError):
+                page.context.close()
+            page = None
+        result = Result(
+            engine, variant.name, chosen.name, error, time.monotonic() - start, chosen.known.get(engine)
+        )
+        report(result)
+        results.append(result)
+    if page is not None:
+        page.context.close()
+    return results
+
+
+def open_page(browser, engine, variant, url, seed):
+    context = browser.new_context(viewport=VIEWPORT, has_touch=variant.touch)
+    page = context.new_page()
+    params = {"mac": variant.mac, "seed": seed}
+    if variant.slow:
+        params.update(up=SLOW_UP_MS, down=SLOW_DOWN_MS)
+        if engine == "chromium":
+            session = context.new_cdp_session(page)
+            session.send("Emulation.setCPUThrottlingRate", {"rate": SLOW_CPU})
+    page.add_init_script(f"window.__richText = {json.dumps(params)};{INIT}")
+    page.add_init_script(HELPERS)
+    editor = Editor(page, engine, variant, seed)
+    editor.open(url)
+    return page, editor
+
+
+def report(result):
+    if result.error is None:
+        status = "ok  "
+    elif result.known:
+        status = "KNOWN"
+    else:
+        status = "FAIL"
+    print(f"{status} {result.engine:8} {result.variant:5} {result.name} ({result.seconds:.1f} s)", flush=True)
+    if result.error is not None:
+        print(f"     {result.error}", flush=True)
+    elif result.known:
+        print(f"     passed, though it is known to fail: {result.known}", flush=True)
+
+
+def slug(name):
+    return "".join(c if c.isalnum() else "-" for c in name.lower()).strip("-")
+
+
+# -- The system ------------------------------------------------------------
+
+
+def build(local):
+    print("==> building the world without the ports", flush=True)
+    command = ["./scripts/make-world.sh", "--without-ports"] + (["--local"] if local else [])
+    subprocess.run(command, cwd=ROOT, check=True)
+
+
+@contextlib.contextmanager
+def server():
+    """The system built in out/, on a free port, with the launcher app."""
+    port = free_port()
+    command = [
+        str(ROOT / "out" / "bin" / "wireos-server"),
+        "--listen",
+        f"127.0.0.1:{port}",
+        "--web-dir",
+        str(ROOT / "out" / "web"),
+    ]
+    environment = {key: value for key, value in os.environ.items() if key != "WIREOS_HOME"}
+    process = subprocess.Popen(
+        delegated(command), env=environment, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL
+    )
+    url = f"http://127.0.0.1:{port}"
+    try:
+        wait_until_served(url + "/")
+        yield url
+    finally:
+        process.terminate()
+        process.wait()
+
+
+def delegated(command):
+    """`command`, in a scope of the user's systemd manager with its cgroup
+    delegated, where the server limits each app; or as it is, where
+    WIREOS_LIMITS=none says to run the apps without limits."""
+    if os.environ.get("WIREOS_LIMITS") == "none":
+        return command
+    return ["systemd-run", "--user", "--scope", "--quiet", "--collect", "-p", "Delegate=yes", *command]
+
+
+def free_port():
+    with socket.socket() as probe:
+        probe.bind(("127.0.0.1", 0))
+        return probe.getsockname()[1]
+
+
+def wait_until_served(url, timeout_s=30):
+    deadline = time.monotonic() + timeout_s
+    while True:
+        try:
+            with urllib.request.urlopen(url) as response:
+                if response.status == 200:
+                    return
+        except OSError:
+            pass
+        if time.monotonic() > deadline:
+            raise SystemExit(f"{url} was not served within {timeout_s} s")
+        time.sleep(0.2)
+
+
+def main():
+    parser = argparse.ArgumentParser(
+        description=__doc__.split("\n\n")[0],
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+    )
+    parser.add_argument(
+        "--engine", action="append", choices=("chromium", "webkit"), help="test only in this browser (repeatable)"
+    )
+    parser.add_argument("--variant", action="append", choices=VARIANTS, help="run only this variant (repeatable)")
+    parser.add_argument("-k", dest="match", action="append", help="run only scenarios whose name has this (repeatable)")
+    parser.add_argument("--list", action="store_true", help="list the scenarios and their variants")
+    parser.add_argument("--seed", type=int, default=1, help="seed of the slow variant's delays")
+    parser.add_argument("--local", action="store_true", help="build the checkouts under world/ as they are")
+    parser.add_argument("--no-build", action="store_true", help="use the existing build in out/")
+    parser.add_argument("--url", help="test the server at URL, which runs already; builds nothing")
+    parser.add_argument("--out", type=Path, default=ROOT / "out" / "rich-text", help="where screenshots of failures go")
+    args = parser.parse_args()
+
+    scenarios = [
+        s for s in SCENARIOS if not args.match or any(m.lower() in s.name.lower() for m in args.match)
+    ]
+    if args.variant:
+        scenarios = [
+            dataclasses.replace(s, variants=tuple(v for v in s.variants if v in args.variant))
+            for s in scenarios
+        ]
+        scenarios = [s for s in scenarios if s.variants]
+    engines = args.engine or ["chromium", "webkit"]
+    if args.list:
+        for s in scenarios:
+            print(f"{s.name}: {', '.join(s.variants)}; {', '.join(e for e in s.engines if e in engines)}")
+        return
+    if not scenarios:
+        raise SystemExit("no scenario matches")
+
+    start = time.monotonic()
+    if args.url:
+        results = run_all(args.url.rstrip("/"), engines, scenarios, args.seed, args.out)
+    else:
+        if not args.no_build:
+            build(args.local)
+        with server() as url:
+            results = run_all(url, engines, scenarios, args.seed, args.out)
+
+    failed = [r for r in results if r.error is not None and not r.known]
+    known = [r for r in results if r.error is not None and r.known]
+    minutes, seconds = divmod(int(time.monotonic() - start), 60)
+    print()
+    passed = len(results) - len(failed) - len(known)
+    print(f"{passed} of {len(results)} passed in {minutes} min {seconds} s.")
+    for r in known:
+        print(f"  known: {r.engine} {r.variant} {r.name}: {r.known}")
+    if failed:
+        print("Failed:")
+        for r in failed:
+            print(f"  {r.engine} {r.variant} {r.name}: {r.error}")
+        print(f"Screenshots of the failures are in {args.out}.")
+        sys.exit(1)
+
+
+if __name__ == "__main__":
+    main()

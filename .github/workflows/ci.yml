@@ -74,6 +74,29 @@ jobs:
         run: ./scripts/make-world.sh --without-ports
       - name: Check every repository
         run: ./scripts/check-world.sh
+      # NOT VERIFIED ON THIS RUNNER. The end-to-end tests of rich text
+      # run Notes in Playwright's Chromium and WebKit, which are
+      # downloaded here with the libraries WebKit needs. The apps run
+      # without limits, since the systemd manager above may not work.
+      # Until this step has been seen to pass here, its failure does not
+      # fail the job: the next step says so in the run's summary
+      # instead. Once it passes, remove continue-on-error and the next
+      # step.
+      - uses: astral-sh/setup-uv@v6
+      - name: Test the rich text editor in Chromium and WebKit (allowed to fail)
+        id: rich-text
+        continue-on-error: true
+        timeout-minutes: 60
+        env:
+          WIREOS_LIMITS: none
+        run: |
+          uv run --with playwright playwright install --with-deps chromium webkit
+          uv run --with playwright scripts/test-rich-text.py --no-build
+      - name: Say that the rich text editor was not tested
+        if: steps.rich-text.outcome != 'success'
+        run: |
+          echo "::warning title=The rich text editor was not tested::scripts/test-rich-text.py failed or could not run; see its step."
+          echo "**The rich text editor was not tested**, or a scenario failed: see the step of scripts/test-rich-text.py." >> "$GITHUB_STEP_SUMMARY"
       # NOT VERIFIED ON THIS RUNNER. A port is built in a container
       # image with rootless podman, which was tried with podman 5.4 on
       # Debian 13 only; the runner has an older podman of its own. Until

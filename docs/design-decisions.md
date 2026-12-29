@@ -1242,3 +1242,52 @@ the design.
 | Any JSON value, objects and arrays too | No one control for it, and no form to write it into a port's file |
 | A port's adapter as a script of its own | Code that the service would run for every start, outside the sandbox or in it; a few formats cover the files of the programs to port |
 
+
+## 32. Rich text is tested end to end, in Chromium and WebKit
+
+**Decided:** 2026-12-29
+
+A rich text field is the browser's own `contenteditable`, edited with
+its own commands, under a toolbar the app draws on the canvas, with
+each change on its way to the app and each command on its way back
+([ViewWire's design decision 31](https://github.com/wireos-dev/viewwire/blob/main/docs/design-decisions.md#31-text-fields-are-edited-by-the-displays-own-controls)).
+What it does depends on the browser engine, the pointer, and the timing
+of messages: on an iPad, a tap on Notes' toolbar did nothing after a
+new note, since WebKit, with touch, took the selection out of the field
+before the field heard of it; and a second tap did nothing before the
+first command came back, since the toolbar's button was made anew
+between two messages of one press. Neither shows in a test of the
+display or of the app alone.
+
+- **`scripts/test-rich-text.py` drives Notes in real browsers**, with
+  Playwright: Chromium and WebKit, the engine of every browser on an
+  iPad. It starts a server of its own on the system that
+  `make-world.sh` built, and taps, types, pastes, and uses the
+  shortcuts as a person does, with the pointer, with touch, and as on
+  a Mac.
+- **It checks what the app is given and what it keeps**, not the page's
+  markup: the Markdown of the last change the display sent, decoded
+  from the WebSocket, and the Markdown of the note opened again, which
+  the display builds from what the app kept. It fails if the display
+  built the content from the app's text while it was edited. Where
+  markup matters, it checks that pasted and typed markup never becomes
+  elements and that no script runs.
+- **Races are made to happen**, in a slow variant: each message of the
+  WebSocket waits a random time, in order, from a fixed seed, so that a
+  failure happens again with the same seed; Chromium's CPU is slowed
+  too.
+- **Nothing in the display is there for the tests.** The script reads
+  only what any page could: the DOM, and the messages on the socket.
+- **It runs apart from `check.sh`**, as `screenshots.py` does: it needs
+  browsers and takes minutes. CI runs it after the checks, in a step
+  that is allowed to fail until it has been seen to pass there.
+- A failure that is known and not yet fixed is marked in the scenario,
+  for its engine, and recorded in ViewWire's TODO list: it is reported,
+  and does not fail the run.
+
+| Alternative | Why not |
+|---|---|
+| Tests of the display's `rich` module in a headless browser, with `wasm-bindgen-test` | They test the field alone; both bugs above were in the timing between the field, the app, and the commands |
+| A hook in the display that the tests call, such as one that reads the field's Markdown | Code in every display that only tests use, and a test of the hook rather than of what the app is sent |
+| Chromium only | The bug that was reported happened only in WebKit, with touch |
+| A real iPad | Not automatic; Playwright's WebKit with touch reproduced it |
