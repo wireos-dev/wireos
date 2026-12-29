@@ -905,6 +905,182 @@ def _(e):
     e.expect("# T\na\n- ")
 
 
+# Lists from Markdown typed at the start of a line.
+
+TYPED = (("- ", "- "), ("* ", "* "), ("1. ", "1. "), ("12. ", "1. "))
+
+
+def typed_scenario(typed, prefix):
+    @scenario(f"typing {typed!r} at the start of a line makes a list")
+    def _(e):
+        lines(e, typed + "milk")
+        e.expect(f"# T\n{prefix}milk")
+
+
+for pair in TYPED:
+    typed_scenario(*pair)
+
+
+@scenario("a dash and a space typed one at a time", variants=("mouse", "touch", "slow"))
+def _(e):
+    lines(e, "-")
+    e.type(" ")
+    e.type("milk")
+    e.press("Enter")
+    e.type("eggs")
+    e.expect("# T\n- milk\n- eggs")
+
+
+@scenario("a dash in the middle of a line stays text")
+def _(e):
+    lines(e, "a - b", "c * d", "e 1. f")
+    e.expect("# T\na - b\nc \\* d\ne 1. f")
+
+
+@scenario("a dash typed in a heading or code stays text")
+def _(e):
+    lines(e, "x")
+    e.tool("heading")
+    e.press("Enter")
+    e.tool("heading")
+    e.type("- h")
+    e.press("Enter")
+    e.tool("monospaced")
+    e.type("- c")
+    e.expect("# T\n## x\n## - h\n```\n- c\n```")
+
+
+@scenario("a dash typed before the text of a line")
+def _(e):
+    lines(e, "milk")
+    e.caret("milk", after=False)
+    e.type("- ")
+    e.expect("# T\n- milk")
+
+
+# Keyboard shortcuts: Apple Notes' on a Mac, with Command, and the same
+# with Control elsewhere.
+
+SHORTCUTS = ("mouse", "mac")
+
+
+@scenario("shortcuts of the blocks", variants=SHORTCUTS)
+def _(e):
+    lines(e, "a")
+    for keys, prefix in (("Shift+T", "# "), ("Shift+H", "## "), ("Shift+J", "### "), ("Shift+B", "")):
+        e.shortcut(keys)
+        e.expect(f"# T\n{prefix}a")
+    e.shortcut("Shift+M")
+    e.expect("# T\n```\na\n```")
+
+
+@scenario("shortcuts of the styles", variants=SHORTCUTS)
+def _(e):
+    lines(e, "a word b")
+    for keys, opener, closer in (("b", "**", "**"), ("i", "*", "*"), ("u", "<u>", "</u>")):
+        e.select("word")
+        e.shortcut(keys)
+        e.expect(f"# T\na {opener}word{closer} b")
+        e.select("word")
+        e.shortcut(keys)
+        e.expect("# T\na word b")
+
+
+@scenario("shortcuts of the lists", variants=SHORTCUTS)
+def _(e):
+    lines(e, "a")
+    for keys, prefix in (
+        ("Shift+Digit7", "* "),
+        ("Shift+Digit8", "- "),
+        ("Shift+Digit9", "1. "),
+        ("Shift+L", "- [ ] "),
+    ):
+        e.shortcut(keys)
+        e.expect(f"# T\n{prefix}a")
+
+
+@scenario("shortcuts that check and nest items", variants=SHORTCUTS)
+def _(e):
+    lines(e, "a")
+    e.tool("checklist")
+    e.press("End", "Enter")
+    e.type("b")
+    e.shortcut("Shift+U")
+    e.expect("# T\n- [ ] a\n- [x] b")
+    e.shortcut("BracketRight")
+    e.expect("# T\n- [ ] a\n  - [x] b")
+    e.shortcut("BracketLeft")
+    e.expect("# T\n- [ ] a\n- [x] b")
+
+
+@scenario("shortcuts that move an item", variants=SHORTCUTS)
+def _(e):
+    lines(e, "- a", "b", "c")
+    move = "Control+Meta" if e.variant.mac else "Alt+Shift"
+    e.press(f"{move}+ArrowUp")
+    e.expect("# T\n- a\n- c\n- b")
+    e.caret("a")
+    e.press(f"{move}+ArrowDown")
+    e.expect("# T\n- c\n- a\n- b")
+
+
+# Pasting, and what must never become markup.
+
+
+@scenario("pasted text is inserted as text")
+def _(e):
+    lines(e, "a")
+    e.paste(text="pasted")
+    e.expect("# T\napasted")
+
+
+@scenario("pasted HTML gives its text only")
+def _(e):
+    lines(e, "a")
+    e.paste(text="bold", html='<b onclick="alert(1)">bold</b><script>alert(1)</script><img src=x onerror=alert(1)>')
+    e.expect("# T\nabold")
+    e.expect_safe()
+
+
+@scenario("pasted markup as text stays text")
+def _(e):
+    lines(e, "")
+    e.paste(text='<img src=x onerror="alert(1)"><script>alert(1)</script>')
+    e.expect('# T\n\\<img src=x onerror="alert(1)">\\<script>alert(1)\\</script>')
+    e.expect_safe()
+
+
+@scenario("pasted Markdown stays text")
+def _(e):
+    lines(e, "")
+    e.paste(text="**x** - [ ] y")
+    e.expect("# T\n\\*\\*x\\*\\* - [ ] y")
+
+
+@scenario("typed markup stays text")
+def _(e):
+    lines(e, "<u>u</u> <b>b</b> <a href='javascript:alert(1)'>x</a>")
+    e.expect("# T\n\\<u>u\\</u> \\<b>b\\</b> \\<a href='javascript:alert(1)'>x\\</a>")
+    e.expect_safe()
+
+
+@scenario("a drop is refused")
+def _(e):
+    lines(e, "a")
+    refused = e.page.evaluate(
+        """() => {
+          const data = new DataTransfer();
+          data.setData('text/html', '<img src=x onerror=alert(1)>');
+          const event = new DragEvent('drop', { dataTransfer: data, bubbles: true, cancelable: true });
+          return !__rt.editor().dispatchEvent(event);
+        }"""
+    )
+    if not refused:
+        raise Failure("the editor took a drop")
+    e.expect("# T\na")
+    e.expect_safe()
+
+
 # -- Running ---------------------------------------------------------------
 
 
