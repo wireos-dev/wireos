@@ -169,6 +169,31 @@ Moving the lock is not a release. To release, when asked to:
 Record notable changes to the system, and to the apps, under
 `Unreleased` in [CHANGELOG.md](CHANGELOG.md) as they are made.
 
+### Where work is done
+
+- **This checkout is for the next patch release.** `~/Code/wireos`, with
+  its `world/`, holds small fixes only, made by one agent at a time, and
+  each is committed, pushed, and locked with `bump-world.sh` as soon as
+  it is done, so that the tree is clean and can be released at any
+  time.
+- **A feature for the next minor release is worked on in a copy of the
+  whole tree**, `world/` and `out/` included: `cp -a ~/Code/wireos
+  ~/Code/wireos-0.8`. Every checkout in it is a clone of its own, so its
+  branches, builds, and commits do not touch this one. A server started
+  there listens on another port, such as `--listen 127.0.0.1:8081`.
+- **Its branches are named for the release and the feature**, the same
+  in every repository it changes: `0.8/settings`. Not `v0.8.0-…`, which
+  a tag could be mistaken for. They may be pushed, for a backup and for
+  CI, and are deleted with `git push origin --delete` once merged.
+- **To merge**, each repository is rebased onto its `main` and pushed in
+  the order they depend on each other: `viewwire`, then `wireos`'s own
+  code, such as its `ts/` package, then the apps' repositories and
+  `linux-ports`, and last `bump-world.sh` in `wireos`. History is never
+  rewritten on `main`: a merged branch is a fast-forward of it.
+- **Day to day, build with `make-world.sh --local`.** Without `--local`
+  it builds what `world.lock` names, which is how a release is checked:
+  after `bump-world.sh`, every repository on `main` and clean.
+
 Never change a version in a `Cargo.toml` or make or move a tag by hand,
 in any of the repositories, and never push tags with `--tags`.
 
