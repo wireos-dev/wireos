@@ -347,8 +347,10 @@ fn the_terminal_s_menu_is_drawn_by_the_built_system_ui_and_a_pick_reaches_the_te
 
     live.tap(button);
     live.until("the system UI draws the Terminal's menu", |live| {
-        live.drawn("Font Size: 15") == 1 && live.drawn("Dracula") == 1
+        live.drawn("Font Size: 15") == 1 && live.drawn("Larger") == 1
     });
+    // The font size alone: the themes are chosen in the Settings app.
+    assert!(!live.display.draws_text_with("Theme"));
     // The keys go to the system menu, not to the shell.
     assert_eq!(live.focus_of_the_open_app(), None);
     let larger = live.display.find_text("Larger")[0];
@@ -604,9 +606,9 @@ fn the_built_reminders_reads_the_users_setting_and_follows_a_change() {
 
 /// The Terminal's settings, with nothing standing in: the port starts
 /// with what the user set, which the service wrote to the file its
-/// adapter names and bound into the sandbox; a pick in its system menu
-/// sets the user's setting; and a change the Settings app makes while
-/// it runs reaches it as an event. Skipped where the image or the system
+/// adapter names and bound into the sandbox; a pick of the font size in
+/// its system menu sets the user's setting; and a theme the Settings app
+/// picks while it runs reaches it as an event and recolors it. Skipped where the image or the system
 /// UI is not built.
 #[cfg(target_os = "linux")]
 #[test]
@@ -652,7 +654,10 @@ fn the_terminal_starts_with_the_users_settings_and_keeps_them_in_step() {
     });
     assert_eq!(settings(&live)["theme"], "");
 
-    // The Settings app picks a theme.
+    // The menu has no theme: the Settings app picks one, and the
+    // Terminal is drawn in its colors, Dracula's background.
+    assert_eq!(live.drawn("Theme"), 0);
+    assert!(live.display.fills(0x282a36).is_empty());
     let change = live
         .service
         .settings
@@ -661,9 +666,13 @@ fn the_terminal_starts_with_the_users_settings_and_keeps_them_in_step() {
         .expect("a change");
     live.service.settings_changed(&[change]);
     live.until("the menu is closed", |live| live.drawn("Larger") == 0);
-    live.tap(button);
-    live.until("the menu says the theme the Settings app picked", |live| {
-        live.drawn("Theme: Dracula") == 1 && live.drawn("Font Size: 19") == 1
+    live.until("the terminal is drawn in the theme's colors", |live| {
+        !live.display.fills(0x282a36).is_empty()
     });
+    live.tap(button);
+    live.until("the menu says the size, and no theme", |live| {
+        live.drawn("Font Size: 19") == 1
+    });
+    assert!(!live.display.draws_text_with("Theme"));
     assert!(live.display.find_text(GIVEN_UP).is_empty());
 }

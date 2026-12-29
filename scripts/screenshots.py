@@ -265,13 +265,9 @@ CALENDAR_WEEK = (106, 78)
 MENU_BUTTON = (VIEWPORT["width"] - 32, 24)
 
 
-# In the Settings app: Notes and the Terminal in its list of apps, the
-# button of the Terminal's theme, at the end of its row, and the field
-# that searches the themes once it is tapped.
+# In the Settings app: Notes and the Terminal in its list of apps.
 SETTINGS_NOTES = (110, 224)
 SETTINGS_TERMINAL = (110, 261)
-SETTINGS_THEME = (588, 232)
-SETTINGS_SEARCH = (420, 158)
 
 
 def key(label):
@@ -299,8 +295,8 @@ SCENES = {
     ],
     "reminders": [Wait(500), *open_app("Reminders"), Wait(1500)],
     "notes": [Wait(500), *open_app("Notes"), Wait(1500)],
-    # The Settings app at Notes, and the Terminal's themes, a choice
-    # among many, searched.
+    # The Settings app at Notes, and the Terminal's themes, a grid of
+    # cards, each with the preview the port drew.
     "settings": [
         Wait(500),
         *open_app("Settings"),
@@ -317,15 +313,7 @@ SCENES = {
         Wait(1500),
         Click(*SETTINGS_TERMINAL),
         Idle(1.0),
-        Wait(500),
-        Click(*SETTINGS_THEME),
-        Idle(1.0),
-        Wait(500),
-        Click(*SETTINGS_SEARCH),
-        Idle(0.3),
-        Type("solar"),
-        Idle(1.0),
-        Wait(500),
+        Wait(1000),
     ],
     "calculator": [
         Wait(500),

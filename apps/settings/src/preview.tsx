@@ -54,6 +54,9 @@ function drawn<Msg>(
           family: element.font ?? "sans-serif",
         }}
         color={color(element.color)}
+        // To the frame's right edge: a label's own width is an estimate,
+        // narrower than some fonts draw, and would clip the text.
+        sizing={{ width: (1 - x) * width, height: "fit" }}
       >
         {element.text}
       </Label>
