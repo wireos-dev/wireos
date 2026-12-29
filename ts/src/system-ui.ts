@@ -48,7 +48,56 @@ export type SystemUiEvent =
       readonly anchor: Icon;
       readonly shortcutModifier: ShortcutModifier;
     }
-  | { readonly kind: "closed" };
+  | { readonly kind: "closed" }
+  /** The prompt field under the open app, or `undefined` when no field
+   * is shown. */
+  | { readonly kind: "prompt"; readonly prompt: PromptView | undefined };
+
+/** One prompt the user typed under an app, and what came of it. */
+export interface PromptExchange {
+  readonly prompt: string;
+  /** The model's words, so far while it works. */
+  readonly reply: string;
+  /** What is being done now, while the agent works. */
+  readonly doing?: string;
+  /** The titles of the tools that changed something. */
+  readonly done: readonly string[];
+  /** Whether the prompt failed; the reply says why. */
+  readonly failed: boolean;
+}
+
+/** Where an app's conversation stands: nothing runs, the agent works,
+ * or the model asked the user something and waits for a reply. */
+export type PromptState = "idle" | "working" | "asking";
+
+/** What a prompt cost, as OpenRouter reported it. */
+export interface PromptUsage {
+  /** The model's name, such as "Claude Sonnet 5.6". */
+  readonly model: string;
+  readonly tokens: number;
+  /** In US dollars. */
+  readonly cost: number;
+  /** How many times the model was asked. */
+  readonly requests: number;
+}
+
+/** The prompt field under the open app, as the service describes it. */
+export interface PromptView {
+  /** The open app, as the registry names it. */
+  readonly app: MenuOwner;
+  /** OpenRouter's ID of the model. */
+  readonly model: string;
+  /** The height of the field's strip, at the bottom of the viewport,
+   * which the app's slot leaves free. */
+  readonly height: number;
+  readonly state: PromptState;
+  /** The app's conversation, the newest last. */
+  readonly exchanges: readonly PromptExchange[];
+  /** What the last prompt cost, once one was answered. */
+  readonly usage?: PromptUsage;
+  /** What the connection's prompts cost in all. */
+  readonly total: { readonly cost: number; readonly requests: number };
+}
 
 /** The modifier that the shortcuts of the system menu are pressed with, the
  * one of the display's platform: Command on a Mac, Control elsewhere. */
@@ -62,6 +111,9 @@ export interface SystemUiArea {
   pick(id: string): Promise<void>;
   /** Says the user closed the system menu without picking anything. */
   dismiss(): Promise<void>;
+  /** Sends what the user typed in the prompt field under the open app.
+   * Rejected if no field is shown, or a prompt of the app runs. */
+  prompt(text: string): Promise<void>;
   /** Has `handler` called for every event of the area from now on. */
   onEvent(handler: (event: SystemUiEvent) => void): void;
 }
@@ -177,6 +229,86 @@ function ownerOf(value: unknown): MenuOwner {
   return { name: value["name"], color: Number.parseInt(color.slice(1), 16) };
 }
 
+function isNumber(value: unknown): value is number {
+  return typeof value === "number" && Number.isFinite(value) && value >= 0;
+}
+
+function textOf(value: unknown, longest = 8192): string {
+  if (typeof value !== "string" || value.length > longest) {
+    throw new NotAMenu();
+  }
+  return value;
+}
+
+function exchangeOf(value: unknown): PromptExchange {
+  if (!isObject(value) || !Array.isArray(value["done"])) {
+    throw new NotAMenu();
+  }
+  const doing = value["doing"];
+  return {
+    prompt: textOf(value["prompt"]),
+    reply: textOf(value["reply"]),
+    ...(doing === undefined ? {} : { doing: textOf(doing, 400) }),
+    done: value["done"].map((done: unknown) => textOf(done, 400)),
+    failed: value["failed"] === true,
+  };
+}
+
+function usageOf(value: unknown): PromptUsage | undefined {
+  if (value === null || value === undefined) {
+    return undefined;
+  }
+  if (
+    !isObject(value) ||
+    !isNumber(value["tokens"]) ||
+    !isNumber(value["cost"]) ||
+    !isNumber(value["requests"])
+  ) {
+    throw new NotAMenu();
+  }
+  return {
+    model: textOf(value["model"], 200),
+    tokens: value["tokens"],
+    cost: value["cost"],
+    requests: value["requests"],
+  };
+}
+
+/** The prompt field of `systemUi.promptChanged`, or undefined for none. */
+function promptOf(value: unknown): PromptView | undefined {
+  if (value === null) {
+    return undefined;
+  }
+  if (!isObject(value) || !Array.isArray(value["exchanges"])) {
+    throw new NotAMenu();
+  }
+  const state = value["state"];
+  if (state !== "idle" && state !== "working" && state !== "asking") {
+    throw new NotAMenu();
+  }
+  const height = value["height"];
+  const total = value["total"];
+  if (
+    !isNumber(height) ||
+    height > MAX_EXTENT ||
+    !isObject(total) ||
+    !isNumber(total["cost"]) ||
+    !isNumber(total["requests"])
+  ) {
+    throw new NotAMenu();
+  }
+  const usage = usageOf(value["usage"]);
+  return {
+    app: ownerOf(value["app"]),
+    model: textOf(value["model"], 200),
+    height,
+    state,
+    exchanges: value["exchanges"].map(exchangeOf),
+    ...(usage === undefined ? {} : { usage }),
+    total: { cost: total["cost"], requests: total["requests"] },
+  };
+}
+
 /** The event of `method` with `params`, or undefined if it is not one of
  * the area's or not as the area sends it. */
 export function systemUiEvent(
@@ -202,6 +334,8 @@ export function systemUiEvent(
         };
       case "systemUi.menuClosed":
         return { kind: "closed" };
+      case "systemUi.promptChanged":
+        return { kind: "prompt", prompt: promptOf(params["prompt"]) };
       default:
         return undefined;
     }
@@ -223,6 +357,10 @@ export class SystemUi implements SystemUiArea {
 
   async dismiss(): Promise<void> {
     await this.channel.request("systemUi.dismiss");
+  }
+
+  async prompt(text: string): Promise<void> {
+    await this.channel.request("systemUi.prompt", { text });
   }
 
   onEvent(handler: (event: SystemUiEvent) => void): void {

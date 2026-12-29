@@ -37,6 +37,10 @@ export {
 } from "./menu.ts";
 export {
   type MenuOwner,
+  type PromptExchange,
+  type PromptState,
+  type PromptUsage,
+  type PromptView,
   SystemUi,
   type SystemUiArea,
   type ShortcutModifier,

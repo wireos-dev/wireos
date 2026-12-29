@@ -1,0 +1,51 @@
+import { expect, test } from "bun:test";
+import { systemUiEvent } from "../src/index.ts";
+
+const PROMPT = {
+  app: { name: "Calendar", color: "#ff3b30" },
+  model: "anthropic/claude-sonnet-5.6",
+  height: 64,
+  state: "asking",
+  exchanges: [
+    { prompt: "Lunch with Amy", reply: "Which day?", done: [], failed: false },
+    {
+      prompt: "Friday",
+      reply: "Adding",
+      doing: "Create an event",
+      done: ["Create an event"],
+      failed: false,
+    },
+  ],
+  usage: { model: "Claude Sonnet 5.6", tokens: 1240, cost: 0.004, requests: 2 },
+  total: { cost: 0.012, requests: 5 },
+};
+
+test("the prompt field is told with its conversation and what it cost", () => {
+  const event = systemUiEvent("systemUi.promptChanged", { prompt: PROMPT });
+  expect(event).toEqual({
+    kind: "prompt",
+    prompt: {
+      ...PROMPT,
+      state: "asking",
+      app: { name: "Calendar", color: 0xff3b30 },
+    },
+  } as never);
+  expect(systemUiEvent("systemUi.promptChanged", { prompt: null })).toEqual({
+    kind: "prompt",
+    prompt: undefined,
+  });
+});
+
+test("a prompt field that is not as the service sends it is dropped", () => {
+  for (const broken of [
+    { ...PROMPT, state: "thinking" },
+    { ...PROMPT, height: -1 },
+    { ...PROMPT, exchanges: [{ prompt: 1 }] },
+    { ...PROMPT, usage: { tokens: "many" } },
+    { ...PROMPT, total: undefined },
+  ]) {
+    expect(
+      systemUiEvent("systemUi.promptChanged", { prompt: broken }),
+    ).toBeUndefined();
+  }
+});
