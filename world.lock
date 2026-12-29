@@ -2,6 +2,6 @@
 # by scripts/bump-world.sh; read by scripts/make-world.sh. Each line is a git
 # repository and a commit.
 https://github.com/wireos-dev/viewwire a33e56ba27d91432e7d7ab918bd641a282589142
-https://github.com/wireos-dev/builtin-apps fbc470342fe18953ad15ad1e91a64ab82a9c168d
+https://github.com/wireos-dev/builtin-apps 8596b19b7f052d48576ca3ad737f66dabb7512ed
 https://github.com/wireos-dev/demo-apps e4c74a1d7ecb17e18cbb163cf6b6140c2588d32f
 https://github.com/wireos-dev/linux-ports 6e0cc9e6f12a3b08b38e0cc636bc53209ee024e6
