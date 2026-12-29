@@ -188,7 +188,9 @@ Record notable changes to the system, and to the apps, under
 - **Its branches are named for the release and the feature**, the same
   in every repository it changes: `0.8/settings`. Not `v0.8.0-…`, which
   a tag could be mistaken for. They may be pushed, for a backup and for
-  CI, and are deleted with `git push origin --delete` once merged.
+  CI, and are deleted with `git push origin --delete` once merged. A
+  feature branch that was rebased onto `main` may be pushed with
+  `git push --force-with-lease origin BRANCH`; `main` never is.
 - **To merge**, each repository is rebased onto its `main` and pushed in
   the order they depend on each other: `viewwire`, then `wireos`'s own
   code, such as its `ts/` package, then the apps' repositories and
