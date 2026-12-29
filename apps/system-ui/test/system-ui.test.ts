@@ -175,3 +175,29 @@ test("an item shows its first shortcut, with the modifier of the platform", () =
   expect(shortcutText(item, "meta")).toBe("\u2318F");
   expect(shortcutText({ id: "x", label: "X" }, "control")).toBe("");
 });
+
+test("other keys, and picks and dismissals with no menu open, do nothing", () => {
+  const harness = new Harness();
+  harness.open();
+  harness.press("ArrowDown");
+  harness.press("a");
+  harness.press("Tab");
+  expect(harness.app.highlight).toBe("font.larger");
+  harness.press("Escape");
+  // Once the menu is gone, a pick or a dismissal that was on its way,
+  // such as a second tap, asks the system for nothing.
+  harness.app.update({ kind: "pick", id: "font.larger" });
+  harness.app.update({ kind: "dismiss" });
+  expect(harness.system.said).toEqual(["dismiss"]);
+});
+
+test("the scrim under the panel covers the screen to its corners", () => {
+  const harness = new Harness();
+  harness.open();
+  const { display, now } = harness.bench;
+  const scrim = display
+    .draw(now)
+    .find((one) => one.kind === "fill" && one.rect?.[2] === 800);
+  expect(scrim?.rect).toEqual([0, 0, 800, 600]);
+  expect(scrim?.cornerRadius ?? 0).toBe(0);
+});

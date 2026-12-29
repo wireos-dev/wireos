@@ -411,7 +411,10 @@ export class SystemUi implements App<Msg> {
       text: SCRIM_COLOR,
     };
     const scrim = element<Msg>(
-      new Button<Msg>("", scrimStyle, { onTap: { kind: "dismiss" } }),
+      new Button<Msg>("", scrimStyle, {
+        onTap: { kind: "dismiss" },
+        cornerRadius: 0,
+      }),
       {
         sizing: Sizing.FILL,
       },

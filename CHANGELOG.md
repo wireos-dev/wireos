@@ -49,6 +49,13 @@ one-line summary.
   app's tile laid out at full size and scaled down as one, instead of
   tiles of their colors only.
 
+- Buttons are rounded rectangles, as ViewWire's `Button` now is by
+  default; the system UI's scrim keeps square corners.
+
+- Reminders lists a reminder due on a day by when that day starts in
+  the user's time zone, not at midnight UTC, which put it after the
+  next day's reminders west of UTC.
+
 - The Terminal keeps running when Home closes it, as Calendar,
   Reminders, and Notes do: its shell and what it printed are there when
   it is opened again. `exit` ends it.
