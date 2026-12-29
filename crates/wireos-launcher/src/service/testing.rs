@@ -308,6 +308,10 @@ impl Channel {
     }
 }
 
+/// The fetcher's end of a channel to a fetcher, the directory of
+/// pictures it was given, and the path they are served at.
+pub type Fetcher = (Channel, Option<std::path::PathBuf>, String);
+
 /// The program of an app that was started, and the files it was given.
 pub type Given = (&'static str, Vec<GivenFile>);
 
@@ -333,6 +337,9 @@ pub struct StandIns {
     /// The agent's end of each channel to an agent that was started, in
     /// order.
     pub agents: Arc<Mutex<Vec<Channel>>>,
+    /// The fetcher's end of each channel to a fetcher that was started,
+    /// with the directory and path of pictures it was given.
+    pub fetchers: Arc<Mutex<Vec<Fetcher>>>,
 }
 
 impl StandIns {
@@ -368,6 +375,30 @@ impl StandIns {
 }
 
 impl Start for StandIns {
+    fn start_fetcher(
+        &mut self,
+        images: Option<&std::path::Path>,
+        prefix: &str,
+    ) -> io::Result<crate::net::FetcherLink> {
+        if self.failing.load(Ordering::Relaxed) {
+            return Err(io::Error::other("no such program"));
+        }
+        let (ours, theirs) = UnixStream::pair()?;
+        let (_, viewwire) = UnixStream::pair()?;
+        let channel = Channel {
+            stream: theirs,
+            viewwire,
+            received: Vec::new(),
+            requests: 0,
+        };
+        self.fetchers.lock().unwrap().push((
+            channel,
+            images.map(std::path::Path::to_path_buf),
+            prefix.to_owned(),
+        ));
+        crate::net::FetcherLink::over(ours)
+    }
+
     fn start_agent(
         &mut self,
         config: &crate::agent::ModelConfig,

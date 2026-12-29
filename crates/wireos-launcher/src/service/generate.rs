@@ -95,6 +95,7 @@ impl Service {
                 };
                 let entry = spec.entry(program, &bundle);
                 let index = self.put_generated(ui, entry, replaces);
+                self.declare_hosts(index, spec.hosts.clone());
                 if let Some(generator) = &mut self.generator {
                     generator.finished(index);
                 }

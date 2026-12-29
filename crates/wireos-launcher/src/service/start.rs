@@ -10,6 +10,7 @@ use crate::agent::{AgentLink, ModelConfig};
 use crate::generator::{AppLog, Step};
 use crate::image::Image;
 use crate::limits::{Cgroups, Limits};
+use crate::net::FetcherLink;
 use crate::process::ProcessLink;
 use crate::registry::{
     Kind, RegisteredApp, apps_dir, generator_beside, generator_dir, images_beside, images_dir,
@@ -18,6 +19,9 @@ use crate::registry::{
 use crate::sandbox::{BuildStep, Sandbox};
 use crate::settings::{self, Declaration, load};
 use crate::system_channel::SystemLink;
+
+/// The fetcher's program, in the directory of the programs.
+pub const FETCHER_PROGRAM: &str = "wireos-fetcher";
 
 /// The agent's program, in the directory of the programs.
 pub const AGENT_PROGRAM: &str = "agent";
@@ -71,6 +75,16 @@ pub trait Start: Send {
         Err(io::Error::new(
             io::ErrorKind::Unsupported,
             "no agent is started here",
+        ))
+    }
+
+    /// Starts the fetcher, which writes the pictures it fetches to
+    /// `images`, served at the path `prefix` (design decision 35).
+    fn start_fetcher(&mut self, images: Option<&Path>, prefix: &str) -> io::Result<FetcherLink> {
+        let _ = (images, prefix);
+        Err(io::Error::new(
+            io::ErrorKind::Unsupported,
+            "no fetcher is started here",
         ))
     }
 
@@ -280,6 +294,22 @@ impl Start for Processes {
             None => None,
         };
         AgentLink::spawn(&mut command, cgroup, config).map_err(|error| self.sandbox.explain(error))
+    }
+
+    /// The fetcher, `wireos-fetcher` in the directory of the programs,
+    /// in a sandbox with a network, in a cgroup with an app's limits.
+    fn start_fetcher(&mut self, images: Option<&Path>, prefix: &str) -> io::Result<FetcherLink> {
+        let mut command =
+            self.sandbox
+                .fetcher_command(&self.dir.join(FETCHER_PROGRAM), images, prefix)?;
+        let cgroup = match &self.cgroups {
+            Some(cgroups) => {
+                self.started += 1;
+                Some(cgroups.create_app(&format!("fetcher-{}", self.started))?)
+            }
+            None => None,
+        };
+        FetcherLink::spawn(&mut command, cgroup).map_err(|error| self.sandbox.explain(error))
     }
 
     /// Asked on every frame, and so looked at once.

@@ -113,6 +113,40 @@ impl Sandbox {
         }
     }
 
+    /// The command that starts the fetcher, `program`, in this sandbox,
+    /// with a network, as the agent is, and `images`, the directory the
+    /// session's pictures go to, writable at `/images`; with no sandbox,
+    /// as it is, with an environment of its own.
+    pub fn fetcher_command(
+        self,
+        program: &Path,
+        images: Option<&Path>,
+        prefix: &str,
+    ) -> io::Result<Command> {
+        let mut command = match self {
+            Sandbox::None => {
+                let mut command = Command::new(program);
+                command.env_clear();
+                if let Some(images) = images {
+                    command.arg("--images").arg(images);
+                }
+                command
+            }
+            Sandbox::Bubblewrap => {
+                let mut command =
+                    bubblewrap_with_binds(program, true, images.map(|dir| (dir, IMAGES_DIR)))?;
+                if images.is_some() {
+                    command.args(["--images", IMAGES_DIR]);
+                }
+                command
+            }
+        };
+        if images.is_some() {
+            command.args(["--prefix", prefix]);
+        }
+        Ok(command)
+    }
+
     /// The command that starts the program of `image` in this sandbox,
     /// with the image's root file system as `/`, and each of `files`,
     /// a file of the machine and a path inside the image's home
@@ -280,6 +314,19 @@ pub const BUILD_TMP_BYTES: u64 = 16 * 1024 * 1024;
 
 /// bubblewrap for `program`, with the machine's network if `network`.
 fn bubblewrap_with(program: &Path, network: bool) -> io::Result<Command> {
+    bubblewrap_with_binds(program, network, None)
+}
+
+/// Where the fetcher writes the session's pictures, in its sandbox.
+const IMAGES_DIR: &str = "/images";
+
+/// [`bubblewrap_with`], and the directory `writable.0` bound writable at
+/// `writable.1`.
+fn bubblewrap_with_binds(
+    program: &Path,
+    network: bool,
+    writable: Option<(&Path, &str)>,
+) -> io::Result<Command> {
     // Inside, the program keeps the name it was asked for by.
     let name = program.file_name().ok_or_else(|| {
         io::Error::new(io::ErrorKind::InvalidInput, "the program has no file name")
@@ -305,7 +352,14 @@ fn bubblewrap_with(program: &Path, network: bool) -> io::Result<Command> {
         .args(["--proc", "/proc", "--dev", "/dev"])
         .arg("--ro-bind")
         .arg(&program)
-        .arg(&inside)
+        .arg(&inside);
+    if let Some((outside, inside)) = writable {
+        command
+            .arg("--bind")
+            .arg(outside.canonicalize()?)
+            .arg(inside);
+    }
+    command
         // What bubblewrap made is in memory: writable, it would let the
         // app fill the machine's memory with files.
         .args(["--remount-ro", "/dev", "--remount-ro", "/"])
@@ -590,6 +644,23 @@ mod tests {
             assert!(!joined.contains("/etc/resolv.conf"), "{joined}");
             assert!(Sandbox::None.build_command(&kit, &src, &out, step).is_err());
         }
+    }
+
+    #[test]
+    fn the_fetcher_has_the_network_and_writes_only_the_sessions_pictures() {
+        let dir = std::env::temp_dir();
+        let command = Sandbox::Bubblewrap
+            .fetcher_command(Path::new("/bin/sh"), Some(&dir), "/session/abc")
+            .unwrap();
+        let joined = arguments(&command);
+        assert!(joined.contains(" --share-net "), "{joined}");
+        let bound = format!("--bind {} /images", dir.canonicalize().unwrap().display());
+        assert!(joined.contains(&bound), "{joined}");
+        assert!(
+            joined.ends_with("--images /images --prefix /session/abc"),
+            "{joined}"
+        );
+        assert_eq!(joined.matches("--bind ").count(), 1, "{joined}");
     }
 
     #[test]

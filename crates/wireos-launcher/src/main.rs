@@ -87,12 +87,14 @@ fn main() {
         // Kept in memory, for as long as the connection, until users log
         // in and have a file of their own.
         let settings = Settings::in_memory(start.declarations(APPS));
-        let service: Box<dyn SceneGraphApp> = Box::new(
-            Service::new(start, home_app)
-                .demo(demo_from_env())
-                .settings(settings)
-                .model(ModelConfig::from_env()),
-        );
+        let mut service = Service::new(start, home_app)
+            .demo(demo_from_env())
+            .settings(settings)
+            .model(ModelConfig::from_env());
+        if let Some((dir, url)) = wireos_launcher::net::session_files_from_env() {
+            service = service.session_files(dir, url);
+        }
+        let service: Box<dyn SceneGraphApp> = Box::new(service);
         viewwire_sdk::serve::serve_on_stdin(service)
     });
     if let Err(error) = served {

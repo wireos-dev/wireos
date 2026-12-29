@@ -70,6 +70,7 @@ mod capabilities_log;
 mod fake_openrouter;
 mod generate;
 mod icon_copy;
+mod net;
 mod notice;
 mod pointers;
 mod prompt;
@@ -282,6 +283,8 @@ pub struct Service {
     /// The ID of the agent's call of the generator that waits for its
     /// build or trial.
     generator_waiting: Option<serde_json::Value>,
+    /// The area `net`: the hosts allowed, the question, the fetcher.
+    networking: net::Networking,
 }
 
 impl Service {
@@ -323,6 +326,7 @@ impl Service {
             generator: None,
             generator_failed: false,
             generator_waiting: None,
+            networking: net::Networking::default(),
         }
     }
 
@@ -395,6 +399,7 @@ impl Service {
             .chain(slot)
             .chain([screen.bar.layer(), screen.system_ui.layer()])
             .chain(self.notice.as_ref().map(Notice::layer))
+            .chain(self.networking.layer())
             .collect();
         ui.set_children(screen.root, &layers);
     }
@@ -776,6 +781,9 @@ impl Service {
             self.take_response(asker, response);
             return;
         }
+        if net::can_fetch(self.permissions(asker)) && self.net_request(asker, request) {
+            return;
+        }
         let prompt = match self.prompt_app() {
             None => Err("no prompt field is shown"),
             Some(index) if self.prompts.state(index) == State::Working => {
@@ -799,7 +807,7 @@ impl Service {
                 Permission::Menu => menu::handle(action, params),
                 Permission::SystemUi => system_ui::handle(action, params, menu, prompt),
                 Permission::Tools => Err(no_such_method()),
-                // Not answered yet.
+                // Answered before, by the service itself: see `net`.
                 Permission::Net => Err(no_such_method()),
                 Permission::Settings | Permission::SettingsEditor => {
                     settings::handle(permission, action, params, settings, entry, registry)
@@ -1120,6 +1128,7 @@ impl Service {
         self.update_menu(ui);
         self.pump_generator(ui);
         self.pump_agent(ui);
+        self.pump_net(ui);
         self.update_prompt(ui);
         let wanted = self.front(ui).and_then(|app| app.keyboard_focus(ui));
         ui.set_keyboard_focus(wanted);
@@ -1162,6 +1171,7 @@ impl SceneGraphApp for Service {
         if let Some(notice) = &mut self.notice {
             notice.resize(ui, (width, height));
         }
+        self.networking.resize(ui, (width, height));
         // The menu button moved with the bar's end.
         if let Some(shown) = &mut self.menu_shown {
             shown.changed = true;
@@ -1220,6 +1230,12 @@ impl SceneGraphApp for Service {
             self.settle(ui);
             return;
         }
+        // So does the question whether an app may reach a host.
+        if self.networking.asking() {
+            self.grant_pointer(ui, event);
+            self.settle(ui);
+            return;
+        }
         let hit = self.target(ui, event.layer);
         let (target, left) = self.pointers.route(event, hit);
         if let Some(left) = left {
@@ -1264,6 +1280,11 @@ impl SceneGraphApp for Service {
             self.settle(ui);
             return;
         }
+        if self.networking.asking() {
+            self.grant_key(ui, event);
+            self.settle(ui);
+            return;
+        }
         if !self.shortcut(ui, event)
             && let Some(app) = self.front(ui)
         {
@@ -1278,6 +1299,7 @@ impl SceneGraphApp for Service {
     /// The service's own layers ask for none.
     fn wheel(&mut self, ui: &mut SceneProxy, event: &WheelEvent) {
         if self.notice.is_none()
+            && !self.networking.asking()
             && let Some(app) = self.front(ui)
         {
             app.wheel(ui, event);
@@ -1380,6 +1402,8 @@ mod keep_tests;
 mod key_tests;
 #[cfg(test)]
 mod menu_tests;
+#[cfg(test)]
+mod net_tests;
 #[cfg(test)]
 mod notice_tests;
 #[cfg(test)]

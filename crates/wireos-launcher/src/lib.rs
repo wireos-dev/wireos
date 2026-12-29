@@ -17,6 +17,7 @@ mod image;
 mod limits;
 #[cfg(all(test, target_os = "linux"))]
 mod limits_tests;
+pub mod net;
 mod process;
 mod registry;
 mod sandbox;
