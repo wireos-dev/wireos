@@ -4,18 +4,21 @@
 
 [繁體中文](docs/translations/zh-TW/README.md) · [简体中文](docs/translations/zh-CN/README.md)
 
-**Try the demo: <https://demo.wireos.dev>**. It has Calendar, Reminders,
-and Notes, native WireOS apps that keep running while you use others; a
-fully functional terminal, Ghostty's, a port of Linux software; a
-calculator; and a few demo apps with live animations. It is a demo
-site: nothing is kept, and every app's data is gone once you close the
-page.
+**Try the demo: <https://demo.wireos.dev>**. It has Calendar,
+Reminders, and Notes, native WireOS apps; a fully functional terminal,
+Ghostty, ported from the Linux world; a calculator; and a few demo apps
+with live animations. It is a demo site: nothing is saved, and every
+app's data is gone once you close the page.
 
 [![A tour of WireOS: Calendar in month, week, and day, a note whose list is made as it is typed, and the Terminal running fastfetch, with themes from its system menu](https://raw.githubusercontent.com/wireos-dev/media/main/tour-small-v0_7_0-dev.webp)](https://demo.wireos.dev)
 
 WireOS is a research project for fast experiments in the UX of AI
 integration with the OS. Every app runs on a server in the cloud, and
-the browser of a phone, a tablet, or a computer is its remote display.
+the browser of a phone, a tablet, or a computer works as a remote
+display.
+
+> The apps and the display can also run on the same machine, as X11
+> does on a Linux desktop.
 
 It is inspired by:
 
@@ -69,9 +72,6 @@ moves layers on the device without waiting for the server.
 
 WireOS is at an early stage. See the [documentation](docs/overview.md) for
 what it is meant to become.
-
-> The apps and the display can also run on the same machine, as X11
-> does on a Linux desktop.
 
 ## Why do this?
 
