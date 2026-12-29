@@ -165,6 +165,22 @@ export class SystemChannel implements Requester {
     this.handlers.push(handler);
   }
 
+  /** Sends a notification: a message with a method and no `id`, which
+   * nothing answers. An app's system channel carries none, and the
+   * service stops an app that sends one; the agent's channel, which is
+   * framed the same way, carries its progress so. Dropped once the
+   * channel is closed; one too long to send throws. */
+  notify(method: string, params: Params = {}): void {
+    const text = JSON.stringify({ jsonrpc: "2.0", method, params });
+    const message = new TextEncoder().encode(text);
+    if (message.length > MAX_MESSAGE_LENGTH) {
+      throw new RangeError(
+        `a notification of ${message.length} bytes is too long`,
+      );
+    }
+    this.send(JSON.parse(text) as object);
+  }
+
   /** Has `handler` answer the requests the service sends from now on.
    * Without one, each is answered with an error. */
   serve(handler: RequestHandler): void {

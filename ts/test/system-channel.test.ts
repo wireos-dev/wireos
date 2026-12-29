@@ -329,3 +329,18 @@ test("an MCP server answers the service's tool calls over the channel", async ()
     },
   ]);
 });
+
+test("a notification is sent with no id, and one too long throws", () => {
+  const [service, channel] = open();
+  channel.notify("agent.progress", { prompt: 1, text: "Lunch" });
+  expect(service.received()).toEqual([
+    {
+      jsonrpc: "2.0",
+      method: "agent.progress",
+      params: { prompt: 1, text: "Lunch" },
+    },
+  ]);
+  expect(() =>
+    channel.notify("agent.progress", { text: "x".repeat(MAX_MESSAGE_LENGTH) }),
+  ).toThrow(RangeError);
+});
