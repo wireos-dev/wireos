@@ -22,7 +22,7 @@ const QUAD_FONT_SIZE: f32 = 0.27;
 const QUAD_INSET: f32 = 0.21;
 /// The glyphs of a trio, each as its center and its font's size, in
 /// fractions of the tile's size; the same as the launcher app's.
-pub const TRIO: [(f32, f32, f32); 3] = [(0.40, 0.58, 0.62), (0.74, 0.30, 0.34), (0.76, 0.76, 0.26)];
+pub const TRIO: [(f32, f32, f32); 3] = [(0.42, 0.56, 0.6), (0.71, 0.33, 0.32), (0.72, 0.73, 0.26)];
 const TILE_CORNER_RADIUS: f32 = 0.225;
 
 /// The size of the tile that is the rectangle `icon`, which the launcher

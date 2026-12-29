@@ -48,9 +48,9 @@ const QUAD_INSET = 0.21 * TILE_SIZE;
  * two small at the right, as of gears that mesh. The launcher service
  * draws the copy of an icon with the same. */
 export const TRIO: readonly (readonly [number, number, number])[] = [
-  [0.4, 0.58, 0.62],
-  [0.74, 0.3, 0.34],
-  [0.76, 0.76, 0.26],
+  [0.42, 0.56, 0.6],
+  [0.71, 0.33, 0.32],
+  [0.72, 0.73, 0.26],
 ];
 /** The small tiles on a folder's icon: their size and the space between
  * them, two to a row, near the middle, where the glass bends them
