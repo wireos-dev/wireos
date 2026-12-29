@@ -1,0 +1,623 @@
+// The Settings app: every app's settings, and the system's, in one
+// place (docs/unified-settings.md). At the left, the apps that declared
+// settings; at the right, the settings of the one selected, each as a
+// control: a toggle for a boolean, − and + and a slider for a number, a
+// list of choices for a choice among few, a searchable list for a choice
+// among many, and a field for a string. A setting the user set has
+// Reset, and each app's page ends with Restore Defaults.
+//
+// The app holds nothing of its own: it asks the system for each page,
+// over the system channel with the permission settingsEditor, and asks
+// again when it hears that a setting changed, whoever changed it.
+
+import {
+  type App,
+  HorizontalAlignment,
+  Insets,
+  type View,
+  type ViewportSize,
+  hex,
+  unreachable,
+} from "viewwire";
+import { views } from "viewwire/jsx";
+import type {
+  AppSettings,
+  SettingInfo,
+  SettingValue,
+  SettingsApp,
+  SettingsEditorArea,
+} from "wireos";
+import { atFraction, fraction, shown, stepped } from "./values.ts";
+
+export type Msg =
+  | { readonly kind: "apps"; readonly apps: readonly SettingsApp[] }
+  | { readonly kind: "select"; readonly app: string }
+  | { readonly kind: "loaded"; readonly settings: AppSettings }
+  | { readonly kind: "failed"; readonly why: string }
+  | { readonly kind: "set"; readonly key: string; readonly value: SettingValue }
+  | { readonly kind: "reset"; readonly key: string }
+  | { readonly kind: "restore" }
+  | { readonly kind: "changed"; readonly app: string }
+  | { readonly kind: "draft"; readonly key: string; readonly text: string }
+  | { readonly kind: "choose"; readonly key: string }
+  | { readonly kind: "query"; readonly text: string }
+  | { readonly kind: "page"; readonly page: Chooser["page"] }
+  | { readonly kind: "more" }
+  | { readonly kind: "closeChooser" }
+  | { readonly kind: "back" };
+
+/** The searchable list of a choice among many. */
+interface Chooser {
+  readonly key: string;
+  readonly query: string;
+  /** The choices that match, as far as they were fetched, and how many
+   * match in all. */
+  readonly page: {
+    readonly choices: readonly string[];
+    readonly total: number;
+  };
+}
+
+const { Button, Column, Label, Row, Scroll, Slider, Stack, TextField, Toggle } =
+  views<Msg>();
+
+const WHITE = hex(0xffffff);
+const TEXT = hex(0x1c1c1e);
+const SECONDARY = hex(0x8e8e93);
+const SEPARATOR = hex(0xe5e5ea);
+const SIDEBAR = hex(0xf2f2f7);
+const SELECTED = hex(0xdde8fb);
+const ACCENT = hex(0x007aff);
+const RED = hex(0xff3b30);
+const FIELD = hex(0xeeeef2);
+const PLAIN = {
+  background: hex(0xf2f2f7),
+  pressedBackground: hex(0xdcdce2),
+  text: ACCENT,
+};
+const DANGER = { ...PLAIN, text: RED };
+const ROW = { background: SIDEBAR, pressedBackground: SEPARATOR, text: TEXT };
+const ROW_SELECTED = { ...ROW, background: SELECTED };
+const CHOICE = { background: WHITE, pressedBackground: FIELD, text: TEXT };
+const SEGMENT_SELECTED = {
+  background: ACCENT,
+  pressedBackground: hex(0x0062cc),
+  text: WHITE,
+};
+const TOGGLE = { off: hex(0xe5e5ea), on: hex(0x34c759), knob: WHITE };
+const SLIDER = { track: hex(0xe5e5ea), fill: ACCENT, knob: WHITE };
+
+const TITLE_FONT = { size: 22, weight: 700 } as const;
+const HEADING_FONT = { size: 20, weight: 700 } as const;
+const ROW_FONT = { size: 15 } as const;
+const SMALL_FONT = { size: 12 } as const;
+
+const FILL = { width: "fill", height: "fill" } as const;
+const FILL_WIDTH = { width: "fill", height: "fit" } as const;
+const SIDEBAR_WIDTH = 220;
+/** Narrower than this, one pane is shown at a time. */
+export const NARROW = 640;
+/** A choice among this many or fewer is a row of buttons, the one chosen
+ * lit; one among this many more is listed; one among more is chosen from
+ * a list with a search field. */
+const SEGMENTED_CHOICES = 4;
+const LISTED_CHOICES = 8;
+const CHECK = "\u2713";
+
+export interface SettingsOptions {
+  /** The app whose settings are shown first, as when the Settings app
+   * is opened from an app's system menu. */
+  readonly app?: string;
+}
+
+/** The Settings app over `editor`, the system's every setting. */
+export class SettingsAppView implements App<Msg> {
+  private apps: readonly SettingsApp[] = [];
+  private selected: string | undefined;
+  private settings: AppSettings | undefined;
+  private error: string | undefined;
+  /** What is typed in a string's field and not yet set. */
+  private drafts = new Map<string, string>();
+  private chooser: Chooser | undefined;
+  private width = 800;
+  /** Which pane a narrow screen shows. */
+  private pane: "apps" | "settings" = "apps";
+  private send: (message: Msg) => void = () => {};
+
+  constructor(
+    readonly editor: SettingsEditorArea,
+    options: SettingsOptions = {},
+  ) {
+    this.selected = options.app;
+    if (options.app !== undefined) {
+      this.pane = "settings";
+    }
+  }
+
+  connect(send: (message: Msg) => void): void {
+    this.send = send;
+    this.editor.onChanged((app) => send({ kind: "changed", app }));
+    this.ask(this.editor.apps(), (apps) => ({ kind: "apps", apps }));
+    if (this.selected !== undefined) {
+      this.load(this.selected);
+    }
+  }
+
+  viewportChanged(viewport: ViewportSize): void {
+    this.width = viewport[0];
+  }
+
+  /** Sends what `asked` gives, made a message by `then`, or the reason it
+   * failed. */
+  private ask<T>(
+    asked: Promise<T>,
+    then: (result: T) => Msg | undefined,
+  ): void {
+    asked.then(
+      (result) => {
+        const message = then(result);
+        if (message !== undefined) {
+          this.send(message);
+        }
+      },
+      (error: unknown) =>
+        this.send({
+          kind: "failed",
+          why: error instanceof Error ? error.message : String(error),
+        }),
+    );
+  }
+
+  private load(app: string): void {
+    this.ask(this.editor.app(app), (settings) => ({
+      kind: "loaded",
+      settings,
+    }));
+  }
+
+  private fetchChoices(chooser: Chooser, offset: number): void {
+    const app = this.selected;
+    if (app === undefined) {
+      return;
+    }
+    this.ask(
+      this.editor.choices(app, chooser.key, chooser.query, offset),
+      (page) => {
+        // A page of a query since replaced is not shown.
+        if (
+          this.chooser?.key !== chooser.key ||
+          this.chooser.query !== chooser.query
+        ) {
+          return undefined;
+        }
+        const choices =
+          offset === 0
+            ? page.choices
+            : [...this.chooser.page.choices, ...page.choices];
+        return { kind: "page", page: { choices, total: page.total } };
+      },
+    );
+  }
+
+  update(message: Msg): void {
+    switch (message.kind) {
+      case "apps":
+        this.apps = message.apps;
+        if (this.selected === undefined && message.apps[0] !== undefined) {
+          this.selected = message.apps[0].app;
+          this.load(this.selected);
+        }
+        break;
+      case "select":
+        this.selected = message.app;
+        this.settings = undefined;
+        this.chooser = undefined;
+        this.drafts.clear();
+        this.error = undefined;
+        this.pane = "settings";
+        this.load(message.app);
+        break;
+      case "loaded":
+        if (message.settings.app === this.selected) {
+          this.settings = message.settings;
+        }
+        break;
+      case "failed":
+        this.error = message.why;
+        break;
+      case "set":
+        this.change((app) =>
+          this.editor.setFor(app, message.key, message.value),
+        );
+        if (this.chooser?.key === message.key) {
+          this.chooser = undefined;
+        }
+        this.drafts.delete(message.key);
+        break;
+      case "reset":
+        this.drafts.delete(message.key);
+        this.change((app) => this.editor.resetFor(app, message.key));
+        break;
+      case "restore":
+        this.drafts.clear();
+        this.change((app) => this.editor.resetApp(app));
+        break;
+      case "changed":
+        if (message.app === this.selected) {
+          this.load(message.app);
+        }
+        break;
+      case "draft":
+        this.drafts.set(message.key, message.text);
+        break;
+      case "choose": {
+        const chooser = {
+          key: message.key,
+          query: "",
+          page: { choices: [], total: 0 },
+        };
+        this.chooser = chooser;
+        this.fetchChoices(chooser, 0);
+        break;
+      }
+      case "query":
+        if (this.chooser !== undefined) {
+          this.chooser = { ...this.chooser, query: message.text };
+          this.fetchChoices(this.chooser, 0);
+        }
+        break;
+      case "page":
+        if (this.chooser !== undefined) {
+          this.chooser = { ...this.chooser, page: message.page };
+        }
+        break;
+      case "more":
+        if (this.chooser !== undefined) {
+          this.fetchChoices(this.chooser, this.chooser.page.choices.length);
+        }
+        break;
+      case "closeChooser":
+        this.chooser = undefined;
+        break;
+      case "back":
+        this.pane = "apps";
+        break;
+      default:
+        unreachable(message);
+    }
+  }
+
+  /** Asks the system to change a setting of the app selected. What it
+   * changed is heard as an event, which loads the page again. */
+  private change(asked: (app: string) => Promise<void>): void {
+    if (this.selected === undefined) {
+      return;
+    }
+    this.error = undefined;
+    this.ask(asked(this.selected), () => undefined);
+  }
+
+  view(): View<Msg> {
+    const narrow = this.width < NARROW;
+    const panes = narrow
+      ? [this.pane === "apps" ? this.appsPane(true) : this.settingsPane(true)]
+      : [this.appsPane(false), this.settingsPane(false)];
+    return (
+      <Stack sizing={FILL} style={{ backgroundColor: WHITE }}>
+        <Row sizing={FILL} gap={1} style={{ backgroundColor: SEPARATOR }}>
+          {panes}
+        </Row>
+      </Stack>
+    );
+  }
+
+  private appsPane(narrow: boolean): View<Msg> {
+    return (
+      <Column
+        sizing={{ width: narrow ? "fill" : SIDEBAR_WIDTH, height: "fill" }}
+        gap={8}
+        padding={Insets.all(12)}
+        horizontal="start"
+        style={{ backgroundColor: SIDEBAR }}
+      >
+        <Label font={TITLE_FONT} color={TEXT} sizing={FILL_WIDTH}>
+          Settings
+        </Label>
+        <Scroll sizing={FILL}>
+          <Column sizing={FILL_WIDTH} gap={2}>
+            {this.apps.map((app) => (
+              <Button
+                colors={
+                  app.app === this.selected && !narrow ? ROW_SELECTED : ROW
+                }
+                font={ROW_FONT}
+                onTap={{ kind: "select", app: app.app }}
+                sizing={FILL_WIDTH}
+              >
+                {app.name}
+              </Button>
+            ))}
+          </Column>
+        </Scroll>
+      </Column>
+    );
+  }
+
+  private settingsPane(narrow: boolean): View<Msg> {
+    const settings = this.settings;
+    const anySet = settings?.settings.some((setting) => setting.isSet) ?? false;
+    const heading =
+      settings?.name ??
+      this.apps.find((app) => app.app === this.selected)?.name ??
+      "";
+    return (
+      <Column
+        sizing={FILL}
+        gap={10}
+        padding={Insets.all(16)}
+        horizontal="start"
+        style={{ backgroundColor: WHITE }}
+      >
+        {narrow && (
+          <Button colors={PLAIN} onTap={{ kind: "back" }}>
+            ‹ Settings
+          </Button>
+        )}
+        <Label font={HEADING_FONT} color={TEXT} sizing={FILL_WIDTH}>
+          {heading}
+        </Label>
+        {this.error !== undefined && (
+          <Label font={SMALL_FONT} color={RED} sizing={FILL_WIDTH}>
+            {this.error}
+          </Label>
+        )}
+        {settings === undefined ? (
+          <Label font={ROW_FONT} color={SECONDARY}>
+            {this.selected === undefined ? "No App" : "Loading…"}
+          </Label>
+        ) : (
+          <Scroll sizing={FILL}>
+            <Column sizing={FILL_WIDTH} gap={14} horizontal="start">
+              {settings.settings.map((setting) => this.settingRow(setting))}
+              <Row sizing={FILL_WIDTH} horizontal="end">
+                {anySet ? (
+                  <Button colors={DANGER} onTap={{ kind: "restore" }}>
+                    Restore Defaults
+                  </Button>
+                ) : (
+                  <Label font={ROW_FONT} color={SECONDARY}>
+                    Restore Defaults
+                  </Label>
+                )}
+              </Row>
+            </Column>
+          </Scroll>
+        )}
+      </Column>
+    );
+  }
+
+  /** A setting: its title and description, its control, and Reset. */
+  private settingRow(setting: SettingInfo): View<Msg> {
+    return (
+      <Column
+        sizing={FILL_WIDTH}
+        gap={6}
+        horizontal="start"
+        padding={{ left: 0, top: 0, right: 0, bottom: 10 }}
+        style={{ backgroundColor: WHITE }}
+      >
+        <Row sizing={FILL_WIDTH} gap={8} vertical="center">
+          <Label font={ROW_FONT} color={TEXT} sizing={FILL_WIDTH}>
+            {setting.title}
+          </Label>
+          {setting.isSet && (
+            <Button
+              colors={PLAIN}
+              font={SMALL_FONT}
+              onTap={{ kind: "reset", key: setting.key }}
+            >
+              Reset
+            </Button>
+          )}
+          {this.inlineControl(setting)}
+        </Row>
+        {setting.description !== undefined && (
+          <Label font={SMALL_FONT} color={SECONDARY} sizing={FILL_WIDTH}>
+            {setting.description}
+          </Label>
+        )}
+        {this.blockControl(setting)}
+      </Column>
+    );
+  }
+
+  /** The control at the end of a setting's row, for one that fits there. */
+  private inlineControl(setting: SettingInfo): View<Msg> | false {
+    const { key, value } = setting;
+    if (setting.type === "boolean") {
+      return (
+        <Toggle
+          on={value === true}
+          colors={TOGGLE}
+          onChange={(on) => ({ kind: "set", key, value: on })}
+        />
+      );
+    }
+    if (setting.type === "integer" || setting.type === "number") {
+      const down = stepped(setting, false);
+      const up = stepped(setting, true);
+      return (
+        <Row gap={6} vertical="center">
+          <Button
+            colors={PLAIN}
+            onTap={
+              down === undefined ? undefined : { kind: "set", key, value: down }
+            }
+          >
+            −
+          </Button>
+          <Label
+            font={ROW_FONT}
+            color={TEXT}
+            alignment={HorizontalAlignment.CENTER}
+            sizing={{ width: 56, height: "fit" }}
+          >
+            {shown(setting, value)}
+          </Label>
+          <Button
+            colors={PLAIN}
+            onTap={
+              up === undefined ? undefined : { kind: "set", key, value: up }
+            }
+          >
+            +
+          </Button>
+        </Row>
+      );
+    }
+    if (setting.choiceCount !== undefined) {
+      return (
+        <Button colors={PLAIN} onTap={{ kind: "choose", key }}>
+          {`${shown(setting, value)} ›`}
+        </Button>
+      );
+    }
+    return false;
+  }
+
+  /** The control under a setting's row, for one that needs the width. */
+  private blockControl(setting: SettingInfo): View<Msg> | false {
+    const { key } = setting;
+    if (setting.type === "integer" || setting.type === "number") {
+      const at = fraction(setting);
+      return (
+        at !== undefined && (
+          <Slider
+            value={at}
+            colors={SLIDER}
+            onChange={(moved) => ({
+              kind: "set",
+              key,
+              value: atFraction(setting, moved),
+            })}
+            sizing={FILL_WIDTH}
+          />
+        )
+      );
+    }
+    if (setting.type !== "string") {
+      return false;
+    }
+    if (
+      setting.enum !== undefined &&
+      setting.enum.length <= SEGMENTED_CHOICES
+    ) {
+      return (
+        <Row sizing={FILL_WIDTH} gap={6}>
+          {setting.enum.map((choice) => (
+            <Button
+              colors={setting.value === choice ? SEGMENT_SELECTED : PLAIN}
+              font={ROW_FONT}
+              onTap={{ kind: "set", key, value: choice }}
+            >
+              {shown(setting, choice)}
+            </Button>
+          ))}
+        </Row>
+      );
+    }
+    if (setting.enum !== undefined && setting.enum.length <= LISTED_CHOICES) {
+      return (
+        <Column sizing={FILL_WIDTH} gap={2}>
+          {setting.enum.map((choice) => this.choiceRow(setting, choice))}
+        </Column>
+      );
+    }
+    if (setting.enum !== undefined || setting.choiceCount !== undefined) {
+      return this.chooser?.key === key
+        ? this.chooserView(setting, this.chooser)
+        : setting.enum !== undefined && (
+            <Button colors={PLAIN} onTap={{ kind: "choose", key }}>
+              {`${shown(setting, setting.value)} ›`}
+            </Button>
+          );
+    }
+    const draft = this.drafts.get(key);
+    const text = draft ?? String(setting.value);
+    return (
+      <Row sizing={FILL_WIDTH} gap={6} vertical="center">
+        <TextField
+          text={text}
+          font={ROW_FONT}
+          color={TEXT}
+          onChange={(typed) => ({ kind: "draft", key, text: typed })}
+          onSubmit={(typed) => ({ kind: "set", key, value: typed })}
+          sizing={FILL_WIDTH}
+          style={{ backgroundColor: FIELD, cornerRadius: 8 }}
+        />
+        {draft !== undefined && draft !== setting.value && (
+          <Button colors={PLAIN} onTap={{ kind: "set", key, value: draft }}>
+            Set
+          </Button>
+        )}
+      </Row>
+    );
+  }
+
+  /** A choice of a setting, checked if it is the value. */
+  private choiceRow(setting: SettingInfo, choice: string): View<Msg> {
+    const checked = setting.value === choice;
+    return (
+      <Button
+        colors={CHOICE}
+        font={ROW_FONT}
+        onTap={{ kind: "set", key: setting.key, value: choice }}
+        sizing={FILL_WIDTH}
+      >
+        {`${checked ? CHECK : "  "}  ${shown(setting, choice)}`}
+      </Button>
+    );
+  }
+
+  /** The list of a choice among many, with its search field. */
+  private chooserView(setting: SettingInfo, chooser: Chooser): View<Msg> {
+    const { choices, total } = chooser.page;
+    return (
+      <Column
+        sizing={FILL_WIDTH}
+        gap={6}
+        padding={Insets.all(8)}
+        style={{ backgroundColor: SIDEBAR, cornerRadius: 10 }}
+      >
+        <Row sizing={FILL_WIDTH} gap={6} vertical="center">
+          <TextField
+            text={chooser.query}
+            placeholder="Search"
+            font={ROW_FONT}
+            color={TEXT}
+            onChange={(typed) => ({ kind: "query", text: typed })}
+            sizing={FILL_WIDTH}
+            style={{ backgroundColor: WHITE, cornerRadius: 8 }}
+          />
+          <Button colors={PLAIN} onTap={{ kind: "closeChooser" }}>
+            Done
+          </Button>
+        </Row>
+        <Label font={SMALL_FONT} color={SECONDARY}>
+          {total === 1 ? "1 choice" : `${total} choices`}
+        </Label>
+        <Scroll sizing={{ width: "fill", height: 320 }}>
+          <Column sizing={FILL_WIDTH} gap={2}>
+            {choices.map((choice) => this.choiceRow(setting, choice))}
+          </Column>
+        </Scroll>
+        {choices.length < total && (
+          <Button colors={PLAIN} onTap={{ kind: "more" }}>
+            {`Show More (${total - choices.length})`}
+          </Button>
+        )}
+      </Column>
+    );
+  }
+}

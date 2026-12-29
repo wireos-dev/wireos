@@ -121,7 +121,7 @@ REVISION_TOLERANCE = 1
 # The home screen as the registry arranges it, in
 # crates/wireos-launcher/src/registry.rs: the apps on it and the folders,
 # in order, and the apps in each folder. An icon is found by its name.
-HOME = ["Calendar", "Reminders", "Notes", "Utilities", "Demo"]
+HOME = ["Calendar", "Reminders", "Notes", "Utilities", "Demo", "Settings"]
 FOLDERS = {"Utilities": ["Calculator", "Terminal"], "Demo": ["Cards", "Controls", "List"]}
 # Where the launcher app puts the middle of the first icon on the home
 # screen, in the viewport above, and the middle of the first row of a
@@ -265,6 +265,13 @@ CALENDAR_WEEK = (106, 78)
 MENU_BUTTON = (VIEWPORT["width"] - 32, 24)
 
 
+# In the Settings app: Notes and the Terminal in its list of apps, and
+# the button of the Terminal's theme, at the end of its row.
+SETTINGS_NOTES = (110, 224)
+SETTINGS_TERMINAL = (110, 261)
+SETTINGS_THEME = (620, 140)
+
+
 def key(label):
     return Click(*CALCULATOR_KEYS[label])
 
@@ -290,6 +297,32 @@ SCENES = {
     ],
     "reminders": [Wait(500), *open_app("Reminders"), Wait(1500)],
     "notes": [Wait(500), *open_app("Notes"), Wait(1500)],
+    # The Settings app at Notes, and the Terminal's themes, a choice
+    # among many, searched.
+    "settings": [
+        Wait(500),
+        *open_app("Settings"),
+        Idle(0.5),
+        Wait(1500),
+        Click(*SETTINGS_NOTES),
+        Idle(0.5),
+        Wait(500),
+    ],
+    "settings-themes": [
+        Wait(500),
+        *open_app("Settings"),
+        Idle(0.5),
+        Wait(1500),
+        Click(*SETTINGS_TERMINAL),
+        Idle(0.5),
+        Wait(500),
+        Click(*SETTINGS_THEME),
+        Idle(0.5),
+        Wait(500),
+        Type("solar"),
+        Idle(0.5),
+        Wait(500),
+    ],
     "calculator": [
         Wait(500),
         *open_app("Calculator"),

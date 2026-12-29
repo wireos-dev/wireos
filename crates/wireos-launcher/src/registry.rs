@@ -302,6 +302,20 @@ pub const APPS: &[RegisteredApp] = &[
         permissions: &[],
         keeps_running: false,
     },
+    // Every app's settings, and the system's, which it alone may read
+    // and set (design decision 31). It is built from this repository, and its icon is
+    // the last on the home screen.
+    RegisteredApp {
+        name: "Settings",
+        face: Face::Glyph("\u{2699}\u{fe0e}"),
+        color: 0x636366,
+        program: "settings",
+        kind: Kind::Program,
+        repository: WIREOS,
+        folder: None,
+        permissions: &[Permission::SettingsEditor],
+        keeps_running: false,
+    },
 ];
 
 /// The folder the utilities are kept in.
@@ -377,12 +391,18 @@ mod tests {
         for (index, app) in APPS.iter().enumerate() {
             assert!(!app.program.is_empty() && !app.program.contains('/'));
             assert!(app.repository.starts_with("https://github.com/wireos-dev/"));
+            let twice = |other: &RegisteredApp| other.program == app.program;
+            assert!(!APPS[..index].iter().any(twice), "{}", app.program);
+            // An app of this repository is built from the commit it is
+            // in, which no lock names.
+            if app.repository == WIREOS {
+                assert_eq!(locked(app.repository), None);
+                continue;
+            }
             // A full commit ID, so that what is built cannot change under it.
             let revision = locked(app.repository).expect(app.repository);
             assert_eq!(revision.len(), 40, "{}", app.name);
             assert!(revision.bytes().all(|byte| byte.is_ascii_hexdigit()));
-            let twice = |other: &RegisteredApp| other.program == app.program;
-            assert!(!APPS[..index].iter().any(twice), "{}", app.program);
         }
     }
 
@@ -404,6 +424,7 @@ mod tests {
                 "ghostty" => &[Permission::Menu],
                 "notes" => &[Permission::Menu, Permission::Tools, Permission::Settings],
                 "calendar" | "reminders" => &[Permission::Tools, Permission::Settings],
+                "settings" => &[Permission::SettingsEditor],
                 _ => &[],
             };
             assert_eq!(app.permissions, expected, "{}", app.name);
@@ -416,6 +437,19 @@ mod tests {
         assert_eq!(registered("ghostty").id(), "linux-ports/ghostty");
         assert_eq!(Permission::Settings.area(), "settings");
         assert_eq!(Permission::SettingsEditor.area(), "settings");
+        // The Settings app alone reads and sets every app's settings.
+        let editors: Vec<&str> = APPS
+            .iter()
+            .chain(HOME_APPS.iter().copied())
+            .chain([&SYSTEM_UI_APP])
+            .filter(|app| app.permissions.contains(&Permission::SettingsEditor))
+            .map(|app| app.program)
+            .collect();
+        assert_eq!(editors, ["settings"]);
+        assert_eq!(
+            registered("settings").repository,
+            env!("CARGO_PKG_REPOSITORY")
+        );
         // No app has both, which are of one area.
         let all = APPS
             .iter()
