@@ -1,0 +1,192 @@
+//! The prompt field under the open app, and the agent behind it
+//! (design decision 34).
+//!
+//! The system UI draws the field in a strip at the bottom of its slot,
+//! which the open app's slot leaves free, and says what the user typed
+//! with `systemUi.prompt`; the service sends it to the agent with the
+//! app it is for, which is the open app and no other. The agent's MCP
+//! requests name their prompt, and are answered with that prompt's
+//! app's tools alone. What the agent says of its work is shown in the
+//! field's conversation.
+
+use serde_json::{Value, json};
+use viewwire_sdk::SceneProxy;
+
+use super::{PROMPT_HEIGHT, PROMPT_KEY, Service};
+use crate::system_channel::{INVALID_PARAMS, system_ui};
+
+/// How many of the agent's messages are taken in one pass.
+const MAX_AGENT_MESSAGES_PER_PASS: usize = 64;
+
+impl Service {
+    /// Sends `text`, which the user typed under the open app, to the
+    /// agent, which is started first if it does not run.
+    pub(super) fn send_prompt(&mut self, ui: &mut SceneProxy, text: &str) {
+        let Some(index) = self.prompt_app() else {
+            return;
+        };
+        let Some(model) = self.model.clone() else {
+            return;
+        };
+        let Ok(prompt) = self.prompts.begin(index, text) else {
+            return;
+        };
+        if self.agent.as_mut().is_none_or(|agent| agent.is_closed()) {
+            self.agent = None;
+            match self.start.start_agent(&model) {
+                Ok(agent) => self.agent = Some(agent),
+                Err(error) => {
+                    eprintln!("cannot start the agent: {error}");
+                    let why = format!("The agent cannot be started: {error}");
+                    self.prompts.finish(prompt, Err(why));
+                    return;
+                }
+            }
+        }
+        let entry = &self.registry[index];
+        let mut params = json!({
+            "prompt": prompt,
+            "app": {"id": entry.program, "name": entry.name},
+            "text": text,
+        });
+        if let Some(zone) = ui.capabilities().and_then(|c| c.time_zone.clone()) {
+            params["timeZone"] = json!(zone);
+        }
+        let request =
+            json!({"jsonrpc": "2.0", "id": prompt, "method": "agent.prompt", "params": params});
+        if let Some(agent) = &mut self.agent {
+            agent.send(request.to_string().as_bytes());
+        }
+    }
+
+    /// Takes what the agent sent, and sends it the responses to its MCP
+    /// requests. An agent that ended fails the prompts it worked on, and
+    /// is started again with the next.
+    pub(super) fn pump_agent(&mut self, ui: &mut SceneProxy) {
+        if self.agent.is_none() {
+            return;
+        }
+        for _ in 0..MAX_AGENT_MESSAGES_PER_PASS {
+            let Some(message) = self.agent.as_mut().and_then(|agent| agent.receive()) else {
+                break;
+            };
+            self.take_from_agent(ui, &message);
+        }
+        let responses = self.mcp_responses();
+        let Some(agent) = &mut self.agent else {
+            return;
+        };
+        for response in responses {
+            agent.send(&response);
+        }
+        if agent.is_closed() {
+            self.agent = None;
+            self.prompts.fail_all("The agent stopped.");
+        }
+    }
+
+    /// Takes one message of the agent: an MCP request, the progress of
+    /// a prompt, or the answer to one.
+    fn take_from_agent(&mut self, ui: &mut SceneProxy, message: &[u8]) {
+        let Ok(Value::Object(mut message)) = serde_json::from_slice::<Value>(message) else {
+            self.stop_agent("it sent what is not JSON-RPC");
+            return;
+        };
+        let has_id = message.contains_key("id");
+        match message.get("method").and_then(Value::as_str) {
+            Some("agent.progress") if !has_id => {
+                if let Some(params) = message.get("params") {
+                    self.prompts.progress(params);
+                }
+            }
+            Some(_) if has_id => {
+                // MCP, for the app of the prompt that `_meta` names.
+                let prompt = message
+                    .get("params")
+                    .and_then(|params| params.get("_meta"))
+                    .and_then(|meta| meta.get(PROMPT_KEY))
+                    .and_then(Value::as_u64);
+                let Some(index) = prompt.and_then(|prompt| self.prompts.app_of(prompt)) else {
+                    let refusal = json!({
+                        "jsonrpc": "2.0",
+                        "id": message.get("id"),
+                        "error": {"code": INVALID_PARAMS, "message": "no prompt runs that the request names"},
+                    });
+                    self.mcp_responses.push(refusal.to_string().into_bytes());
+                    return;
+                };
+                if let Some(meta) = message
+                    .get_mut("params")
+                    .and_then(|params| params.get_mut("_meta"))
+                    .and_then(Value::as_object_mut)
+                {
+                    meta.remove(PROMPT_KEY);
+                }
+                let forwarded = Value::Object(message).to_string();
+                self.mcp_of(ui, forwarded.as_bytes(), Some(index));
+            }
+            Some(_) => {}
+            None => {
+                let Some(prompt) = message.get("id").and_then(Value::as_u64) else {
+                    return;
+                };
+                match (message.get("result"), message.get("error")) {
+                    (Some(result), None) => self.prompts.finish(prompt, Ok(result)),
+                    (None, Some(error)) => {
+                        let why = error.get("message").and_then(Value::as_str);
+                        let why = why.unwrap_or("The agent failed.").to_owned();
+                        self.prompts.finish(prompt, Err(why));
+                    }
+                    _ => self.stop_agent("it sent a response that is not one"),
+                }
+            }
+        }
+    }
+
+    fn stop_agent(&mut self, why: &str) {
+        if let Some(mut agent) = self.agent.take() {
+            eprintln!("agent stopped: {why}");
+            agent.close(why);
+        }
+        self.prompts.fail_all("The agent stopped.");
+    }
+
+    /// Tells the system UI of the prompt field, if what it shows
+    /// changed, and shows its slot while it has the field or the system
+    /// menu to show.
+    pub(super) fn update_prompt(&mut self, ui: &mut SceneProxy) {
+        let index = self.prompt_app();
+        let registry = self.registry;
+        let model = self.model.as_ref().map(|model| model.model.clone());
+        let shown = index.map(|index| self.prompts.shown(index));
+        let revision = self.prompts.revision();
+        let screen = self.screen.as_mut().expect("started");
+        let has_system = screen.system_ui.has_system();
+        let told = (revision, screen.system_ui.generation(), index);
+        // Without a model there is never a field, and nothing to tell.
+        if has_system && model.is_some() && self.prompt_told != Some(told) {
+            let event = match (index, model, shown) {
+                (Some(index), Some(model), Some(shown)) => {
+                    let entry = &registry[index];
+                    system_ui::prompt_changed(Some((
+                        entry.name,
+                        entry.color,
+                        &model,
+                        PROMPT_HEIGHT,
+                        shown,
+                    )))
+                }
+                _ => system_ui::prompt_changed(None),
+            };
+            if let Some(link) = screen.system_ui.system() {
+                link.send(&event);
+            }
+            self.prompt_told = Some(told);
+        }
+        let visible = self.menu_shown.is_some() || (index.is_some() && has_system);
+        if visible != self.system_ui_shown {
+            screen.system_ui.show(ui, visible);
+            self.system_ui_shown = visible;
+        }
+    }
+}

@@ -330,9 +330,17 @@ pub struct StandIns {
     pub asking_focus: Arc<AtomicBool>,
     /// The files each app was given as it started, with its program.
     pub given: Arc<Mutex<Vec<Given>>>,
+    /// The agent's end of each channel to an agent that was started, in
+    /// order.
+    pub agents: Arc<Mutex<Vec<Channel>>>,
 }
 
 impl StandIns {
+    /// Takes the agent's end of the channel to the agent started last.
+    pub fn agent(&self) -> Channel {
+        self.agents.lock().unwrap().pop().expect("an agent")
+    }
+
     /// The stand-ins started for `program`, in order.
     pub fn of(&self, program: &str) -> Vec<StandIn> {
         let started = self.started.lock().unwrap();
@@ -360,6 +368,24 @@ impl StandIns {
 }
 
 impl Start for StandIns {
+    fn start_agent(
+        &mut self,
+        config: &crate::agent::ModelConfig,
+    ) -> io::Result<crate::agent::AgentLink> {
+        if self.failing.load(Ordering::Relaxed) {
+            return Err(io::Error::other("no such program"));
+        }
+        let (ours, theirs) = UnixStream::pair()?;
+        let (_, viewwire) = UnixStream::pair()?;
+        self.agents.lock().unwrap().push(Channel {
+            stream: theirs,
+            viewwire,
+            received: Vec::new(),
+            requests: 0,
+        });
+        crate::agent::AgentLink::over(ours, config)
+    }
+
     fn start_with(&mut self, entry: &RegisteredApp, files: &[GivenFile]) -> io::Result<Started> {
         self.given
             .lock()

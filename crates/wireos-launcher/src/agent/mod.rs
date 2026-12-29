@@ -4,6 +4,8 @@
 
 pub mod config;
 mod process;
+pub mod prompts;
 
 pub use config::{ApiKey, MODEL_CONFIG_VARIABLE, ModelConfig};
 pub use process::AgentLink;
+pub use prompts::{Prompts, State};

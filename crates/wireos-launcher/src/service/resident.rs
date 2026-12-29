@@ -85,7 +85,14 @@ impl Resident {
     /// message: there is then no system menu.
     pub fn system_ui(ui: &mut SceneProxy, frame: Rect) -> Resident {
         Resident {
-            slot: ui.create_layer(Props::new().frame(frame).opacity(0.0)),
+            // Presses pass through what the system UI leaves empty, as
+            // above the prompt field, to the app under it.
+            slot: ui.create_layer(
+                Props::new()
+                    .frame(frame)
+                    .opacity(0.0)
+                    .pointer_transparent(true),
+            ),
             frame,
             running: None,
             starts: Vec::new(),

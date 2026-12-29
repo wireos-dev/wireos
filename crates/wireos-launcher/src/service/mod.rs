@@ -50,6 +50,7 @@ use viewwire_sdk::{
     Transform, WheelEvent, rect,
 };
 
+use crate::agent::{AgentLink, ModelConfig, Prompts, State};
 use crate::registry::{APPS, Permission, RegisteredApp, SYSTEM_UI_APP};
 use crate::settings::{Change, Settings, system_declaration};
 use crate::system_channel::menu::{self, Menu};
@@ -67,6 +68,7 @@ mod capabilities_log;
 mod icon_copy;
 mod notice;
 mod pointers;
+mod prompt;
 mod resident;
 mod slot;
 mod start;
@@ -97,6 +99,15 @@ const ZOOM_EASING: CubicBezier = CubicBezier {
 const ICON_OPACITY: f32 = 0.8;
 /// Opacity of a pressed button, as a fraction of its usual opacity.
 const PRESSED_OPACITY: f32 = 0.6;
+
+/// The height of the prompt field's strip under an app that has tools,
+/// while a model is set: the system UI draws it, and the app's slot is
+/// shorter by it (design decision 34).
+pub const PROMPT_HEIGHT: f32 = 64.0;
+
+/// The key of an MCP request's `_meta` that names the prompt the agent
+/// asks for, which scopes it to that prompt's app.
+pub const PROMPT_KEY: &str = "dev.wireos/prompt";
 
 /// Where apps run: below the bar, in a viewport `width` by `height`.
 pub fn slot_frame((width, height): (f32, f32)) -> Rect {
@@ -237,6 +248,20 @@ pub struct Service {
     notice: Option<Notice>,
     /// The user's settings, and every app's declaration.
     settings: Settings,
+    /// The model's settings, if one is set: then an app with tools has
+    /// a prompt field under it.
+    model: Option<ModelConfig>,
+    /// The agent, once a prompt was sent.
+    agent: Option<AgentLink>,
+    /// The conversations under the apps, and the prompts the agent
+    /// works on.
+    prompts: Prompts,
+    /// What the system UI was last told of the prompt field: the
+    /// revision of the prompts, the system UI's generation, and the
+    /// app the field was under.
+    prompt_told: Option<(u64, usize, Option<usize>)>,
+    /// Whether the system UI's slot is shown.
+    system_ui_shown: bool,
 }
 
 impl Service {
@@ -270,7 +295,44 @@ impl Service {
             demo: false,
             notice: None,
             settings: Settings::in_memory(vec![system_declaration()]),
+            model: None,
+            agent: None,
+            prompts: Prompts::new(),
+            prompt_told: None,
+            system_ui_shown: false,
         }
+    }
+
+    /// The service with the model of `model`, if there is one: an app
+    /// with tools then has a prompt field under it.
+    pub fn model(mut self, model: Option<ModelConfig>) -> Service {
+        self.model = model;
+        self
+    }
+
+    /// Whether app `index` has a prompt field under it when it is open.
+    fn prompted(&self, index: usize) -> bool {
+        self.model.is_some()
+            && self.registry[index]
+                .permissions
+                .contains(&Permission::Tools)
+    }
+
+    /// The frame of app `index` in the slot: below the bar, and above
+    /// the prompt field if it has one.
+    fn app_frame(&self, viewport: (f32, f32), index: usize) -> Rect {
+        let frame = slot_frame(viewport);
+        if !self.prompted(index) {
+            return frame;
+        }
+        let height = (frame.height - PROMPT_HEIGHT).max(0.0);
+        rect(frame.x, frame.y, frame.width, height)
+    }
+
+    /// The open app, if it is not closing and has a prompt field.
+    fn prompt_app(&self) -> Option<usize> {
+        let open = self.open.as_ref().filter(|open| open.closes_at.is_none())?;
+        self.prompted(open.index).then_some(open.index)
     }
 
     /// The service as a public demo runs it, if `demo`: it shows, as it
@@ -330,8 +392,8 @@ impl Service {
         if let Some(closing) = self.open.take() {
             self.put_away(ui, closing);
         }
+        let frame = self.app_frame(ui.viewport(), index);
         let entry = &self.registry[index];
-        let frame = slot_frame(ui.viewport());
         let (slot, system, menu) = match self.kept.iter().position(|kept| kept.index == index) {
             Some(at) => {
                 let Kept {
@@ -403,7 +465,15 @@ impl Service {
     /// servers, starting those that do not run, hidden. The responses
     /// are taken with [`Service::mcp_responses`].
     pub fn mcp(&mut self, ui: &mut SceneProxy, message: &[u8]) {
+        self.mcp_of(ui, message, None);
+    }
+
+    /// Takes a request from the agent, as [`Service::mcp`] does, but for
+    /// app `only`'s tools alone, if it names one: the app of the prompt
+    /// the request is for.
+    fn mcp_of(&mut self, ui: &mut SceneProxy, message: &[u8], only: Option<usize>) {
         let apps: Vec<ToolApp> = (self.registry.iter().enumerate())
+            .filter(|(index, _)| only.is_none_or(|only| only == *index))
             .filter(|(_, entry)| entry.permissions.contains(&Permission::Tools))
             .map(|(index, entry)| ToolApp {
                 index,
@@ -488,7 +558,10 @@ impl Service {
         let Some(event) = self.apps.closing() else {
             return;
         };
-        let frame = slot_frame(ui.viewport());
+        let Some(index) = self.open.as_ref().map(|open| open.index) else {
+            return;
+        };
+        let frame = self.app_frame(ui.viewport(), index);
         let entry = self.registry;
         let (Some(open), Some(screen)) = (&mut self.open, &mut self.screen) else {
             return;
@@ -534,7 +607,10 @@ impl Service {
     /// The icon of the app in the slot is at `icon` now: a closing app
     /// shrinks onto it there.
     fn set_icon(&mut self, ui: &mut SceneProxy, icon: Rect) {
-        let frame = slot_frame(ui.viewport());
+        let Some(index) = self.open.as_ref().map(|open| open.index) else {
+            return;
+        };
+        let frame = self.app_frame(ui.viewport(), index);
         let (Some(open), Some(screen)) = (&mut self.open, &mut self.screen) else {
             return;
         };
@@ -670,6 +746,13 @@ impl Service {
             self.take_response(asker, response);
             return;
         }
+        let prompt = match self.prompt_app() {
+            None => Err("no prompt field is shown"),
+            Some(index) if self.prompts.state(index) == State::Working => {
+                Err("a prompt in this app is not done yet")
+            }
+            Some(_) => Ok(()),
+        };
         let permissions = self.permissions(asker);
         let registry = self.registry;
         let entry = self.entry_of(asker);
@@ -684,7 +767,7 @@ impl Service {
             |permission, action, params| match permission {
                 Permission::Apps => apps.handle(action, params),
                 Permission::Menu => menu::handle(action, params),
-                Permission::SystemUi => system_ui::handle(action, params, menu),
+                Permission::SystemUi => system_ui::handle(action, params, menu, prompt),
                 Permission::Tools => Err(no_such_method()),
                 Permission::Settings | Permission::SettingsEditor => {
                     settings::handle(permission, action, params, settings, entry, registry)
@@ -712,6 +795,8 @@ impl Service {
             }
             Some(Action::Pick(id)) => self.pick(ui, &id),
             Some(Action::Dismiss) => self.close_menu(ui),
+            Some(Action::Prompt(text)) if asker == Asker::SystemUi => self.send_prompt(ui, &text),
+            Some(Action::Prompt(_)) => {}
             Some(Action::SettingsChanged(changes)) => self.settings_changed(&changes),
             None => {}
         }
@@ -853,7 +938,6 @@ impl Service {
             return;
         };
         link.send(&event);
-        screen.system_ui.show(ui, true);
         self.menu_shown = Some(MenuShown {
             generation,
             changed: false,
@@ -861,12 +945,11 @@ impl Service {
     }
 
     /// Closes the system menu, if it is open, and tells the system UI.
-    fn close_menu(&mut self, ui: &mut SceneProxy) {
+    fn close_menu(&mut self, _ui: &mut SceneProxy) {
         if self.menu_shown.take().is_none() {
             return;
         }
         let screen = self.screen.as_mut().expect("started");
-        screen.system_ui.show(ui, false);
         if let Some(link) = screen.system_ui.system() {
             link.send(&system_ui::closed());
         }
@@ -931,7 +1014,6 @@ impl Service {
             Some(_) if !current => {
                 // A new process, which was told nothing: no system menu shows.
                 self.menu_shown = None;
-                screen.system_ui.show(ui, false);
             }
             Some(menu) if shown.changed => {
                 let event = system_ui::changed(menu, menu_anchor(width), shortcut_modifier(ui));
@@ -953,8 +1035,19 @@ impl Service {
     /// app. An app that is closing is not in
     /// front, and neither is the home app under it, which is covered
     /// until the closing app is removed.
-    fn front(&mut self) -> Option<&mut Embedded> {
+    fn front(&mut self, ui: &SceneProxy) -> Option<&mut Embedded> {
         if self.menu_shown.is_some() {
+            return self.screen.as_mut()?.system_ui.app();
+        }
+        // The prompt field, while it has the focus: the user tapped it.
+        if self.prompt_app().is_some()
+            && self
+                .screen
+                .as_mut()?
+                .system_ui
+                .app()
+                .is_some_and(|app| app.keyboard_focus(ui).is_some())
+        {
             return self.screen.as_mut()?.system_ui.app();
         }
         match &mut self.open {
@@ -993,7 +1086,9 @@ impl Service {
             self.closed(ui);
         }
         self.update_menu(ui);
-        let wanted = self.front().and_then(|app| app.keyboard_focus(ui));
+        self.pump_agent(ui);
+        self.update_prompt(ui);
+        let wanted = self.front(ui).and_then(|app| app.keyboard_focus(ui));
         ui.set_keyboard_focus(wanted);
     }
 }
@@ -1038,7 +1133,11 @@ impl SceneGraphApp for Service {
         if let Some(shown) = &mut self.menu_shown {
             shown.changed = true;
         }
-        if let Some(open) = &mut self.open {
+        let app_frame = self
+            .open
+            .as_ref()
+            .map(|open| self.app_frame((width, height), open.index));
+        if let (Some(open), Some(frame)) = (&mut self.open, app_frame) {
             open.slot.set_frame(ui, frame);
             if open.closes_at.is_some() {
                 // It shrinks from where the slot is now.
@@ -1133,7 +1232,7 @@ impl SceneGraphApp for Service {
             return;
         }
         if !self.shortcut(ui, event)
-            && let Some(app) = self.front()
+            && let Some(app) = self.front(ui)
         {
             app.key(ui, event);
         }
@@ -1146,7 +1245,7 @@ impl SceneGraphApp for Service {
     /// The service's own layers ask for none.
     fn wheel(&mut self, ui: &mut SceneProxy, event: &WheelEvent) {
         if self.notice.is_none()
-            && let Some(app) = self.front()
+            && let Some(app) = self.front(ui)
         {
             app.wheel(ui, event);
         }
@@ -1203,6 +1302,7 @@ impl SceneGraphApp for Service {
             || shown
             || self.open.is_some()
             || self.relay.is_waiting()
+            || self.agent.is_some()
             || self.kept.iter().any(|kept| kept.system.is_some());
         [
             screen.home.tick_interval(),
@@ -1250,6 +1350,8 @@ mod menu_tests;
 mod notice_tests;
 #[cfg(test)]
 mod process_tests;
+#[cfg(test)]
+mod prompt_tests;
 #[cfg(test)]
 mod report_tests;
 #[cfg(test)]

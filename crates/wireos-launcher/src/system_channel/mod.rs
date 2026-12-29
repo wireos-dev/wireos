@@ -165,6 +165,8 @@ pub enum Action {
     Pick(String),
     /// The user closed the system menu without picking anything.
     Dismiss,
+    /// The user typed this prompt under the open app.
+    Prompt(String),
     /// Settings changed, which the apps they are of, and the Settings
     /// app, are to be told of.
     SettingsChanged(Vec<crate::settings::Change>),

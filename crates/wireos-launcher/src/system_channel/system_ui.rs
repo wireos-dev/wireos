@@ -17,14 +17,32 @@ use super::{Action, Failure, Outcome, REFUSED, event, no_such_method};
 /// picked.
 pub const NO_SUCH_ITEM: i32 = -32001;
 
+/// The longest prompt the user may type, in characters.
+pub const MAX_PROMPT_CHARS: usize = crate::agent::prompts::MAX_PROMPT_CHARS;
+
 /// Answers the request for `action`, the part of the method's name after
 /// `systemUi.`, while `menu` is the system menu that is open, if one is.
+/// `prompt` says whether a prompt may be sent now, or why not.
 pub fn handle(
     action: &str,
     params: &Map<String, Value>,
     menu: Option<&Menu>,
+    prompt: Result<(), &str>,
 ) -> Result<Outcome, Failure> {
     match action {
+        "prompt" => {
+            let Some(Value::String(text)) = params.get("text") else {
+                return Err(Failure::params("text is not a string"));
+            };
+            let length = text.chars().count();
+            if params.len() != 1 || text.trim().is_empty() || length > MAX_PROMPT_CHARS {
+                return Err(Failure::params(format!(
+                    "prompt takes a text of 1 to {MAX_PROMPT_CHARS} characters and nothing else"
+                )));
+            }
+            prompt.map_err(|why| Failure::new(REFUSED, format!("systemUi.prompt: {why}")))?;
+            Ok(Outcome::doing(Action::Prompt(text.trim().to_owned())))
+        }
         "pick" => {
             let Some(Value::String(id)) = params.get("id") else {
                 return Err(Failure::params("id is not a string"));
@@ -103,6 +121,24 @@ pub fn changed(menu: &Menu, anchor: viewwire_sdk::Rect, shortcuts: ShortcutModif
     )
 }
 
+/// `systemUi.promptChanged`: the prompt field under the open app, with
+/// what `shown` says of its conversation, or `None` when no field is
+/// shown. `app` is the open app's name and color, `model` the model's
+/// ID, and `height` the height of the field's strip at the bottom of
+/// the system UI's viewport, which the app's slot leaves free.
+pub fn prompt_changed(prompt: Option<(&str, u32, &str, f32, Value)>) -> Vec<u8> {
+    let params = match prompt {
+        None => json!({"prompt": null}),
+        Some((app, color, model, height, mut shown)) => {
+            shown["app"] = json!({"name": app, "color": format!("#{color:06x}")});
+            shown["model"] = json!(model);
+            shown["height"] = json!(height);
+            json!({"prompt": shown})
+        }
+    };
+    event("systemUi.promptChanged", params)
+}
+
 /// `systemUi.menuClosed`: the system menu is closed, whoever closed it.
 pub fn closed() -> Vec<u8> {
     event("systemUi.menuClosed", json!({}))
@@ -122,7 +158,7 @@ mod tests {
     }
 
     fn code(action: &str, params: Value, menu: Option<&Menu>) -> i32 {
-        handle(action, params.as_object().unwrap(), menu)
+        handle(action, params.as_object().unwrap(), menu, Ok(()))
             .unwrap_err()
             .code
     }
@@ -130,7 +166,12 @@ mod tests {
     #[test]
     fn an_item_of_the_menu_that_is_open_can_be_picked_and_nothing_else() {
         let menu = menu();
-        let picked = handle("pick", json!({"id": "a"}).as_object().unwrap(), Some(&menu));
+        let picked = handle(
+            "pick",
+            json!({"id": "a"}).as_object().unwrap(),
+            Some(&menu),
+            Ok(()),
+        );
         assert_eq!(picked.unwrap().action, Some(Action::Pick("a".into())));
         assert_eq!(code("pick", json!({"id": "a"}), None), REFUSED);
         assert_eq!(
@@ -150,10 +191,55 @@ mod tests {
 
     #[test]
     fn the_menu_can_be_dismissed_whether_or_not_it_is_open() {
-        let dismissed = handle("dismiss", &Map::new(), None).unwrap();
+        let dismissed = handle("dismiss", &Map::new(), None, Ok(())).unwrap();
         assert_eq!(dismissed.action, Some(Action::Dismiss));
         assert_eq!(code("dismiss", json!({"x": 1}), None), INVALID_PARAMS);
         assert_eq!(code("open", json!({}), None), METHOD_NOT_FOUND);
+    }
+
+    #[test]
+    fn a_prompt_is_taken_when_the_service_can_send_it() {
+        let ask = |text: Value, prompt| {
+            handle(
+                "prompt",
+                json!({"text": text}).as_object().unwrap(),
+                None,
+                prompt,
+            )
+        };
+        assert_eq!(
+            ask(json!(" Lunch at noon "), Ok(())).unwrap().action,
+            Some(Action::Prompt("Lunch at noon".into()))
+        );
+        assert_eq!(ask(json!("x"), Err("busy")).unwrap_err().code, REFUSED);
+        for text in [
+            json!(""),
+            json!("  "),
+            json!(1),
+            json!("x".repeat(MAX_PROMPT_CHARS + 1)),
+        ] {
+            assert_eq!(ask(text, Ok(())).unwrap_err().code, INVALID_PARAMS);
+        }
+    }
+
+    #[test]
+    fn the_prompt_event_says_the_app_the_model_and_the_conversation() {
+        let shown = json!({"state": "idle", "exchanges": []});
+        let event: Value = serde_json::from_slice(&prompt_changed(Some((
+            "Calendar", 0xff3b30, "a/b", 64.0, shown,
+        ))))
+        .unwrap();
+        assert_eq!(event["method"], "systemUi.promptChanged");
+        let prompt = &event["params"]["prompt"];
+        assert_eq!(
+            prompt["app"],
+            json!({"name": "Calendar", "color": "#ff3b30"})
+        );
+        assert_eq!(prompt["model"], "a/b");
+        assert_eq!(prompt["height"], 64.0);
+        assert_eq!(prompt["state"], "idle");
+        let hidden: Value = serde_json::from_slice(&prompt_changed(None)).unwrap();
+        assert_eq!(hidden["params"], json!({"prompt": null}));
     }
 
     #[test]
