@@ -11,6 +11,7 @@ mod origin;
 mod page;
 mod relay;
 mod remote_images;
+mod session_files;
 
 use std::net::SocketAddr;
 use std::path::PathBuf;
@@ -55,6 +56,8 @@ run apps without limits.";
 /// How a launcher service is started for each connection.
 struct Launchers {
     program: PathBuf,
+    /// The directories of the sessions' fetched pictures.
+    files: Option<session_files::SessionFiles>,
     /// Where each gets a cgroup of its own, unless apps run without
     /// limits.
     cgroups: Option<Cgroups>,
@@ -148,16 +151,31 @@ async fn main() {
         header::CACHE_CONTROL,
         HeaderValue::from_static("no-cache"),
     );
+    let parent = std::env::var_os("XDG_RUNTIME_DIR").map_or_else(std::env::temp_dir, PathBuf::from);
+    let files = match session_files::SessionFiles::new(&parent) {
+        Ok(files) => Some(files),
+        Err(error) => {
+            eprintln!("warning: apps cannot show pictures they fetch: {error}");
+            None
+        }
+    };
     let remote_images = RemoteImages::new(IMAGES);
     remote_images.prefetch(IMAGES);
     let app = Router::new()
         .route("/ws", get(upgrade))
         .with_state(Arc::new(Launchers {
+            files: files.clone(),
             program: config.launcher.clone(),
             cgroups,
             started: AtomicU64::new(0),
         }))
         .merge(remote_images.routes(IMAGES))
+        .merge(
+            files
+                .as_ref()
+                .map(session_files::SessionFiles::routes)
+                .unwrap_or_default(),
+        )
         .merge(
             Router::new()
                 .route("/", get(page::serve))
@@ -203,10 +221,25 @@ async fn upgrade(
         .as_ref()
         .map(|cgroups| cgroups.create(&format!("launcher-{started}")))
         .transpose();
-    match cgroup.and_then(|cgroup| Process::spawn_in(&mut Command::new(program), cgroup)) {
+    // The directory of the pictures its apps fetch, removed when the
+    // connection ends.
+    let session = launchers
+        .files
+        .as_ref()
+        .and_then(|files| files.create().ok());
+    let mut command = Command::new(program);
+    if let Some(session) = &session {
+        command
+            .env(wireos_launcher::net::SESSION_FILES_VARIABLE, &session.dir)
+            .env(wireos_launcher::net::SESSION_URL_VARIABLE, session.url());
+    }
+    match cgroup.and_then(|cgroup| Process::spawn_in(&mut command, cgroup)) {
         Ok(launcher) => {
             eprintln!("launcher {} started for a display", launcher.id());
-            socket.on_upgrade(|socket| relay::run(socket, launcher))
+            socket.on_upgrade(|socket| async move {
+                relay::run(socket, launcher).await;
+                drop(session);
+            })
         }
         Err(error) => {
             eprintln!("cannot start {}: {error}", program.display());
