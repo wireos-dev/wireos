@@ -138,6 +138,30 @@ export interface SettingsApp {
   readonly color: string;
 }
 
+/** An element of a preview: a rectangle, or a line of text whose box
+ * has its top left corner at `at` and whose em size is `size`. x and
+ * widths are fractions of the frame's width, y, heights, and sizes of
+ * its height. Colors are `#rrggbb`. */
+export type PreviewElement =
+  | {
+      readonly rect: readonly [number, number, number, number];
+      readonly color: string;
+    }
+  | {
+      readonly text: string;
+      readonly at: readonly [number, number];
+      readonly size: number;
+      readonly font?: "monospace" | "sans-serif" | "serif";
+      readonly color: string;
+    };
+
+/** The drawing a choice is shown with, in a frame of the aspect ratio
+ * 4:3 (docs/unified-settings.md), as the system checked it. */
+export type Preview = readonly PreviewElement[];
+
+/** The width of a preview's frame over its height. */
+export const PREVIEW_ASPECT = 4 / 3;
+
 /** A setting as the Settings app shows it: its declaration, the value
  * it has, and whether the user set it. */
 export interface SettingInfo {
@@ -155,6 +179,9 @@ export interface SettingInfo {
   /** The choices of a choice among few, with their titles. */
   readonly enum?: readonly string[];
   readonly enumTitles?: readonly string[];
+  /** For each choice, the drawing it is shown with, if the app gave
+   * them: the Settings app then shows the choices as cards. */
+  readonly enumPreviews?: readonly Preview[];
   /** For a choice among many, which `choices` gives a page at a time:
    * how many there are, and the title of "". */
   readonly choiceCount?: number;
@@ -192,6 +219,76 @@ function strings(value: unknown, what: string): readonly string[] {
     throw new InvalidResult(`${what} is not a list of strings`);
   }
   return value as string[];
+}
+
+const COLOR = /^#[0-9a-fA-F]{6}$/;
+const FONTS: ReadonlySet<unknown> = new Set([
+  "monospace",
+  "sans-serif",
+  "serif",
+]);
+
+/** Whether `value` is `count` numbers from 0 to 1. */
+function isFractions(value: unknown, count: number): boolean {
+  return (
+    Array.isArray(value) &&
+    value.length === count &&
+    value.every((one) => typeof one === "number" && one >= 0 && one <= 1)
+  );
+}
+
+function previewElement(value: unknown, what: string): PreviewElement {
+  if (!isObject(value) || typeof value["color"] !== "string") {
+    throw new InvalidResult(`${what} has no color`);
+  }
+  if (!COLOR.test(value["color"])) {
+    throw new InvalidResult(`${what} has the color ${value["color"]}`);
+  }
+  const color = value["color"];
+  if (value["rect"] !== undefined) {
+    if (!isFractions(value["rect"], 4)) {
+      throw new InvalidResult(`${what} is not a rect in its frame`);
+    }
+    const [x, y, width, height] = value["rect"] as number[];
+    return { rect: [x ?? 0, y ?? 0, width ?? 0, height ?? 0], color };
+  }
+  const size = value["size"];
+  if (
+    typeof value["text"] !== "string" ||
+    !isFractions(value["at"], 2) ||
+    typeof size !== "number" ||
+    !(size > 0 && size <= 1) ||
+    (value["font"] !== undefined && !FONTS.has(value["font"]))
+  ) {
+    throw new InvalidResult(`${what} is neither a rect nor a text`);
+  }
+  const [x, y] = value["at"] as number[];
+  return {
+    text: value["text"],
+    at: [x ?? 0, y ?? 0],
+    size,
+    ...(value["font"] === undefined
+      ? {}
+      : { font: value["font"] as "monospace" | "sans-serif" | "serif" }),
+    color,
+  };
+}
+
+function previews(value: unknown, what: string): readonly Preview[] {
+  if (!Array.isArray(value)) {
+    throw new InvalidResult(`${what} is not a list`);
+  }
+  return value.map((preview, index) => {
+    if (!Array.isArray(preview)) {
+      throw new InvalidResult(`preview ${index + 1} of ${what} is not a list`);
+    }
+    return preview.map((element, at) =>
+      previewElement(
+        element,
+        `element ${at + 1} of preview ${index + 1} of ${what}`,
+      ),
+    );
+  });
 }
 
 function settingsApp(value: unknown): SettingsApp {
@@ -252,6 +349,17 @@ function settingInfo(value: unknown): SettingInfo {
     if (value[name] !== undefined) {
       info[name] = strings(value[name], `${name} of ${key}`);
     }
+  }
+  if (value["enumPreviews"] !== undefined) {
+    const enumPreviews = previews(
+      value["enumPreviews"],
+      `enumPreviews of ${key}`,
+    );
+    const choices = info["enum"] as readonly string[] | undefined;
+    if (choices?.length !== enumPreviews.length) {
+      throw new InvalidResult(`enumPreviews of ${key} is not as long as enum`);
+    }
+    info["enumPreviews"] = enumPreviews;
   }
   return info as unknown as SettingInfo;
 }

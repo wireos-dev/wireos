@@ -13,6 +13,7 @@ use serde_json::{Map, Value};
 pub mod adapter;
 pub mod declaration;
 pub mod load;
+pub mod preview;
 pub mod store;
 pub mod value;
 
@@ -200,6 +201,8 @@ impl Settings {
 
 #[cfg(test)]
 mod declaration_tests;
+#[cfg(test)]
+mod preview_tests;
 #[cfg(test)]
 mod reconcile_tests;
 #[cfg(test)]

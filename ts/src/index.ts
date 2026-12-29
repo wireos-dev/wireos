@@ -46,6 +46,9 @@ export {
 export {
   type AppSettings,
   type Choices,
+  PREVIEW_ASPECT,
+  type Preview,
+  type PreviewElement,
   type SettingInfo,
   type SettingValue,
   type SettingValues,

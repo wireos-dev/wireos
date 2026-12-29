@@ -257,6 +257,7 @@ fn a_choice_from_a_directory_names_a_path_inside_the_image_and_defaults_to_nothi
         Kind::Choice {
             values: vec![String::new()],
             titles: None,
+            previews: None,
             from: Some("/usr/share/ghostty/themes".to_owned()),
             default_title: Some("Ghostty's Colors".to_owned()),
         }

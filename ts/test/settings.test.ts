@@ -211,3 +211,51 @@ test("the Settings app refuses a result that is not as it must be", async () => 
   await expect(app).rejects.toBeInstanceOf(InvalidResult);
   await settle();
 });
+
+test("the Settings app is given the previews of choices, checked", async () => {
+  const service = new Service();
+  const editor = new SettingsEditor(new SystemChannel(service.connect));
+  const theme = (enumPreviews: unknown) => ({
+    app: "linux-ports/ghostty",
+    name: "Terminal",
+    color: "#000000",
+    settings: [
+      {
+        key: "theme",
+        title: "Theme",
+        type: "string",
+        enum: ["", "Dracula"],
+        enumPreviews,
+        default: "",
+        value: "",
+        isSet: false,
+      },
+    ],
+  });
+  const background: unknown = { rect: [0, 0, 1, 1], color: "#282a36" };
+  const prompt: Record<string, unknown> = {
+    text: "user$ ls",
+    at: [0.1, 0.1],
+    size: 0.14,
+    font: "monospace",
+    color: "#f8f8f2",
+  };
+  const good = editor.app("linux-ports/ghostty");
+  service.send({ id: 1, result: theme([[background], [background, prompt]]) });
+  const given: unknown = (await good).settings[0]?.enumPreviews;
+  expect(given).toEqual([[background], [background, prompt]]);
+  for (const [index, bad] of [
+    [[background]],
+    [[background], [{ rect: [0, 0, 1, 1], color: "red" }]],
+    [[background], [{ rect: [0, 0, 2, 1], color: "#000000" }]],
+    [[background], [{ ...prompt, font: "Comic Sans" }]],
+    [[background], [{ ...prompt, size: 0 }]],
+    [[background], [{ circle: [0.5, 0.5, 0.1], color: "#000000" }]],
+    [[background], "rect"],
+  ].entries()) {
+    const refused = editor.app("linux-ports/ghostty");
+    service.send({ id: index + 2, result: theme(bad) });
+    await expect(refused).rejects.toBeInstanceOf(InvalidResult);
+  }
+  await settle();
+});

@@ -9,6 +9,7 @@
 
 use serde_json::{Map, Value};
 
+use super::preview::parse_preview;
 use super::value::{admit, string_ok};
 
 /// The longest declaration file that is read, in bytes.
@@ -55,6 +56,10 @@ pub enum Kind {
     Choice {
         values: Vec<String>,
         titles: Option<Vec<String>>,
+        /// For each value, the drawing the Settings app shows it with,
+        /// checked by [`parse_preview`]; only of a choice written in the
+        /// declaration.
+        previews: Option<Vec<Value>>,
         from: Option<String>,
         default_title: Option<String>,
     },
@@ -301,6 +306,7 @@ fn parse_string(fields: &mut Fields) -> Result<Kind, String> {
     let max_length = fields.number("maxLength")?;
     let values = fields.array("enum")?;
     let titles = fields.array("enumTitles")?;
+    let previews = fields.array("enumPreviews")?;
     let from = fields.string("enumFrom")?;
     let default_title = fields.string("enumDefaultTitle")?;
     if let Some(max_length) = max_length {
@@ -318,7 +324,7 @@ fn parse_string(fields: &mut Fields) -> Result<Kind, String> {
     }
     match (values, from) {
         (None, None) => {
-            if titles.is_some() || default_title.is_some() {
+            if titles.is_some() || previews.is_some() || default_title.is_some() {
                 return Err("titles of choices, but no choices".to_owned());
             }
             Ok(Kind::Text { max_length: None })
@@ -344,16 +350,31 @@ fn parse_string(fields: &mut Fields) -> Result<Kind, String> {
                 ),
                 Some(_) => return Err("enumTitles is not as long as enum".to_owned()),
             };
+            let previews = match previews {
+                None => None,
+                Some(previews) if previews.len() == values.len() => Some(
+                    previews
+                        .into_iter()
+                        .zip(&values)
+                        .map(|(preview, value)| {
+                            parse_preview(preview)
+                                .map_err(|why| format!("the preview of {value}: {why}"))
+                        })
+                        .collect::<Result<Vec<Value>, String>>()?,
+                ),
+                Some(_) => return Err("enumPreviews is not as long as enum".to_owned()),
+            };
             Ok(Kind::Choice {
                 values,
                 titles,
+                previews,
                 from: None,
                 default_title: None,
             })
         }
         (None, Some(from)) => {
-            if titles.is_some() {
-                return Err("the choices of enumFrom have no enumTitles".to_owned());
+            if titles.is_some() || previews.is_some() {
+                return Err("the choices of enumFrom have no enumTitles or enumPreviews".to_owned());
             }
             if !path_ok(&from) {
                 return Err("enumFrom is not an absolute path inside the image".to_owned());
@@ -365,6 +386,7 @@ fn parse_string(fields: &mut Fields) -> Result<Kind, String> {
             Ok(Kind::Choice {
                 values: vec![String::new()],
                 titles: None,
+                previews: None,
                 from: Some(from),
                 default_title,
             })

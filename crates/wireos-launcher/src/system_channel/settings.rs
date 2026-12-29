@@ -219,6 +219,7 @@ fn describe(setting: &Setting) -> Value {
         Kind::Choice {
             values,
             titles,
+            previews,
             from,
             default_title,
         } => {
@@ -232,6 +233,9 @@ fn describe(setting: &Setting) -> Value {
                 described["enum"] = json!(values);
                 if let Some(titles) = titles {
                     described["enumTitles"] = json!(titles);
+                }
+                if let Some(previews) = previews {
+                    described["enumPreviews"] = json!(previews);
                 }
             }
         }

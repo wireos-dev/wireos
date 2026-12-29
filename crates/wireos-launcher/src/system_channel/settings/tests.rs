@@ -379,6 +379,54 @@ fn a_page_of_the_longest_choices_fits_in_a_message() {
 }
 
 #[test]
+fn the_previews_of_choices_are_given_and_the_longest_declaration_fits_in_a_message() {
+    let preview = |color: &str| {
+        json!([{"rect": [0, 0, 1, 1], "color": color},
+               {"text": "user$ ls", "at": [0.1, 0.1], "size": 0.2, "color": "#ffffff"}])
+    };
+    let text = json!({"app": "notes", "settings": [
+        {"key": "theme", "title": "Theme", "type": "string", "enum": ["", "Dracula"],
+         "enumPreviews": [preview("#282c34"), preview("#282a36")], "default": ""},
+    ]});
+    let declaration = Declaration::parse(&text.to_string(), "notes").unwrap();
+    let mut settings = Settings::in_memory(vec![declaration]);
+    let outcome = edit(&mut settings, "app", json!({"app": "notes"})).unwrap();
+    assert_eq!(
+        outcome.result["settings"][0]["enumPreviews"],
+        json!([preview("#282c34"), preview("#282a36")])
+    );
+
+    // As many choices as fit in the longest file a declaration may be,
+    // each drawn with the most elements, of the longest texts.
+    let element = json!({"text": "\u{1f600}".repeat(8), "at": [0.123456789, 0.987654321],
+                         "size": 0.123456789, "font": "sans-serif", "color": "#abcdef"});
+    let drawing = vec![element; crate::settings::preview::MAX_ELEMENTS];
+    let mut count = 1;
+    let declared = |count: usize| {
+        let values: Vec<String> = (0..count).map(|index| format!("{index}")).collect();
+        json!({"app": "notes", "settings": [
+            {"key": "theme", "title": "Theme", "type": "string", "enum": values,
+             "enumPreviews": vec![drawing.clone(); count], "default": "0"},
+        ]})
+        .to_string()
+    };
+    while count < crate::settings::declaration::MAX_ENUM_VALUES
+        && declared(count + 1).len() as u64 <= crate::settings::declaration::MAX_DECLARATION_LENGTH
+    {
+        count += 1;
+    }
+    let declaration = Declaration::parse(&declared(count), "notes").unwrap();
+    let mut settings = Settings::in_memory(vec![declaration]);
+    let outcome = edit(&mut settings, "app", json!({"app": "notes"})).unwrap();
+    let response = super::super::result(1, outcome.result);
+    assert!(
+        response.len() < crate::system_channel::MAX_MESSAGE_LENGTH,
+        "{}",
+        response.len()
+    );
+}
+
+#[test]
 fn changes_are_events_for_the_app_and_for_the_settings_app() {
     let event: Value = serde_json::from_slice(&changed_event("fontSize", &json!(18))).unwrap();
     assert_eq!(
