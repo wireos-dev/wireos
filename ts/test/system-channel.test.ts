@@ -6,6 +6,7 @@ import {
   RequestError,
   SystemChannel,
 } from "../src/index.ts";
+import { McpServer, PROTOCOL_VERSION } from "../src/mcp/index.ts";
 import { Service } from "./service.ts";
 
 function open(): [Service, SystemChannel] {
@@ -141,8 +142,12 @@ test("a malformed message closes the channel and rejects what waits", async () =
     (service) => service.send({ id: null, error: { code: 1, message: "" } }),
     (service) => service.send({ id: "1", result: {} }),
     (service) => service.send({ id: 1.5, result: {} }),
-    // A request, which the service does not send.
-    (service) => service.send({ id: 1, method: "apps.list" }),
+    // A request whose id is not a whole number, or whose params are
+    // not an object.
+    (service) => service.send({ id: "a", method: "tools/list" }),
+    (service) => service.send({ id: 1.5, method: "tools/list" }),
+    (service) => service.send({ id: 1, method: 5 }),
+    (service) => service.send({ id: 1, method: "tools/list", params: [] }),
     // A response with both, with neither, or with an error that is none.
     (service) => service.send({ id: 1 }),
     (service) =>
@@ -222,4 +227,105 @@ test("a service that does not read closes the channel", async () => {
   service.queued = 4 * MAX_MESSAGE_LENGTH + 1;
   const request = channel.request("apps.list");
   expect(await rejection(request)).toBeInstanceOf(ChannelClosed);
+});
+
+/** Lets what the channel does after a promise settles happen. */
+const settled = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+test("a request from the service is answered by the app's handler", async () => {
+  const [service, channel] = open();
+  const asked: unknown[] = [];
+  channel.serve(async (request) => {
+    asked.push(request);
+    return { jsonrpc: "2.0", id: request.id, result: { tools: [] } };
+  });
+  // The app's own request and the service's share no ids.
+  const own = channel.request("apps.list");
+  service.send({ id: 1, method: "tools/list", params: { _meta: {} } });
+  await settled();
+  expect(asked).toEqual([
+    { jsonrpc: "2.0", id: 1, method: "tools/list", params: { _meta: {} } },
+  ]);
+  expect(service.received()).toEqual([
+    { jsonrpc: "2.0", id: 1, method: "apps.list", params: {} },
+    { jsonrpc: "2.0", id: 1, result: { tools: [] } },
+  ]);
+  service.send({ id: 1, result: { apps: [] } });
+  expect(await own).toEqual({ apps: [] });
+  expect(channel.closed).toBe(false);
+});
+
+test("a request is refused without a handler, or when the handler fails", async () => {
+  const [service, channel] = open();
+  service.send({ id: 7, method: "tools/list" });
+  await settled();
+  expect(service.received()).toEqual([
+    {
+      jsonrpc: "2.0",
+      id: 7,
+      error: { code: -32601, message: "no such method" },
+    },
+  ]);
+  const reported = spyOn(console, "error").mockImplementation(() => {});
+  channel.serve(async () => {
+    throw new Error("broken");
+  });
+  service.send({ id: 8, method: "tools/call", params: {} });
+  await settled();
+  expect(service.received()).toEqual([
+    {
+      jsonrpc: "2.0",
+      id: 8,
+      error: { code: -32603, message: "internal error" },
+    },
+  ]);
+  expect(reported).toHaveBeenCalledTimes(1);
+  reported.mockRestore();
+  // A response too long to send is an error, and a notification's
+  // answer of nothing sends nothing.
+  channel.serve(async (request) =>
+    request.id === 9
+      ? { jsonrpc: "2.0", id: 9, result: "x".repeat(MAX_MESSAGE_LENGTH) }
+      : undefined,
+  );
+  service.send({ id: 9, method: "tools/call" });
+  service.send({ id: 10, method: "tools/call" });
+  await settled();
+  const [tooLong, ...rest] = service.received() as {
+    error: { code: number };
+  }[];
+  expect(tooLong?.error.code).toBe(-32603);
+  expect(rest).toEqual([]);
+  expect(channel.closed).toBe(false);
+});
+
+test("an MCP server answers the service's tool calls over the channel", async () => {
+  const [service, channel] = open();
+  const server = new McpServer({ name: "test", version: "1" }).tool(
+    {
+      name: "echo",
+      description: "Says the text back.",
+      inputSchema: {
+        type: "object",
+        properties: { text: { type: "string" } },
+        required: ["text"],
+      },
+    },
+    ({ text }) => ({ said: text }),
+  );
+  channel.serve((request) => server.handle(request));
+  const _meta = {
+    "io.modelcontextprotocol/protocolVersion": PROTOCOL_VERSION,
+    "io.modelcontextprotocol/clientCapabilities": {},
+  };
+  const params = { name: "echo", arguments: { text: "hi" }, _meta };
+  service.send({ id: 3, method: "tools/call", params });
+  await settled();
+  expect(service.received()).toMatchObject([
+    {
+      jsonrpc: "2.0",
+      id: 3,
+      result: { structuredContent: { said: "hi" }, isError: false },
+    },
+  ]);
 });

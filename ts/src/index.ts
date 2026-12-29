@@ -15,6 +15,7 @@ export {
   type EventHandler,
   MAX_MESSAGE_LENGTH,
   type Params,
+  type RequestHandler,
   RequestError,
   type Requester,
   SYSTEM_CHANNEL_DESCRIPTOR,

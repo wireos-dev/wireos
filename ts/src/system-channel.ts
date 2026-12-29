@@ -3,12 +3,14 @@
 //
 // The channel carries JSON-RPC 2.0 over the socket that is the app's
 // descriptor 3: the app sends requests, the service answers each with
-// one response, and the service sends events. Each message is preceded
-// by its length, as on the ViewWire stream.
+// one response, and the service sends events. The service also sends
+// requests of its own, MCP's to an app that is an MCP server, which the
+// app answers. Each message is preceded by its length, as on the
+// ViewWire stream.
 //
 // What the service sends is checked like any input. A message that is
-// not a response to a waiting request or an event closes the channel,
-// since nothing after it can be trusted.
+// not a response to a waiting request, an event, or a request closes
+// the channel, since nothing after it can be trusted.
 
 import {
   type Connect,
@@ -58,6 +60,19 @@ export type Params = Readonly<Record<string, unknown>>;
  * and its parameters, which are whatever the service sent. */
 export type EventHandler = (method: string, params: Params) => void;
 
+/** What answers a request the service sends: the request, a JSON-RPC
+ * message whose `id` is a whole number and whose `params`, if any, are
+ * an object, and the response, a JSON-RPC message with the same `id`.
+ * `McpServer.handle` is one. */
+export type RequestHandler = (
+  request: Readonly<Record<string, unknown>>,
+) => Promise<object | undefined>;
+
+/** The JSON-RPC error of a method the app does not answer. */
+const METHOD_NOT_FOUND = -32601;
+/** The JSON-RPC error of a response that the app cannot send. */
+const INTERNAL_ERROR = -32603;
+
 /** What sends requests and hears events: a `SystemChannel`, or what
  * stands in for one in a test. */
 export interface Requester {
@@ -85,6 +100,7 @@ export class SystemChannel implements Requester {
   private readonly frames = new Frames();
   private readonly waiting = new Map<number, Waiting>();
   private readonly handlers: EventHandler[] = [];
+  private server: RequestHandler | undefined;
   private nextId = 1;
   private closedBecause: string | undefined;
 
@@ -149,6 +165,53 @@ export class SystemChannel implements Requester {
     this.handlers.push(handler);
   }
 
+  /** Has `handler` answer the requests the service sends from now on.
+   * Without one, each is answered with an error. */
+  serve(handler: RequestHandler): void {
+    this.server = handler;
+  }
+
+  /** Sends a message the app made, which fits in one. */
+  private send(message: object): void {
+    if (this.closedBecause === undefined) {
+      this.stream.write(
+        frame(new TextEncoder().encode(JSON.stringify(message))),
+      );
+      if (this.stream.queued > MAX_QUEUED) {
+        this.shut("the service does not read");
+      }
+    }
+  }
+
+  /** Answers a request from the service, with what the handler says, or
+   * with an error if there is no handler, the handler fails, or its
+   * response is too long to send. */
+  private async answer(id: number, request: Record<string, unknown>) {
+    const failed = (code: number, message: string) => ({
+      jsonrpc: "2.0",
+      id,
+      error: { code, message },
+    });
+    let response: object | undefined;
+    try {
+      response = this.server
+        ? await this.server(request)
+        : failed(METHOD_NOT_FOUND, "no such method");
+    } catch (error) {
+      console.error("the handler of a request from the service failed:", error);
+      response = failed(INTERNAL_ERROR, "internal error");
+    }
+    if (response === undefined) {
+      return;
+    }
+    const length = new TextEncoder().encode(JSON.stringify(response)).length;
+    this.send(
+      length > MAX_MESSAGE_LENGTH
+        ? failed(INTERNAL_ERROR, `a response of ${length} bytes is too long`)
+        : response,
+    );
+  }
+
   private receive(bytes: Uint8Array): void {
     if (this.closed) {
       return;
@@ -194,11 +257,21 @@ export class SystemChannel implements Requester {
       return;
     }
     const { id, result, error } = message;
-    const waiting =
-      typeof id === "number" && Number.isInteger(id) && Math.abs(id) <= MAX_ID
-        ? this.waiting.get(id)
-        : undefined;
-    if (!waiting || has("method")) {
+    const wholeId =
+      typeof id === "number" && Number.isInteger(id) && Math.abs(id) <= MAX_ID;
+    if (has("method")) {
+      const { method, params } = message;
+      if (!wholeId || typeof method !== "string") {
+        throw new Error("a request from the service is not one");
+      }
+      if (has("params") && !isObject(params)) {
+        throw new Error("a request's params are not an object");
+      }
+      void this.answer(id as number, message);
+      return;
+    }
+    const waiting = wholeId ? this.waiting.get(id as number) : undefined;
+    if (!waiting) {
       throw new Error("a message answers no request");
     }
     if (has("result") === has("error")) {
