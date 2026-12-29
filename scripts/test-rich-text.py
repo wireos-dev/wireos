@@ -680,6 +680,231 @@ def _(e):
     e.expect("# T\n\\# no\n\\*\\*b\\*\\* and \\~\\~s\\~\\~ and \\`c\\`\n1) one")
 
 
+# The toolbar's blocks.
+
+
+@scenario("title, heading, and subheading on a line", variants=TAPS)
+def _(e):
+    lines(e, "a", "b")
+    for tool, prefix in (("title", "# "), ("heading", "## "), ("subheading", "### ")):
+        e.tool(tool)
+        e.expect(f"# T\na\n{prefix}b")
+
+
+@scenario("a heading on several lines", variants=TAPS)
+def _(e):
+    lines(e, "one", "two", "three")
+    e.select("one", "two")
+    e.tool("heading")
+    e.expect("# T\n## one\n## two\nthree")
+    e.tool("body")
+    e.expect("# T\none\ntwo\nthree")
+
+
+@scenario("a heading on part of a line is the whole line's")
+def _(e):
+    lines(e, "World")
+    e.select("orl")
+    e.tool("heading")
+    e.expect("# T\n## World")
+
+
+@scenario("body on a list item takes it out of the list", variants=TAPS)
+def _(e):
+    lines(e, "- a", "b")
+    e.caret("a")
+    e.tool("body")
+    e.expect("# T\na\n- b")
+
+
+@scenario("a heading on a numbered item takes it out of the list")
+def _(e):
+    lines(e, "1. a")
+    e.tool("heading")
+    e.expect("# T\n## a")
+
+
+@scenario("monospaced on several lines is one block")
+def _(e):
+    lines(e, "x = 1", "y = 2")
+    e.select("x = 1", "y = 2")
+    e.tool("monospaced")
+    e.expect("# T\n```\nx = 1\ny = 2\n```")
+
+
+@scenario("enter in monospaced stays in it")
+def _(e):
+    lines(e, "x")
+    e.tool("monospaced")
+    e.press("End", "Enter")
+    e.type("y")
+    e.expect("# T\n```\nx\ny\n```")
+
+
+# The toolbar's styles.
+
+STYLES = (("bold", "**", "**"), ("italic", "*", "*"), ("underline", "<u>", "</u>"), ("strikethrough", "~~", "~~"))
+
+
+def style_scenario(tool, opener, closer):
+    @scenario(f"{tool} on a word", variants=TAPS)
+    def _(e):
+        lines(e, "a word b")
+        e.select("word")
+        e.tool(tool)
+        e.expect(f"# T\na {opener}word{closer} b")
+        e.select("word")
+        e.tool(tool)
+        e.expect("# T\na word b")
+
+
+for style in STYLES:
+    style_scenario(*style)
+
+
+@scenario("bold at the caret styles what is typed next")
+def _(e):
+    lines(e, "a")
+    e.tool("bold")
+    e.type("b")
+    e.expect("# T\na**b**")
+
+
+@scenario("bold and italic on the same word")
+def _(e):
+    lines(e, "a word")
+    e.select("word")
+    e.tool("bold")
+    e.select("word")
+    e.tool("italic")
+    e.expect("# T\na ***word***")
+
+
+@scenario("a style across two lines")
+def _(e):
+    lines(e, "one", "two")
+    e.select("ne", "tw")
+    e.tool("italic")
+    e.expect("# T\no*ne*\n*tw*o")
+
+
+# The toolbar's lists.
+
+LISTS = (("bulleted", "* "), ("dashed", "- "), ("numbered", "1. "), ("checklist", "- [ ] "))
+
+
+def list_scenario(tool, prefix):
+    @scenario(f"a {tool} list from a line, and back", variants=TAPS)
+    def _(e):
+        lines(e, "a")
+        e.tool(tool)
+        e.expect(f"# T\n{prefix}a")
+        e.tool(tool)
+        e.expect("# T\na")
+
+
+for kind in LISTS:
+    list_scenario(*kind)
+
+
+@scenario("a numbered list of several lines")
+def _(e):
+    lines(e, "a", "b", "c")
+    e.select("a", "c")
+    e.tool("numbered")
+    e.expect("# T\n1. a\n2. b\n3. c")
+
+
+@scenario("a dashed list becomes bulleted")
+def _(e):
+    lines(e, "- a")
+    e.tool("bulleted")
+    e.expect("# T\n* a")
+
+
+@scenario("one item of a list becomes a checklist item")
+def _(e):
+    lines(e, "- a", "b", "c")
+    e.caret("b")
+    e.tool("checklist")
+    e.expect("# T\n- a\n- [ ] b\n- c")
+
+
+@scenario("indent and outdent from the toolbar", variants=TAPS)
+def _(e):
+    lines(e, "- a", "b")
+    e.tool("indent")
+    e.expect("# T\n- a\n  - b")
+    e.tool("outdent")
+    e.expect("# T\n- a\n- b")
+
+
+@scenario("tab and shift-tab nest a list item")
+def _(e):
+    lines(e, "1. a", "b", "c")
+    e.caret("b")
+    e.press("Tab")
+    e.expect("# T\n1. a\n  1. b\n2. c")
+    e.press("Shift+Tab")
+    e.expect("# T\n1. a\n2. b\n3. c")
+
+
+@scenario("a new item after a checked one starts unchecked", variants=TAPS)
+def _(e):
+    lines(e, "a")
+    e.tool("checklist")
+    e.tap_text("a", box=True)
+    e.expect("# T\n- [x] a")
+    e.caret("a")
+    e.press("Enter")
+    e.type("b")
+    e.expect("# T\n- [x] a\n- [ ] b")
+
+
+@scenario("a tap on a checklist box checks and unchecks it", variants=TAPS)
+def _(e):
+    lines(e, "a")
+    e.tool("checklist")
+    e.tap_text("a", box=True)
+    e.expect("# T\n- [x] a")
+    e.tap_text("a", box=True)
+    e.expect("# T\n- [ ] a")
+
+
+# Undo and redo.
+
+
+@scenario("undo and redo a heading", variants=TAPS)
+def _(e):
+    lines(e, "a")
+    e.tool("heading")
+    e.expect("# T\n## a")
+    e.tool("undo")
+    e.expect("# T\na")
+    e.tool("redo")
+    e.expect("# T\n## a")
+
+
+@scenario(
+    "undo a list made from typed Markdown",
+    known={"webkit": "redo after undoing a list made from typed Markdown leaves both the list and the Markdown"},
+)
+def _(e):
+    lines(e, "a")
+    # A tap ends the run of typing that one undo takes back.
+    e.tap_text("a")
+    e.press("End", "Enter")
+    e.type("-")
+    e.type(" ")
+    e.expect("# T\na\n- ")
+    e.tool("undo")
+    # WebKit takes back the typing on the line with the list, Chromium
+    # the list.
+    e.expect("# T\na\n" if e.engine == "chromium" else "# T\na")
+    e.tool("redo")
+    e.expect("# T\na\n- ")
+
+
 # -- Running ---------------------------------------------------------------
 
 
