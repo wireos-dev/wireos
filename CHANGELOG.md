@@ -13,6 +13,26 @@ one-line summary.
 
 ## [Unreleased]
 
+### Added
+
+- A choice of a setting's `enum` may carry a preview, `enumPreviews`: a
+  small drawing as data, rectangles and lines of text in fractions of a
+  frame of 4:3, which the launcher service checks and bounds, and which
+  the Settings app shows as a grid of cards, the one chosen ringed,
+  knowing nothing of what it is a drawing of
+  ([design decision 33](docs/design-decisions.md#33-a-choice-may-carry-a-preview-a-drawing-as-data-that-the-settings-app-draws-knowing-nothing-of-the-app)).
+  `wireos` checks and types them as `Preview`.
+
+### Changed
+
+- The Terminal's theme is chosen in the Settings app, among Ghostty's
+  default colors and 27 of its themes: Mac Terminal's profiles and the
+  dark and light themes most used, each a card with a preview that
+  linux-ports draws from the theme's colors, a prompt and a listing in
+  its ANSI colors. It was a searchable list of all 1,243 names.
+- The Terminal's system menu has the font size alone: its theme items,
+  eight themes and steps through all, are gone.
+
 ## [0.8.0] - 2026-12-29
 
 Unified settings: every app's settings, and a port's, in one store that

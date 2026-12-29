@@ -77,7 +77,8 @@ The types are those of `wireos/mcp`'s schemas
 ([design decision 28](design-decisions.md#28-apps-are-mcp-servers-and-an-agent-reaches-them-through-a-system-service)),
 fewer: `boolean`; `integer` and `number`, with `minimum`, `maximum`,
 and `step`; and `string`, with `maxLength`, or an `enum` with its
-titles, which the Settings app shows as a choice. At most 64 settings
+titles, which the Settings app shows as a choice, and optionally an
+`enumPreviews`, a drawing of each choice ([below](#previews)). At most 64 settings
 for an app, a key of at most 64 bytes, a string value of at most 1,024
 bytes, and at most 64 values in an `enum`. A string with a newline, a
 control character, or a separator of lines or paragraphs is refused,
@@ -179,7 +180,9 @@ command line, or its environment, and knows nothing of WireOS. Its
 recipe says how each setting reaches it, and the launcher service does
 that as it starts the port:
 
-`ports/ghostty/settings.json`:
+`ports/ghostty/settings.json`, which `scripts/settings.sh` of the
+port writes from Ghostty's theme files, shortened here to two themes
+and the elements of one preview:
 
 ```json
 {
@@ -197,8 +200,12 @@ that as it starts the port:
       "key": "theme",
       "title": "Theme",
       "type": "string",
-      "enumFrom": "/usr/share/ghostty/themes",
-      "enumDefaultTitle": "Ghostty's Colors",
+      "enum": ["", "Dracula"],
+      "enumTitles": ["Ghostty's Colors", "Dracula"],
+      "enumPreviews": [
+        [{"rect":[0,0,1,1],"color":"#282c34"}, {"text":"user$ ls","at":[0.06,0.07],"size":0.13,"font":"monospace","color":"#ffffff"}],
+        [{"rect":[0,0,1,1],"color":"#282a36"}, {"text":"user$ ls","at":[0.06,0.07],"size":0.13,"font":"monospace","color":"#f8f8f2"}]
+      ],
       "default": ""
     }
   ],
@@ -210,10 +217,16 @@ that as it starts the port:
 }
 ```
 
-`enumFrom` makes the choices the names of the files in a directory of
-the image, and "" a choice of its own, which `enumDefaultTitle` names:
-here Ghostty's own colors, which are no file. The default of such a
-setting must be "".
+In 0.8.0 the theme was an `enumFrom`, `"enumFrom":
+"/usr/share/ghostty/themes"` with `"enumDefaultTitle": "Ghostty's
+Colors"`, which makes the choices the names of the files in a
+directory of the image, and "" a choice of its own that
+`enumDefaultTitle` names; the default of such a setting must be "".
+It was hard to choose a theme from 1,244 names, so 0.8.1 offers 27
+that the owner chose, each with a preview
+([design decision 33](design-decisions.md#33-a-choice-may-carry-a-preview-a-drawing-as-data-that-the-settings-app-draws-knowing-nothing-of-the-app)).
+`enumFrom` stays for a later list of all of them, which no app uses
+now ([TODO](../TODO.md)).
 
 The file is in the port's home and is written before the program
 starts, one `name = value` line for each setting the adapter names:
@@ -249,25 +262,63 @@ it read-only, as a file of its own at that path: the port reads it as
 its own settings file and cannot change it. A port's own UI sets
 the unified setting too: the Terminal has a system channel already, for
 its system menu, and with the permission `settings` its menu's font
-size and theme call `settings.set`, so a pick there is the user's
-setting, in the Settings app and the next time it starts.
+size calls `settings.set`, so a pick there is the user's setting, in
+the Settings app and the next time it starts. Its theme is chosen in
+the Settings app only.
 
-A choice among many, such as Ghostty's 1,244 themes, is an `enum` whose
-values come from a directory of the image, `enumFrom`, read when the
+A choice among many, such as all of Ghostty's 1,244 themes, can be an
+`enum` whose values come from a directory of the image, `enumFrom`,
+read when the
 launcher service starts, with the declarations, and bounded as the
 port bounds its own files: regular files only, no hidden name, no link
 on the way, names of at most 64 characters that are valid strings, at
 most 4,096. The Settings app shows it as a list with a search field,
 asked for a page at a time.
 
+## Previews
+
+A choice of an `enum` may carry a preview: `enumPreviews`, as long as
+`enum`, gives each value a small drawing, and the Settings app shows
+the choices as a grid of cards, as many in a row as its panel holds,
+each the drawing with the choice's title under it, the one chosen
+ringed in the accent color; a tap picks one. Mac Terminal shows its
+profiles so.
+
+A preview is **data**, so that the Settings app draws any app's with
+nothing of the app in it: a list of 1 to 16 elements, drawn in order,
+in a frame whose aspect ratio is **4:3**. x and widths are fractions
+of the frame's width, y, heights, and sizes of its height:
+
+| Element | What it draws |
+|---|---|
+| `{"rect": [x, y, w, h], "color": "#rrggbb"}` | A rectangle, inside the frame: x + w and y + h at most 1 |
+| `{"text": "...", "at": [x, y], "size": s, "font": "monospace", "color": "#rrggbb"}` | A line of text, the top left corner of its box at (x, y), its em size s; `font`, optional, is `monospace`, `sans-serif` (the default), or `serif` |
+
+The launcher service checks a preview as it checks the rest of a
+declaration: every coordinate from 0 to 1, colors `#` and six
+hexadecimal digits, a text of 1 to 32 bytes with no control
+character, a size above 0 and at most 0.5, and no field it does not
+know. What a frame leaves out is white; what reaches past it is
+clipped. The file of a declaration stays at most 32 KiB, which bounds
+the previews too and fits in one message.
+
+What a drawing is of is the app's to say. The Terminal's, which
+linux-ports generates from each theme file, is the theme's background
+as the frame, `user$ ls` in its foreground, a listing whose words are
+in its ANSI colors, and a word selected in its selection colors before
+a cursor. A picture that the port renders itself, or a pane of the
+app's own, are possible later
+([open question 11](open-questions.md#11-what-of-unified-settings-is-not-decided)).
+
 ## The Settings app
 
 An app of the system, in `apps/settings`, in TypeScript and made of
 views. It lists the apps that declared settings, the system first, and
 shows each one's as controls: a toggle for a boolean; − and + and a
-slider for a number; a row of buttons for a choice among four or
-fewer, a list for one among eight or fewer, and a list with a search
-field for one among more or from `enumFrom`; a field for a string; and
+slider for a number; a grid of cards for a choice whose choices have
+previews; else a row of buttons for a choice among four or fewer, a
+list for one among eight or fewer, and a list with a search field for
+one among more or from `enumFrom`; a field for a string; and
 Reset for one the user set. Each app's page ends with **Restore
 Defaults**, as the keyboard shortcuts of macOS's System Settings do,
 which resets every setting of that app the user set. It has the
@@ -299,8 +350,8 @@ has no way yet to open an app at a place in it
 - **Reminders:** whether completed reminders are shown. The time of
   day an alarm on a day goes off waits for Reminders to have alarms.
 - **The Terminal**, `linux-ports/ghostty`: its font size and theme,
-  through its adapter, as the example above, and set from its system
-  menu as well.
+  through its adapter, as the example above; the font size is set from
+  its system menu as well, and the theme is one of 27 with previews.
 - **System:** the text size apps start with. It is declared, and the
   Settings app shows and sets it, but no app follows it yet: which
   system settings apps follow is
@@ -320,6 +371,9 @@ has no way yet to open an app at a place in it
   of its own under the machine's temporary directory, mode 0700, each
   file mode 0400 and made new, and binds it only to a path in the
   port's home, which is checked as the declaration is.
+- A preview is data, never code or a picture: the Settings app draws
+  only rectangles and lines of text, each checked and bounded by the
+  service before the Settings app is given it.
 - A declaration that `enumFrom` names a directory of the image is read
   by the service, outside the sandbox, from an image it did not build:
   only names are read, of regular files, with no link followed.

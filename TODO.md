@@ -170,9 +170,12 @@ Work on a port itself is in
 - [x] Ghostty's theme files in the Terminal: the 1,243 that Ghostty
   ships, in its image, with eight in the system menu and steps through all,
   in place of the five built in. (P3)
+- [x] Choose the Terminal's theme in the Settings app, among 27 of
+  Ghostty's themes, each a card with a preview the port draws as data,
+  and take the themes out of its system menu (0.8.1). (P1)
 - [ ] Let the system UI scroll a system menu taller than the screen, and end a
-  label too long for the system menu with an ellipsis: the Terminal's system menu is
-  some 590 logical pixels high, and some themes' names are cut. (P3)
+  label too long for the system menu with an ellipsis; no system menu
+  is so tall since the Terminal's lost its themes. (P4)
 - [ ] Keep the Terminal's font size and theme when it closes: needs
   storage for an app
   ([open question 9](docs/open-questions.md#9-how-do-apps-share-a-users-home-directory)). (P2)
@@ -374,6 +377,14 @@ and run on Bun, each built into one executable
   `settings.changed` itself and needs neither. (P3)
 - [ ] Reminders' time of day for an alarm on a day, once Reminders has
   alarms. (P3)
+- [x] A preview for each choice of an `enum`, a drawing as data in a
+  frame of 4:3, which the Settings app shows as a grid of cards
+  ([design decision 33](docs/design-decisions.md#33-a-choice-may-carry-a-preview-a-drawing-as-data-that-the-settings-app-draws-knowing-nothing-of-the-app)). (P1)
+- [ ] Offer every one of Ghostty's 1,243 themes, not 27: previews for a
+  choice of `enumFrom`, given a page at a time with `settings.choices`
+  and drawn from each theme file by the port's recipe, with a search
+  over the cards. `enumFrom` stays in the schema for it; Ghostty no
+  longer uses it. (P3)
 - [x] Add to the README's "inspired by" SunView's defaults database, in
   SunOS 3.0 (1986), and NeXTSTEP's defaults (1989), from which unified
   settings come. (P3)

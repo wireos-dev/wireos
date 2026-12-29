@@ -275,7 +275,7 @@ app has both permissions. `wireos`'s `SettingsEditor` uses it.
 | Message | What it does |
 |---|---|
 | `settings.apps` | The apps that declared settings, each `{app, name, color}`, the system first |
-| `settings.app {app}` | That app's settings: each declaration, with its `value` and `isSet`, whether the user set it. A choice among many, an `enumFrom`, has `choiceCount` and no list |
+| `settings.app {app}` | That app's settings: each declaration, with its `value` and `isSet`, whether the user set it. A choice among many, an `enumFrom`, has `choiceCount` and no list; a choice whose values have previews has `enumPreviews`, as the declaration has them |
 | `settings.choices {app, key, query?, offset?}` | At most 100 of the choices of a setting, those with `query` in them whatever the case, from the `offset`th, and the `total` that match |
 | `settings.setFor {app, key, value}`, `settings.resetFor {app, key}`, `settings.resetApp {app}` | Sets one, resets one, or restores the defaults of every key the app declares |
 | event `settings.changed {app, key, value}` | Any app's setting changed |

@@ -1306,3 +1306,42 @@ display or of the app alone.
 | A hook in the display that the tests call, such as one that reads the field's Markdown | Code in every display that only tests use, and a test of the hook rather than of what the app is sent |
 | Chromium only | The bug that was reported happened only in WebKit, with touch |
 | A real iPad | Not automatic; Playwright's WebKit with touch reproduced it |
+
+
+## 33. A choice may carry a preview, a drawing as data that the Settings app draws knowing nothing of the app
+
+**Decided:** 2026-12-29, for 0.8.1
+
+A theme is known by its colors, not by its name, and the Terminal's
+1,243 names, in a list or in its system menu, were hard to choose from.
+A choice of an `enum` may now carry a **preview**, as Mac Terminal
+shows its profiles, and the Settings app shows such choices as a grid
+of cards, several in a row, the one chosen ringed, its title under
+each.
+
+- **The preview is data**: `enumPreviews` of the declaration, one for
+  each value of `enum`, each a list of at most 16 elements, a `rect`
+  or a `text`, in fractions of a frame of 4:3
+  ([unified settings](unified-settings.md#previews)). The Settings
+  app turns any such drawing into widgets. It has no code, string, or
+  layout of a terminal's: what a terminal's preview shows, a prompt in
+  its foreground and a listing in its ANSI colors, is the port's, which
+  linux-ports generates from each theme's file.
+- **Checked as the rest of a declaration**: every coordinate from 0 to
+  1, a rect inside the frame, colors `#rrggbb`, texts of 1 to 32 bytes
+  with no control character, sizes above 0 and at most half the
+  frame's height, a font among `monospace`, `sans-serif`, and `serif`,
+  and no field the service does not know; the file stays at most
+  32 KiB, which fits in one message.
+- **A curated list first.** The Terminal offers 27 themes the owner
+  chose, an `enum`, rather than `enumFrom` of every file; all of them,
+  with previews a page at a time, is in the [TODO](../TODO.md).
+- **The system menu has no theme.** It keeps the font size, which a
+  menu suits.
+
+| Alternative | Why not |
+|---|---|
+| The app's own pane, embedded in the Settings app | The port would have to be started to show its settings, its UI is in C, the system has no mechanism to compose one app's views into another's, the panes would look unlike each other, and a pane could imitate the system's; kept as a possible later mechanism in [open question 11](open-questions.md#11-what-of-unified-settings-is-not-decided) |
+| A picture of each choice, made by the app | The display cannot yet show a picture an app made; a picture is larger, and cannot be checked; a possible upgrade, in open question 11 |
+| The Settings app drawing a terminal from a theme's colors | Terminal logic in the Settings app, which the owner refused: every app with a look to choose would add its own |
+| Circles, paths, gradients | Not needed for a first preview; rects and text are enough to show colors and their pairing, and a smaller format is a smaller attack surface |

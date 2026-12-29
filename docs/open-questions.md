@@ -347,6 +347,18 @@ the design. Not decided:
   holds the store already and is the user's, serving it over WebDAV to
   other devices and tools; or a WebDAV server the user has, such as
   Nextcloud's, that the store syncs to.
+- **An app's own pane in the Settings app.** For settings that a
+  control and a preview as data cannot show, the Settings app could
+  embed a pane that the app itself draws. Set aside for 0.8.1
+  ([design decision 33](design-decisions.md#33-a-choice-may-carry-a-preview-a-drawing-as-data-that-the-settings-app-draws-knowing-nothing-of-the-app)):
+  the app would have to be started to show its settings, a port's UI
+  is in C, the system has no mechanism to compose one app's views into
+  another's, the panes would not look alike, and a pane could imitate
+  the system's own UI. A possible later mechanism.
+- **Previews that are pictures.** Once the display can show a picture
+  that an app made, a port could render a choice's preview itself,
+  such as the Terminal drawing a theme with its own renderer, in place
+  of a drawing as data.
 - **Several values for one key**, such as per device: a setting that
   is right on an iPad and wrong on a phone. Kept open: the owner
   expects few such settings, at most a text size, which could be
