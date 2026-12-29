@@ -22,7 +22,9 @@ After=network-online.target
 [Service]
 # On loopback, behind a reverse proxy that the administrator configures,
 # such as Caddy. install-world.sh --listen puts another address here.
-ExecStart=/opt/wireos/bin/wireos-server --listen 127.0.0.1:8080 --web-dir /opt/wireos/web
+# /opt/wireos/current links to the version installed last, or the one
+# that install-world.sh --rollback went back to.
+ExecStart=/opt/wireos/current/bin/wireos-server --listen 127.0.0.1:8080 --web-dir /opt/wireos/current/web
 Restart=on-failure
 # install-world.sh --demo runs the system as demo.wireos.dev does, with
 # the launcher app as the home screen and a notice that nothing is kept,

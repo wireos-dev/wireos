@@ -516,12 +516,23 @@ the system's own commands:
 
 | What | How |
 |---|---|
-| `/opt/wireos/bin`, `web`, `images` | Copied from `out/`, owned by root and read-only to the service, with no set-user-ID or set-group-ID bit |
+| `/opt/wireos/versions/TIME-VERSION/bin`, `web`, `settings`, `images` | Copied from `out/`, one directory for each installation, named for when it was installed and the version `make-world.sh` built, owned by root and read-only to the service, with no set-user-ID or set-group-ID bit |
+| `/opt/wireos/current` | A link to the version that runs, which the unit names |
 | `/opt/wireos/system/wireos.service` | The unit, [`system/wireos.service`](../system/wireos.service), with the address of `--listen`, and with `--demo` the line that makes the launcher app the home screen |
 | The service | `systemctl link` on the unit, then `systemctl enable --now` |
 
-Run again, it upgrades: it stops the service, replaces `/opt/wireos`,
-and starts the service again. `sudo ./scripts/uninstall-world.sh`
+Run again, it upgrades: it copies the new version beside the others
+while the service runs, moves the link `current` to it in one rename,
+restarts the service, and removes the oldest versions beyond the last
+3. `sudo ./scripts/install-world.sh --rollback` moves the link to the
+version installed before the current one and restarts the service, as
+after an upgrade that went wrong; run again, it goes back one more.
+`--rollback VERSION` goes to the version kept that `VERSION` names,
+the whole name of its directory or the version at its end, such as
+`v0.8.0`, and `./scripts/install-world.sh --versions` lists them, the
+current one marked. A
+system installed before versions were kept, with its files at the top
+of `/opt/wireos`, is moved to this layout by the next upgrade. `sudo ./scripts/uninstall-world.sh`
 undoes each command, `systemctl disable --now` and
 `rm -rf /opt/wireos`, and leaves nothing behind but what the service
 wrote to the journal, and the user `wireos`, which is the

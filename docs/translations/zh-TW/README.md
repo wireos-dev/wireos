@@ -235,10 +235,14 @@ base image 和套件；port 是移植過來的現有 Linux 軟體，例如移植
    ```
 
 2. **安裝**：把 `make-world.sh` 建置好的東西裝進 `/opt/wireos` 並啟動，
-   聽在 127.0.0.1:8080，給 reverse proxy 用：
+   聽在 127.0.0.1:8080，給 reverse proxy 用。再執行一次就是升級：每次安裝都是一個獨立的版本，
+   保留最近 3 個，所以可以用 `--rollback` 回到上一版：
 
    ```sh
    sudo ./scripts/install-world.sh
+   sudo ./scripts/install-world.sh --rollback   # 回到上一版
+   ./scripts/install-world.sh --versions        # 列出保留的版本
+   sudo ./scripts/install-world.sh --rollback v0.8.0   # 回到其中一個版本
    ```
 
 3. **操作服務**：用 `systemctl` 控制，用 `journalctl` 看 log：

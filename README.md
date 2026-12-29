@@ -287,10 +287,15 @@ installed as a service, which starts at boot, in three steps:
    ```
 
 2. **Install** what `make-world.sh` built into `/opt/wireos`, and start
-   it, on 127.0.0.1:8080, for a reverse proxy:
+   it, on 127.0.0.1:8080, for a reverse proxy. Run again, it upgrades:
+   each installation is a version of its own, and the last 3 are kept,
+   so that `--rollback` can go back to the one before:
 
    ```sh
    sudo ./scripts/install-world.sh
+   sudo ./scripts/install-world.sh --rollback   # back to the version before
+   ./scripts/install-world.sh --versions        # the versions kept
+   sudo ./scripts/install-world.sh --rollback v0.8.0   # to one of them
    ```
 
 3. **Run it** with `systemctl`, and read its log with `journalctl`:

@@ -278,6 +278,9 @@ for part in bin web settings; do
 done
 rmdir "$stage"
 echo "$built" > out/built.txt
+# The version of the system, which install-world.sh names what it
+# installs by.
+echo "$build_id" > out/version.txt
 
 elapsed=$(($(date +%s) - started))
 echo "Built in $((elapsed / 60))m $((elapsed % 60))s."

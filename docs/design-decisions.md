@@ -1156,8 +1156,14 @@ the installation's; a reverse proxy is the administrator's.
 - The address is set when installing, `127.0.0.1:8080` by default,
   behind a proxy. There is no configuration file: one more file for
   the uninstallation to know about, for one setting.
-- Run again, the script upgrades in place, stopping the service while
-  it replaces `/opt/wireos`.
+- **Each installation is a version of its own**, in
+  `/opt/wireos/versions`, and `/opt/wireos/current` links to the one
+  that runs. Run again, the script copies the new version while the old
+  one runs, moves the link, and restarts the service, so that the
+  service is down for a restart only; the last 3 versions are kept, and
+  `--rollback` goes back to the one before. Each version holds the
+  images of the ports, some 600 MB, hence 3. Until 0.8.1 an upgrade
+  replaced `/opt/wireos`, and there was nothing to go back to.
 - **The user `wireos` is the administrator's**, made with `useradd`
   before installing, as the README and
   [Building and running](building-and-running.md#installing) show; the
@@ -1174,6 +1180,7 @@ the installation's; a reverse proxy is the administrator's.
 | Copy the unit into `/etc/systemd/system` | A file outside `/opt/wireos`, which the uninstallation must know about; `systemctl link` makes a link that `systemctl disable` removes |
 | The script makes the user, and removes it | Adds an account to the machine, as root, without the administrator deciding it |
 | `DynamicUser=yes` in place of `useradd` | Its user and its files' owner change each time the service starts, and it implies options, such as `RestrictSUIDSGID`, that break bubblewrap |
+| Versions under `/var/lib/wireos` | A second place for the installation, which `/var/lib` keeps for a service's data |
 | A `--prefix` other than `/opt/wireos` | The rule names one place, and the unit names its paths; a test needs the commands only, which `--print` gives |
 | A container, as the ports are built | The server starts sandboxes and needs a delegated cgroup, which a container would have to be given; systemd gives both directly |
 

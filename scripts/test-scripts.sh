@@ -39,23 +39,31 @@ expect "start-world.sh refuses an unknown option" "$status" 2
 
 nl='
 '
-installed="mkdir -p /opt/wireos/system
-cp -R out/bin out/web out/settings /opt/wireos/
-cp -R out/images /opt/wireos/
+installed="mkdir -p /opt/wireos/versions/V /opt/wireos/system
+cp -R out/bin out/web out/settings /opt/wireos/versions/V/
+cp -R out/images /opt/wireos/versions/V/
 sed s/127.0.0.1:8080/ADDRESS/ system/wireos.service > /opt/wireos/system/wireos.service
-chmod -R u-s,g-s,go-w /opt/wireos
+chmod -R u-s,g-s,go-w /opt/wireos/versions/V /opt/wireos/system
+ln -sfn versions/V /opt/wireos/current.new
+mv -T /opt/wireos/current.new /opt/wireos/current
 systemctl link /opt/wireos/system/wireos.service
-systemctl enable --now wireos.service"
-expect "install-world.sh installs into /opt/wireos and registers with commands" \
-    "$(scripts/install-world.sh --print)" \
+systemctl enable wireos.service
+systemctl restart wireos.service"
+# The commands of install-world.sh --print, with the name of the version,
+# which has the time in it, as V.
+install_print() {
+    scripts/install-world.sh "$@" --print | sed -E 's|versions/[0-9]{8}T[0-9]{6}Z-[A-Za-z0-9._-]+|versions/V|g'
+}
+expect "install-world.sh installs a version into /opt/wireos and registers with commands" \
+    "$(install_print)" \
     "$(echo "$installed" | sed s/ADDRESS/127.0.0.1:8080/)"
 expect "install-world.sh --demo takes the mark off the demo's line of the unit" \
-    "$(scripts/install-world.sh --demo --print)" \
+    "$(install_print --demo)" \
     "$(echo "$installed" | sed 's|ADDRESS/|127.0.0.1:8080/;s/^#demo //|')"
 expect "the unit has the demo's lines, marked" \
     "$(grep -c '^#demo Environment=WIREOS_\(HOME=launcher\|DEMO=1\)$' system/wireos.service)" 2
 expect "install-world.sh --listen puts the address in the unit" \
-    "$(scripts/install-world.sh --listen '[::1]:8090' --print)" \
+    "$(install_print --listen '[::1]:8090')" \
     "$(echo "$installed" | sed 's/ADDRESS/[::1]:8090/')"
 status=0
 scripts/install-world.sh --listen 'a/b' --print >/dev/null 2>&1 || status=$?
@@ -63,6 +71,23 @@ expect "install-world.sh refuses an address that is not one" "$status" 2
 status=0
 scripts/install-world.sh --bogus >/dev/null 2>&1 || status=$?
 expect "install-world.sh refuses an unknown option" "$status" 2
+expect "install-world.sh --rollback moves the link back and restarts" \
+    "$(scripts/install-world.sh --rollback --print)" \
+    "ln -sfn versions/PREVIOUS /opt/wireos/current${nl}systemctl restart wireos.service"
+expect "install-world.sh --rollback VERSION goes to that version" \
+    "$(scripts/install-world.sh --rollback v0.8.0 --print)" \
+    "ln -sfn versions/v0.8.0 /opt/wireos/current${nl}systemctl restart wireos.service"
+status=0
+scripts/install-world.sh --rollback 'v0/../x' --print >/dev/null 2>&1 || status=$?
+expect "install-world.sh --rollback refuses a version that is no name" "$status" 2
+status=0
+scripts/install-world.sh --versions --print >/dev/null 2>&1 || status=$?
+expect "install-world.sh --versions takes no other option" "$status" 2
+status=0
+scripts/install-world.sh --rollback --demo --print >/dev/null 2>&1 || status=$?
+expect "install-world.sh --rollback takes no option of an installation" "$status" 2
+expect "the unit runs the current version" \
+    "$(grep -c '^ExecStart=/opt/wireos/current/bin/wireos-server .* --web-dir /opt/wireos/current/web$' system/wireos.service)" 1
 expect "uninstall-world.sh undoes each command of install-world.sh" \
     "$(scripts/uninstall-world.sh --print)" \
     "systemctl disable --now wireos.service${nl}rm -rf /opt/wireos"
@@ -83,7 +108,7 @@ if command -v systemd-analyze >/dev/null; then
     # unit's: only lines that name this unit count.
     problems=$(systemd-analyze verify system/wireos.service 2>&1 |
         grep 'wireos' |
-        grep -v 'Command /opt/wireos/bin/wireos-server is not executable' || true)
+        grep -v 'Command /opt/wireos/current/bin/wireos-server is not executable' || true)
     expect "systemd-analyze verifies the unit" "$problems" ""
 fi
 

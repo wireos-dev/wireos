@@ -18,6 +18,9 @@
 #   sudo scripts/install-world.sh                      on 127.0.0.1:8080
 #   sudo scripts/install-world.sh --listen 127.0.0.1:8090
 #   sudo scripts/install-world.sh --demo               as a public demo runs
+#   sudo scripts/install-world.sh --rollback           go back a version
+#   sudo scripts/install-world.sh --rollback v0.8.0    go to that version
+#   scripts/install-world.sh --versions                list the versions
 #   scripts/install-world.sh --print                   print the commands
 #
 # It writes files under /opt/wireos only. What it registers elsewhere,
@@ -33,8 +36,18 @@
 # leave out what a public demo must not offer, such as registration and
 # login.
 #
-# Where the system is installed already, it is upgraded: the service is
-# stopped, the files are replaced, and the service is started again.
+# Each installation is a version of its own, in
+# /opt/wireos/versions/TIME-VERSION, named for when it was installed and
+# what make-world.sh built, and /opt/wireos/current is a link to the one
+# that runs, which the unit names. Where the system is installed
+# already, it is upgraded: the new version is copied beside the others
+# while the service runs, then the link is moved and the service
+# restarted, and the oldest versions beyond the last 3 are removed.
+# --rollback moves the link to the version installed before the current
+# one and restarts the service, as after an upgrade that went wrong;
+# --rollback VERSION to the one kept that VERSION names, the whole name
+# of its directory or the version at its end, such as v0.8.0, the
+# newest of that version if there are several. --versions lists them.
 # --print lists the commands for a machine where nothing is installed.
 set -eu
 
@@ -42,12 +55,17 @@ cd "$(dirname "$0")/.."
 
 usage() {
     echo "usage: scripts/install-world.sh [--demo] [--listen ADDRESS] [--print]" >&2
+    echo "       scripts/install-world.sh --rollback [VERSION] [--print]" >&2
+    echo "       scripts/install-world.sh --versions" >&2
     exit 2
 }
 
 listen=127.0.0.1:8080
 demo=
 print=
+rollback=
+wanted=
+versions=
 while [ $# -gt 0 ]; do
     case "$1" in
         --demo) demo=1 ;;
@@ -57,6 +75,17 @@ while [ $# -gt 0 ]; do
             shift
             ;;
         --print) print=1 ;;
+        --rollback)
+            rollback=1
+            case "${2:-}" in
+                "" | -*) ;;
+                *)
+                    wanted=$2
+                    shift
+                    ;;
+            esac
+            ;;
+        --versions) versions=1 ;;
         *) usage ;;
     esac
     shift
@@ -68,6 +97,8 @@ esac
 prefix=/opt/wireos
 unit=wireos.service
 user=wireos
+# How many versions are kept, the current one included.
+keep=3
 
 run() {
     if [ -n "$print" ]; then
@@ -76,6 +107,63 @@ run() {
         "$@"
     fi
 }
+
+current=$(readlink "$prefix/current" 2>/dev/null || true)
+current=${current#versions/}
+if [ -n "$versions" ]; then
+    if [ -n "$rollback$demo$print" ] || [ "$listen" != 127.0.0.1:8080 ]; then
+        usage
+    fi
+    # Oldest first: the names begin with the time of installation.
+    for name in $(ls "$prefix/versions" 2>/dev/null | sort); do
+        if [ "$name" = "$current" ]; then
+            echo "$name (current)"
+        else
+            echo "$name"
+        fi
+    done
+    exit 0
+fi
+if [ -n "$rollback" ]; then
+    if [ -n "$demo" ] || [ "$listen" != 127.0.0.1:8080 ]; then
+        usage
+    fi
+    case "$wanted" in
+        *[!A-Za-z0-9._-]*) echo "invalid version: $wanted" >&2 && exit 2 ;;
+    esac
+    if [ -n "$print" ]; then
+        echo "ln -sfn versions/${wanted:-PREVIOUS} $prefix/current"
+        echo "systemctl restart $unit"
+        exit 0
+    fi
+    if [ "$(id -u)" != 0 ]; then
+        echo "install-world.sh --rollback changes $prefix, so it runs as root" >&2
+        exit 1
+    fi
+    if [ -n "$wanted" ]; then
+        # The whole name, or the newest whose version is the one wanted.
+        target=$(ls "$prefix/versions" 2>/dev/null | sort |
+            awk -v wanted="$wanted" '$0 == wanted || substr($0, 18) == wanted' | tail -n 1)
+    else
+        # The newest version older than the current one.
+        target=$(ls "$prefix/versions" 2>/dev/null | sort |
+            awk -v current="$current" '$0 < current' | tail -n 1)
+    fi
+    if [ -z "$target" ]; then
+        echo "There is no such version to go to. Those kept:" >&2
+        "$0" --versions >&2
+        exit 1
+    fi
+    if [ "$target" = "$current" ]; then
+        echo "$target runs already."
+        exit 0
+    fi
+    ln -sfn "versions/$target" "$prefix/current.new"
+    mv -T "$prefix/current.new" "$prefix/current"
+    systemctl restart "$unit"
+    echo "Rolled back from ${current:-nothing} to $target."
+    exit 0
+fi
 
 installed=
 if [ -z "$print" ]; then
@@ -103,17 +191,17 @@ if [ -z "$print" ]; then
     [ -d "$prefix" ] && installed=1
 fi
 
+version=$(cat out/version.txt 2>/dev/null || echo unknown)
+# The name of a directory: what make-world.sh names a version has
+# letters, digits, dots, and dashes only, and anything else is replaced.
+version="$(date -u +%Y%m%dT%H%M%SZ)-$(echo "$version" | tr -c 'A-Za-z0-9.\n-' _)"
+target="$prefix/versions/$version"
+
 umask 022
-if [ -n "$installed" ]; then
-    if [ -n "$(systemctl list-unit-files --no-legend "$unit")" ]; then
-        systemctl stop "$unit"
-    fi
-    rm -rf "$prefix"
-fi
-run mkdir -p "$prefix/system"
-run cp -R out/bin out/web out/settings "$prefix/"
+run mkdir -p "$target" "$prefix/system"
+run cp -R out/bin out/web out/settings "$target/"
 if [ -n "$print" ] || [ -d out/images ]; then
-    run cp -R out/images "$prefix/"
+    run cp -R out/images "$target/"
 fi
 edit="s/127.0.0.1:8080/$listen/"
 if [ -n "$demo" ]; then
@@ -127,10 +215,26 @@ fi
 # Root's, and read-only to the service. No file keeps a set-user-ID or
 # set-group-ID bit, which a port's image could have and which would be
 # root's here.
-run chmod -R u-s,g-s,go-w "$prefix"
+run chmod -R u-s,g-s,go-w "$target" "$prefix/system"
+# A system installed before versions were kept has its files at the
+# top of /opt/wireos; they go once the service no longer runs them.
+if [ -n "$installed" ] && [ -d "$prefix/bin" ]; then
+    systemctl stop "$unit" 2>/dev/null || true
+    rm -rf "$prefix/bin" "$prefix/web" "$prefix/settings" "$prefix/images"
+fi
+# The link is replaced in one rename, so that it always names a whole
+# version.
+run ln -sfn "versions/$version" "$prefix/current.new"
+run mv -T "$prefix/current.new" "$prefix/current"
 run systemctl link "$prefix/system/$unit"
-run systemctl enable --now "$unit"
+run systemctl enable "$unit"
+run systemctl restart "$unit"
 if [ -z "$print" ]; then
-    echo "Installed; the server listens on http://$listen/."
+    # The oldest versions beyond the last $keep go, never the current one.
+    ls "$prefix/versions" | sort | head -n "-$keep" | while read -r old; do
+        [ "$old" = "$version" ] || rm -rf "${prefix:?}/versions/$old"
+    done
+    echo "Installed $version; the server listens on http://$listen/."
     echo "Its log: journalctl -u wireos"
+    echo "Back to the version before: sudo scripts/install-world.sh --rollback"
 fi

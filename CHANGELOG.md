@@ -15,6 +15,11 @@ one-line summary.
 
 ### Added
 
+- `install-world.sh` keeps each installation as a version of its own
+  under `/opt/wireos/versions`, the last 3, with `/opt/wireos/current`
+  linked to the one that runs. `--rollback` goes back to the version
+  before, `--rollback v0.8.0` to that one, and `--versions` lists them. An upgrade copies the new version while the old one runs, so
+  the service is down only for a restart.
 - A choice of a setting's `enum` may carry a preview, `enumPreviews`: a
   small drawing as data, rectangles and lines of text in fractions of a
   frame of 4:3, which the launcher service checks and bounds, and which
@@ -43,6 +48,13 @@ one-line summary.
 - The Settings app lays itself out in a panel at most 760 logical
   pixels wide, centered, as the Calculator does, so that a slider on a
   wide screen is not too long to drag.
+
+### Fixed
+
+- Notes kept a note without the characters typed last when it was
+  closed right after typing: the web display sent the tap on Back
+  before the edit, and the edit came after the note's field was gone.
+  It now sends a field's edit before a press or a key that follows it.
 
 ## [0.8.0] - 2026-12-29
 
