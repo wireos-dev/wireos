@@ -313,7 +313,8 @@ app's own, are possible later
 ## The Settings app
 
 An app of the system, in `apps/settings`, in TypeScript and made of
-views. It lists the apps that declared settings, the system first, and
+views, in a panel at most 760 logical pixels wide, centered on a wider
+screen, so that a slider is not too long to drag. It lists the apps that declared settings, the system first, and
 shows each one's as controls: a toggle for a boolean; − and + and a
 slider for a number; a grid of cards for a choice whose choices have
 previews; else a row of buttons for a choice among four or fewer, a

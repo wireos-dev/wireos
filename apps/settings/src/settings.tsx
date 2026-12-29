@@ -108,6 +108,11 @@ const SMALL_FONT = { size: 12 } as const;
 const FILL = { width: "fill", height: "fill" } as const;
 const FILL_WIDTH = { width: "fill", height: "fit" } as const;
 const SIDEBAR_WIDTH = 220;
+/** The widest the panel of the apps and their settings is: on a wider
+ * screen it is centered on the backdrop, as the Calculator is, so that a
+ * slider is not too long to drag. */
+export const PANEL_WIDTH = 760;
+const BACKDROP = hex(0xd1d1d6);
 /** Narrower than this, one pane is shown at a time. */
 export const NARROW = 640;
 /** A choice among this many or fewer is a row of buttons, the one chosen
@@ -317,14 +322,23 @@ export class SettingsAppView implements App<Msg> {
     this.ask(asked(this.selected), () => undefined);
   }
 
+  /** The width of the panel: the screen's, up to `PANEL_WIDTH`. */
+  private panelWidth(): number {
+    return Math.min(this.width, PANEL_WIDTH);
+  }
+
   view(): View<Msg> {
-    const narrow = this.width < NARROW;
+    const narrow = this.panelWidth() < NARROW;
     const panes = narrow
       ? [this.pane === "apps" ? this.appsPane(true) : this.settingsPane(true)]
       : [this.appsPane(false), this.settingsPane(false)];
     return (
-      <Stack sizing={FILL} style={{ backgroundColor: WHITE }}>
-        <Row sizing={FILL} gap={1} style={{ backgroundColor: SEPARATOR }}>
+      <Stack sizing={FILL} style={{ backgroundColor: BACKDROP }}>
+        <Row
+          sizing={{ width: this.panelWidth(), height: "fill" }}
+          gap={1}
+          style={{ backgroundColor: SEPARATOR }}
+        >
           {panes}
         </Row>
       </Stack>
@@ -602,8 +616,8 @@ export class SettingsAppView implements App<Msg> {
 
   /** The width the settings' pane has for what it shows. */
   private paneWidth(): number {
-    const pane =
-      this.width < NARROW ? this.width : this.width - SIDEBAR_WIDTH - 1;
+    const panel = this.panelWidth();
+    const pane = panel < NARROW ? panel : panel - SIDEBAR_WIDTH - 1;
     return Math.max(pane - 2 * PANE_PADDING, CARD_WIDTH);
   }
 

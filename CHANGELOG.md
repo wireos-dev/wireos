@@ -32,6 +32,9 @@ one-line summary.
   its ANSI colors. It was a searchable list of all 1,243 names.
 - The Terminal's system menu has the font size alone: its theme items,
   eight themes and steps through all, are gone.
+- The Settings app lays itself out in a panel at most 760 logical
+  pixels wide, centered, as the Calculator does, so that a slider on a
+  wide screen is not too long to drag.
 
 ## [0.8.0] - 2026-12-29
 

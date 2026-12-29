@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { Bench } from "viewwire/testing";
-import { SettingsAppView } from "../src/settings.tsx";
+import { PANEL_WIDTH, SettingsAppView } from "../src/settings.tsx";
 import { FakeEditor } from "./fake.ts";
 
 /** Lets what the fake answers reach the app, and shows it. */
@@ -61,11 +61,13 @@ test("a number steps within its bounds, and Reset and Restore Defaults undo it",
 test("a boolean is a toggle, and a string a field that is set on Enter", async () => {
   const { bench, editor } = await open();
   const [x, y, width, height] = bench.rectOf("Check Spelling");
-  // The toggle is at the end of its row.
-  bench.tap(900 - 16 - 20, y + height / 2);
+  // The toggle is at the end of its row, in the panel centered on the
+  // screen.
+  const end = (900 + PANEL_WIDTH) / 2;
+  bench.tap(end - 16 - 20, y + height / 2);
   await settle(bench);
   expect(editor.asked).toEqual(["setFor notes spellCheck false"]);
-  expect(x + width).toBeLessThan(900);
+  expect(x + width).toBeLessThan(end);
   const field = bench.fields()[0];
   if (field === undefined) {
     throw new Error("no field");
@@ -186,15 +188,16 @@ test("choices with previews are cards in rows, the chosen one ringed, and a tap 
   expect(red[0]?.[0]).toBeCloseTo(x + 0.1 * width, 3);
   expect(red[0]?.[1]).toBeCloseTo(y + 0.6 * height, 3);
   expect(red[0]?.[2]).toBeCloseTo(0.3 * width, 3);
-  // A pane of 647 holds four cards of at least 150 in a row.
+  // A pane of 507, in the panel of 760, holds three cards of at least
+  // 150 in a row.
   const [plainX, plainY] = titleOf(bench, "Plain");
   const [paperX, paperY] = titleOf(bench, "Paper");
-  const [inkX, inkY] = titleOf(bench, "Ink");
-  expect(titleOf(bench, "Dawn")[1]).toBe(plainY);
-  expect(paperY).toBe(plainY);
-  expect(paperX).toBeGreaterThan(plainX + 3 * 150);
-  expect(inkY).toBeGreaterThan(plainY + 100);
-  expect(inkX).toBe(plainX);
+  const [dawnX, dawnY] = titleOf(bench, "Dawn");
+  expect(dawnY).toBe(plainY);
+  expect(dawnX).toBeGreaterThan(plainX + 2 * 150);
+  expect(paperY).toBeGreaterThan(plainY + 100);
+  expect(paperX).toBe(plainX);
+  expect(titleOf(bench, "Ink")[1]).toBe(paperY);
   // The one chosen is ringed in the accent color, the others are not.
   const rings = () => filled(bench, 0x007aff).filter((one) => one[3] > 100);
   expect(rings().map((one) => one[0])).toEqual([plainX]);
@@ -211,4 +214,24 @@ test("a narrow screen holds fewer cards in a row", async () => {
   expect(titleOf(bench, "Dusk")[1]).toBe(plainY);
   expect(titleOf(bench, "Dawn")).toEqual([plainX, expect.any(Number)]);
   expect(titleOf(bench, "Dawn")[1]).toBeGreaterThan(plainY);
+});
+
+test("on a wide screen the panel is bounded and centered, and so is a slider", async () => {
+  const { bench } = await open(1600);
+  const [panel] = filled(bench, 0xe5e5ea).filter((one) => one[3] === 700);
+  expect(panel).toEqual([(1600 - PANEL_WIDTH) / 2, 0, PANEL_WIDTH, 700]);
+  // The slider's track, under the text size, is as wide as the page in
+  // the panel, not as the screen.
+  const tracks = filled(bench, 0xe5e5ea).filter(
+    (one) => one[3] < 20 && one[2] > 100,
+  );
+  expect(tracks.length).toBe(1);
+  expect(tracks[0]?.[2]).toBeLessThanOrEqual(PANEL_WIDTH - 220 - 1 - 32);
+  expect(tracks[0]?.[0]).toBeGreaterThan((1600 - PANEL_WIDTH) / 2 + 220);
+  // On a screen narrower than the panel, the panel is the screen.
+  const narrow = await open(700);
+  const [whole] = filled(narrow.bench, 0xe5e5ea).filter(
+    (one) => one[3] === 700,
+  );
+  expect(whole).toEqual([0, 0, 700, 700]);
 });
