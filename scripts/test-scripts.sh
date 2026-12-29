@@ -19,17 +19,29 @@ server="out/bin/wireos-server"
 cgroup="systemd-run --user --scope --quiet -p Delegate=yes"
 
 expect "start-world.sh starts the server in a delegated cgroup" \
-    "$(env -u WIREOS_HOME -u WIREOS_LIMITS scripts/start-world.sh --print)" \
+    "$(env -u WIREOS_HOME -u WIREOS_LIMITS WIREOS_MODEL_CONFIG= scripts/start-world.sh --print)" \
     "$cgroup $server --listen 127.0.0.1:8080 --web-dir out/web"
 expect "start-world.sh --demo starts the launcher app, as a demo" \
-    "$(env -u WIREOS_HOME -u WIREOS_LIMITS scripts/start-world.sh --demo --listen 0.0.0.0:80 --print)" \
+    "$(env -u WIREOS_HOME -u WIREOS_LIMITS WIREOS_MODEL_CONFIG= scripts/start-world.sh --demo --listen 0.0.0.0:80 --print)" \
     "$cgroup env WIREOS_DEMO=1 env WIREOS_HOME=launcher $server --listen 0.0.0.0:80 --web-dir out/web"
 expect "start-world.sh without limits needs no systemd-run" \
-    "$(env -u WIREOS_HOME WIREOS_LIMITS=none scripts/start-world.sh --print)" \
+    "$(env -u WIREOS_HOME WIREOS_LIMITS=none WIREOS_MODEL_CONFIG= scripts/start-world.sh --print)" \
     "$server --listen 127.0.0.1:8080 --web-dir out/web"
 expect "start-world.sh passes WIREOS_HOME on" \
-    "$(env -u WIREOS_LIMITS WIREOS_HOME=orchestrator scripts/start-world.sh --print)" \
+    "$(env -u WIREOS_LIMITS WIREOS_HOME=orchestrator WIREOS_MODEL_CONFIG= scripts/start-world.sh --print)" \
     "$cgroup env WIREOS_HOME=orchestrator $server --listen 127.0.0.1:8080 --web-dir out/web"
+expect "start-world.sh passes the model's settings on" \
+    "$(env -u WIREOS_HOME -u WIREOS_LIMITS WIREOS_MODEL_CONFIG=/x/openrouter.toml scripts/start-world.sh --print)" \
+    "$cgroup env WIREOS_MODEL_CONFIG=/x/openrouter.toml $server --listen 127.0.0.1:8080 --web-dir out/web"
+expect "start-world.sh --demo sets no model" \
+    "$(env -u WIREOS_HOME -u WIREOS_LIMITS WIREOS_MODEL_CONFIG=/x/openrouter.toml scripts/start-world.sh --demo --print)" \
+    "$cgroup env WIREOS_DEMO=1 env WIREOS_HOME=launcher $server --listen 127.0.0.1:8080 --web-dir out/web"
+expect "start-world.sh --demo --with-model sets one" \
+    "$(env -u WIREOS_HOME -u WIREOS_LIMITS WIREOS_MODEL_CONFIG=/x/openrouter.toml scripts/start-world.sh --demo --with-model --print)" \
+    "$cgroup env WIREOS_MODEL_CONFIG=/x/openrouter.toml env WIREOS_DEMO=1 env WIREOS_HOME=launcher $server --listen 127.0.0.1:8080 --web-dir out/web"
+status=0
+scripts/start-world.sh --with-model --print >/dev/null 2>&1 || status=$?
+expect "start-world.sh refuses --with-model without --demo" "$status" 2
 status=0
 env WIREOS_HOME=orchestrator scripts/start-world.sh --demo --print >/dev/null 2>&1 || status=$?
 expect "start-world.sh --demo refuses another home app" "$status" 2
@@ -53,7 +65,7 @@ systemctl restart wireos.service"
 # The commands of install-world.sh --print, with the name of the version,
 # which has the time in it, as V, and V-demo for one installed with --demo.
 install_print() {
-    scripts/install-world.sh "$@" --print |
+    env WIREOS_MODEL_CONFIG="${model_config-}" scripts/install-world.sh "$@" --print |
         sed -E 's|versions/[0-9]{8}T[0-9]{6}Z-[A-Za-z0-9._-]+-demo|versions/V-demo|g;
             s|versions/[0-9]{8}T[0-9]{6}Z-[A-Za-z0-9._-]+|versions/V|g'
 }
@@ -65,6 +77,21 @@ expect "install-world.sh --demo takes the mark off the demo's line of the unit" 
     "$(echo "$installed" | sed 's|ADDRESS/|127.0.0.1:8080/;s/^#demo //|;s|versions/V|versions/V-demo|g')"
 expect "the unit has the demo's lines, marked" \
     "$(grep -c '^#demo Environment=WIREOS_\(HOME=launcher\|DEMO=1\)$' system/wireos.service)" 2
+expect "install-world.sh copies the model's settings, private, and loads them as a credential" \
+    "$(model_config=x/openrouter.toml install_print)" \
+    "$(echo "$installed" | sed 's|^sed s/127.0.0.1:8080/ADDRESS/|install -d -m 700 /opt/wireos/config\
+install -m 600 -o root -g root x/openrouter.toml /opt/wireos/config/openrouter.toml\
+sed s/127.0.0.1:8080/127.0.0.1:8080/;s/^#model //|')"
+expect "install-world.sh --demo sets no model" \
+    "$(model_config=x/openrouter.toml install_print --demo)" \
+    "$(echo "$installed" | sed 's|ADDRESS/|127.0.0.1:8080/;s/^#demo //|;s|versions/V|versions/V-demo|g')"
+expect "install-world.sh --demo --with-model sets one" \
+    "$(model_config=x/openrouter.toml install_print --demo --with-model | grep -c 'openrouter.toml\|#model')" 2
+expect "the unit has the model's lines, marked" \
+    "$(grep -c '^#model \(LoadCredential=openrouter.toml:/opt/wireos/config/openrouter.toml\|Environment=WIREOS_MODEL_CONFIG=%d/openrouter.toml\)$' system/wireos.service)" 2
+status=0
+scripts/install-world.sh --with-model --print >/dev/null 2>&1 || status=$?
+expect "install-world.sh refuses --with-model without --demo" "$status" 2
 expect "install-world.sh --listen puts the address in the unit" \
     "$(install_print --listen '[::1]:8090')" \
     "$(echo "$installed" | sed 's/ADDRESS/[::1]:8090/')"
@@ -113,6 +140,15 @@ if command -v systemd-analyze >/dev/null; then
         grep 'wireos' |
         grep -v 'Command /opt/wireos/current/bin/wireos-server is not executable' || true)
     expect "systemd-analyze verifies the unit" "$problems" ""
+    # And with the lines install-world.sh takes the mark off, in a unit
+    # of the same name elsewhere.
+    unit_dir=$(mktemp -d)
+    sed 's/^#demo //;s/^#model //' system/wireos.service >"$unit_dir/wireos.service"
+    problems=$(systemd-analyze verify "$unit_dir/wireos.service" 2>&1 |
+        grep 'wireos' |
+        grep -v 'Command /opt/wireos/current/bin/wireos-server is not executable' || true)
+    rm -rf "$unit_dir"
+    expect "systemd-analyze verifies the unit with a model and as a demo" "$problems" ""
 fi
 
 # check-tracked.sh, on a repository of its own in a temporary directory.

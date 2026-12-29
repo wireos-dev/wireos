@@ -9,11 +9,18 @@
 #   scripts/start-world.sh --demo               as a public demo runs
 #   scripts/start-world.sh --print              print the command only
 #
+# A model is set, for the prompt field under an app with tools
+# (docs/llm-integration.md), when .config/openrouter.toml is there: its
+# path is passed as WIREOS_MODEL_CONFIG. A WIREOS_MODEL_CONFIG in the
+# environment names another file instead, and an empty one none.
+#
 # --demo starts the system as demo.wireos.dev runs it: the home screen
 # is the launcher app, as it is by default, so that a visitor can open
 # the apps, and it refuses a WIREOS_HOME that names another; and
 # WIREOS_DEMO=1 has the launcher service say, as it starts, that no
-# app's data is kept. Later it
+# app's data is kept. A demo has no model, since every visitor's prompt
+# would be paid for with the owner's key, unless --with-model asks for
+# one. Later it
 # is also to leave out what a public demo must not offer, such as
 # registration and login.
 #
@@ -27,16 +34,18 @@ set -eu
 cd "$(dirname "$0")/.."
 
 usage() {
-    echo "usage: scripts/start-world.sh [--demo] [--listen ADDRESS] [--print]" >&2
+    echo "usage: scripts/start-world.sh [--demo [--with-model]] [--listen ADDRESS] [--print]" >&2
     exit 2
 }
 
 listen=127.0.0.1:8080
 demo=
 print=
+with_model=
 while [ $# -gt 0 ]; do
     case "$1" in
         --demo) demo=1 ;;
+        --with-model) with_model=1 ;;
         --listen)
             [ $# -ge 2 ] || usage
             listen=$2
@@ -54,6 +63,22 @@ if [ -z "$print" ] && [ ! -x "$server" ]; then
     exit 1
 fi
 
+if [ -n "$with_model" ] && [ -z "$demo" ]; then
+    echo "--with-model is for --demo: without it a model is set when there is one" >&2
+    exit 2
+fi
+if [ -n "${WIREOS_MODEL_CONFIG+set}" ]; then
+    model=$WIREOS_MODEL_CONFIG
+    unset WIREOS_MODEL_CONFIG
+elif [ -f .config/openrouter.toml ]; then
+    model=$PWD/.config/openrouter.toml
+else
+    model=
+fi
+if [ -n "$demo" ] && [ -z "$with_model" ]; then
+    model=
+fi
+
 home=${WIREOS_HOME:-}
 if [ -n "$demo" ]; then
     if [ -n "$home" ] && [ "$home" != launcher ]; then
@@ -69,6 +94,9 @@ if [ -n "$home" ]; then
 fi
 if [ -n "$demo" ]; then
     set -- env WIREOS_DEMO=1 "$@"
+fi
+if [ -n "$model" ]; then
+    set -- env "WIREOS_MODEL_CONFIG=$model" "$@"
 fi
 if [ "${WIREOS_LIMITS:-}" != none ]; then
     if [ -z "$print" ]; then

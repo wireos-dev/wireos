@@ -31,6 +31,14 @@ Restart=on-failure
 # by taking the mark off these lines.
 #demo Environment=WIREOS_HOME=launcher
 #demo Environment=WIREOS_DEMO=1
+# The model's key and ID (docs/llm-integration.md), which install-world.sh
+# copies to /opt/wireos/config, a directory root's alone, and takes the
+# mark off these lines when it does: LoadCredential= fails the unit
+# when its file is not there. systemd reads the file as root and hands
+# it to the service in a directory of its own, in memory, that only the
+# service can read; the user wireos cannot read /opt/wireos/config.
+#model LoadCredential=openrouter.toml:/opt/wireos/config/openrouter.toml
+#model Environment=WIREOS_MODEL_CONFIG=%d/openrouter.toml
 # The server, each launcher service, and each app write to stderr,
 # which is the journal: journalctl -u wireos.
 StandardOutput=journal
