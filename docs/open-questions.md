@@ -303,8 +303,9 @@ Decided so far
 ([design decision 30](design-decisions.md#30-mcp-travels-on-the-system-channel-and-the-launcher-service-merges-the-apps-tools)):
 MCP travels on the system channel, the service merges every app's
 tools into one server, each name prefixed by its app, and an app that
-is not running is started hidden for a call. Still open: where the
-agent runs and what the user approves.
+is not running is started hidden for a call. Where the agent runs and
+what the user approves: [design decision 33](design-decisions.md#33-a-model-is-reached-by-an-agent-process-of-the-systems-and-acts-only-through-the-launcher-services-tools),
+a draft for 0.9.0.
 
 ### Options and parts
 
@@ -364,4 +365,29 @@ the design. Not decided:
   expects few such settings, at most a text size, which could be
   settings of their own for each form factor rather than one key with
   several values.
+
+## 12. What of the LLM integration is not decided?
+
+**Raised:** 2026-12-29
+
+[Design decision 33](design-decisions.md#33-a-model-is-reached-by-an-agent-process-of-the-systems-and-acts-only-through-the-launcher-services-tools)
+decides the processes and where the key is; [LLM integration](llm-integration.md)
+has the design. Not decided:
+
+- **Approval that is not tiresome**: "Allow for this conversation" for
+  a tool, or for all of an app's, and whether the settings of unified
+  settings hold such choices.
+- **Network rules for the agent**: reaching OpenRouter's address and
+  nothing else, which needs rules for the network that the sandbox
+  does not have yet.
+- **A conversation that outlasts the connection**, once users log in:
+  kept with the user's data, or never kept.
+- **Agents that run on their own**, on a schedule, such as watching
+  email, which the direction under discussion expects; and how the
+  user sees and stops one.
+- **The Assistant or the orchestrator**: whether the conversation
+  stays an app, or becomes part of the home screen's cards.
+- **More than one provider**: a local model, or a provider's own API,
+  as other files in `.config/`.
+- **Cost**: showing what a conversation cost, and a limit per day.
 

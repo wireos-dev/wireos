@@ -1368,3 +1368,41 @@ each.
 | A picture of each choice, made by the app | The display cannot yet show a picture an app made; a picture is larger, and cannot be checked; a possible upgrade, in open question 11 |
 | The Settings app drawing a terminal from a theme's colors | Terminal logic in the Settings app, which the owner refused: every app with a look to choose would add its own |
 | Circles, paths, gradients | Not needed for a first preview; rects and text are enough to show colors and their pairing, and a smaller format is a smaller attack surface |
+
+## 33. A model is reached by an agent process of the system's, and acts only through the launcher service's tools
+
+**Decided:** 2026-12-29 (a draft, for 0.9.0)
+
+How WireOS calls a large language model; [LLM integration](llm-integration.md)
+has the design. It answers what
+[open question 10](open-questions.md#10-how-does-an-ai-agent-reach-the-apps)
+left open: where the agent runs, and what the user approves.
+
+- **The agent is a process of its own**, in TypeScript, in a sandbox
+  whose network reaches the internet and nothing of the machine: it
+  holds the key, which comes on its standard input, calls the model
+  through OpenRouter's chat completions, keeps the conversation, and is
+  the MCP client of the launcher service's merged tools
+  ([decision 30](#30-mcp-travels-on-the-system-channel-and-the-launcher-service-merges-the-apps-tools)).
+- **The user talks to it in the Assistant**, an app with the permission
+  `agent`, which only it has, and no network; it sends words and shows
+  the answer as it streams.
+- **A tool that changes or deletes data is asked about first**, by the
+  system UI, never by an app; one that only reads runs at once, as its
+  annotations say.
+- **Bounds**: tool calls and rounds for one message, tokens, time, and
+  rate; a public demo has no model unless its operator gives one.
+- **The settings are one TOML file**, `api_key` and `model`, mode 600:
+  `.config/openrouter.toml` in a checkout, and in an installation
+  `/opt/wireos/config/openrouter.toml`, root's, which systemd gives the
+  service with `LoadCredential=`.
+
+| Alternative | Why not |
+|---|---|
+| The launcher service calls the model itself | Text from the network that a note can steer, an HTTP client, and TLS, in the one process that is trusted |
+| The Assistant calls the model | An app with the key and the network, which could send the user's data anywhere and spend the key on anything |
+| Each model provider's own API | One client for each; OpenRouter reaches them all in one format |
+| The key in an environment variable of the unit | The unit file is world-readable, and every child inherits the environment |
+| The settings in `/etc/wireos` | A file outside `/opt/wireos`, which the uninstallation either leaves behind with the key in it or removes from under the administrator |
+| Every tool call asked about | Reading the calendar to answer a question would ask each time; annotations say which calls change data |
+
