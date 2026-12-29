@@ -337,7 +337,8 @@ the design. Not decided:
 
 - **System settings that apps follow.** Which settings of `system`
   every app reads, such as the text size or the accent color, and
-  whether an app's own setting overrides one.
+  whether an app's own setting overrides one. 0.8.0 declares the text
+  size, which the Settings app shows and sets, and no app follows it.
 - **Settings and agents.** Whether an AI agent may read or change a
   user's settings, through which tools, and with what approval
   ([open question 10](#10-how-does-an-ai-agent-reach-the-apps)).

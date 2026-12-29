@@ -341,6 +341,43 @@ and run on Bun, each built into one executable
   notes beside it, and with input methods that compose, as a Chinese
   keyboard does, which Playwright drives only in Chromium. (P2)
 
+## Settings
+
+- [x] Keep every app's settings as (app, key) → value in one store of
+  the user's, in SQLite, declared by each app and checked by the
+  launcher service, and reconciled with a declaration that changed
+  ([unified settings](docs/unified-settings.md)). (P1)
+- [x] The area `settings` of the system channel, and `Settings` in the
+  TypeScript package and in `lib/wireos-c` of linux-ports. (P1)
+- [x] The Settings app, with the permission `settingsEditor`. (P1)
+- [x] The first settings: Notes, Calendar, Reminders, the system's
+  text size, and the Terminal's font size and theme through its
+  adapter and its system menu. (P1)
+- [ ] **Settings…** in an app's system menu, which the system adds and
+  which opens the Settings app at that app: a reserved item id, and a
+  way for the service to open an app at a place in it. Not built in
+  0.8.0. (P2)
+- [ ] A string setting's field in the Settings app is inside the
+  page's scroll view, where the web display neither drew nor focused
+  the field of a choice among many. No setting is a free string yet;
+  find out why before one is, in ViewWire or in the app. (P2)
+- [ ] Keep the store in a file of each user's once users log in; today
+  it is in memory and lasts as long as the connection. (P2)
+- [ ] Apps follow the system's text size, once
+  [open question 11](docs/open-questions.md#11-what-of-unified-settings-is-not-decided)
+  says how it combines with an app's own. (P2)
+- [ ] The adapter formats `ini`, `json`, `environment`, and
+  `arguments`, each when a port needs it; only `key-value` is
+  built. (P3)
+- [ ] What a change does to a port that runs and has no system
+  channel: restart it, or send it a signal. The Terminal hears
+  `settings.changed` itself and needs neither. (P3)
+- [ ] Reminders' time of day for an alarm on a day, once Reminders has
+  alarms. (P3)
+- [ ] Add to the README's "inspired by" SunView's defaults database, in
+  SunOS 3.0 (1986), and NeXTSTEP's defaults (1989), from which unified
+  settings come. The owner asked that it wait. (P3)
+
 ## Website
 
 - [ ] A website at wireos.dev, beside the demo at demo.wireos.dev:

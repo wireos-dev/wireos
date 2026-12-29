@@ -6,7 +6,8 @@ settings files of their own. Settings are the **user's**, not a
 device's or an app's: the same on every device the user connects
 from, and in one store that every app's settings are part of, so that
 what is set once, such as the text size of the system, holds in every
-app that follows it. A draft for 0.8.0; the decision is
+app that follows it. Built in 0.8.0; where what was built differs
+from the draft, the draft was changed and says why. The decision is
 [design decision 31](design-decisions.md#31-every-apps-settings-are-app-key-value-in-one-store-that-the-system-keeps),
 and what is not decided is in
 [open question 11](open-questions.md#11-what-of-unified-settings-is-not-decided).
@@ -77,7 +78,12 @@ The types are those of `wireos/mcp`'s schemas
 fewer: `boolean`; `integer` and `number`, with `minimum`, `maximum`,
 and `step`; and `string`, with `maxLength`, or an `enum` with its
 titles, which the Settings app shows as a choice. At most 64 settings
-for an app, and a string value of at most 1,024 bytes.
+for an app, a key of at most 64 bytes, a string value of at most 1,024
+bytes, and at most 64 values in an `enum`. A string with a newline, a
+control character, or a separator of lines or paragraphs is refused,
+as a value and as a default. A declaration is strict: a field the
+service does not know is refused, so that a typo is not a setting
+that silently does nothing.
 
 ## Where a declaration comes from
 
@@ -91,14 +97,20 @@ declares them as well:
   `DIR/bin/PROGRAM`. That adds one thing to what the scripts here know
   of a repository
   ([design decision 10](design-decisions.md#10-every-repository-is-built-and-checked-through-three-scripts)).
-- **A port**: its recipe in `linux-ports` declares its settings and
-  its **adapter** (below) in its `port.toml`, and the build copies
-  them into the image's `manifest.toml`, which the launcher service
-  reads already ([image.rs](../crates/wireos-launcher/src/image.rs)).
+- **A port**: its recipe in `linux-ports` has a `settings.json` of
+  the same form, with its **adapter** (below), and the build copies it
+  beside the image's `manifest.toml`, as `settings.json` of the
+  exported image. The draft put the settings in `port.toml` and the
+  manifest as `[[settings]]`; those files are `key = "value"` lines
+  that a shell script reads, which cannot hold a list of settings
+  without a parser of TOML in the shell, and one form for both kinds
+  of app is one validator in the service.
 
 The launcher service reads every declaration when it starts, and
 refuses one that is malformed, with a line in the log: the app then
-has no settings, and runs.
+has no settings, and runs. A declaration is read only if it is a
+regular file, not a link, of at most 32 KiB; a program's may not have
+an adapter or `enumFrom`, which are a port's.
 
 ## Where the values are kept
 
@@ -155,7 +167,10 @@ and changes its own settings and no other app's:
 
 `wireos`, the TypeScript package, gives an app its settings as an
 object it reads and is told of changes to, so that Notes' body text
-follows `fontSize` as it is moved, without being opened again.
+follows `fontSize` as it is moved, without being opened again
+(`Settings.load`, and `Settings.local` for an app started without a
+system channel, as in a test). A port in C has the same in
+`lib/wireos-c` of linux-ports.
 
 ## How a port is adapted
 
@@ -164,43 +179,70 @@ command line, or its environment, and knows nothing of WireOS. Its
 recipe says how each setting reaches it, and the launcher service does
 that as it starts the port:
 
-```toml
-[[settings]]
-key = "fontSize"
-title = "Font Size"
-type = "integer"
-minimum = 8
-maximum = 32
-default = 13
+`ports/ghostty/settings.json`:
 
-[[settings]]
-key = "theme"
-title = "Theme"
-type = "string"
-# The choices are the names of the files in this directory of the
-# image, read as the port starts, at most 4,096; "" is Ghostty's own
-# colors, which are no file.
-enumFrom = "/usr/share/ghostty/themes"
-enumDefaultTitle = "Ghostty's Colors"
-default = ""
-
-[adapter]
-# A file in the port's sandbox, written before the program starts.
-file = "/home/app/.config/ghostty/config"
-format = "key-value"          # one "name = value" line for each setting
-names = { fontSize = "font-size", theme = "theme" }
-# What a change does while the port runs: "restart" it, send it a
-# "signal", or "none", for the next time it starts.
-on-change = { signal = "SIGUSR2" }
+```json
+{
+  "app": "linux-ports/ghostty",
+  "settings": [
+    {
+      "key": "fontSize",
+      "title": "Font Size",
+      "type": "integer",
+      "minimum": 8,
+      "maximum": 32,
+      "default": 15
+    },
+    {
+      "key": "theme",
+      "title": "Theme",
+      "type": "string",
+      "enumFrom": "/usr/share/ghostty/themes",
+      "enumDefaultTitle": "Ghostty's Colors",
+      "default": ""
+    }
+  ],
+  "adapter": {
+    "file": "/home/app/.config/ghostty/config",
+    "format": "key-value",
+    "names": { "fontSize": "font-size", "theme": "theme" }
+  }
+}
 ```
 
+`enumFrom` makes the choices the names of the files in a directory of
+the image, and "" a choice of its own, which `enumDefaultTitle` names:
+here Ghostty's own colors, which are no file. The default of such a
+setting must be "".
+
+The file is in the port's home and is written before the program
+starts, one `name = value` line for each setting the adapter names:
+
+```
+# Written by WireOS from the user's settings, which the Settings app changes.
+font-size = 15
+theme = "Ghostty's Colors"
+```
+
+A number or a boolean is written as JSON writes it, and a string in
+double quotes, with `\"` and `\\` for a quote and a backslash.
+
 The formats are few and are the service's, so that a recipe declares,
-and never runs code to write its file: `key-value` (`name = value`,
-as Ghostty's and many programs' files are), `ini` (sections from
-dotted names), `json`, `environment` (variables), and `arguments`
-(options on the command line). A value is written escaped for its
-format, and a string with a newline or a control character is refused
-when it is set, so that no setting can add a line of its own to a file.
+and never runs code to write its file. `key-value` (`name = value`, as
+Ghostty's and many programs' files are) is the one built in 0.8.0;
+`ini` (sections from dotted names), `json`, `environment` (variables),
+and `arguments` (options on the command line) are to follow, each when
+a port needs it ([TODO](../TODO.md)). A value is written escaped for
+its format, and a string with a newline or a control character is
+refused when it is set, so that no setting can add a line of its own
+to a file.
+
+The draft had the adapter say what a change does while the port runs:
+restart it, send it a signal, or nothing until it starts again. That
+was not built, since the one port with settings needs none of it: the
+Terminal has a system channel, and hears `settings.changed` itself. A
+port without one gets a change the next time it starts; the rest is in
+the [TODO](../TODO.md).
 
 The file is made by the service, outside the sandbox, and bound into
 it read-only, as a file of its own at that path: the port reads it as
@@ -212,24 +254,40 @@ setting, in the Settings app and the next time it starts.
 
 A choice among many, such as Ghostty's 1,244 themes, is an `enum` whose
 values come from a directory of the image, `enumFrom`, read when the
-port starts and bounded as the port bounds its own files; the Settings
-app shows it as a list with a search field.
+launcher service starts, with the declarations, and bounded as the
+port bounds its own files: regular files only, no hidden name, no link
+on the way, names of at most 64 characters that are valid strings, at
+most 4,096. The Settings app shows it as a list with a search field,
+asked for a page at a time.
 
 ## The Settings app
 
 An app of the system, in `apps/settings`, in TypeScript and made of
-widgets. It lists the apps that declared settings, and shows each
-one's as controls: a toggle for a boolean, a stepper or a slider for a
-number, a choice for an enum, a field for a string, and Reset for one
-the user set. Each app's page ends with **Restore Defaults**, as the keyboard
-shortcuts of macOS's System Settings do, which resets every setting of
-that app the user set. It has the permission `settingsEditor`, which no other
-app has: `settings.apps`, every declaration and value,
+views. It lists the apps that declared settings, the system first, and
+shows each one's as controls: a toggle for a boolean; − and + and a
+slider for a number; a row of buttons for a choice among four or
+fewer, a list for one among eight or fewer, and a list with a search
+field for one among more or from `enumFrom`; a field for a string; and
+Reset for one the user set. Each app's page ends with **Restore
+Defaults**, as the keyboard shortcuts of macOS's System Settings do,
+which resets every setting of that app the user set. It has the
+permission `settingsEditor`, which no other app has, and with it
+`settings.apps`, the apps with settings; `settings.app {app}`, an
+app's declaration and values; `settings.choices {app, key, query,
+offset}`, a page of the choices of an `enumFrom`;
 `settings.setFor {app, key, value}`, `settings.resetFor {app, key}`,
-and `settings.resetApp {app}`.
+and `settings.resetApp {app}`. The draft had one `settings.apps` with
+every declaration and value; it is three, since a message is at most
+64 KiB and 4,096 themes do not fit in one
+([system channel](system-channel.md#the-area-settings)). It hears
+every change as `settings.changed {app, key, value}`, wherever it was
+made.
 
-An app's system menu may have **Settings…**, which the system adds and
-which opens the Settings app at that app.
+An app's system menu is to have **Settings…**, which the system adds
+and which opens the Settings app at that app. It was not built in
+0.8.0: only Notes and the Terminal have a system menu, and the service
+has no way yet to open an app at a place in it
+([TODO](../TODO.md)).
 
 ## The first settings
 
@@ -238,12 +296,15 @@ which opens the Settings app at that app.
 - **Calendar:** the first day of the week and whether hours are of 12
   or 24, each "as the region says" or one of its own, and how long a new
   event lasts.
-- **Reminders:** whether completed reminders are shown, and the time
-  of day an alarm on a day goes off.
+- **Reminders:** whether completed reminders are shown. The time of
+  day an alarm on a day goes off waits for Reminders to have alarms.
 - **The Terminal**, `linux-ports/ghostty`: its font size and theme,
   through its adapter, as the example above, and set from its system
   menu as well.
-- **System:** the text size apps start with.
+- **System:** the text size apps start with. It is declared, and the
+  Settings app shows and sets it, but no app follows it yet: which
+  system settings apps follow is
+  [open](open-questions.md#11-what-of-unified-settings-is-not-decided).
 
 ## Security
 
@@ -255,7 +316,13 @@ which opens the Settings app at that app.
   reads another's.
 - A port's adapter is data, not code, and its file is bound read-only:
   a compromised port cannot rewrite its settings to be read by the next
-  start, nor reach another app's.
+  start, nor reach another app's. The service writes it in a directory
+  of its own under the machine's temporary directory, mode 0700, each
+  file mode 0400 and made new, and binds it only to a path in the
+  port's home, which is checked as the declaration is.
+- A declaration that `enumFrom` names a directory of the image is read
+  by the service, outside the sandbox, from an image it did not build:
+  only names are read, of regular files, with no link followed.
 - An agent reaching apps through MCP
   ([design decision 30](design-decisions.md#30-mcp-travels-on-the-system-channel-and-the-launcher-service-merges-the-apps-tools))
   gets no tool for settings yet: what an agent may change for the user

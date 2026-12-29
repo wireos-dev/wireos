@@ -1210,7 +1210,9 @@ and the launcher service talk, which answers part of
 
 ## 31. Every app's settings are (app, key) → value, in one store that the system keeps
 
-**Decided:** 2026-12-29 (a draft, for 0.8.0)
+**Decided:** 2026-12-29 (a draft, for 0.8.0). **Changed** 2026-12-29,
+as it was built: a port declares its settings in a `settings.json` of
+its recipe, not in `port.toml`, and its adapter has no `on-change`.
 
 A user's settings, for every app, are one store of **(app, key) →
 value**, as SunView's defaults database (SunOS 3.0, 1986) and
@@ -1219,9 +1221,10 @@ the design.
 
 - **Declared, then set.** Each app declares its settings, with type,
   bounds, default, and title, in a file that comes with it: a JSON file
-  that its repository's `build.sh` puts beside the program, or the
-  `[[settings]]` of a port's recipe, in its image's manifest. The
-  system checks every value against the declaration.
+  that its repository's `build.sh` puts beside the program, or a
+  `settings.json` of the same form in a port's recipe, which the build
+  puts beside its image's manifest. The system checks every value
+  against the declaration.
 - **Values are JSON scalars**: booleans, numbers, and strings, so that
   each is one control, and a port's adapter can write it in any format.
 - **Settings are the user's**, on the server, the same on every device
@@ -1234,11 +1237,12 @@ the design.
   so that nothing is lost when a declaration changes.
 - **Native apps** read and set their own over the system channel, with
   the permission `settings`, and hear of changes.
-- **Ports are adapted** by their recipe's `[adapter]`: a file in one of
-  a few formats, or the environment, or arguments, which the service
-  writes and binds read-only into the sandbox, and what a change does
-  while the port runs. An adapter is data: no recipe runs code to write
-  its settings.
+- **Ports are adapted** by the `adapter` of their declaration: a file
+  in one of a few formats, `key-value` first, which the service writes
+  and binds read-only into the sandbox. An adapter is data: no recipe
+  runs code to write its settings. A port that has a system channel
+  hears a change as a native app does; one that has none gets it when
+  it starts again.
 - **A Settings app** of the system shows and changes every app's, with
   a permission no other app has, and restores an app's defaults at
   once. A port's own UI, such as the Terminal's system menu, sets the
@@ -1251,6 +1255,7 @@ the design.
 | A JSON file for the store | Rewritten whole for each change, and torn by a crash mid-write; SQLite writes one row in a transaction |
 | Any JSON value, objects and arrays too | No one control for it, and no form to write it into a port's file |
 | A port's adapter as a script of its own | Code that the service would run for every start, outside the sandbox or in it; a few formats cover the files of the programs to port |
+| A port's settings as `[[settings]]` in `port.toml` and the manifest, as the draft had them | Those files are `key = "value"` lines that a shell script reads; a list of settings would need a parser of TOML in the shell, and two forms of declaration two validators |
 
 
 ## 32. Rich text is tested end to end, in Chromium and WebKit

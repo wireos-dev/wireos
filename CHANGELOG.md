@@ -13,6 +13,37 @@ one-line summary.
 
 ## [Unreleased]
 
+### Added
+
+- Unified settings: every app's settings are (app, key) → value in one
+  store of the user's, which the launcher service keeps in SQLite,
+  checks against the declaration each app comes with, and reconciles
+  with a declaration that changed, so that nothing the user set is
+  lost by an upgrade
+  ([design decision 31](docs/design-decisions.md#31-every-apps-settings-are-app-key-value-in-one-store-that-the-system-keeps)).
+  The store is in memory, and lasts as long as the connection.
+- The area `settings` of the system channel, with the permissions
+  `settings`, for an app's own, and `settingsEditor`, for every app's;
+  `Settings` and `SettingsEditor` in the TypeScript package `wireos`.
+- The Settings app, on the home screen: every app's settings and the
+  system's, as toggles, steppers and sliders, choices, a searchable
+  list for a choice among many, and fields, with Reset and Restore
+  Defaults.
+- Notes has settings for its body text size and what a new note starts
+  with; Calendar for the first day of the week, 12 or 24 hours, and how
+  long a new event lasts; Reminders for whether completed reminders
+  are shown. The system declares a text size, which no app follows
+  yet.
+- The Terminal's font size and theme are the user's settings: the
+  launcher service writes them to its Ghostty configuration, bound
+  read-only into its sandbox, and its system menu sets them. They
+  last as long as the connection, no longer only as long as the
+  Terminal.
+- A repository's `scripts/build.sh DIR` may put an app's declaration
+  in `DIR/settings/PROGRAM.json`, and a port's image may have
+  `settings.json` beside its manifest
+  ([design decision 10](docs/design-decisions.md#10-every-repository-is-built-and-checked-through-three-scripts)).
+
 ## [0.7.2] - 2026-12-29
 
 Folders and the system menu are frosted glass, and Calendar's + is

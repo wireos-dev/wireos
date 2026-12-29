@@ -16,6 +16,7 @@ principle behind both is
 | The launcher app, the home screen | Nobody, with one exception | It is sandboxed and validated like any app, and draws below the other apps only. But it has the `apps` permission: it may request that the service open an app, so it is trusted not to open what the user did not ask for. It has no dependencies but ViewWire's library and WireOS's own ([design decision 15](design-decisions.md#15-the-launcher-is-a-service-and-an-app)) |
 | The orchestrator, the home screen with `WIREOS_HOME=orchestrator` | Nobody | It is sandboxed and validated like any app, and has no permission: it has no system channel, and cannot open an app. `WIREOS_HOME` chooses between it and the launcher app ([design decision 17](design-decisions.md#17-the-home-app-is-replaceable-and-the-orchestrator-is-the-default)) |
 | The system UI, which draws the system menu of the app in front | Nobody, with one exception | It is sandboxed and validated like any app, its slot is hidden unless the service shows it, and it never covers the bar. It has the `systemUi` permission: it is sent the system menu of the app in front, and may say which of its items the user picked, so it is trusted not to pick what the user did not. The service checks that the item is in that system menu and enabled ([design decision 23](design-decisions.md#23-an-apps-system-menu-is-data-and-the-system-ui-draws-it)) |
+| The Settings app, which shows and changes every app's settings | Nobody, with one exception | It is sandboxed and validated like any app. It has the `settingsEditor` permission, which no other app has: it reads every app's settings and sets them, so it is trusted not to change what the user did not ask it to. Every value it sets is checked against the app's declaration, as an app's own are, and it cannot read or change anything but settings ([design decision 31](design-decisions.md#31-every-apps-settings-are-app-key-value-in-one-store-that-the-system-keeps)) |
 | An app | Nobody | The launcher service validates what an app sends before the display sees it, and starts it in a sandbox, where it sees no files and no processes but its own. What the sandbox does not do yet is below |
 
 ## What is in place
@@ -86,12 +87,22 @@ principle behind both is
   opened is closed.
 - **An app can make only the requests its permissions allow.** The
   requests an app may make over [the system channel](system-channel.md)
-  are set by its registry entry. An app without a permission, which is
-  every app a user can open, has no system channel at all: its file
-  descriptor 3 is closed. The launcher app has one permission, `apps`;
-  the system UI one, `systemUi`; and the Terminal one, `menu`, which
-  lets it set its system menu and be told what was picked in it, and nothing
-  else.
+  are set by its registry entry. An app without a permission has no
+  system channel at all: its file descriptor 3 is closed. The launcher
+  app has one permission, `apps`; the system UI one, `systemUi`; the
+  Settings app one, `settingsEditor`; and the Terminal two, `menu`,
+  which lets it set its system menu and be told what was picked in it,
+  and `settings`, which lets it read and set its own font size and
+  theme and be told when they change, and nothing else. An app with
+  `settings` reaches only its own settings, by its registry entry,
+  never by a name it sends.
+- **A port's settings file is written by the service and bound
+  read-only.** The adapter of a port's declaration names a file in its
+  home and a format of the service's; the service writes the user's
+  values there, each escaped for the format, in a directory of its own
+  of mode 0700, and binds the file read-only, so the port can neither
+  change it nor replace it for its next start
+  ([unified settings](unified-settings.md#security)).
 - **Every request on the system channel is validated**: that it is one
   JSON-RPC 2.0 request of at most 64 KiB, that the app has the
   permission for its method, and that every parameter is of the right
