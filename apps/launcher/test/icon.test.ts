@@ -7,6 +7,7 @@ import {
   JELLY_KEYFRAMES,
   JELLY_MS,
   PRESSED_OPACITY,
+  SMALL_TILE_SCALE,
 } from "../src/icon.ts";
 import { TILE_SIZE } from "../src/layout.ts";
 import { Icons } from "./icons.ts";
@@ -157,4 +158,36 @@ test("an icon wobbles like jelly when the mouse enters", () => {
   bench.pointer("move", ...icons.at(0, 0.6, 0.6));
   const [offset, scale] = JELLY_KEYFRAMES[2] ?? [NaN, NaN];
   expect(width(start + offset * JELLY_MS)).toBeCloseTo(scale, 3);
+});
+
+test("a folder's icon shows small copies of its apps' icons", () => {
+  const { bench, at } = new Icons();
+  const drawn = bench.display.draw(bench.now);
+  const [left, top] = at(1, 0, 0);
+  const [right, bottom] = at(1, 1, 1);
+  // Each app in the Demo folder has its glyph drawn inside the folder's
+  // tile, smaller than on an app's own tile.
+  for (const glyph of ["3D", "\u2261", "\u2195"]) {
+    const text = drawn.find((one) => one.kind === "text" && one.text === glyph);
+    const [x, y, width, height] = text?.rect ?? [NaN, NaN, NaN, NaN];
+    expect(x).toBeGreaterThanOrEqual(left);
+    expect(y).toBeGreaterThanOrEqual(top);
+    expect(x + width).toBeLessThanOrEqual(right);
+    expect(y + height).toBeLessThanOrEqual(bottom);
+    expect(width).toBeLessThan(SMALL_TILE_SCALE * TILE_SIZE + 0.01);
+  }
+  // On the tiles of its apps' colors, the size of the glyphs' boxes.
+  const near = (a: number | undefined, b: number) =>
+    Math.abs((a ?? NaN) - b) < 1e-3;
+  const cards = drawn.find((one) => {
+    const [red, green, blue] = one.color ?? [];
+    const color = [0x3d, 0x5a, 0x80].map((channel) => channel / 255);
+    return (
+      one.kind === "fill" &&
+      near(red, color[0] ?? NaN) &&
+      near(green, color[1] ?? NaN) &&
+      near(blue, color[2] ?? NaN)
+    );
+  });
+  expect(cards?.rect?.[2]).toBeCloseTo(SMALL_TILE_SCALE * TILE_SIZE, 3);
 });

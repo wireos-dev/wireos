@@ -45,6 +45,10 @@ one-line summary.
 - Calculator and Terminal are in a folder, Utilities, beside the one of
   the demos.
 
+- A folder's icon shows small copies of the icons of its apps, each
+  app's tile laid out at full size and scaled down as one, instead of
+  tiles of their colors only.
+
 - The home screen that is started by default is the launcher app
   again, so that the apps can be opened.
   `WIREOS_HOME=orchestrator` starts the orchestrator, which is

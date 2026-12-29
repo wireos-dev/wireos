@@ -64,7 +64,7 @@ test("an app in the folder is asked for from its icon there, and home returns to
   harness.openFolder();
   const tile = harness.tile("cards");
   expect(tile).toEqual(folderTileRect([800, 600], 3, 0));
-  harness.tapText("3D");
+  harness.tapText("Cards");
   expect(launcher.running).toBe("cards");
   expect(system.opened).toEqual([["cards", tile]]);
   // The folder is hidden while the app runs, and is there again after.
@@ -79,16 +79,16 @@ test("apps can be opened one after another", async () => {
   const { bench, launcher, system } = harness;
   harness.openFolder();
   const layers = bench.display.layerCount;
-  harness.tapText("3D");
+  harness.tapText("Cards");
   expect(launcher.running).toBe("cards");
   harness.close("cards");
-  harness.tapText("\u2261");
+  harness.tapText("Controls");
   expect(launcher.running).toBe("controls");
   expect(system.opened.map(([id]) => id)).toEqual(["cards", "controls"]);
   // While one closes, another icon's tap opens its app at once.
   system.emit("closing", "controls");
   harness.rest();
-  harness.tapText("\u2195");
+  harness.tapText("List");
   expect(launcher.running).toBe("list");
   system.emit("closed", "controls");
   expect(launcher.running).toBe("list");

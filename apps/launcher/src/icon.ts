@@ -1,5 +1,6 @@
 // The icon of an app or of a folder: a glass tile with the app's glyphs,
-// or small tiles for the apps in the folder, and its name below.
+// or small copies of the icons of the apps in the folder, and its name
+// below.
 //
 // An icon that the pointer enters swells by a tenth and wobbles back
 // like jelly, a timeline of keyframes that the display plays. Only a
@@ -39,6 +40,7 @@ import {
   glassTile,
   reflection,
 } from "./glass.ts";
+import type { AppInfo } from "wireos";
 import { type Item, itemColor, itemName } from "./items.ts";
 import { LABEL_HEIGHT, TILE_SIZE } from "./layout.ts";
 
@@ -111,25 +113,40 @@ function glyphLayers(ui: SceneProxy, face: readonly string[]): LayerId[] {
   });
 }
 
-/** The small tiles on a folder's icon, one for each app in the folder,
- * in its color, two to a row. */
-function smallTiles(ui: SceneProxy, colors: readonly number[]): LayerId[] {
+/** How much smaller a small tile is than an app's own. */
+export const SMALL_TILE_SCALE = SMALL_TILE_SIZE / TILE_SIZE;
+
+/**
+ * The small tiles on a folder's icon, one for each app in the folder, two
+ * to a row: each is the app's tile, in its color and with its glyphs,
+ * laid out at full size and scaled down as one by its transform, so that
+ * it looks like the icon it stands for, as NeXTSTEP drew a window's
+ * miniature from its backing store. The display draws the text at the
+ * size it ends up on screen, so it stays sharp.
+ */
+function smallTiles(ui: SceneProxy, apps: readonly AppInfo[]): LayerId[] {
   const inset = (TILE_SIZE - 2 * SMALL_TILE_SIZE - SMALL_TILE_GAP) / 2;
   const pitch = SMALL_TILE_SIZE + SMALL_TILE_GAP;
-  return colors.map((color, position) => {
+  return apps.map((app, position) => {
     const row = Math.floor(position / 2);
     const column = position % 2;
-    return ui.createLayer({
+    const tile = ui.createLayer({
       frame: rect(
         inset + column * pitch,
         inset + row * pitch,
-        SMALL_TILE_SIZE,
-        SMALL_TILE_SIZE,
+        TILE_SIZE,
+        TILE_SIZE,
       ),
-      backgroundColor: hex(color),
-      cornerRadius: 0.225 * SMALL_TILE_SIZE,
+      transform: {
+        scale: [SMALL_TILE_SCALE, SMALL_TILE_SCALE],
+        anchor: [0, 0],
+      },
+      backgroundColor: hex(app.color),
+      cornerRadius: 0.225 * TILE_SIZE,
       pointerTransparent: true,
     });
+    ui.setChildren(tile, glyphLayers(ui, app.face));
+    return tile;
   });
 }
 
@@ -156,10 +173,7 @@ export class Icon implements WidgetView<IconMsg> {
     const content =
       item.kind === "app"
         ? glyphLayers(ui, item.app.face)
-        : smallTiles(
-            ui,
-            item.apps.map((app) => app.color),
-          );
+        : smallTiles(ui, item.apps);
     const delay = this.order * SHINE_STAGGER_MS;
     this.layers = glassTile(ui, itemColor(item), content, delay);
     const label = ui.createLayer({
