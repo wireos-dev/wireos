@@ -9,6 +9,13 @@
 // number in `_meta`, and the service refuses any other.
 
 import {
+  GENERATE_BUDGET,
+  GENERATE_MAX_TOKENS,
+  MAX_GENERATE_ROUNDS,
+  compacted,
+  generatorPrompt,
+} from "./generate/prompt.ts";
+import {
   type ChatMessage,
   type FunctionTool,
   type ModelInfo,
@@ -28,6 +35,12 @@ export const ASKS_USER_KEY = "dev.wireos/asksUser";
 
 /** How many times the model is asked for one prompt, at most. */
 export const MAX_ROUNDS = 8;
+
+/** How many times a model that stopped writing an app with no word is
+ * told to go on, and what it is told. */
+const MAX_NUDGES = 2;
+const GO_ON =
+  "Go on with the tools: write the files, call build_and_try, and call finish when the app works; or say in one sentence why you cannot.";
 
 /** How many messages of an app's conversation are kept: the oldest
  * exchanges go first. */
@@ -50,6 +63,10 @@ export interface Prompt {
   readonly text: string;
   /** The user's time zone, as the display says it, if it does. */
   readonly timeZone?: string;
+  /** `generate` for a prompt of the home screen's field, which asks
+   * for an app to be written with the generator's tools (design
+   * decision 35); else a prompt in the app. */
+  readonly kind?: "generate";
 }
 
 /** What the line under the field shows while the agent works. */
@@ -198,6 +215,10 @@ export type TraceEntry = Readonly<Record<string, unknown>>;
 
 export interface AgentOptions {
   readonly maxRounds?: number;
+  /** The model that generates apps, if not the agent's model. */
+  readonly generatorModel?: string;
+  /** What one prompt that generates an app may cost, in dollars. */
+  readonly generateBudget?: number;
   readonly now?: () => Date;
   /** Given each request to the model and its response, and each MCP
    * call and its result, when tracing is on (docs/llm-integration.md,
@@ -209,8 +230,10 @@ export interface AgentOptions {
 /** The agent: one conversation for each app, kept until it ends. */
 export class Agent {
   private readonly conversations = new Map<string, ChatMessage[]>();
-  private checked: ModelInfo | undefined;
+  private readonly checked = new Map<string, ModelInfo>();
   private readonly maxRounds: number;
+  private readonly generatorModel: string;
+  private readonly generateBudget: number;
   private readonly now: () => Date;
   private readonly trace: (entry: TraceEntry) => void;
 
@@ -221,6 +244,8 @@ export class Agent {
     options: AgentOptions = {},
   ) {
     this.maxRounds = options.maxRounds ?? MAX_ROUNDS;
+    this.generatorModel = options.generatorModel ?? model;
+    this.generateBudget = options.generateBudget ?? GENERATE_BUDGET;
     this.now = options.now ?? (() => new Date());
     this.trace = options.trace ?? (() => {});
   }
@@ -229,17 +254,18 @@ export class Agent {
    * tools. Throws, with the reason, for a model that does not, or that
    * OpenRouter does not have; asked again on the next prompt if
    * OpenRouter could not be asked. */
-  async check(): Promise<ModelInfo> {
-    if (this.checked) {
-      return this.checked;
+  async check(id: string = this.model): Promise<ModelInfo> {
+    const known = this.checked.get(id);
+    if (known) {
+      return known;
     }
-    const model = await this.openrouter.model(this.model);
+    const model = await this.openrouter.model(id);
     if (!model.tools) {
       throw new OpenRouterError(
-        `the model ${this.model} does not support tool calling`,
+        `the model ${id} does not support tool calling`,
       );
     }
-    this.checked = model;
+    this.checked.set(id, model);
     return model;
   }
 
@@ -257,7 +283,11 @@ export class Agent {
     prompt: Prompt,
     onProgress: (progress: Progress) => void = () => {},
   ): Promise<Answer> {
-    const model = await this.check();
+    const generating = prompt.kind === "generate";
+    const model = await this.check(
+      generating ? this.generatorModel : this.model,
+    );
+    const maxRounds = generating ? MAX_GENERATE_ROUNDS : this.maxRounds;
     const listed = await this.mcp.request("tools/list", {
       _meta: this.meta(prompt),
     });
@@ -276,11 +306,20 @@ export class Agent {
     let requests = 0;
     let text = "";
     let finished = false;
+    let overBudget = false;
+    let nudges = 0;
     try {
-      while (requests < this.maxRounds) {
+      while (requests < maxRounds) {
+        if (generating && cost >= this.generateBudget) {
+          overBudget = true;
+          break;
+        }
+        const system = generating
+          ? generatorPrompt(this.now(), prompt.timeZone)
+          : systemPrompt(prompt, this.now());
         const messages: ChatMessage[] = [
-          { role: "system", content: systemPrompt(prompt, this.now()) },
-          ...history,
+          { role: "system", content: system },
+          ...(generating ? compacted(history) : history),
         ];
         requests += 1;
         const offered = tools.map((tool) => tool.function);
@@ -297,6 +336,9 @@ export class Agent {
           messages,
           offered,
           (so_far) => onProgress({ text: so_far }),
+          generating
+            ? { maxTokens: GENERATE_MAX_TOKENS, cacheSystem: true }
+            : {},
         );
         this.trace({
           prompt: prompt.prompt,
@@ -323,6 +365,19 @@ export class Agent {
                 })),
               }),
         });
+        // A model that stops writing an app without finishing it, and
+        // without a word, as one that put its work in its reasoning, is
+        // told to go on, twice at most.
+        if (
+          calls.length === 0 &&
+          generating &&
+          text.trim() === "" &&
+          nudges < MAX_NUDGES
+        ) {
+          nudges += 1;
+          history.push({ role: "user", content: GO_ON });
+          continue;
+        }
         if (calls.length === 0) {
           finished = true;
           break;
@@ -342,8 +397,10 @@ export class Agent {
     } finally {
       this.conversations.set(prompt.app.id, trimmed(history));
     }
-    if (!finished) {
-      text = `Stopped after ${this.maxRounds} rounds with the model.`;
+    if (overBudget) {
+      text = `Stopped: this app reached its budget of $${this.generateBudget.toFixed(2)}.`;
+    } else if (!finished) {
+      text = `Stopped after ${maxRounds} rounds with the model.`;
     }
     return {
       text,

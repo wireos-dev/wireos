@@ -46,6 +46,9 @@ channel.onEvent((method, params) => {
   });
   agent = new Agent(openrouter, start.model, channel, {
     ...(start.trace ? { trace } : {}),
+    ...(start.generatorModel === undefined
+      ? {}
+      : { generatorModel: start.generatorModel }),
   });
   if (start.trace) {
     console.error(
