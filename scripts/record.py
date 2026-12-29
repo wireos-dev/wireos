@@ -21,6 +21,19 @@ its own clock, such as btop's refresh every 2 seconds, then happens some
 The pointer does not show in a photograph of a page, so it is drawn onto
 each frame afterwards.
 
+A clip may start from steps that are played but not photographed
+(Offstage), such as the events a calendar is given first. A clip in
+WITH_MODEL asks the real model that .config/openrouter.toml, or the file
+WIREOS_MODEL_CONFIG names, sets, and costs money: the server runs with
+the agent's trace on and its log in out/recordings/NAME/server.log, from
+which the recorder knows when the model has called a tool that the app
+asks about, and when it is done. What the model does is not known in
+advance, so a Prompt step lets the clip run until it is done, and taps
+the confirm button of each question the app asks. The agent runs under
+libfaketime like the apps: the model's seconds over the network are a
+few frames of the clip, and the agent's timeouts are longer in real
+time by as much as its clock is slowed.
+
 --dry-run plays a clip at about the real speed, without libfaketime,
 and photographs a frame a second into out/recordings/NAME/dry-run/, to
 see that the steps land where they should before the hour a clip takes.
@@ -41,8 +54,11 @@ or --faketime with the path of libfaketime.so.1). With uv:
 import argparse
 import asyncio
 import contextlib
+import importlib
+import io
 import math
 import os
+import re
 import subprocess
 import sys
 import time
@@ -54,6 +70,10 @@ from playwright.async_api import async_playwright
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import screenshots as shots  # noqa: E402
+
+# The agent's journeys, for reading the agent's trace in the server's log
+# and finding a question's confirm button.
+cujs = importlib.import_module("test-agent-cujs")
 
 ROOT = shots.ROOT
 FAKETIME = Path("/usr/lib/x86_64-linux-gnu/faketime/libfaketime.so.1")
@@ -70,12 +90,19 @@ DRACULA = (500, 277)
 SOLARIZED_LIGHT = (500, 373)
 TOKYO_NIGHT = (500, 469)
 NOWHERE = (610, 470)
+# The conversation area above the prompt field: how far above the
+# bottom of the screen its own bottom is, and where its ✕ is, at the
+# right, below its top.
+CONVERSATION_BOTTOM = 80
+CLOSE_X = 666
+CLOSE_BELOW_TOP = 26
 # The calendar's Day and Month buttons, beside its Week button, and the
 # New Note button of Notes, at the top right of the app.
 CALENDAR_DAY = (41, 78)
 CALENDAR_MONTH = (181, 78)
 NOTES_NEW = (636, 78)
 START = (430, 340)
+
 
 
 @dataclass
@@ -122,6 +149,61 @@ class Key:
     """Presses and releases the key that Playwright names `name`."""
 
     name: str
+
+
+@dataclass
+class Wheel:
+    """Turns the mouse wheel by `dy` pixels where the pointer is."""
+
+    dy: float
+
+
+@dataclass
+class Offstage:
+    """Plays `steps` without photographing them: what a clip starts from,
+    such as the data an app is given before the model is asked."""
+
+    steps: list
+
+
+@dataclass
+class Prompt:
+    """Types `text` in the prompt field under the app, a character every
+    `ms` milliseconds, and sends it; then lets the clip run until the
+    model has answered, tapping the confirm button of each question the
+    app asks before a change, `pause_ms` after it is drawn. The model's
+    answer is not known in advance: it may ask back, as a reply that ends
+    with a question, to which `answer`, if any, is typed."""
+
+    text: str
+    ms: int = 45
+    pause_ms: int = 700
+    # What the user types if the model asks back, `read_ms` after its
+    # question is answered in full.
+    answer: str = ""
+    read_ms: int = 2500
+
+
+@dataclass
+class Close:
+    """Taps the ✕ of the conversation area above the prompt field, if it
+    is open, so that the app under it shows."""
+
+
+def conversation_close(png):
+    """Where the ✕ of the conversation area is in a screenshot, in CSS
+    pixels; or None if the area is closed. The area is dark glass over
+    the bottom of the app, above the prompt field, and the ✕ is at its
+    top right corner."""
+    image = Image.open(io.BytesIO(png)).convert("L")
+    scale = shots.DEVICE_SCALE
+    x = (shots.VIEWPORT["width"] - 20) * scale
+    y = (shots.VIEWPORT["height"] - CONVERSATION_BOTTOM) * scale
+    if image.getpixel((x, y)) > 120:
+        return None
+    while y > 0 and image.getpixel((x, y - 1)) <= 120:
+        y -= 1
+    return CLOSE_X, y / scale + CLOSE_BELOW_TOP
 
 
 def tap(at, ms=400):
@@ -210,6 +292,11 @@ CLIPS = {
 HOME_APPS = {"orchestrator": shots.ORCHESTRATOR}
 # The clips that open a port, which starts only in the sandbox.
 SANDBOXED = {"tour"}
+# The clips that ask the model, which .config/openrouter.toml, or the
+# file WIREOS_MODEL_CONFIG names, sets. They cost money.
+WITH_MODEL = set()
+# How long, in real time, a prompt and its questions may take.
+PROMPT_TIMEOUT_S = 900
 
 
 def main():
@@ -246,9 +333,8 @@ def record(args, out):
     # One frame of the clip is this much of the server's time, and
     # `frame_seconds` of real time.
     rate = 1 / args.fps / args.frame_seconds
-    home = HOME_APPS.get(args.clip, shots.LAUNCHER)
-    with server(args.faketime, rate, home, args.clip in SANDBOXED) as url:
-        pointer = asyncio.run(record_clip(f"{url}/?renderer={args.renderer}", CLIPS[args.clip], frames, args))
+    with server(args.faketime, rate, args.clip, out) as (url, log):
+        pointer = asyncio.run(record_clip(f"{url}/?renderer={args.renderer}", CLIPS[args.clip], frames, args, log))
     (out / "pointer.txt").write_text("".join(f"{x} {y} {int(down)}\n" for x, y, down in pointer))
 
 
@@ -256,23 +342,32 @@ def dry_run(args, out):
     out.mkdir(parents=True, exist_ok=True)
     for old in out.glob("*.png"):
         old.unlink()
-    with server(None, 1, HOME_APPS.get(args.clip, shots.LAUNCHER), True) as url:
-        pointer = asyncio.run(record_clip(f"{url}/?renderer={args.renderer}", CLIPS[args.clip], out, args))
+    with server(None, 1, args.clip, out) as (url, log):
+        pointer = asyncio.run(record_clip(f"{url}/?renderer={args.renderer}", CLIPS[args.clip], out, args, log))
     print(f"{len(pointer)} frames, {len(pointer) / args.fps:.1f} s; pictures of every {args.fps}th in {out}")
 
 
 @contextlib.contextmanager
-def server(faketime, rate, home, sandboxed):
-    """The system in out/, with `home` as its home app, and with a clock
-    that runs at `rate` of the real one, by libfaketime, unless faketime
-    is None. Without `sandboxed`, the apps run without a sandbox, which
-    would keep libfaketime out of them. The apps keep their resource
-    limits, as `shots.delegated` gives them."""
+def server(faketime, rate, clip, out):
+    """The system in out/, as `clip` needs it, with a clock that runs at
+    `rate` of the real one, by libfaketime, unless faketime is None. Only
+    the clips in SANDBOXED run the apps in a sandbox, which would keep
+    libfaketime out of them; a dry run always does. The apps keep their
+    resource limits, as `shots.delegated` gives them. Yields the URL,
+    and the server's log, which `out` keeps, if the clip asks the model;
+    or None."""
     port = shots.free_port()
     built = ROOT / "out"
-    environment = {**os.environ, "WIREOS_HOME": home}
-    if not sandboxed:
+    environment = {**os.environ, "WIREOS_HOME": HOME_APPS.get(clip, shots.LAUNCHER)}
+    if faketime is not None and clip not in SANDBOXED:
         environment["WIREOS_SANDBOX"] = "none"
+    log = None
+    if clip in WITH_MODEL:
+        # The model's settings, and the key, stay in their file: only its
+        # path is passed. The trace holds the prompts and the apps' data.
+        environment["WIREOS_MODEL_CONFIG"] = cujs.model_config()
+        environment["WIREOS_AGENT_TRACE"] = "1"
+        log = out / "server.log"
     # libfaketime is preloaded by `env`, after systemd-run, whose own
     # clock it would slow too.
     slowed = [] if faketime is None else [f"LD_PRELOAD={faketime}", f"FAKETIME=+0 x{rate:.9f}"]
@@ -285,26 +380,29 @@ def server(faketime, rate, home, sandboxed):
         "--web-dir",
         str(built / "web"),
     ]
-    process = subprocess.Popen(
-        shots.delegated(command), env=environment, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL
-    )
+    with open(log or os.devnull, "w") as output:
+        process = subprocess.Popen(shots.delegated(command), env=environment, stdout=output, stderr=output)
     url = f"http://127.0.0.1:{port}"
     try:
         shots.wait_until_served(url + "/")
         shots.wait_until_served(url + "/images/andromeda.jpg", timeout_s=120)
-        yield url
+        yield url, (cujs.Log(log) if log else None)
     finally:
         process.terminate()
         process.wait()
 
 
-async def record_clip(url, steps, frames, args):
+async def record_clip(url, steps, frames, args, log=None):
     """Plays `steps` and photographs every frame. Returns where the pointer
-    was in each, and whether it was pressed."""
+    was in each, and whether it was pressed. `log` is the server's, read
+    for the agent's trace in a clip that asks the model."""
     frame_ms = 1000 / args.fps
     pointer = []
     position = list(START)
     down = False
+    # Whether frames are photographed: not those of Offstage.
+    seen = True
+    cost = 0.0
     async with async_playwright() as playwright:
         browser = await playwright.chromium.launch(args=shots.BROWSER_FLAGS)
         page = await browser.new_page(viewport=shots.VIEWPORT, device_scale_factor=shots.DEVICE_SCALE)
@@ -317,7 +415,13 @@ async def record_clip(url, steps, frames, args):
         late = 0
 
         async def frame():
-            nonlocal late
+            nonlocal late, started
+            if not seen:
+                await asyncio.sleep(shots.ROUND_TRIP_S)
+                await shots.advance(page, frame_ms, step=frame_ms)
+                # The clip's time starts when it is seen.
+                started = time.monotonic() - len(pointer) * args.frame_seconds
+                return
             if args.dry_run:
                 # About the real speed, and a picture a second.
                 await asyncio.sleep(frame_ms / 1000)
@@ -342,42 +446,136 @@ async def record_clip(url, steps, frames, args):
             if len(pointer) % 30 == 0:
                 print(f"{len(pointer)} frames, {late} late", flush=True)
 
-        for step in steps:
-            if isinstance(step, Hold):
-                for _ in range(round(step.ms / frame_ms)):
-                    await frame()
-            elif isinstance(step, Glide):
-                count = max(round(step.ms / frame_ms), 1)
-                x0, y0 = position
-                for index in range(1, count + 1):
-                    # Slow at both ends, as a hand is.
-                    t = (1 - math.cos(math.pi * index / count)) / 2
-                    position[:] = [x0 + (step.x - x0) * t, y0 + (step.y - y0) * t]
-                    await page.mouse.move(*position)
-                    await frame()
-            elif isinstance(step, (Tap, Down)):
-                await page.mouse.down()
-                down = True
+        async def hold(ms):
+            if not seen:
+                # At once, but with the real time the apps take to answer:
+                # its frames would only cost the time to draw them.
+                await asyncio.sleep(max(ms / 1000, shots.ROUND_TRIP_S))
+                await shots.advance(page, ms, step=ms)
+                return
+            for _ in range(round(ms / frame_ms)):
                 await frame()
+
+        async def glide(x, y, ms):
+            count = max(round(ms / frame_ms), 1) if seen else 1
+            x0, y0 = position
+            for index in range(1, count + 1):
+                # Slow at both ends, as a hand is.
+                t = (1 - math.cos(math.pi * index / count)) / 2
+                position[:] = [x0 + (x - x0) * t, y0 + (y - y0) * t]
+                await page.mouse.move(*position)
                 await frame()
-                if isinstance(step, Tap):
-                    await page.mouse.up()
-                    down = False
-                    await frame()
-            elif isinstance(step, Up):
+
+        async def press(release=True):
+            nonlocal down
+            await page.mouse.down()
+            down = True
+            if not seen and release:
+                # A frame here takes long enough to be a long press.
                 await page.mouse.up()
                 down = False
                 await frame()
-            elif isinstance(step, Type):
-                for character in step.text:
-                    await page.keyboard.type(character)
-                    for _ in range(max(round(step.ms / frame_ms), 1)):
-                        await frame()
-            elif isinstance(step, Key):
-                await page.keyboard.press(step.name)
+                return
+            await frame()
+            await frame()
+            if release:
+                await page.mouse.up()
+                down = False
                 await frame()
+
+        async def type_text(text, ms):
+            if not seen:
+                await page.keyboard.type(text)
+                await frame()
+                return
+            for character in text:
+                await page.keyboard.type(character)
+                for _ in range(max(round(ms / frame_ms), 1)):
+                    await frame()
+
+        async def prompt(step, text=None):
+            """Asks the model, and answers the app's questions, until the
+            service says that the prompt is done."""
+            nonlocal cost
+            text = step.text if text is None else text
+            if log is None:
+                raise SystemExit("a Prompt needs the server's log: list the clip in WITH_MODEL")
+            await glide(*shots.PROMPT_FIELD, 450)
+            await press()
+            await hold(250)
+            await type_text(text, step.ms)
+            first = log.mark()
+            done = log.done
+            await page.keyboard.press("Enter")
+            await frame()
+            answered = set()
+            deadline = time.monotonic() + PROMPT_TIMEOUT_S
+            while log.done == done:
+                if time.monotonic() > deadline:
+                    raise SystemExit(f"the model did not answer {text!r} within {PROMPT_TIMEOUT_S} s")
+                await frame()
+                entries = log.read()
+                last = len(entries) - 1
+                if last < first or last in answered:
+                    continue
+                entry = entries[last]
+                if entry["kind"] != "call" or not re.match(r"\w+\.(create|update|delete|complete)_", entry["name"]):
+                    continue
+                png = await page.screenshot(timeout=shots.SCREENSHOT_TIMEOUT_MS)
+                found = cujs.find_button(png)
+                if found is None:
+                    continue
+                answered.add(last)
+                print(f"question {len(answered)}: {entry['name']}", flush=True)
+                await hold(step.pause_ms)
+                await glide(found[0], found[1], 450)
+                await press()
+            spent = sum(e["usage"]["cost"] for e in log.entries[first:] if e["kind"] == "response")
+            cost += spent
+            reply = [e["text"] for e in log.entries[first:] if e["kind"] == "response"][-1:]
+            print(f"the model answered, for ${spent:.4f}: {reply}", flush=True)
+            if step.answer and text != step.answer and re.search(r"[?\uff1f]\s*$", "".join(reply)):
+                await hold(step.read_ms)
+                await prompt(step, step.answer)
+
+        async def play(steps):
+            nonlocal down, seen
+            for step in steps:
+                if isinstance(step, Offstage):
+                    seen = False
+                    await play(step.steps)
+                    seen = True
+                elif isinstance(step, Hold):
+                    await hold(step.ms)
+                elif isinstance(step, Glide):
+                    await glide(step.x, step.y, step.ms)
+                elif isinstance(step, (Tap, Down)):
+                    await press(isinstance(step, Tap))
+                elif isinstance(step, Up):
+                    await page.mouse.up()
+                    down = False
+                    await frame()
+                elif isinstance(step, Type):
+                    await type_text(step.text, step.ms)
+                elif isinstance(step, Key):
+                    await page.keyboard.press(step.name)
+                    await frame()
+                elif isinstance(step, Wheel):
+                    await page.mouse.wheel(0, step.dy)
+                    await frame()
+                elif isinstance(step, Prompt):
+                    await prompt(step)
+                elif isinstance(step, Close):
+                    found = conversation_close(await page.screenshot(timeout=shots.SCREENSHOT_TIMEOUT_MS))
+                    if found is not None:
+                        await glide(*found, 450)
+                        await press()
+
+        await play(steps)
         await browser.close()
     print(f"{len(pointer)} frames, {late} of them took longer than --frame-seconds")
+    if log is not None:
+        print(f"the model cost ${cost:.4f} in all")
     return pointer
 
 
