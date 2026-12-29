@@ -494,9 +494,16 @@ built into `out/` as a service of the machine, which systemd starts at
 boot and runs as the user `wireos`
 ([design decision 29](design-decisions.md#29-an-installation-is-files-under-optwireos-and-commands-that-register-them)).
 It needs a Linux with systemd, cgroup v2, bubblewrap, and unprivileged
-user namespaces, as the server does in development:
+user namespaces, as the server does in development, and the user
+`wireos`, which the administrator makes first, a system user with no
+home and no login shell. The script refuses to install without it,
+and never adds an account itself: that is the administrator's decision,
+who may keep accounts in a directory service or under configuration
+management, or keep UIDs in a range.
 
 ```sh
+sudo useradd --system --user-group --no-create-home --home-dir /nonexistent \
+    --shell /usr/sbin/nologin --comment "WireOS server" wireos
 ./scripts/make-world.sh
 sudo ./scripts/install-world.sh                          # on 127.0.0.1:8080
 sudo ./scripts/install-world.sh --listen 127.0.0.1:8090  # on another address
@@ -511,14 +518,14 @@ the system's own commands:
 |---|---|
 | `/opt/wireos/bin`, `web`, `images` | Copied from `out/`, owned by root and read-only to the service, with no set-user-ID or set-group-ID bit |
 | `/opt/wireos/system/wireos.service` | The unit, [`system/wireos.service`](../system/wireos.service), with the address of `--listen`, and with `--demo` the line that makes the launcher app the home screen |
-| The user and group `wireos` | `useradd --system`, with no home and no login shell |
 | The service | `systemctl link` on the unit, then `systemctl enable --now` |
 
 Run again, it upgrades: it stops the service, replaces `/opt/wireos`,
 and starts the service again. `sudo ./scripts/uninstall-world.sh`
-undoes each command, `systemctl disable --now`, `userdel`, and
+undoes each command, `systemctl disable --now` and
 `rm -rf /opt/wireos`, and leaves nothing behind but what the service
-wrote to the journal. A reverse proxy in front of the server is for the
+wrote to the journal, and the user `wireos`, which is the
+administrator's: `sudo userdel wireos` removes it. A reverse proxy in front of the server is for the
 administrator to configure ([Serving it over HTTPS](#serving-it-over-https)).
 
 The service, with `systemctl`:

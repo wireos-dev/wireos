@@ -225,8 +225,8 @@ base image 和套件；port 是移植過來的現有 Linux 軟體，例如移植
 在有 `systemd` 的 Linux 上，可以把 `make-world.sh` 建置好的系統安裝成服務，開機時就會啟動，共三個步驟：
 
 1. **建立使用者 `wireos`**，服務以這個使用者執行：一個系統使用者，沒有 home，也不能登入
-   （shell 是 `nologin`），只用來執行服務。如果還沒有這個使用者，`install-world.sh`
-   會自己建立，所以這一步可以省略；`id wireos` 可以確認它是否存在。
+   （shell 是 `nologin`），只用來執行服務。沒有這個使用者時，`install-world.sh`
+   會拒絕安裝，它不會自己建立帳號；`id wireos` 可以確認它是否存在。
 
    ```sh
    sudo useradd --system --user-group --no-create-home --home-dir /nonexistent \
@@ -252,7 +252,7 @@ base image 和套件；port 是移植過來的現有 Linux 軟體，例如移植
    ```
 
 服務受強化過的 `systemd` unit 限制。`./scripts/install-world.sh --print` 會列出它要執行的每一個指令，
-但不會真的執行。`sudo ./scripts/uninstall-world.sh` 會移除服務、使用者和 `/opt/wireos`，不留下任何東西。
+但不會真的執行。`sudo ./scripts/uninstall-world.sh` 會移除服務和 `/opt/wireos`，只留下使用者，要移除它請用 `sudo userdel wireos`。
 
 [建置與執行 WireOS](../../building-and-running.md#installing) 有詳細說明。
 

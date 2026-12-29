@@ -276,8 +276,9 @@ installed as a service, which starts at boot, in three steps:
 
 1. **Make the user `wireos`**, which the service runs as: a system user
    with no home that cannot log in (its shell is `nologin`), there only
-   to run the service. `install-world.sh` makes it if there is none, so
-   this step may be left out; `id wireos` shows whether it is there.
+   to run the service. `install-world.sh` refuses to install without
+   it, and never adds an account itself; `id wireos` shows whether it
+   is there.
 
    ```sh
    sudo useradd --system --user-group --no-create-home --home-dir /nonexistent \
@@ -305,7 +306,8 @@ installed as a service, which starts at boot, in three steps:
 The service is confined by a hardened `systemd` unit.
 `./scripts/install-world.sh --print` shows every command it would run,
 without running them. `sudo ./scripts/uninstall-world.sh` removes the
-service, the user, and `/opt/wireos`, and leaves nothing behind.
+service and `/opt/wireos`, and leaves nothing behind but the user,
+which `sudo userdel wireos` removes.
 
 [Building and running WireOS](docs/building-and-running.md#installing)
 has the details.

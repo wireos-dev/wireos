@@ -1131,11 +1131,10 @@ that passes between them
 
 `scripts/install-world.sh` installs the system as a service of the
 machine. **It writes files under `/opt/wireos` only**, and registers
-what must be known elsewhere with the system's own commands: the user
-`wireos` with `useradd`, the service with `systemctl link` and
-`systemctl enable` on the unit in `/opt/wireos/system`.
-`scripts/uninstall-world.sh` is those commands undone and
-`/opt/wireos` removed, and leaves nothing behind. What the service
+what must be known elsewhere with the system's own commands: the
+service with `systemctl link` and `systemctl enable` on the unit in
+`/opt/wireos/system`. `scripts/uninstall-world.sh` is those commands
+undone and `/opt/wireos` removed, and leaves nothing behind. What the service
 writes at run time, such as the journal, is the service's data and not
 the installation's; a reverse proxy is the administrator's.
 
@@ -1159,11 +1158,21 @@ the installation's; a reverse proxy is the administrator's.
   the uninstallation to know about, for one setting.
 - Run again, the script upgrades in place, stopping the service while
   it replaces `/opt/wireos`.
+- **The user `wireos` is the administrator's**, made with `useradd`
+  before installing, as the README and
+  [Building and running](building-and-running.md#installing) show; the
+  script refuses to install without it, and the uninstallation leaves
+  it. Adding an account to a machine is its administrator's decision,
+  who may keep accounts in a directory service or under configuration
+  management, or UIDs in a range, and removing one may leave files
+  that it owns elsewhere without an owner. Until 0.8.1 the script made
+  it, and removed it.
 
 | Alternative | Why not |
 |---|---|
 | A package, `.deb` or the like | One for each distribution, with its own tools; the script does the same with the commands every systemd machine has |
 | Copy the unit into `/etc/systemd/system` | A file outside `/opt/wireos`, which the uninstallation must know about; `systemctl link` makes a link that `systemctl disable` removes |
+| The script makes the user, and removes it | Adds an account to the machine, as root, without the administrator deciding it |
 | `DynamicUser=yes` in place of `useradd` | Its user and its files' owner change each time the service starts, and it implies options, such as `RestrictSUIDSGID`, that break bubblewrap |
 | A `--prefix` other than `/opt/wireos` | The rule names one place, and the unit names its paths; a test needs the commands only, which `--print` gives |
 | A container, as the ports are built | The server starts sandboxes and needs a delegated cgroup, which a container would have to be given; systemd gives both directly |

@@ -39,8 +39,7 @@ expect "start-world.sh refuses an unknown option" "$status" 2
 
 nl='
 '
-installed="useradd --system --user-group --no-create-home --home-dir /nonexistent --shell /usr/sbin/nologin --comment WireOS server wireos
-mkdir -p /opt/wireos/system
+installed="mkdir -p /opt/wireos/system
 cp -R out/bin out/web out/settings /opt/wireos/
 cp -R out/images /opt/wireos/
 sed s/127.0.0.1:8080/ADDRESS/ system/wireos.service > /opt/wireos/system/wireos.service
@@ -66,7 +65,7 @@ scripts/install-world.sh --bogus >/dev/null 2>&1 || status=$?
 expect "install-world.sh refuses an unknown option" "$status" 2
 expect "uninstall-world.sh undoes each command of install-world.sh" \
     "$(scripts/uninstall-world.sh --print)" \
-    "systemctl disable --now wireos.service${nl}userdel wireos${nl}rm -rf /opt/wireos"
+    "systemctl disable --now wireos.service${nl}rm -rf /opt/wireos"
 expect "the unit's address is the one install-world.sh replaces" \
     "$(grep -c '^ExecStart=.* --listen 127.0.0.1:8080 ' system/wireos.service)" 1
 if [ "$(id -u)" != 0 ]; then

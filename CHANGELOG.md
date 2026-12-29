@@ -29,6 +29,10 @@ one-line summary.
 
 ### Changed
 
+- `install-world.sh` no longer makes the user `wireos`, and refuses to
+  install until the administrator has made it with `useradd`, as the
+  README shows; `uninstall-world.sh` leaves it. Adding an account to a
+  machine is the administrator's decision.
 - The Terminal's theme is chosen in the Settings app, among Ghostty's
   default colors and 27 of its themes: Mac Terminal's profiles and the
   dark and light themes most used, each a card with a preview that

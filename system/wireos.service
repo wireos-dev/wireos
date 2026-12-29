@@ -34,8 +34,8 @@ Restart=on-failure
 StandardOutput=journal
 StandardError=journal
 
-# A system user of its own, which install-world.sh makes with useradd,
-# with no login shell and no home. /opt/wireos is root's, and read-only
+# A system user of its own, which the administrator makes with useradd
+# before installing, with no login shell and no home. /opt/wireos is root's, and read-only
 # to it.
 User=wireos
 Group=wireos
