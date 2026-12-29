@@ -1199,6 +1199,18 @@ def _(e):
     e.expect("# T\n## abc\nd")
 
 
+@scenario("a note closed right after typing", variants=RACES)
+def _(e):
+    lines(e, "milk")
+    # The display reports an edit at its next frame, and the tap on Back
+    # at once: the edit must reach the app before the tap closes the note.
+    # Back is tapped without waiting for the page to have the key, which
+    # waits for a frame.
+    e.page.keyboard.type("s")
+    e.expected = "# T\nmilks"
+    e.expect_kept()
+
+
 # -- Running ---------------------------------------------------------------
 
 
