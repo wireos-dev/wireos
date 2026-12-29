@@ -72,6 +72,19 @@ test("events reach every handler, whatever their area", () => {
   ]);
 });
 
+test("events that come before the first handler are kept for it", () => {
+  const [service, channel] = open();
+  // As the service tells the system UI of the home screen's field as
+  // soon as it starts, before the app is served and listens.
+  service.send({ method: "systemUi.promptChanged", params: { prompt: null } });
+  const heard: unknown[] = [];
+  channel.onEvent((method) => heard.push(method));
+  channel.onEvent((method) => heard.push(`second ${method}`));
+  expect(heard).toEqual(["systemUi.promptChanged"]);
+  service.send({ method: "apps.closed", params: { id: "x" } });
+  expect(heard.slice(1)).toEqual(["apps.closed", "second apps.closed"]);
+});
+
 test("a handler that throws is reported, and the channel stays", async () => {
   const [service, channel] = open();
   const reported = spyOn(console, "error").mockImplementation(() => {});

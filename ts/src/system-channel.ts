@@ -84,6 +84,10 @@ export interface Requester {
   onEvent(handler: EventHandler): void;
 }
 
+/** The most events kept for the first handler: more, before an app
+ * listens, is a service gone wrong. */
+const MAX_EARLY_EVENTS = 64;
+
 function isObject(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
@@ -103,6 +107,9 @@ export class SystemChannel implements Requester {
   private server: RequestHandler | undefined;
   private nextId = 1;
   private closedBecause: string | undefined;
+  /** The events that came before any handler was set, which the first
+   * one hears; `undefined` once there is one. */
+  private early: [string, Params][] | undefined = [];
 
   /** Opens the channel on the stream that `connect` opens. Throws if
    * there is none. */
@@ -163,6 +170,13 @@ export class SystemChannel implements Requester {
 
   onEvent(handler: EventHandler): void {
     this.handlers.push(handler);
+    // The events that came before the first handler, as one the service
+    // sends as soon as the app starts, before the app is served.
+    const early = this.early;
+    this.early = undefined;
+    for (const [method, params] of early ?? []) {
+      this.deliver(method, params);
+    }
   }
 
   /** Sends a notification: a message with a method and no `id`, which
@@ -316,6 +330,17 @@ export class SystemChannel implements Requester {
     if (typeof method !== "string" || !isObject(params)) {
       throw new Error("a message is neither a response nor an event");
     }
+    if (this.early !== undefined) {
+      if (this.early.length < MAX_EARLY_EVENTS) {
+        this.early.push([method, params]);
+      }
+      return;
+    }
+    this.deliver(method, params);
+  }
+
+  /** Passes an event to the handlers there are. */
+  private deliver(method: string, params: Params): void {
     for (const handler of [...this.handlers]) {
       // What a handler throws is the app's own mistake, not a message
       // gone wrong: the channel stays, and the other handlers hear.
