@@ -263,8 +263,9 @@ pub const APPS: &[RegisteredApp] = &[
         },
         repository: LINUX_PORTS,
         folder: Some(UTILITIES),
-        // Its system menu sets the font size and the theme.
-        permissions: &[Permission::Menu],
+        // Its system menu sets the font size and the theme, which are
+        // its settings too.
+        permissions: &[Permission::Menu, Permission::Settings],
         // Its shell, and what it printed, are there when it is opened
         // again; `exit` ends it.
         keeps_running: true,
@@ -421,7 +422,7 @@ mod tests {
         // settings, and none may open an app or draw the system menu.
         for app in APPS {
             let expected: &[Permission] = match app.program {
-                "ghostty" => &[Permission::Menu],
+                "ghostty" => &[Permission::Menu, Permission::Settings],
                 "notes" => &[Permission::Menu, Permission::Tools, Permission::Settings],
                 "calendar" | "reminders" => &[Permission::Tools, Permission::Settings],
                 "settings" => &[Permission::SettingsEditor],
@@ -500,8 +501,12 @@ mod tests {
             }
         }
         // A shell is given no way to ask the system for anything but to
-        // set the Terminal's system menu.
-        assert_eq!(terminal.permissions, [Permission::Menu]);
+        // set the Terminal's system menu and its own settings; the
+        // descriptor is closed on exec, so the shell does not have it.
+        assert_eq!(
+            terminal.permissions,
+            [Permission::Menu, Permission::Settings]
+        );
         assert_eq!(terminal.folder, Some(UTILITIES));
         // The home apps are programs of this repository.
         assert!(HOME_APPS.iter().all(|app| app.kind == Kind::Program));

@@ -601,3 +601,69 @@ fn the_built_reminders_reads_the_users_setting_and_follows_a_change() {
         live.drawn("Show Completed") == 1
     });
 }
+
+/// The Terminal's settings, with nothing standing in: the port starts
+/// with what the user set, which the service wrote to the file its
+/// adapter names and bound into the sandbox; a pick in its system menu
+/// sets the user's setting; and a change the Settings app makes while
+/// it runs reaches it as an event. Skipped where the image or the system
+/// UI is not built.
+#[cfg(target_os = "linux")]
+#[test]
+fn the_terminal_starts_with_the_users_settings_and_keeps_them_in_step() {
+    const MENU_BUTTON: &str = "\u{2022}\u{2022}\u{2022}";
+    let port = crate::registry::terminal_port();
+    let Some(mut live) = Live::start(&[LAUNCHER_APP.program, SYSTEM_UI_APP.program]) else {
+        return;
+    };
+    let built = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../out/bin");
+    let declarations = Processes::new(built, Sandbox::Bubblewrap).declarations(APPS);
+    if !declarations.iter().any(|found| found.app == port) {
+        eprintln!("skipped: the image of {port} and its declaration are not built");
+        return;
+    }
+    live.service.settings = Settings::in_memory(declarations);
+    let settings = |live: &Live| live.service.settings.values(port).unwrap();
+    live.service
+        .settings
+        .set(port, "fontSize", &serde_json::json!(18))
+        .unwrap();
+    let terminal = APPS.iter().find(|app| app.name == "Terminal").unwrap();
+    live.tap_icon(terminal);
+    live.until("the shell shows its prompt and the menu button", |live| {
+        live.display.draws_text_with("app@wireos") && live.drawn(MENU_BUTTON) == 1
+    });
+    let button = live.display.find_text(MENU_BUTTON)[0];
+    live.until("the bar has faded in", |live| {
+        let on_bar = live.display.hit(button.0, button.1);
+        on_bar == live.service.screen.as_ref().map(|screen| screen.bar.menu())
+    });
+    live.tap(button);
+    live.until("the menu says the size the user set", |live| {
+        live.drawn("Font Size: 18") == 1
+    });
+    let larger = live.display.find_text("Larger")[0];
+    live.until("the panel has entered", |live| {
+        live.display.hit(larger.0, larger.1).is_some()
+    });
+    live.tap(larger);
+    live.until("the pick set the user's setting", |live| {
+        settings(live)["fontSize"] == 19
+    });
+    assert_eq!(settings(&live)["theme"], "");
+
+    // The Settings app picks a theme.
+    let change = live
+        .service
+        .settings
+        .set(port, "theme", &serde_json::json!("Dracula"))
+        .unwrap()
+        .expect("a change");
+    live.service.settings_changed(&[change]);
+    live.until("the menu is closed", |live| live.drawn("Larger") == 0);
+    live.tap(button);
+    live.until("the menu says the theme the Settings app picked", |live| {
+        live.drawn("Theme: Dracula") == 1 && live.drawn("Font Size: 19") == 1
+    });
+    assert!(live.display.find_text(GIVEN_UP).is_empty());
+}
