@@ -13,6 +13,12 @@ one-line summary.
 
 ## [Unreleased]
 
+## [0.7.2] - 2026-12-29
+
+Folders and the system menu are frosted glass, and Calendar's + is
+glossy; a public demo says that it keeps nothing; Notes' toolbar works
+on an iPad, with end-to-end tests of rich text in Chromium and WebKit.
+
 ### Added
 
 - A public demo, started with `--demo`, says as it starts that every
@@ -458,7 +464,8 @@ sandbox.
 - The calculator, in `builtin-apps`, and the 3D cards, the controls,
   and the list, in `demo-apps`, each a binary of its own.
 
-[Unreleased]: https://github.com/wireos-dev/wireos/compare/v0.7.1...HEAD
+[Unreleased]: https://github.com/wireos-dev/wireos/compare/v0.7.2...HEAD
+[0.7.2]: https://github.com/wireos-dev/wireos/compare/v0.7.1...v0.7.2
 [0.7.1]: https://github.com/wireos-dev/wireos/compare/v0.7.0...v0.7.1
 [0.7.0]: https://github.com/wireos-dev/wireos/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/wireos-dev/wireos/compare/v0.5.1...v0.6.0
