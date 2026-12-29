@@ -2,7 +2,9 @@
 
 use viewwire_sdk::{KeyEvent, KeyPhase, PointerEvent, PointerPhase, SceneGraphApp, SceneProxy};
 
-use super::notice::DEMO_TEXT;
+use super::notice::DEMO_LINES;
+
+const DEMO_TEXT: &str = DEMO_LINES[0];
 use super::testing::{Display, StandIns};
 use super::*;
 use crate::registry::LAUNCHER_APP;

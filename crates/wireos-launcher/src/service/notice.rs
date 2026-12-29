@@ -12,8 +12,11 @@ use viewwire_sdk::{
 /// `start-world.sh --demo` and `install-world.sh --demo` set it.
 pub const DEMO_VARIABLE: &str = "WIREOS_DEMO";
 
-/// What the notice says.
-pub const DEMO_TEXT: &str = "Demo version: all app data will be lost once you close the web page.";
+/// What the notice says: "Demo version: all app data will be lost once
+/// you close the web page.", in lines, since a text layer does not wrap.
+pub const DEMO_TITLE: &str = "Demo version";
+pub const DEMO_LINES: [&str; 2] = ["All app data will be lost", "once you close the web page."];
+const LINE_HEIGHT: f32 = 24.0;
 
 const PANEL_COLOR: u32 = 0xffffff;
 const TEXT_COLOR: u32 = 0x1c1c1e;
@@ -35,7 +38,8 @@ pub fn demo_from_env() -> bool {
 pub struct Notice {
     scrim: LayerId,
     panel: LayerId,
-    text: LayerId,
+    /// The title, then each line.
+    text: Vec<LayerId>,
     button: LayerId,
     /// The pointer that went down on OK.
     pressed: Option<u32>,
@@ -62,15 +66,24 @@ impl Notice {
                 .background_color(hex(PANEL_COLOR))
                 .corner_radius(14.0),
         );
-        let text = ui.create_layer(
-            Props::new()
-                .text(
-                    Text::new(DEMO_TEXT)
-                        .font(Font::new("sans-serif", FONT_SIZE))
-                        .align(HorizontalAlignment::Center),
+        let title = Font::new("sans-serif", FONT_SIZE).weight(600);
+        let body = Font::new("sans-serif", FONT_SIZE);
+        let lines = [(DEMO_TITLE, title)]
+            .into_iter()
+            .chain(DEMO_LINES.map(|line| (line, body.clone())));
+        let text: Vec<LayerId> = lines
+            .map(|(line, font)| {
+                ui.create_layer(
+                    Props::new()
+                        .text(
+                            Text::new(line)
+                                .font(font)
+                                .align(HorizontalAlignment::Center),
+                        )
+                        .text_color(hex(TEXT_COLOR)),
                 )
-                .text_color(hex(TEXT_COLOR)),
-        );
+            })
+            .collect();
         let button = ui.create_layer(
             Props::new()
                 .background_color(hex(BUTTON_COLOR))
@@ -82,7 +95,8 @@ impl Notice {
                 )
                 .text_color(hex(BUTTON_TEXT_COLOR)),
         );
-        ui.set_children(panel, &[text, button]);
+        let children: Vec<LayerId> = text.iter().copied().chain([button]).collect();
+        ui.set_children(panel, &children);
         ui.set_children(scrim, &[panel]);
         let mut notice = Notice {
             scrim,
@@ -118,10 +132,15 @@ impl Notice {
         let panel = panel_frame((width, height));
         ui.set(self.panel, Props::new().frame(panel));
         let inner = panel.width - 2.0 * MARGIN;
-        ui.set(
-            self.text,
-            Props::new().frame(rect(MARGIN, MARGIN, inner.max(0.0), 80.0)),
-        );
+        for (index, &line) in self.text.iter().enumerate() {
+            // A gap of 8 between the title and the lines.
+            let gap = if index == 0 { 0.0 } else { 8.0 };
+            let y = MARGIN + 4.0 + index as f32 * LINE_HEIGHT + gap;
+            ui.set(
+                line,
+                Props::new().frame(rect(MARGIN, y, inner.max(0.0), LINE_HEIGHT)),
+            );
+        }
         ui.set(
             self.button,
             Props::new().frame(rect(
