@@ -410,4 +410,8 @@ and run on Bun, each built into one executable
   `scripts/record.py`: Calendar with the model, Reminders with the
   model, Notes with rich text, and the Terminal; put them in the
   `media` repository under new names and link them from the README.
-  Asked by the owner on 2026-12-29. (P1)
+  Asked by the owner on 2026-12-29. If generated apps (an app made
+  from a description typed on the home screen) work, record again in
+  this order: Calendar and Reminders with the model, then generating
+  an app, then Notes with rich text and the Terminal; the owner said
+  so on 2026-12-30. (P1)
