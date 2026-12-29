@@ -42,6 +42,9 @@
 # matching wasm-bindgen CLI; see ViewWire's README.
 set -eu
 
+# When it started, to say how long it took.
+started=$(date +%s)
+
 cd "$(dirname "$0")/.."
 . scripts/world.sh
 . scripts/tools.sh
@@ -274,5 +277,7 @@ done
 rmdir "$stage"
 echo "$built" > out/built.txt
 
+elapsed=$(($(date +%s) - started))
+echo "Built in $((elapsed / 60))m $((elapsed % 60))s."
 echo "The system is in $root/out. Run it with:"
 echo "  scripts/start-world.sh"
