@@ -14,6 +14,10 @@
   OpenRouter by an agent process of the system's, which acts only
   through the launcher service's tools; the prompt field under an app,
   its conversation, and where the key is kept (0.9.0)
+- [Generated apps](generative-apps.md): apps a model writes from a
+  description typed on the home screen, built offline and run as
+  untrusted apps without a JIT, with the internet through the system;
+  a large section on security, mostly proposals (0.9.0)
 - [Agent CUJs](agent-cujs.md): the critical user journeys of the prompt
   field in Reminders and Calendar, what each must do, and the latest
   run against a real model
