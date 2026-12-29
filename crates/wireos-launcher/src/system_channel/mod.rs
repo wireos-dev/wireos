@@ -20,6 +20,7 @@ mod link;
 pub mod menu;
 mod rate;
 pub mod system_ui;
+pub mod tools;
 
 pub use apps::Apps;
 pub use link::{MAX_REQUESTS, REQUESTS_WINDOW, SystemLink};
