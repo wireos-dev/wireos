@@ -564,3 +564,40 @@ fn civil(days: i64) -> (i64, i64, i64) {
     let month = if mp < 10 { mp + 3 } else { mp - 9 };
     (yoe + era * 400 + i64::from(month <= 2), month, day)
 }
+
+/// The built Reminders reads the user's setting over its system channel,
+/// with the declaration its repository put in `out/settings`, and follows
+/// a change the Settings app makes while it runs.
+#[cfg(target_os = "linux")]
+#[test]
+fn the_built_reminders_reads_the_users_setting_and_follows_a_change() {
+    let reminders = registered("reminders");
+    let Some(mut live) = Live::start(&[LAUNCHER_APP.program, reminders.program]) else {
+        return;
+    };
+    let built = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../out/bin");
+    let declarations = Processes::new(built, Sandbox::Bubblewrap).declarations(APPS);
+    if !declarations.iter().any(|found| found.app == "reminders") {
+        eprintln!("skipped: the declaration of reminders is not built");
+        return;
+    }
+    live.service.settings = Settings::in_memory(declarations);
+    live.service
+        .settings
+        .set("reminders", "showCompleted", &serde_json::json!(true))
+        .unwrap();
+    live.tap_icon(reminders);
+    live.until("the button says completed reminders are shown", |live| {
+        live.drawn("Hide Completed") == 1
+    });
+    let change = live
+        .service
+        .settings
+        .set("reminders", "showCompleted", &serde_json::json!(false))
+        .unwrap()
+        .expect("a change");
+    live.service.settings_changed(&[change]);
+    live.until("the button says they are hidden", |live| {
+        live.drawn("Show Completed") == 1
+    });
+}
