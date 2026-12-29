@@ -1,18 +1,15 @@
-// The glass over an icon: its lens, its band of light, and where it
-// reflects the pointer's light.
+// The glass over an icon: its lens, and its band of light, which crosses
+// the icons one after another.
 
 import { expect, test } from "bun:test";
-import { type SceneGraphApp, rect } from "viewwire";
-import { Bench } from "viewwire/testing";
 import {
-  DOME_LIGHT,
-  ICON_OPACITY,
-  LENS_STRENGTH,
+  GLOSS_LENS_STRENGTH,
   SHINE_PERIOD_MS,
-  SHINE_STAGGER_MS,
-  glassTile,
-  reflection,
-} from "../src/glass.ts";
+  type SceneGraphApp,
+  rect,
+} from "viewwire";
+import { Bench } from "viewwire/testing";
+import { ICON_OPACITY, SHINE_STAGGER_MS, glassTile } from "../src/glass.ts";
 
 /** Two glass tiles, the second's band of light one place later. */
 const tiles: SceneGraphApp = {
@@ -29,7 +26,10 @@ const tiles: SceneGraphApp = {
 test("a tile is under glass that shines every half minute", () => {
   const { display } = new Bench(tiles);
   const faces = display.offscreens(0);
-  expect(faces.map((one) => one.lens)).toEqual([LENS_STRENGTH, LENS_STRENGTH]);
+  expect(faces.map((one) => one.lens)).toEqual([
+    GLOSS_LENS_STRENGTH,
+    GLOSS_LENS_STRENGTH,
+  ]);
   // The background shows through a little.
   expect(faces.map((one) => one.opacity)).toEqual([ICON_OPACITY, ICON_OPACITY]);
   // Where each tile's band of light starts at a time.
@@ -44,22 +44,4 @@ test("a tile is under glass that shines every half minute", () => {
   expect(shines(100 + 3 * SHINE_PERIOD_MS)[0]).toBeCloseTo(first, 3);
   expect(shines(100 + SHINE_STAGGER_MS)[1]).toBeCloseTo(first, 3);
   expect(second).toBeLessThan(first);
-});
-
-test("a dome reflects the light on the pointer's side", () => {
-  // A light straight above is reflected in the middle.
-  const middle = reflection(0.5, 0.5);
-  expect(middle[0]).toBeCloseTo(0.5, 6);
-  expect(middle[1]).toBeCloseTo(0.5, 6);
-  // Further out, the light comes in at a lower angle and the highlight
-  // moves further, but stays on the dome.
-  const [near] = reflection(0.6, 0.5);
-  const [far] = reflection(1, 0.5);
-  expect(near).toBeGreaterThan(0.5);
-  expect(far).toBeGreaterThan(near);
-  expect(far).toBeLessThan(1);
-  // Symmetric about the center.
-  expect(reflection(0, 0.5)[0]).toBeCloseTo(1 - far, 6);
-  // At rest, the light is at the top left.
-  expect(DOME_LIGHT[0] < 0.5 && DOME_LIGHT[1] < 0.5).toBe(true);
 });

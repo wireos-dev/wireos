@@ -14,6 +14,8 @@
 
 import {
   type EventCx,
+  GLOSS_FOLLOW,
+  type Gloss,
   HorizontalAlignment,
   Keyframes,
   type LayerId,
@@ -22,7 +24,6 @@ import {
   type Response,
   type SceneProxy,
   type Size,
-  type Transition,
   type WidgetPointer,
   type WidgetView,
   easing,
@@ -30,16 +31,7 @@ import {
   rect,
   size,
 } from "viewwire";
-import {
-  DOME_LIGHT,
-  type GlassTile,
-  ICON_OPACITY,
-  SHINE_STAGGER_MS,
-  causticGradient,
-  domeGradient,
-  glassTile,
-  reflection,
-} from "./glass.ts";
+import { ICON_OPACITY, SHINE_STAGGER_MS, glassTile } from "./glass.ts";
 import type { AppInfo } from "wireos";
 import { type Item, itemColor, itemName } from "./items.ts";
 import { LABEL_HEIGHT, TILE_SIZE } from "./layout.ts";
@@ -61,9 +53,7 @@ export const PRESSED_OPACITY = 0.6;
 /** How long the highlight takes to glide to the pointer's latest
  * position: about the time between two reports, so that it keeps moving
  * between them. */
-export const HOVER_FOLLOW_MS = 120;
-/** How long the highlight takes to settle back when the pointer goes. */
-const HOVER_RELEASE_MS = 400;
+export const HOVER_FOLLOW_MS = GLOSS_FOLLOW.durationMs;
 /** How long an icon wobbles when the mouse enters it, and the scales it
  * passes through on the way back to its size: twice back and forth,
  * less each time. */
@@ -154,7 +144,7 @@ function smallTiles(ui: SceneProxy, apps: readonly AppInfo[]): LayerId[] {
  * when tapped, and lights up and wobbles under the pointer. */
 export class Icon implements WidgetView<IconMsg> {
   /** Made when the icon is mounted. */
-  private layers: GlassTile | undefined;
+  private layers: Gloss | undefined;
   private readonly press = new Press();
   /** Whether the pointer is over the tile, lighting it. */
   private hovered = false;
@@ -231,7 +221,7 @@ export class Icon implements WidgetView<IconMsg> {
   /** An icon stands for the same item for as long as it is shown. */
   reconcileWidget(): void {}
 
-  private get glass(): GlassTile {
+  private get glass(): Gloss {
     if (!this.layers) {
       throw new Error("the icon is not mounted");
     }
@@ -256,8 +246,7 @@ export class Icon implements WidgetView<IconMsg> {
     if (!this.hovered) {
       this.wobble(ui);
     }
-    const follow = { durationMs: HOVER_FOLLOW_MS, easing: easing.EASE_OUT };
-    this.light(ui, reflection(x / TILE_SIZE, y / TILE_SIZE), true, follow);
+    this.glass.lightFrom(ui, x / TILE_SIZE, y / TILE_SIZE);
     this.hovered = true;
   }
 
@@ -278,31 +267,7 @@ export class Icon implements WidgetView<IconMsg> {
   private unhover(ui: SceneProxy): void {
     if (this.hovered) {
       this.hovered = false;
-      const release = { durationMs: HOVER_RELEASE_MS, easing: easing.EASE_OUT };
-      this.light(ui, DOME_LIGHT, false, release);
+      this.glass.rest(ui);
     }
-  }
-
-  /** Moves the glass's lighting to a highlight at `highlight`, in
-   * fractions of the icon's size, under the pointer's stronger light if
-   * `lit`. */
-  private light(
-    ui: SceneProxy,
-    highlight: readonly [number, number],
-    lit: boolean,
-    transition: Transition,
-  ): void {
-    const color = hex(itemColor(this.item));
-    const { dome, caustic } = this.glass;
-    ui.animate(
-      dome,
-      { backgroundGradient: domeGradient(highlight, lit) },
-      transition,
-    );
-    ui.animate(
-      caustic,
-      { backgroundGradient: causticGradient(highlight, color, lit) },
-      transition,
-    );
   }
 }

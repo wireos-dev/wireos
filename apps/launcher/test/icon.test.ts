@@ -1,7 +1,11 @@
 // An icon: its face, and what it does under a pointer.
 
 import { expect, test } from "bun:test";
-import { DOME_LIGHT, ICON_OPACITY, reflection } from "../src/glass.ts";
+import {
+  GLOSS_REST_LIGHT as DOME_LIGHT,
+  glossReflection as reflection,
+} from "viewwire";
+import { ICON_OPACITY } from "../src/glass.ts";
 import {
   HOVER_FOLLOW_MS,
   JELLY_KEYFRAMES,
