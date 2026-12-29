@@ -38,16 +38,20 @@
 #
 # Each installation is a version of its own, in
 # /opt/wireos/versions/TIME-VERSION, named for when it was installed and
-# what make-world.sh built, and /opt/wireos/current is a link to the one
-# that runs, which the unit names. Where the system is installed
+# what make-world.sh built, with -demo after it for one installed with
+# --demo, and /opt/wireos/current is a link to the one that runs, which
+# the unit names. Each version keeps its own copy of the unit, with the
+# address and the mode it was installed with, so that going back to a
+# version goes back to how it ran too. Where the system is installed
 # already, it is upgraded: the new version is copied beside the others
 # while the service runs, then the link is moved and the service
 # restarted, and the oldest versions beyond the last 3 are removed.
 # --rollback moves the link to the version installed before the current
 # one and restarts the service, as after an upgrade that went wrong;
 # --rollback VERSION to the one kept that VERSION names, the whole name
-# of its directory or the version at its end, such as v0.8.0, the
-# newest of that version if there are several. --versions lists them.
+# of its directory or the version at its end, such as v0.8.0 or
+# v0.8.0-demo, the newest of that version if there are several.
+# --versions lists them, each with its address.
 # --print lists the commands for a machine where nothing is installed.
 set -eu
 
@@ -114,13 +118,14 @@ if [ -n "$versions" ]; then
     if [ -n "$rollback$demo$print" ] || [ "$listen" != 127.0.0.1:8080 ]; then
         usage
     fi
-    # Oldest first: the names begin with the time of installation.
+    # Oldest first: the names begin with the time of installation. Each
+    # with the address its unit listens on.
     for name in $(ls "$prefix/versions" 2>/dev/null | sort); do
-        if [ "$name" = "$current" ]; then
-            echo "$name (current)"
-        else
-            echo "$name"
-        fi
+        address=$(sed -n 's/^ExecStart=.* --listen \([^ ]*\) .*/\1/p' \
+            "$prefix/versions/$name/$unit" 2>/dev/null)
+        line="$name  ${address:-?}"
+        [ "$name" = "$current" ] && line="$line (current)"
+        echo "$line"
     done
     exit 0
 fi
@@ -133,6 +138,8 @@ if [ -n "$rollback" ]; then
     esac
     if [ -n "$print" ]; then
         echo "ln -sfn versions/${wanted:-PREVIOUS} $prefix/current"
+        echo "cp $prefix/versions/${wanted:-PREVIOUS}/$unit $prefix/system/$unit"
+        echo "systemctl daemon-reload"
         echo "systemctl restart $unit"
         exit 0
     fi
@@ -141,7 +148,9 @@ if [ -n "$rollback" ]; then
         exit 1
     fi
     if [ -n "$wanted" ]; then
-        # The whole name, or the newest whose version is the one wanted.
+        # The whole name, or the newest whose version is the one wanted:
+        # v0.8.1 names 20261229T140000Z-v0.8.1, and v0.8.1-demo names
+        # 20261229T150000Z-v0.8.1-demo, installed with --demo.
         target=$(ls "$prefix/versions" 2>/dev/null | sort |
             awk -v wanted="$wanted" '$0 == wanted || substr($0, 18) == wanted' | tail -n 1)
     else
@@ -161,6 +170,17 @@ if [ -n "$rollback" ]; then
     ln -sfn "versions/$target" "$prefix/current.new"
     mv -T "$prefix/current.new" "$prefix/current"
     echo "$prefix/current links to $target now, in place of ${current:-nothing}."
+    # Its unit, with the address and the mode it was installed with. A
+    # version installed before versions kept their unit has none, and
+    # runs with the unit there is.
+    if [ -f "$prefix/versions/$target/$unit" ]; then
+        cp "$prefix/versions/$target/$unit" "$prefix/system/$unit"
+        systemctl daemon-reload
+        echo "Its unit, with the address and the mode it was installed with:"
+        echo "  $(sed -n 's/^ExecStart=//p' "$prefix/system/$unit")"
+        grep '^Environment=WIREOS_DEMO=1' "$prefix/system/$unit" >/dev/null &&
+            echo "  as a public demo (--demo)"
+    fi
     echo "Restarting the service: systemctl restart $unit. Every open"
     echo "session ends, and its apps with it; the web pages connect again."
     systemctl restart "$unit"
@@ -200,6 +220,9 @@ version=$(cat out/version.txt 2>/dev/null || echo unknown)
 # The name of a directory: what make-world.sh names a version has
 # letters, digits, dots, and dashes only, and anything else is replaced.
 version="$(date -u +%Y%m%dT%H%M%SZ)-$(echo "$version" | tr -c 'A-Za-z0-9.\n-' _)"
+if [ -n "$demo" ]; then
+    version="$version-demo"
+fi
 target="$prefix/versions/$version"
 
 umask 022
@@ -213,10 +236,11 @@ if [ -n "$demo" ]; then
     edit="$edit;s/^#demo //"
 fi
 if [ -n "$print" ]; then
-    echo "sed $edit system/$unit > $prefix/system/$unit"
+    echo "sed $edit system/$unit > $target/$unit"
 else
-    sed "$edit" "system/$unit" >"$prefix/system/$unit"
+    sed "$edit" "system/$unit" >"$target/$unit"
 fi
+run cp "$target/$unit" "$prefix/system/$unit"
 # Root's, and read-only to the service. No file keeps a set-user-ID or
 # set-group-ID bit, which a port's image could have and which would be
 # root's here.

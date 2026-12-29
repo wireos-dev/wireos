@@ -516,7 +516,8 @@ the system's own commands:
 
 | What | How |
 |---|---|
-| `/opt/wireos/versions/TIME-VERSION/bin`, `web`, `settings`, `images` | Copied from `out/`, one directory for each installation, named for when it was installed and the version `make-world.sh` built, owned by root and read-only to the service, with no set-user-ID or set-group-ID bit |
+| `/opt/wireos/versions/TIME-VERSION/bin`, `web`, `settings`, `images` | Copied from `out/`, one directory for each installation, named for when it was installed and the version `make-world.sh` built, with `-demo` after it for one installed with `--demo`, owned by root and read-only to the service, with no set-user-ID or set-group-ID bit |
+| `/opt/wireos/versions/TIME-VERSION/wireos.service` | The unit as that version was installed, with its address and mode, which going back to it puts back |
 | `/opt/wireos/current` | A link to the version that runs, which the unit names |
 | `/opt/wireos/system/wireos.service` | The unit, [`system/wireos.service`](../system/wireos.service), with the address of `--listen`, and with `--demo` the line that makes the launcher app the home screen |
 | The service | `systemctl link` on the unit, then `systemctl enable --now` |
@@ -529,8 +530,10 @@ version installed before the current one and restarts the service, as
 after an upgrade that went wrong; run again, it goes back one more.
 `--rollback VERSION` goes to the version kept that `VERSION` names,
 the whole name of its directory or the version at its end, such as
-`v0.8.0`, and `./scripts/install-world.sh --versions` lists them, the
-current one marked. A
+`v0.8.0`, or `v0.8.0-demo` for one installed with `--demo`, and
+`./scripts/install-world.sh --versions` lists them, each with its
+address and the current one marked. Going back to a version puts back
+its unit too, with the address and the mode it was installed with. A
 system installed before versions were kept, with its files at the top
 of `/opt/wireos`, is moved to this layout by the next upgrade. `sudo ./scripts/uninstall-world.sh`
 undoes each command, `systemctl disable --now` and

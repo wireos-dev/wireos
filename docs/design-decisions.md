@@ -1161,7 +1161,10 @@ the installation's; a reverse proxy is the administrator's.
   that runs. Run again, the script copies the new version while the old
   one runs, moves the link, and restarts the service, so that the
   service is down for a restart only; the last 3 versions are kept, and
-  `--rollback` goes back to the one before. Each version holds the
+  `--rollback` goes back to the one before. Each version keeps the
+  unit it was installed with, so that going back to a version installed
+  with `--demo`, whose name ends in `-demo`, or without it, runs it as
+  it ran. Each version holds the
   images of the ports, some 600 MB, hence 3. Until 0.8.1 an upgrade
   replaced `/opt/wireos`, and there was nothing to go back to.
 - **The user `wireos` is the administrator's**, made with `useradd`
