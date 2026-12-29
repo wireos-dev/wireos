@@ -332,21 +332,23 @@ agent runs and what the user approves.
 **Raised:** 2026-12-29
 
 [Design decision 31](design-decisions.md#31-every-apps-settings-are-app-key-value-in-one-store-that-the-system-keeps)
-decides the model and the store; [Unified settings](settings.md) has
+decides the model and the store; [Unified settings](unified-settings.md) has
 the design. Not decided:
 
 - **System settings that apps follow.** Which settings of `system`
   every app reads, such as the text size or the accent color, and
   whether an app's own setting overrides one.
-- **A port's system menu and its settings.** The Terminal's menu
-  changes its font size and theme for the session; whether a pick
-  there sets the unified setting needs the port to speak the system
-  channel, or the service to read the port's menu picks.
 - **Settings and agents.** Whether an AI agent may read or change a
   user's settings, through which tools, and with what approval
   ([open question 10](#10-how-does-an-ai-agent-reach-the-apps)).
-- **Syncing and export.** Whether a user can export the store, as
-  `defaults export` does, and take it to another server.
+- **Syncing and export.** The owner's aim, in the long run, is WebDAV.
+  Where its server is, is not known: the WireOS server itself, which
+  holds the store already and is the user's, serving it over WebDAV to
+  other devices and tools; or a WebDAV server the user has, such as
+  Nextcloud's, that the store syncs to.
 - **Several values for one key**, such as per device: a setting that
-  is right on an iPad and wrong on a phone.
+  is right on an iPad and wrong on a phone. Kept open: the owner
+  expects few such settings, at most a text size, which could be
+  settings of their own for each form factor rather than one key with
+  several values.
 

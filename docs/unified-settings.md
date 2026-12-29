@@ -2,7 +2,11 @@
 
 How a user's settings are kept, for every app in one place: the apps
 that come with the system, and the ports of Linux software, which have
-settings files of their own. A draft for 0.8.0; the decision is
+settings files of their own. Settings are the **user's**, not a
+device's or an app's: the same on every device the user connects
+from, and in one store that every app's settings are part of, so that
+what is set once, such as the text size of the system, holds in every
+app that follows it. A draft for 0.8.0; the decision is
 [design decision 31](design-decisions.md#31-every-apps-settings-are-app-key-value-in-one-store-that-the-system-keeps),
 and what is not decided is in
 [open question 11](open-questions.md#11-what-of-unified-settings-is-not-decided).
@@ -98,6 +102,12 @@ has no settings, and runs.
 
 ## Where the values are kept
 
+The store is the user's, on the server, where the apps run: a device
+holds none of it, so a user who connects from an iPad and then from a
+Mac finds the same settings, as they find the same apps. Syncing with
+other servers and other tools, such as over WebDAV, is
+[open](open-questions.md#11-what-of-unified-settings-is-not-decided).
+
 The launcher service keeps the store, in SQLite, one table of rows
 (app, key, value, when it was set). Until users can log in, the store
 is in memory and lasts as long as the connection, as the apps' own data
@@ -111,6 +121,26 @@ not of its form.
 SQLite rather than a JSON file: a change is one row written in a
 transaction, not the whole file again, and a crash mid-write leaves the
 last good state. It is the form the apps keep their data in already.
+
+## When a declaration changes
+
+An app's declaration changes from one version to the next, and the
+store keeps what the user set under the old one. Each value is
+reconciled with the declaration as it is read, and nothing is lost by
+reading:
+
+| What changed | What the app gets |
+|---|---|
+| A setting was added | Its default |
+| A setting was removed | Nothing; the user's value stays in the store, unseen, and is the user's again if a later version declares the key once more |
+| A number's bounds or step changed | The user's value, clamped into the new bounds and moved to the nearest step: a text size of 30 is 28 when the maximum becomes 28, not the default |
+| A string's longest length shrank, or an enum lost the value | The default |
+| A setting's type changed | The default |
+| The default changed | The new default, for a user who had not set it; the user's value, for one who had |
+
+A value the declaration no longer admits is kept as it was in the
+store, so that going back to an earlier version restores it. Setting a
+value replaces it; resetting removes it.
 
 ## How a native app uses it
 
@@ -147,7 +177,11 @@ default = 13
 key = "theme"
 title = "Theme"
 type = "string"
-maxLength = 128
+# The choices are the names of the files in this directory of the
+# image, read as the port starts, at most 4,096; "" is Ghostty's own
+# colors, which are no file.
+enumFrom = "/usr/share/ghostty/themes"
+enumDefaultTitle = "Ghostty's Colors"
 default = ""
 
 [adapter]
@@ -170,10 +204,16 @@ when it is set, so that no setting can add a line of its own to a file.
 
 The file is made by the service, outside the sandbox, and bound into
 it read-only, as a file of its own at that path: the port reads it as
-its own settings file and cannot change it. A port whose system menu
-changes a setting today, as the Terminal's font size and theme do,
-keeps doing so for the session; making the menu set the unified
-setting too needs the port to speak the system channel, and is later.
+its own settings file and cannot change it. A port's own UI sets
+the unified setting too: the Terminal has a system channel already, for
+its system menu, and with the permission `settings` its menu's font
+size and theme call `settings.set`, so a pick there is the user's
+setting, in the Settings app and the next time it starts.
+
+A choice among many, such as Ghostty's 1,244 themes, is an `enum` whose
+values come from a directory of the image, `enumFrom`, read when the
+port starts and bounded as the port bounds its own files; the Settings
+app shows it as a list with a search field.
 
 ## The Settings app
 
@@ -181,9 +221,12 @@ An app of the system, in `apps/settings`, in TypeScript and made of
 widgets. It lists the apps that declared settings, and shows each
 one's as controls: a toggle for a boolean, a stepper or a slider for a
 number, a choice for an enum, a field for a string, and Reset for one
-the user set. It has the permission `settingsEditor`, which no other
-app has: `settings.apps`, every declaration and value, and
-`settings.setFor {app, key, value}` and `settings.resetFor {app, key}`.
+the user set. Each app's page ends with **Restore Defaults**, as the keyboard
+shortcuts of macOS's System Settings do, which resets every setting of
+that app the user set. It has the permission `settingsEditor`, which no other
+app has: `settings.apps`, every declaration and value,
+`settings.setFor {app, key, value}`, `settings.resetFor {app, key}`,
+and `settings.resetApp {app}`.
 
 An app's system menu may have **Settings…**, which the system adds and
 which opens the Settings app at that app.
@@ -198,7 +241,8 @@ which opens the Settings app at that app.
 - **Reminders:** whether completed reminders are shown, and the time
   of day an alarm on a day goes off.
 - **The Terminal**, `linux-ports/ghostty`: its font size and theme,
-  through its adapter, as the example above.
+  through its adapter, as the example above, and set from its system
+  menu as well.
 - **System:** the text size apps start with.
 
 ## Security

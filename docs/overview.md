@@ -10,7 +10,7 @@
   processes, and how they communicate
 - [The system channel](system-channel.md): how an app makes requests to
   the system, with JSON-RPC 2.0, and which requests its permissions allow
-- [Unified settings](settings.md): every app's settings as (app, key)
+- [Unified settings](unified-settings.md): every app's settings as (app, key)
   → value in one store that the system keeps, declared by each app and
   adapted to each port's own settings file (a draft for 0.8.0)
 - [Security](security.md): what is protected between the processes on

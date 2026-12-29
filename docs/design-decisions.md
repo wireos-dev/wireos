@@ -1204,7 +1204,7 @@ and the launcher service talk, which answers part of
 
 A user's settings, for every app, are one store of **(app, key) →
 value**, as SunView's defaults database (SunOS 3.0, 1986) and
-NeXTSTEP's defaults (1989) were. [Unified settings](settings.md) has
+NeXTSTEP's defaults (1989) were. [Unified settings](unified-settings.md) has
 the design.
 
 - **Declared, then set.** Each app declares its settings, with type,
@@ -1214,8 +1214,14 @@ the design.
   system checks every value against the declaration.
 - **Values are JSON scalars**: booleans, numbers, and strings, so that
   each is one control, and a port's adapter can write it in any format.
-- **The launcher service keeps the store**, in SQLite, in memory until
-  users log in, then a file of each user's.
+- **Settings are the user's**, on the server, the same on every device
+  the user connects from and in one store for every app. **The
+  launcher service keeps it**, in SQLite, in memory until users log
+  in, then a file of each user's.
+- **A value is reconciled with the declaration as it is read**: a
+  number is clamped into new bounds, a value the declaration no longer
+  admits reads as the default, and the store keeps what the user set,
+  so that nothing is lost when a declaration changes.
 - **Native apps** read and set their own over the system channel, with
   the permission `settings`, and hear of changes.
 - **Ports are adapted** by their recipe's `[adapter]`: a file in one of
@@ -1224,7 +1230,9 @@ the design.
   while the port runs. An adapter is data: no recipe runs code to write
   its settings.
 - **A Settings app** of the system shows and changes every app's, with
-  a permission no other app has.
+  a permission no other app has, and restores an app's defaults at
+  once. A port's own UI, such as the Terminal's system menu, sets the
+  unified setting too.
 
 | Alternative | Why not |
 |---|---|
