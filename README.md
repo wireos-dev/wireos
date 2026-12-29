@@ -240,7 +240,9 @@ base image and packages for the Terminal's image. Without podman,
 `./scripts/make-world.sh --without-ports` builds everything but the
 Terminal.
 
-### macOS
+### macOS (Outdated)
+
+These steps have not been tried for a while, and may no longer work.
 
 Install the Xcode command line tools, which include git and a C compiler,
 in place of the `apt` packages:

@@ -198,7 +198,9 @@ cgroup 里启动服务器，服务器在其中限制每个 app 的资源（[构�
 base image 和软件包。没有 podman 时，`./scripts/make-world.sh --without-ports` 会构建
 Terminal 以外的所有内容。
 
-### macOS
+### macOS（Outdated）
+
+这些步骤已经有一段时间没有试过，可能已经不适用。
 
 安装 Xcode 命令行工具来代替那些 `apt` 软件包，其中包含 git 和 C 编译器：
 
