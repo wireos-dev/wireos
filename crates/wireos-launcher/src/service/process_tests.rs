@@ -476,6 +476,12 @@ impl Live {
     /// Sends the agent's request `id` for `method` with `params`, and
     /// returns the response, when it comes.
     fn mcp(&mut self, id: u32, method: &str, params: serde_json::Value) -> serde_json::Value {
+        self.send_mcp(id, method, params);
+        self.mcp_answer(method, |_| {})
+    }
+
+    /// Sends the agent's request `id` for `method` with `params`.
+    fn send_mcp(&mut self, id: u32, method: &str, params: serde_json::Value) {
         let meta = serde_json::json!({
             "io.modelcontextprotocol/protocolVersion": tools::PROTOCOL_VERSION,
             "io.modelcontextprotocol/clientCapabilities": {},
@@ -486,6 +492,15 @@ impl Live {
             serde_json::json!({"jsonrpc": "2.0", "id": id, "method": method, "params": params});
         self.service
             .mcp(&mut self.ui, request.to_string().as_bytes());
+    }
+
+    /// The response to the agent's request for `method`, when it comes;
+    /// `meanwhile` is done on each pass until then, as a user would.
+    fn mcp_answer(
+        &mut self,
+        method: &str,
+        mut meanwhile: impl FnMut(&mut Live),
+    ) -> serde_json::Value {
         let deadline = Instant::now() + Duration::from_secs(30);
         loop {
             if let Some(response) = self.service.mcp_responses().pop() {
@@ -495,6 +510,7 @@ impl Live {
             std::thread::sleep(POLL_INTERVAL);
             self.service.tick(&mut self.ui);
             self.show();
+            meanwhile(self);
         }
     }
 }
@@ -534,14 +550,23 @@ fn an_agent_makes_an_event_in_the_built_calendar_which_shows_it_when_opened() {
     // Noon in UTC of today, as a civil date from days since the epoch.
     let (year, month, date) = civil(day as i64);
     let start = format!("{year:04}-{month:02}-{date:02}T12:00:00Z");
-    let made = live.mcp(
+    // The calendar asks the user before it makes the event, on its
+    // screen: it is opened, and the user taps Add.
+    live.tap_icon(calendar);
+    live.send_mcp(
         3,
         "tools/call",
         serde_json::json!({"name": "calendar.create_event", "arguments": {"title": "Lunch", "start": start}}),
     );
+    let made = live.mcp_answer("tools/call", |live| {
+        if live.display.draws_text_with("Add this event?") {
+            let add = live.display.find_text("Add");
+            if let Some(&at) = add.first() {
+                live.tap(at);
+            }
+        }
+    });
     assert_eq!(made["result"]["isError"], false, "{made}");
-
-    live.tap_icon(calendar);
     // A day of the month shows as much of a title as fits.
     live.until("the event is drawn", |live| {
         live.display.draws_text_with("Lunch")
@@ -852,4 +877,71 @@ mod terminal_settings {
         live.open_terminal(terminal);
         live.until_the_terminal_follows();
     }
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn a_prompt_under_the_built_calendar_makes_an_event_through_the_built_agent_once_the_user_agrees() {
+    use super::fake_openrouter::{FakeOpenRouter, Scripted};
+    let calendar = registered("calendar");
+    let programs = [
+        LAUNCHER_APP.program,
+        SYSTEM_UI_APP.program,
+        calendar.program,
+        "agent",
+    ];
+    let Some(mut live) = Live::start(&programs) else {
+        return;
+    };
+    let start = "2030-01-04T12:00:00Z";
+    let fake = FakeOpenRouter::start(vec![
+        Scripted::Call(
+            "create_event",
+            serde_json::json!({"title": "Lunch with Amy", "start": start}),
+        ),
+        Scripted::Text("Created 'Lunch with Amy'."),
+    ]);
+    let config = format!(
+        "api_key = \"sk-or-v1-fake\"\nmodel = \"anthropic/claude-sonnet-5.6\"\nbase_url = \"{}\"",
+        fake.url
+    );
+    live.service.model = Some(crate::agent::ModelConfig::parse(&config).unwrap());
+    live.tap_icon(calendar);
+    live.until("the field is shown", |live| {
+        live.service.prompt_app().is_some() && live.service.system_ui_shown
+    });
+    live.service
+        .send_prompt(&mut live.ui, "Lunch with Amy at noon on Jan 4, 2030");
+    // The calendar shows what is to be made, and the user agrees. A
+    // calendar built before it asked makes the event at once.
+    live.until("the calendar asks, or has answered", |live| {
+        live.display.draws_text_with("Add this event?")
+            || live.display.draws_text_with("Created 'Lunch with Amy'.")
+    });
+    if let Some(&add) = live.display.find_text("Add").first() {
+        live.tap(add);
+    }
+    // With what the two requests cost.
+    live.until("the answer and its cost are drawn under the app", |live| {
+        live.display.draws_text_with("Created 'Lunch with Amy'.")
+            && live.display.draws_text_with("1,240 tokens \u{b7} $0.0040")
+    });
+    let asked = fake.asked.lock().unwrap();
+    assert_eq!(asked.len(), 2);
+    // The model saw the calendar's tools alone, without its name.
+    let tools: Vec<&str> = asked[0]["tools"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(|tool| tool["function"]["name"].as_str())
+        .collect();
+    assert!(tools.contains(&"create_event"), "{tools:?}");
+    let last = asked[1]["messages"]
+        .as_array()
+        .unwrap()
+        .last()
+        .unwrap()
+        .clone();
+    assert_eq!(last["role"], "tool");
+    assert!(last["content"].as_str().unwrap().contains("Lunch with Amy"));
 }

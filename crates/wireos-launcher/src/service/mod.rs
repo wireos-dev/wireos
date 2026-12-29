@@ -65,6 +65,8 @@ use pointers::{Pointers, Target};
 
 mod bar;
 mod capabilities_log;
+#[cfg(test)]
+mod fake_openrouter;
 mod icon_copy;
 mod notice;
 mod pointers;
