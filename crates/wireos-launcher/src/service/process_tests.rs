@@ -737,6 +737,32 @@ mod terminal_settings {
             });
         }
 
+        /// Where `text` is drawn in the open app once it has come to rest:
+        /// the same in two looks a tenth of a second apart. A page that
+        /// slides in, or a busy machine, would have a tap land where the
+        /// text was before it moved.
+        fn at_rest_in_the_open_app(&mut self, text: &str) -> (f32, f32) {
+            let slot = self.service.open.as_ref().unwrap().slot.layer();
+            let mut last = None;
+            let deadline = Instant::now() + Duration::from_secs(30);
+            loop {
+                let found = (self.display.find_text(text).into_iter()).find(|&(x, y)| {
+                    let layer = self.display.hit(x, y);
+                    layer.is_some_and(|layer| self.ui.is_within(layer, slot))
+                });
+                if let Some(at) = found
+                    && found == last
+                {
+                    return at;
+                }
+                assert!(Instant::now() < deadline, "never: {text} at rest");
+                last = found;
+                std::thread::sleep(Duration::from_millis(100));
+                self.service.tick(&mut self.ui);
+                self.show();
+            }
+        }
+
         /// Opens the Settings app at the Terminal's page from Home, where
         /// the folder of the Terminal may be open.
         fn open_terminal_settings(&mut self) {
@@ -751,7 +777,7 @@ mod terminal_settings {
             self.until("the Settings app lists the Terminal", |live| {
                 live.drawn("Terminal") == 1
             });
-            let row = self.display.find_text("Terminal")[0];
+            let row = self.at_rest_in_the_open_app("Terminal");
             self.tap(row);
             self.until("the Terminal's settings are drawn", |live| {
                 live.drawn("Man Page") == 1 && live.drawn("Font Size") == 1
@@ -762,9 +788,9 @@ mod terminal_settings {
         /// larger, and waits for both to be the user's settings.
         fn pick_man_page_and_a_larger_font(&mut self) {
             let port = crate::registry::terminal_port();
-            let card = self.display.find_text("Man Page")[0];
+            let card = self.at_rest_in_the_open_app("Man Page");
             self.tap((card.0, card.1 - 60.0));
-            let larger = self.display.find_text("+")[0];
+            let larger = self.at_rest_in_the_open_app("+");
             self.tap(larger);
             self.until("the picks are the user's settings", |live| {
                 let values = live.service.settings.values(port).unwrap();
