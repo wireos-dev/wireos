@@ -70,6 +70,11 @@ DRACULA = (500, 277)
 SOLARIZED_LIGHT = (500, 373)
 TOKYO_NIGHT = (500, 469)
 NOWHERE = (610, 470)
+# The calendar's Day and Month buttons, beside its Week button, and the
+# New Note button of Notes, at the top right of the app.
+CALENDAR_DAY = (41, 78)
+CALENDAR_MONTH = (181, 78)
+NOTES_NEW = (636, 78)
 START = (430, 340)
 
 
@@ -129,37 +134,37 @@ def menu_pick(item):
 
 
 CLIPS = {
-    # The home screen, the calculator out of Utilities, back, and a card out
-    # of the demos' folder;
-    # then the Terminal: fastfetch, btop, three themes from its system menu, and
-    # a larger font, and Home.
+    # Calendar's month, week, and day; a note in Notes, whose list is made
+    # as its Markdown is typed; then the Terminal out of Utilities:
+    # fastfetch, two themes from its system menu, and Home.
     "tour": [
         Hold(700),
-        Glide(*shots.icon("Utilities"), 600),
-        Hold(400),
+        Glide(*shots.icon("Calendar"), 600),
+        Hold(300),
         Tap(),
-        Hold(700),
-        *tap(shots.CALCULATOR_ICON, 350),
-        Hold(1000),
-        *tap(shots.CALCULATOR_KEYS["7"]),
-        *tap(shots.CALCULATOR_KEYS["×"], 350),
-        *tap(shots.CALCULATOR_KEYS["8"], 350),
-        *tap(shots.CALCULATOR_KEYS["="], 350),
-        Hold(800),
+        Hold(1200),
+        *tap(shots.CALENDAR_WEEK, 450),
+        Hold(1400),
+        *tap(CALENDAR_DAY, 400),
+        Hold(1100),
+        *tap(CALENDAR_MONTH, 400),
+        Hold(900),
         *tap(HOME_BUTTON, 500),
         Hold(900),
-        *tap(NOWHERE, 450),
-        Hold(300),
-        *tap(shots.FOLDER_ICON, 450),
+        *tap(shots.icon("Notes"), 500),
+        Hold(1100),
+        *tap(NOTES_NEW, 450),
         Hold(700),
-        *tap(shots.CARDS_ICON, 350),
-        Hold(1200),
-        *tap(shots.CARD),
-        Hold(1400),
+        Type("Groceries"),
+        Key("Enter"),
+        Type("- Milk"),
+        Key("Enter"),
+        Type("Eggs"),
+        Key("Enter"),
+        Type("Coffee"),
+        Hold(1000),
         *tap(HOME_BUTTON, 500),
-        Hold(800),
-        *tap(NOWHERE, 450),
-        Hold(300),
+        Hold(900),
         *tap(shots.icon("Utilities"), 450),
         Hold(700),
         *tap(shots.TERMINAL_ICON, 350),
@@ -167,21 +172,8 @@ CLIPS = {
         Type("fastfetch"),
         Key("Enter"),
         Hold(1500),
-        Type("btop -p 1"),
-        Key("Enter"),
-        Hold(2200),
-        Type("q"),
-        Hold(500),
         *menu_pick(DRACULA),
-        *menu_pick(SOLARIZED_LIGHT),
         *menu_pick(TOKYO_NIGHT),
-        # A larger font takes fewer columns, and the lines on screen
-        # would be wrapped again: clear them first.
-        Type("clear"),
-        Key("Enter"),
-        Hold(300),
-        *menu_pick(LARGER),
-        *menu_pick(LARGER),
         Hold(300),
         *tap(HOME_BUTTON, 450),
         Hold(700),
