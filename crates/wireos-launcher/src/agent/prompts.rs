@@ -208,6 +208,12 @@ impl Prompts {
                 };
                 self.total_cost += usage.cost;
                 self.total_requests += usage.requests;
+                // What a prompt cost, for the operator who pays for the
+                // key; never what it said.
+                eprintln!(
+                    "prompt {prompt}: {} requests to {}, {} tokens, ${:.4}; ${:.4} in all",
+                    usage.requests, usage.model, usage.tokens, usage.cost, self.total_cost
+                );
                 conversation.usage = Some(usage);
             }
             Err(why) => {
