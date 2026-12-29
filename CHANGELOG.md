@@ -13,6 +13,12 @@ one-line summary.
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-29
+
+Unified settings: every app's settings, and a port's, in one store that
+the launcher service keeps, with a Settings app; Notes, Calendar,
+Reminders, and the Terminal have settings.
+
 ### Added
 
 - Unified settings: every app's settings are (app, key) → value in one
@@ -43,6 +49,15 @@ one-line summary.
   in `DIR/settings/PROGRAM.json`, and a port's image may have
   `settings.json` beside its manifest
   ([design decision 10](docs/design-decisions.md#10-every-repository-is-built-and-checked-through-three-scripts)).
+- An icon's face may be three glyphs, one large and two small: the
+  Settings app's is three gears.
+
+### Fixed
+
+- CI passes again: `systemd-analyze` on GitHub's runner warns of the
+  runner's own units, which the test of the unit took for this one's.
+  CI checks a feature branch, named as `0.8/settings`, and skips a push
+  that changes documents only.
 
 ## [0.7.2] - 2026-12-29
 
@@ -495,7 +510,8 @@ sandbox.
 - The calculator, in `builtin-apps`, and the 3D cards, the controls,
   and the list, in `demo-apps`, each a binary of its own.
 
-[Unreleased]: https://github.com/wireos-dev/wireos/compare/v0.7.2...HEAD
+[Unreleased]: https://github.com/wireos-dev/wireos/compare/v0.8.0...HEAD
+[0.8.0]: https://github.com/wireos-dev/wireos/compare/v0.7.2...v0.8.0
 [0.7.2]: https://github.com/wireos-dev/wireos/compare/v0.7.1...v0.7.2
 [0.7.1]: https://github.com/wireos-dev/wireos/compare/v0.7.0...v0.7.1
 [0.7.0]: https://github.com/wireos-dev/wireos/compare/v0.6.0...v0.7.0
