@@ -21,9 +21,9 @@ cgroup="systemd-run --user --scope --quiet -p Delegate=yes"
 expect "start-world.sh starts the server in a delegated cgroup" \
     "$(env -u WIREOS_HOME -u WIREOS_LIMITS scripts/start-world.sh --print)" \
     "$cgroup $server --listen 127.0.0.1:8080 --web-dir out/web"
-expect "start-world.sh --demo starts the launcher app" \
+expect "start-world.sh --demo starts the launcher app, as a demo" \
     "$(env -u WIREOS_HOME -u WIREOS_LIMITS scripts/start-world.sh --demo --listen 0.0.0.0:80 --print)" \
-    "$cgroup env WIREOS_HOME=launcher $server --listen 0.0.0.0:80 --web-dir out/web"
+    "$cgroup env WIREOS_DEMO=1 env WIREOS_HOME=launcher $server --listen 0.0.0.0:80 --web-dir out/web"
 expect "start-world.sh without limits needs no systemd-run" \
     "$(env -u WIREOS_HOME WIREOS_LIMITS=none scripts/start-world.sh --print)" \
     "$server --listen 127.0.0.1:8080 --web-dir out/web"
@@ -53,8 +53,8 @@ expect "install-world.sh installs into /opt/wireos and registers with commands" 
 expect "install-world.sh --demo takes the mark off the demo's line of the unit" \
     "$(scripts/install-world.sh --demo --print)" \
     "$(echo "$installed" | sed 's|ADDRESS/|127.0.0.1:8080/;s/^#demo //|')"
-expect "the unit has the demo's line, marked" \
-    "$(grep -c '^#demo Environment=WIREOS_HOME=launcher$' system/wireos.service)" 1
+expect "the unit has the demo's lines, marked" \
+    "$(grep -c '^#demo Environment=WIREOS_\(HOME=launcher\|DEMO=1\)$' system/wireos.service)" 2
 expect "install-world.sh --listen puts the address in the unit" \
     "$(scripts/install-world.sh --listen '[::1]:8090' --print)" \
     "$(echo "$installed" | sed 's/ADDRESS/[::1]:8090/')"

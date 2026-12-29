@@ -13,6 +13,12 @@ one-line summary.
 
 ## [Unreleased]
 
+### Added
+
+- A public demo, started with `--demo`, says as it starts that every
+  app's data is lost once the page is closed, in a notice the launcher
+  service draws over everything until OK is tapped.
+
 ## [0.7.1] - 2026-12-29
 
 Calendar shows a week, and a drag after a long press makes an event;

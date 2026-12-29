@@ -25,8 +25,10 @@ After=network-online.target
 ExecStart=/opt/wireos/bin/wireos-server --listen 127.0.0.1:8080 --web-dir /opt/wireos/web
 Restart=on-failure
 # install-world.sh --demo runs the system as demo.wireos.dev does, with
-# the launcher app as the home screen, by taking the mark off this line.
+# the launcher app as the home screen and a notice that nothing is kept,
+# by taking the mark off these lines.
 #demo Environment=WIREOS_HOME=launcher
+#demo Environment=WIREOS_DEMO=1
 # The server, each launcher service, and each app write to stderr,
 # which is the journal: journalctl -u wireos.
 StandardOutput=journal

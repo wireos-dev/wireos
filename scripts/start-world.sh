@@ -11,7 +11,9 @@
 #
 # --demo starts the system as demo.wireos.dev runs it: the home screen
 # is the launcher app, as it is by default, so that a visitor can open
-# the apps, and it refuses a WIREOS_HOME that names another. Later it
+# the apps, and it refuses a WIREOS_HOME that names another; and
+# WIREOS_DEMO=1 has the launcher service say, as it starts, that no
+# app's data is kept. Later it
 # is also to leave out what a public demo must not offer, such as
 # registration and login.
 #
@@ -64,6 +66,9 @@ fi
 set -- "$server" --listen "$listen" --web-dir out/web
 if [ -n "$home" ]; then
     set -- env "WIREOS_HOME=$home" "$@"
+fi
+if [ -n "$demo" ]; then
+    set -- env WIREOS_DEMO=1 "$@"
 fi
 if [ "${WIREOS_LIMITS:-}" != none ]; then
     if [ -z "$print" ]; then
