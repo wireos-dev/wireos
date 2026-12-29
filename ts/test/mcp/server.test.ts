@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
 import {
+  ASKS_USER_KEY,
   ErrorCode,
   McpServer,
   PROTOCOL_VERSION,
@@ -90,6 +91,30 @@ test("tools are listed in order, with schemas that refuse the unknown", async ()
   expect(listed.nextCursor).toBeUndefined();
   const paged = await server().handle(request("tools/list", { cursor: "x" }));
   expect(paged).toMatchObject({ error: { code: ErrorCode.INVALID_PARAMS } });
+});
+
+test("a tool that asks the user says so in its _meta, and only one", async () => {
+  const asking = new McpServer({ name: "notes", version: "1" })
+    .tool(
+      {
+        name: "delete",
+        description: "Deletes, once the user agrees.",
+        inputSchema: { type: "object" },
+        asksUser: true,
+      },
+      () => ({}),
+    )
+    .tool(
+      { name: "read", description: "Reads.", inputSchema: { type: "object" } },
+      () => ({}),
+    );
+  const response = await asking.handle(request("tools/list"));
+  const listed = (response && "result" in response ? response.result : {}) as {
+    tools: Result[];
+  };
+  expect(listed.tools[0]?._meta).toEqual({ [ASKS_USER_KEY]: true });
+  expect(listed.tools[0]?.asksUser).toBeUndefined();
+  expect(listed.tools[1]?._meta).toBeUndefined();
 });
 
 test("a call returns structured content and its text", async () => {

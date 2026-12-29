@@ -32,6 +32,11 @@ const SERVER_INFO_KEY = "io.modelcontextprotocol/serverInfo";
 
 const TOOL_NAME = /^[A-Za-z0-9_.-]{1,128}$/;
 
+/** The key of a tool's `_meta` that says it asks the user before it
+ * changes anything, so that a call may wait for the user: the launcher
+ * service then waits 5 minutes for the answer, not 30 seconds. */
+export const ASKS_USER_KEY = "dev.wireos/asksUser";
+
 /** What the server says it is. */
 export interface ServerInfo {
   readonly name: string;
@@ -57,6 +62,10 @@ export interface Tool {
   readonly inputSchema: ObjectSchema;
   readonly outputSchema?: ObjectSchema;
   readonly annotations?: ToolAnnotations;
+  /** Whether the tool asks the user before it changes anything, in the
+   * app's own UI, and answers once the user has chosen. Published as
+   * `_meta[ASKS_USER_KEY]`. */
+  readonly asksUser?: boolean;
 }
 
 /** What a tool does with its arguments, which are checked against its
@@ -188,13 +197,7 @@ export class McpServer {
           throw new Failure(ErrorCode.INVALID_PARAMS, "unknown cursor");
         }
         return this.complete({
-          tools: [...this.tools.values()].map(([tool]) => ({
-            ...tool,
-            inputSchema: published(tool.inputSchema),
-            ...(tool.outputSchema === undefined
-              ? {}
-              : { outputSchema: published(tool.outputSchema) }),
-          })),
+          tools: [...this.tools.values()].map(([tool]) => listed(tool)),
           ttlMs: TOOLS_TTL_MS,
           cacheScope: "public",
         });
@@ -277,6 +280,19 @@ export class McpServer {
       error: { code, message, ...(data === undefined ? {} : { data }) },
     };
   }
+}
+
+/** `tool` as `tools/list` shows it. */
+function listed(tool: Tool): object {
+  const { asksUser, ...declared } = tool;
+  return {
+    ...declared,
+    inputSchema: published(tool.inputSchema),
+    ...(tool.outputSchema === undefined
+      ? {}
+      : { outputSchema: published(tool.outputSchema) }),
+    ...(asksUser === true ? { _meta: { [ASKS_USER_KEY]: true } } : {}),
+  };
 }
 
 /** The result of a tool that failed, with what the model is told. */

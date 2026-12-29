@@ -14,6 +14,7 @@ export {
   invalid,
 } from "./schema.ts";
 export {
+  ASKS_USER_KEY,
   ErrorCode,
   McpServer,
   PROTOCOL_VERSION,
