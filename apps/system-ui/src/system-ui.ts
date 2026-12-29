@@ -85,6 +85,14 @@ const LOOKS: RowLooks = {
 };
 const FONT_SIZE = 15;
 const HEADING_SIZE = 12;
+/** The column of a shortcut's key, in which the key is centered, so that
+ * the keys of the rows line up whatever the fonts measure; a key is one
+ * character. */
+export const KEY_WIDTH = 18;
+/** The column of `⌘`, right of which the key's column begins after
+ * `MODIFIER_GAP`. `Ctrl` is as wide as the display measures it. */
+const COMMAND_WIDTH = 18;
+const MODIFIER_GAP = 4;
 /** The mark of a checked item, and of the item of a radio group that is
  * checked. */
 export const CHECK = "\u2713";
@@ -107,18 +115,35 @@ interface Open {
   readonly serial: number;
 }
 
-/** How an item's first shortcut is shown, if it has one: `⌘+` on a Mac,
- * `Ctrl++` elsewhere, as those platforms write them. */
-export function shortcutText(
+/** Keys that are shown as another character than the key itself: what
+ * people know the key as, as a Mac's menus write it, though the item is
+ * picked with the key the app named. `=` is the key with `+` on it. */
+export const SHOWN_KEYS: Readonly<Record<string, string>> = {
+  "=": "+",
+  "-": "\u2212",
+};
+
+/** How a key of a shortcut is shown: as `SHOWN_KEYS` says, or else in
+ * upper case, as a keyboard's keys are labeled. */
+export function shownKey(key: string): string {
+  return SHOWN_KEYS[key] ?? key.toUpperCase();
+}
+
+/** How an item's first shortcut is shown, if it has one: the modifier,
+ * `⌘` on a Mac and `Ctrl` elsewhere, as those platforms write them, and
+ * the key apart from it, each drawn in a column of its own. */
+export function shortcutParts(
   item: MenuItem,
   modifier: ShortcutModifier,
-): string {
+): { readonly modifier: string; readonly key: string } | undefined {
   const key = item.shortcuts?.[0];
   if (key === undefined) {
-    return "";
+    return undefined;
   }
-  const shown = key.toUpperCase();
-  return modifier === "meta" ? `\u2318${shown}` : `Ctrl+${shown}`;
+  return {
+    modifier: modifier === "meta" ? "\u2318" : "Ctrl",
+    key: shownKey(key),
+  };
 }
 
 /** The items that can be picked, in the order they are drawn. */
@@ -260,7 +285,7 @@ export class SystemUi implements App<Msg> {
     modifier: ShortcutModifier,
   ): View<Msg> {
     const enabled = item.enabled !== false;
-    const shortcut = shortcutText(item, modifier);
+    const shortcut = shortcutParts(item, modifier);
     const mark = item.checked ? (radio ? DOT : CHECK) : "";
     const color = enabled ? TEXT_COLOR : DIM_COLOR;
     const font = { size: FONT_SIZE };
@@ -295,24 +320,53 @@ export class SystemUi implements App<Msg> {
               sizing: { width: "fill", height: "fit" },
               style: { pointerTransparent: true },
             }),
-            ...(shortcut === ""
+            ...(shortcut === undefined
               ? []
-              : [
-                  element(
-                    new Label(shortcut, {
-                      font,
-                      color: enabled ? HEADING_COLOR : DIM_COLOR,
-                    }),
-                    {
-                      sizing: { width: "fit", height: "fit" },
-                      style: { pointerTransparent: true },
-                    },
-                  ),
-                ]),
+              : this.shortcut(shortcut, enabled, modifier)),
           ],
         }),
       },
     );
+  }
+
+  /** A shortcut's modifier and key, apart, at the size of the item's
+   * label. */
+  private shortcut(
+    parts: { readonly modifier: string; readonly key: string },
+    enabled: boolean,
+    modifier: ShortcutModifier,
+  ): View<Msg>[] {
+    const font = { size: FONT_SIZE };
+    const color = enabled ? HEADING_COLOR : DIM_COLOR;
+    const style = { pointerTransparent: true };
+    return [
+      element(
+        new Label(parts.modifier, {
+          font,
+          color,
+          alignment: HorizontalAlignment.RIGHT,
+        }),
+        {
+          sizing: {
+            width: modifier === "meta" ? COMMAND_WIDTH : "fit",
+            height: "fit",
+          },
+          style,
+        },
+      ),
+      element(new Stack(), {
+        sizing: { width: MODIFIER_GAP, height: 1 },
+        style,
+      }),
+      element(
+        new Label(parts.key, {
+          font,
+          color,
+          alignment: HorizontalAlignment.CENTER,
+        }),
+        { sizing: { width: KEY_WIDTH, height: "fit" }, style },
+      ),
+    ];
   }
 
   private heading(text: string, color = HEADING_COLOR): View<Msg> {

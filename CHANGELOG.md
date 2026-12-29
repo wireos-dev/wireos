@@ -24,6 +24,12 @@ one-line summary.
 
 ### Changed
 
+- The system menu draws a shortcut as a Mac's menus do: the modifier
+  and the key apart, with the keys in a column of their own at the
+  right, at the size of the items' labels, and each key as people know
+  it, `+` for `=` and `−` for `-`: the Terminal's Larger, Smaller, and
+  Default read `⌘ +`, `⌘ −`, and `⌘ 0` on a Mac, and `Ctrl +`,
+  `Ctrl −`, and `Ctrl 0` elsewhere.
 - CI tests the rich text editor in browsers once a day on main, and in
   a run started by hand, instead of on each push, where it took half an
   hour.

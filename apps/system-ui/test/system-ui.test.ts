@@ -4,8 +4,11 @@ import {
   DOT,
   PANEL_BLUR,
   PANEL_MARGIN,
+  KEY_WIDTH,
   PANEL_WIDTH,
-  shortcutText,
+  SHOWN_KEYS,
+  shortcutParts,
+  shownKey,
 } from "../src/system-ui.ts";
 import { ANCHOR, Harness, TERMINAL } from "./harness.ts";
 
@@ -153,36 +156,85 @@ test("a menu that changes while it is open is drawn anew", () => {
   expect(harness.texts()).toEqual([]);
 });
 
-test("an item shows its first shortcut, with the modifier of the platform", () => {
+/** The Terminal's items of its font size, with their shortcuts. */
+const FONT_SIZES = [
+  { id: "font.larger", label: "Larger", shortcuts: ["=", "+"] },
+  { id: "font.smaller", label: "Smaller", shortcuts: ["-"] },
+  { id: "font.default", label: "Default", shortcuts: ["0"] },
+  { id: "wrap", label: "Wrap", shortcuts: [] },
+].map((item) => ({ ...item, checked: false, enabled: true }));
+
+test("an item shows its first shortcut, the modifier and the key apart", () => {
   const harness = new Harness();
-  const entries = [
-    {
-      id: "font.larger",
-      label: "Larger",
-      checked: false,
-      enabled: true,
-      shortcuts: ["=", "+"],
-    },
-    { id: "wrap", label: "Wrap", checked: false, enabled: true, shortcuts: [] },
-  ];
-  harness.open(entries, "meta");
-  expect(harness.texts()).toEqual(["Terminal", "Larger", "\u2318=", "Wrap"]);
-  // Right of its label, inside the panel.
-  const [labelX] = harness.bench.rectOf("Larger");
-  const [x, , width] = harness.bench.rectOf("\u2318=");
-  expect(x).toBeGreaterThan(labelX + 60);
-  expect(x + width).toBeLessThanOrEqual(800 - PANEL_MARGIN);
+  harness.open(FONT_SIZES, "meta");
+  expect(harness.texts()).toEqual([
+    "Terminal",
+    "Larger",
+    "\u2318",
+    "+",
+    "Smaller",
+    "\u2318",
+    "\u2212",
+    "Default",
+    "\u2318",
+    "0",
+    "Wrap",
+  ]);
+  // The keys are centered in one column, at the right of the panel,
+  // with each modifier a gap to their left, at the size of the labels.
+  const keys = ["+", "\u2212", "0"].map((key) => harness.bench.rectOf(key));
+  for (const [x, , width] of keys) {
+    expect(width).toBe(KEY_WIDTH);
+    expect(x).toBe(keys[0]?.[0] ?? 0);
+    expect(x + width).toBeLessThanOrEqual(800 - PANEL_MARGIN);
+  }
+  const [modifierX, , modifierWidth] = harness.bench.rectOf("\u2318");
+  expect(modifierX + modifierWidth).toBe((keys[0]?.[0] ?? 0) - 4);
+  expect(modifierX).toBeGreaterThan(harness.bench.rectOf("Smaller")[0] + 60);
+  // Elsewhere the modifier is Control.
   harness.system.emit({
     kind: "changed",
-    entries,
+    entries: FONT_SIZES,
     anchor: ANCHOR,
     shortcutModifier: "control",
   });
   harness.bench.sync();
-  expect(harness.texts()).toContain("Ctrl+=");
+  expect(harness.texts().filter((text) => text === "Ctrl")).toHaveLength(3);
+});
+
+test("a key is shown as people know it, and a letter in upper case", () => {
+  expect(SHOWN_KEYS).toEqual({ "=": "+", "-": "\u2212" });
+  expect([..."=-0f+,"].map(shownKey)).toEqual([
+    "+",
+    "\u2212",
+    "0",
+    "F",
+    "+",
+    ",",
+  ]);
   const item = { id: "find", label: "Find", shortcuts: ["f"] };
-  expect(shortcutText(item, "meta")).toBe("\u2318F");
-  expect(shortcutText({ id: "x", label: "X" }, "control")).toBe("");
+  expect(shortcutParts(item, "meta")).toEqual({ modifier: "\u2318", key: "F" });
+  expect(shortcutParts(item, "control")).toEqual({
+    modifier: "Ctrl",
+    key: "F",
+  });
+  expect(shortcutParts({ id: "x", label: "X" }, "control")).toBeUndefined();
+});
+
+test("a shortcut is not cut off by wider fonts, such as a Mac's", () => {
+  const harness = new Harness();
+  harness.open(FONT_SIZES, "control");
+  const key = harness.bench.rectOf("0");
+  // "Ctrl" in fonts twice as wide is laid out by what the display
+  // reports, and the key's column stays where it was.
+  for (const letter of "Ctrl") {
+    harness.bench.advance(letter, 1);
+  }
+  harness.bench.now += 500;
+  const [x, , width] = harness.bench.rectOf("Ctrl");
+  expect(width).toBe(4 * 15);
+  expect(x + width).toBe(key[0] - 4);
+  expect(harness.bench.rectOf("0")).toEqual(key);
 });
 
 test("other keys, and picks and dismissals with no menu open, do nothing", () => {

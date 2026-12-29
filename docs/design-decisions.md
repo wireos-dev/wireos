@@ -1007,7 +1007,9 @@ display's to name.**
   the terminal's on a Mac, as in Ghostty for macOS.
 - **The system UI shows the first key** of an item, after the
   modifier, which the service tells it with the menu: `⌘=` or
-  `Ctrl+=`.
+  `Ctrl+=`. (Since 0.8.2 the modifier and the key are drawn apart, as
+  a Mac's menus draw them, with the key in a column of its own and
+  shown as people know it: `⌘ +` and `Ctrl +` for `=`, `−` for `-`.)
 
 | Alternative | Why not |
 |---|---|
