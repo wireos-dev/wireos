@@ -173,10 +173,13 @@ Record notable changes to the system, and to the apps, under
 ### Where work is done
 
 - **This checkout is for the next patch release.** `~/Code/wireos`, with
-  its `world/`, holds small fixes only, made by one agent at a time, and
-  each is committed, pushed, and locked with `bump-world.sh` as soon as
-  it is done, so that the tree is clean and can be released at any
-  time.
+  its `world/`, holds small fixes, and several agents may work in it at
+  once. Each commits only the files it changed, pulls with
+  `git pull --rebase --autostash` before it pushes, and is committed,
+  pushed, and locked with `bump-world.sh` as soon as it is done, so that
+  the tree is clean and can be released at any time. A change whose
+  scope grows past a small fix is moved to a feature branch, and the
+  owner is told so first.
 - **A feature for the next minor release is worked on in a copy of the
   whole tree**, `world/` and `out/` included: `cp -a ~/Code/wireos
   ~/Code/wireos-0.8`. Every checkout in it is a clone of its own, so its
