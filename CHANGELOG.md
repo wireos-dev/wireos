@@ -20,6 +20,10 @@ one-line summary.
   day, with its all-day events on top and its timed events where their
   times are; a tap on an hour makes an event on that day then.
   `scripts/screenshots.py` draws it as the scene `calendar-week`.
+- In Calendar's day and week, a long press on the hours and a drag
+  selects a time in steps of 15 minutes and makes an event then; a
+  quick drag scrolls, as before. ViewWire's `ScrollView` can be `held`
+  where it is.
 - The launcher service is one MCP server for an AI agent, in front of
   the apps with the new permission `tools`, which answer MCP's
   requests on their system channels (design decision 30). It merges
