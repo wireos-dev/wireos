@@ -19,6 +19,7 @@ mod process;
 mod registry;
 mod sandbox;
 pub mod service;
+pub mod settings;
 pub mod system_channel;
 
 pub use descriptors::{KernelTooOld, Missing, check_kernel, only_standard_descriptors};
