@@ -251,10 +251,12 @@ cd wireos
 and open <http://localhost:8080/>. `start-world.sh` starts the server
 in a cgroup of its own, given by `systemd-run`, in which it limits each
 app
-([Building and running](docs/building-and-running.md#resource-limits)). The first build downloads a Debian
-base image and packages for the Terminal's image. Without podman,
+([Building and running](docs/building-and-running.md#resource-limits)).
+The first build downloads a Debian base image and packages for the
+images of the ports, the apps that are existing Linux software, such
+as the Terminal, a port of Ghostty. Without podman,
 `./scripts/make-world.sh --without-ports` builds everything but the
-Terminal.
+ports.
 
 ### Installing as a service
 
@@ -353,9 +355,9 @@ WIREOS_LIMITS=none ./scripts/start-world.sh
 
 There is no bubblewrap for macOS either, so the launcher service starts
 apps there without a sandbox and without limits. That is fine for
-development, and not for production. The Terminal is Linux software in
-a container image and needs the sandbox to start, so it is not built
-there and does not open.
+development, and not for production. The ports, such as the Terminal,
+are Linux software in container images and need the sandbox to start,
+so they are not built there and do not open.
 
 ### Commands
 
@@ -364,7 +366,7 @@ there and does not open.
 | `./scripts/make-world.sh` | Builds the system pinned in `world.lock` into `out/`. Stops if a checkout under `world/` differs from the lock |
 | `./scripts/make-world.sh --local` | Builds the checkouts under `world/` as they are, with your changes |
 | `./scripts/make-world.sh --force` | Resets the checkouts to the pinned revisions, after asking, and builds |
-| `./scripts/make-world.sh --without-ports` | Builds without the ports, on a machine without podman. The Terminal then does not open |
+| `./scripts/make-world.sh --without-ports` | Builds without the ports, on a machine without podman. The ports, such as the Terminal, then do not open |
 | `./scripts/make-ports.sh linux-ports/ghostty` | Builds one port, here the Terminal, and nothing else. `--list` shows every port and whether its image is up to date |
 | `./scripts/status-world.sh` | Shows the status of every repository: branch, commit, whether it matches the lock, and changed files. `--fetch` fetches from GitHub first |
 | `./scripts/check-world.sh` | Runs the checks of every repository. Needs `cargo install --locked cargo-deny` |

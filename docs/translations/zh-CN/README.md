@@ -208,9 +208,9 @@ cd wireos
 ```
 
 再打开 <http://localhost:8080/>。`start-world.sh` 会在 `systemd-run` 给的
-cgroup 里启动服务器，服务器在其中限制每个 app 的资源（[构建与运行](../../building-and-running.md#resource-limits)）。第一次构建会为 Terminal 的 image 下载 Debian 的
-base image 和软件包。没有 podman 时，`./scripts/make-world.sh --without-ports` 会构建
-Terminal 以外的所有内容。
+cgroup 里启动服务器，服务器在其中限制每个 app 的资源（[构建与运行](../../building-and-running.md#resource-limits)）。第一次构建会为各个 port 的 image 下载 Debian 的
+base image 和软件包；port 是移植过来的现有 Linux 软件，例如移植自 Ghostty 的 Terminal。
+没有 podman 时，`./scripts/make-world.sh --without-ports` 会构建 ports 以外的所有内容。
 
 ### 安装为服务
 
@@ -299,8 +299,8 @@ WIREOS_LIMITS=none ./scripts/start-world.sh
 ```
 
 macOS 上也没有 bubblewrap，所以 launcher service 在那里启动 app 时既没有沙箱，也
-没有资源限制。用于开发没有问题，但不适合用于生产环境。Terminal 是放在 container
-image 里的 Linux 软件，需要沙箱才能启动，所以在那里不会构建，也打不开。
+没有资源限制。用于开发没有问题，但不适合用于生产环境。ports（例如 Terminal）是放在
+container image 里的 Linux 软件，需要沙箱才能启动，所以在那里不会构建，也打不开。
 
 ### 命令
 
@@ -309,7 +309,7 @@ image 里的 Linux 软件，需要沙箱才能启动，所以在那里不会构�
 | `./scripts/make-world.sh` | 把 `world.lock` 锁定的系统构建到 `out/`。如果 `world/` 下有检出（checkout）与 lock 不一致，就会停下来 |
 | `./scripts/make-world.sh --local` | 按 `world/` 下各个检出当前的样子构建，包含你的改动 |
 | `./scripts/make-world.sh --force` | 先询问，再把各个检出重置为 lock 锁定的版本，然后构建 |
-| `./scripts/make-world.sh --without-ports` | 不构建 ports，用于没有 podman 的机器。这样 Terminal 就打不开 |
+| `./scripts/make-world.sh --without-ports` | 不构建 ports，用于没有 podman 的机器。这样 ports（例如 Terminal）就打不开 |
 | `./scripts/make-ports.sh linux-ports/ghostty` | 只构建一个 port，这里是 Terminal，不构建其他内容。`--list` 会显示每个 port，以及它的 image 是否 up to date |
 | `./scripts/status-world.sh` | 显示每个仓库的状态：分支、提交、是否与 lock 一致，以及有改动的文件。加上 `--fetch` 会先从 GitHub 拉取（fetch） |
 | `./scripts/check-world.sh` | 运行每个仓库的全部检查。需要先 `cargo install --locked cargo-deny` |
