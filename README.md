@@ -8,7 +8,7 @@
 terminal (a Linux port), a calculator (a native WireOS app), and a few
 demo apps with live animations (native WireOS apps).
 
-[![A tour of WireOS: the home screen, the calculator, a card flipped in 3D, and the Terminal running fastfetch and btop, with themes from its system menu](https://raw.githubusercontent.com/wireos-dev/media/main/tour-small-v0_5_1-dev2.webp)](https://demo.wireos.dev)
+[![A tour of WireOS: Calendar in month, week, and day, a note whose list is made as it is typed, and the Terminal running fastfetch, with themes from its system menu](https://raw.githubusercontent.com/wireos-dev/media/main/tour-small-v0_7_0-dev.webp)](https://demo.wireos.dev)
 
 WireOS is a research project for fast experiments in the UX of AI
 integration with the OS. Every app runs on a server in the cloud, and
