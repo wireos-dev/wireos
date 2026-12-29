@@ -91,6 +91,7 @@ takes the plain name.
 | `scripts/viewwire.sh` | Makes this repository's scripts use the ViewWire in `VIEWWIRE_DIR`; the apps' repositories have the same file |
 | `scripts/screenshots.py` | Draws scenes of the whole system in headless Chrome with both renderers and compares them |
 | `scripts/record.py` | Records a clip of the whole system in headless Chrome, frame by frame, into `out/recordings/` |
+| `scripts/test-agent-cujs.py` | Runs the [agent's CUJs](docs/agent-cujs.md) in Chromium against the real model of `.config/openrouter.toml`, with the agent's trace, and checks what the model called and replied. It costs money, so it is not part of `check.sh` or CI |
 | `scripts/test-rich-text.py` | Tests the rich text editor end to end: edits notes in Notes in Chromium and WebKit, with the pointer, touch, the keyboard, and a slow network, and checks the Markdown the app is given and keeps |
 
 ## Build and run
@@ -249,6 +250,15 @@ WebKit; WebKit needs libraries that `install-deps` installs, as root:
 uv run --with playwright playwright install chromium webkit
 sudo $(which uv) run --with playwright playwright install-deps webkit
 uv run --with playwright scripts/test-rich-text.py --no-build
+```
+
+The agent's critical user journeys, against the real model, which
+costs about $0.01 a journey; traces and screenshots go to
+`out/agent-cujs/`:
+
+```sh
+uv run --with playwright --with pillow scripts/test-agent-cujs.py --no-build            # every journey
+uv run --with playwright --with pillow scripts/test-agent-cujs.py --no-build -k R1 -k C8
 ```
 
 A clip of the system, as an animated WebP and an MP4, in
