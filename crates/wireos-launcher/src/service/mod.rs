@@ -51,9 +51,12 @@ use viewwire_sdk::{
 };
 
 use crate::registry::{APPS, Permission, RegisteredApp, SYSTEM_UI_APP};
+use crate::settings::{Change, Settings, system_declaration};
 use crate::system_channel::menu::{self, Menu};
 use crate::system_channel::tools::{self, Relay, ToolApp};
-use crate::system_channel::{Action, Apps, SystemLink, answer, no_such_method, system_ui};
+use crate::system_channel::{
+    Action, Apps, SystemLink, answer, no_such_method, settings, system_ui,
+};
 use bar::{Tapped, menu_button_frame};
 use notice::Notice;
 pub use notice::demo_from_env;
@@ -232,6 +235,8 @@ pub struct Service {
     demo: bool,
     /// The demo's notice, until the user taps OK.
     notice: Option<Notice>,
+    /// The user's settings, and every app's declaration.
+    settings: Settings,
 }
 
 impl Service {
@@ -264,6 +269,7 @@ impl Service {
             mcp_responses: Vec::new(),
             demo: false,
             notice: None,
+            settings: Settings::in_memory(vec![system_declaration()]),
         }
     }
 
@@ -663,6 +669,9 @@ impl Service {
             return;
         }
         let permissions = self.permissions(asker);
+        let registry = self.registry;
+        let entry = self.entry_of(asker);
+        let settings = &mut self.settings;
         let apps = &mut self.apps;
         let shown = self.menu_shown.is_some();
         let menu = self.open.as_ref().and_then(|open| open.menu.as_ref());
@@ -675,6 +684,9 @@ impl Service {
                 Permission::Menu => menu::handle(action, params),
                 Permission::SystemUi => system_ui::handle(action, params, menu),
                 Permission::Tools => Err(no_such_method()),
+                Permission::Settings | Permission::SettingsEditor => {
+                    settings::handle(permission, action, params, settings, entry, registry)
+                }
             },
         );
         if let Some(link) = self.link(asker) {
@@ -698,8 +710,53 @@ impl Service {
             }
             Some(Action::Pick(id)) => self.pick(ui, &id),
             Some(Action::Dismiss) => self.close_menu(ui),
+            Some(Action::SettingsChanged(changes)) => self.settings_changed(&changes),
             None => {}
         }
+    }
+
+    /// Tells of `changes` each app they are of that runs and may hear
+    /// them, and the Settings app if it runs.
+    fn settings_changed(&mut self, changes: &[Change]) {
+        let registry = self.registry;
+        let links = self
+            .open
+            .iter_mut()
+            .map(|open| (open.index, open.system.as_mut()))
+            .chain(
+                self.kept
+                    .iter_mut()
+                    .map(|kept| (kept.index, kept.system.as_mut())),
+            );
+        for (index, link) in links {
+            let entry = &registry[index];
+            let Some(link) = link else { continue };
+            for change in changes {
+                if entry.permissions.contains(&Permission::SettingsEditor) {
+                    link.send(&settings::changed_for_event(
+                        &change.app,
+                        &change.key,
+                        &change.value,
+                    ));
+                } else if entry.permissions.contains(&Permission::Settings)
+                    && entry.id() == change.app
+                {
+                    link.send(&settings::changed_event(&change.key, &change.value));
+                }
+            }
+        }
+    }
+
+    /// The entry of `asker` among the apps the user opens, if it is one.
+    fn entry_of(&self, asker: Asker) -> Option<&'static RegisteredApp> {
+        let registry = self.registry;
+        self.index_of(asker).map(|index| &registry[index])
+    }
+
+    /// The settings of the user, and the declarations of the apps.
+    pub fn settings(mut self, settings: Settings) -> Service {
+        self.settings = settings;
+        self
     }
 
     /// Removes the demo's notice.
@@ -1176,6 +1233,8 @@ mod notice_tests;
 mod process_tests;
 #[cfg(test)]
 mod report_tests;
+#[cfg(test)]
+mod settings_tests;
 #[cfg(test)]
 mod tests;
 #[cfg(test)]

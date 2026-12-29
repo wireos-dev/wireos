@@ -19,6 +19,7 @@ pub mod apps;
 mod link;
 pub mod menu;
 mod rate;
+pub mod settings;
 pub mod system_ui;
 pub mod tools;
 
@@ -48,6 +49,9 @@ pub const TOO_OFTEN: i32 = -32001;
 /// What an app is told of a method it may not call, whether or not the
 /// method exists.
 const NO_SUCH_METHOD: &str = "no such method";
+
+/// What an app is told of a result too long to send.
+const TOO_LONG: &str = "the result is longer than a message may be";
 
 /// The largest whole number that every JSON implementation keeps exact,
 /// 2^53 - 1: an `id` is at most this far from zero.
@@ -161,6 +165,9 @@ pub enum Action {
     Pick(String),
     /// The user closed the system menu without picking anything.
     Dismiss,
+    /// Settings changed, which the apps they are of, and the Settings
+    /// app, are to be told of.
+    SettingsChanged(Vec<crate::settings::Change>),
 }
 
 /// A request answered with a result.
@@ -233,11 +240,19 @@ pub fn answer(
         None => Err(no_such_method()),
     };
     match outcome {
-        Ok(outcome) => Answer {
-            response: result(request.id, outcome.result),
-            action: outcome.action,
-            events: outcome.events,
-        },
+        // A result longer than a message may be is not sent: the app
+        // would take it for a broken channel. What it asked for is done.
+        Ok(outcome) => {
+            let mut response = result(request.id, outcome.result);
+            if response.len() > MAX_MESSAGE_LENGTH {
+                response = error(Some(request.id), &Failure::new(REFUSED, TOO_LONG));
+            }
+            Answer {
+                response,
+                action: outcome.action,
+                events: outcome.events,
+            }
+        }
         Err(failure) => failed(Some(request.id), &failure),
     }
 }

@@ -60,6 +60,17 @@ pub struct RegisteredApp {
     pub keeps_running: bool,
 }
 
+impl RegisteredApp {
+    /// The app's ID, which its settings are kept under: its program, or
+    /// for the image of a port, the port, as `linux-ports/ghostty`.
+    pub fn id(&self) -> &'static str {
+        match self.kind {
+            Kind::Program => self.program,
+            Kind::Image { port } => port,
+        }
+    }
+}
+
 /// An area of the system channel that an app's entry lets it use: the
 /// app may call the area's methods, and gets its events.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -76,6 +87,12 @@ pub enum Permission {
     /// service sends, for an AI agent (design decision 30). The area has
     /// no method an app calls.
     Tools,
+    /// Reading and setting the app's own settings, and hearing when one
+    /// changes (design decision 31).
+    Settings,
+    /// Reading and setting every app's settings, for the Settings app
+    /// alone. Its area is `settings` too: no app has both.
+    SettingsEditor,
 }
 
 impl Permission {
@@ -86,6 +103,7 @@ impl Permission {
             Permission::Menu => "menu",
             Permission::SystemUi => "systemUi",
             Permission::Tools => "tools",
+            Permission::Settings | Permission::SettingsEditor => "settings",
         }
     }
 }
@@ -191,7 +209,7 @@ pub const APPS: &[RegisteredApp] = &[
         repository: BUILTIN_APPS,
         folder: None,
         // An AI agent reaches its events through its tools.
-        permissions: &[Permission::Tools],
+        permissions: &[Permission::Tools, Permission::Settings],
         keeps_running: true,
     },
     // Its reminders are in memory too, and its alarms go off only while
@@ -204,7 +222,7 @@ pub const APPS: &[RegisteredApp] = &[
         kind: Kind::Program,
         repository: BUILTIN_APPS,
         folder: None,
-        permissions: &[Permission::Tools],
+        permissions: &[Permission::Tools, Permission::Settings],
         keeps_running: true,
     },
     // Its notes are Markdown files, in memory as well.
@@ -218,7 +236,7 @@ pub const APPS: &[RegisteredApp] = &[
         folder: None,
         // Its system menu formats the note and makes folders, and an AI
         // agent reaches its notes through its tools.
-        permissions: &[Permission::Menu, Permission::Tools],
+        permissions: &[Permission::Menu, Permission::Tools, Permission::Settings],
         keeps_running: true,
     },
     RegisteredApp {
@@ -373,16 +391,37 @@ mod tests {
         let folders = [Some(UTILITIES), Some(FOLDER_NAME), None];
         assert!(APPS.iter().all(|app| folders.contains(&app.folder)));
         // No app a user opens has a system channel but the Terminal and
-        // Notes, which have a system menu, and none may open an app or
-        // draw the system menu.
+        // Notes, which have a system menu, and the apps with tools and
+        // settings, and none may open an app or draw the system menu.
         for app in APPS {
             let expected: &[Permission] = match app.program {
                 "ghostty" => &[Permission::Menu],
-                "notes" => &[Permission::Menu, Permission::Tools],
-                "calendar" | "reminders" => &[Permission::Tools],
+                "notes" => &[Permission::Menu, Permission::Tools, Permission::Settings],
+                "calendar" | "reminders" => &[Permission::Tools, Permission::Settings],
                 _ => &[],
             };
             assert_eq!(app.permissions, expected, "{}", app.name);
+        }
+    }
+
+    #[test]
+    fn an_app_is_known_by_its_program_or_by_its_port() {
+        assert_eq!(registered("notes").id(), "notes");
+        assert_eq!(registered("ghostty").id(), "linux-ports/ghostty");
+        assert_eq!(Permission::Settings.area(), "settings");
+        assert_eq!(Permission::SettingsEditor.area(), "settings");
+        // No app has both, which are of one area.
+        let all = APPS
+            .iter()
+            .chain(HOME_APPS.iter().copied())
+            .chain([&SYSTEM_UI_APP]);
+        for app in all {
+            let both = [Permission::Settings, Permission::SettingsEditor];
+            assert!(
+                !both.iter().all(|held| app.permissions.contains(held)),
+                "{}",
+                app.name
+            );
         }
     }
 
