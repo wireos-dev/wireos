@@ -160,8 +160,13 @@ if [ -n "$rollback" ]; then
     fi
     ln -sfn "versions/$target" "$prefix/current.new"
     mv -T "$prefix/current.new" "$prefix/current"
+    echo "$prefix/current links to $target now, in place of ${current:-nothing}."
+    echo "Restarting the service: systemctl restart $unit. Every open"
+    echo "session ends, and its apps with it; the web pages connect again."
     systemctl restart "$unit"
-    echo "Rolled back from ${current:-nothing} to $target."
+    echo "Rolled back: the server runs $target."
+    echo "Its log: journalctl -u wireos"
+    echo "The versions kept: scripts/install-world.sh --versions"
     exit 0
 fi
 
@@ -228,6 +233,10 @@ run ln -sfn "versions/$version" "$prefix/current.new"
 run mv -T "$prefix/current.new" "$prefix/current"
 run systemctl link "$prefix/system/$unit"
 run systemctl enable "$unit"
+if [ -n "$installed" ] && [ -z "$print" ]; then
+    echo "Restarting the service: systemctl restart $unit. Every open"
+    echo "session ends, and its apps with it; the web pages connect again."
+fi
 run systemctl restart "$unit"
 if [ -z "$print" ]; then
     # The oldest versions beyond the last $keep go, never the current one.
