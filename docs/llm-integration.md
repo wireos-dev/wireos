@@ -145,7 +145,7 @@ launcher service at the other end:
 
 | Message | From | What it carries |
 |---|---|---|
-| `agent.start`, an event | the service, first | `apiKey`, `model`, and `baseUrl` if the file names one |
+| `agent.start`, an event | the service, first | `apiKey`, `model`, `baseUrl` if the file names one, and `trace` if tracing is on |
 | `agent.prompt`, a request | the service | the prompt's number, the app's ID and name, the text, and the display's time zone; answered when the prompt is done, with the reply, whether it asks, what was done, the model, the tokens, and the cost |
 | `agent.progress`, a notification | the agent | the reply so far, and the tool being called, at most ten times a second |
 | `tools/list`, `tools/call` | the agent | MCP, revision 2026-07-28, with the prompt's number in `_meta["dev.wireos/prompt"]` |
@@ -188,6 +188,30 @@ once there was more than one prompt: "· $0.0125 in all". The model's
 name is OpenRouter's, without the provider before the colon. A user who
 pays for the key sees what each request costs; a request that cost
 more than was thought is seen at once.
+
+## Tracing
+
+To see what the model was asked and what it did, start the server with
+`WIREOS_AGENT_TRACE=1`. The launcher service reads the variable as it
+starts and says `trace: true` in `agent.start`, since the agent's
+sandbox has none of the service's environment. The agent then writes a
+line to its standard error, which goes to the log or the journal with
+the rest, for each step of a prompt, `agent trace: ` and then JSON:
+
+| `kind` | What it holds |
+|---|---|
+| `tools` | the names of the app's tools that the prompt may use |
+| `request` | the round, the model, the messages, the system prompt among them, and the tools offered |
+| `response` | the round, the text, the tool calls, and the tokens and cost |
+| `call` | the tool's name and its arguments, as sent to the service |
+| `result` | what the app answered, or why the call failed |
+
+Each line has the prompt's number, as the service's line "prompt 1: 3
+requests…" has it. The key is never in it: only the agent's client of
+OpenRouter holds it, and the trace is written from above that client,
+with no headers. **The trace holds the user's prompts and the apps'
+data**, which the log otherwise never does, so it is for development
+only, and off by default; `start-world.sh --demo` refuses it.
 
 ## Asking before a change
 

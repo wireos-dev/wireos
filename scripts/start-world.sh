@@ -24,6 +24,11 @@
 # is also to leave out what a public demo must not offer, such as
 # registration and login.
 #
+# WIREOS_AGENT_TRACE=1 has the agent write each request to the model,
+# its answer, and each call of a tool and its result to the log, for
+# development: the log then holds the user's prompts and the apps'
+# data. --demo refuses it.
+#
 # The cgroup comes from the user's systemd manager, through
 # systemd-run. Where there is none, WIREOS_LIMITS=none in the
 # environment starts the server without one, and its apps without
@@ -86,6 +91,10 @@ if [ -n "$demo" ]; then
         exit 2
     fi
     home=launcher
+    if [ -n "${WIREOS_AGENT_TRACE:-}" ]; then
+        echo "--demo refuses WIREOS_AGENT_TRACE: a trace writes the visitors' prompts to the log" >&2
+        exit 2
+    fi
 fi
 
 set -- "$server" --listen "$listen" --web-dir out/web

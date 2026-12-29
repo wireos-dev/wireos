@@ -11,9 +11,15 @@
 
 import { connectDescriptor } from "viewwire";
 import { RequestError, SystemChannel } from "wireos";
-import { Agent, type Prompt, type Progress } from "./agent.ts";
+import { Agent, type Prompt, type Progress, type TraceEntry } from "./agent.ts";
 import { OpenRouter } from "./openrouter.ts";
 import { parsePrompt, parseStart } from "./messages.ts";
+
+/** Writes a line of the trace to standard error, which the service
+ * passes to its log, after a prefix that tells it from the rest. */
+function trace(entry: TraceEntry): void {
+  console.error(`agent trace: ${JSON.stringify(entry)}`);
+}
 
 /** How often the answer so far is sent, at most. */
 const PROGRESS_MS = 100;
@@ -38,7 +44,14 @@ channel.onEvent((method, params) => {
     apiKey: start.apiKey,
     ...(start.baseUrl === undefined ? {} : { baseUrl: start.baseUrl }),
   });
-  agent = new Agent(openrouter, start.model, channel);
+  agent = new Agent(openrouter, start.model, channel, {
+    ...(start.trace ? { trace } : {}),
+  });
+  if (start.trace) {
+    console.error(
+      "agent: tracing is on: the log gets the user's prompts and the apps' data",
+    );
+  }
   agent.check().then(
     (model) => console.error(`agent: the model is ${model.name} (${model.id})`),
     (error: unknown) => console.error(`agent: ${String(error)}`),

@@ -1,11 +1,16 @@
 import { expect, test } from "bun:test";
 import { parsePrompt, parseStart } from "../src/messages.ts";
 
-test("agent.start needs a key and a model, and takes a base URL", () => {
+test("agent.start needs a key and a model, and takes a base URL and tracing", () => {
   expect(parseStart({ apiKey: "k", model: "a/b" })).toEqual({
     apiKey: "k",
     model: "a/b",
+    trace: false,
   });
+  expect(parseStart({ apiKey: "k", model: "a/b", trace: true })?.trace).toBe(
+    true,
+  );
+  expect(parseStart({ apiKey: "k", model: "a/b", trace: 1 })).toBeUndefined();
   expect(
     parseStart({ apiKey: "k", model: "a/b", baseUrl: "http://x" })?.baseUrl,
   ).toBe("http://x");

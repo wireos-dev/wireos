@@ -8,6 +8,8 @@ export interface Start {
   readonly apiKey: string;
   readonly model: string;
   readonly baseUrl?: string;
+  /** Whether the agent writes its trace to standard error. */
+  readonly trace: boolean;
 }
 
 function isObject(value: unknown): value is Record<string, unknown> {
@@ -23,14 +25,22 @@ export function parseStart(params: unknown): Start | undefined {
   if (!isObject(params)) {
     return undefined;
   }
-  const { apiKey, model, baseUrl } = params;
+  const { apiKey, model, baseUrl, trace } = params;
   if (!isText(apiKey, 512) || !isText(model, 128)) {
     return undefined;
   }
   if (baseUrl !== undefined && !isText(baseUrl, 256)) {
     return undefined;
   }
-  return { apiKey, model, ...(baseUrl === undefined ? {} : { baseUrl }) };
+  if (trace !== undefined && typeof trace !== "boolean") {
+    return undefined;
+  }
+  return {
+    apiKey,
+    model,
+    ...(baseUrl === undefined ? {} : { baseUrl }),
+    trace: trace === true,
+  };
 }
 
 /** The parameters of `agent.prompt`, or undefined. */

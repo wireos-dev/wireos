@@ -38,6 +38,10 @@ one-line summary.
   `/opt/wireos/config`, root's, which the unit loads with
   `LoadCredential=`. A demo has no model unless `--with-model` is
   given.
+- `WIREOS_AGENT_TRACE=1`, for development: the agent writes each
+  request to the model and its response, and each call of a tool and
+  its result, to the log as JSON lines, never the key
+  ([LLM integration](docs/llm-integration.md#tracing)).
 - Calendar, Reminders, and Notes ask the user, in their own UI, before
   an agent's tool adds, changes, or deletes anything, with Add, Save,
   or Delete, and Cancel, which the model is told the user declined.

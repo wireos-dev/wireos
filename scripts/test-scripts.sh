@@ -46,6 +46,9 @@ status=0
 env WIREOS_HOME=orchestrator scripts/start-world.sh --demo --print >/dev/null 2>&1 || status=$?
 expect "start-world.sh --demo refuses another home app" "$status" 2
 status=0
+env -u WIREOS_HOME WIREOS_AGENT_TRACE=1 scripts/start-world.sh --demo --print >/dev/null 2>&1 || status=$?
+expect "start-world.sh --demo refuses the agent's trace" "$status" 2
+status=0
 scripts/start-world.sh --bogus >/dev/null 2>&1 || status=$?
 expect "start-world.sh refuses an unknown option" "$status" 2
 

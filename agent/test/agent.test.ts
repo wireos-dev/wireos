@@ -4,6 +4,7 @@ import {
   MAX_ROUNDS,
   PROMPT_KEY,
   asks,
+  type TraceEntry,
   systemPrompt,
 } from "../src/agent.ts";
 import { OpenRouter } from "../src/openrouter.ts";
@@ -24,11 +25,17 @@ function agent(
   scripts: readonly Scripted[],
   service = fakeService(),
   model = "anthropic/claude-sonnet-5.6",
+  trace?: (entry: TraceEntry) => void,
 ): Agent {
   fake = fakeOpenRouter(scripts);
-  const openrouter = new OpenRouter({ apiKey: "k", baseUrl: fake.url });
-  return new Agent(openrouter, model, service, { now: () => NOW });
+  const openrouter = new OpenRouter({ apiKey: KEY, baseUrl: fake.url });
+  return new Agent(openrouter, model, service, {
+    now: () => NOW,
+    ...(trace === undefined ? {} : { trace }),
+  });
 }
+
+const KEY = "sk-or-v1-secret";
 
 function prompt(text: string, number = 1) {
   return { prompt: number, app: CALENDAR, text, timeZone: "Asia/Taipei" };
@@ -178,4 +185,39 @@ test("a question ends with a question mark, in either width", () => {
   expect(asks("Which day?")).toBe(true);
   expect(asks("\u54ea\u4e00\u5929\uff1f ")).toBe(true);
   expect(asks("Done.")).toBe(false);
+});
+
+test("with tracing on, each request, response, call, and result is traced, without the key", async () => {
+  const entries: TraceEntry[] = [];
+  const run = agent(
+    [
+      { calls: [{ name: "create_event", arguments: '{"title":"Lunch"}' }] },
+      { text: ["Created 'Lunch'."], tokens: 300, cost: 0.002 },
+    ],
+    fakeService(),
+    undefined,
+    (entry) => entries.push(entry),
+  );
+  await run.prompt(prompt("Lunch at noon"));
+  expect(entries.map((entry) => entry["kind"])).toEqual([
+    "tools",
+    "request",
+    "response",
+    "call",
+    "result",
+    "request",
+    "response",
+  ]);
+  expect(entries.every((entry) => entry["prompt"] === 1)).toBe(true);
+  const request = entries[1] as { messages: { content: string }[] };
+  expect(request.messages.at(-1)?.content).toBe("Lunch at noon");
+  expect(entries[2]?.["toolCalls"]).toEqual([
+    expect.objectContaining({ name: "create_event" }),
+  ]);
+  expect(entries[3]).toMatchObject({
+    name: "calendar.create_event",
+    arguments: { title: "Lunch" },
+  });
+  expect(entries[6]).toMatchObject({ text: "Created 'Lunch'." });
+  expect(JSON.stringify(entries)).not.toContain(KEY);
 });

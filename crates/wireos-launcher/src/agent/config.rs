@@ -16,6 +16,12 @@ use std::path::Path;
 /// The variable that names the file.
 pub const MODEL_CONFIG_VARIABLE: &str = "WIREOS_MODEL_CONFIG";
 
+/// The variable that turns the agent's trace on, with `1`: each request
+/// to the model and its response, and each call of a tool and its
+/// result, in the log. For development only: the trace holds the
+/// user's prompts and the apps' data.
+pub const TRACE_VARIABLE: &str = "WIREOS_AGENT_TRACE";
+
 /// The longest file that is read: one of three keys is a few hundred
 /// bytes.
 const MAX_LENGTH: u64 = 16 * 1024;
@@ -50,6 +56,9 @@ pub struct ModelConfig {
     /// Where OpenRouter's API is, if not at `https://openrouter.ai/api/v1`:
     /// for a test's fake server, or another server of the same API.
     pub base_url: Option<String>,
+    /// Whether the agent writes its trace to the log: from
+    /// [`TRACE_VARIABLE`], not from the file.
+    pub trace: bool,
 }
 
 impl ModelConfig {
@@ -63,8 +72,15 @@ impl ModelConfig {
         };
         let path = Path::new(&path);
         match ModelConfig::read(path) {
-            Ok(config) => {
+            Ok(mut config) => {
                 eprintln!("model {} from {}", config.model, path.display());
+                config.trace = std::env::var_os(TRACE_VARIABLE).is_some_and(|value| value == "1");
+                if config.trace {
+                    eprintln!(
+                        "{TRACE_VARIABLE}=1: the agent writes the prompts, the model's \
+                         answers, and what the tools return to the log"
+                    );
+                }
                 Some(config)
             }
             Err(why) => {
@@ -153,6 +169,7 @@ impl ModelConfig {
             api_key: ApiKey(api_key),
             model,
             base_url,
+            trace: false,
         })
     }
 }

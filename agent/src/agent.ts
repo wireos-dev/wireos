@@ -190,9 +190,18 @@ function trimmed(messages: ChatMessage[]): ChatMessage[] {
   return from < 0 ? [] : messages.slice(from);
 }
 
+/** A line of the agent's trace: what it sent the model and the
+ * service, and what came back. */
+export type TraceEntry = Readonly<Record<string, unknown>>;
+
 export interface AgentOptions {
   readonly maxRounds?: number;
   readonly now?: () => Date;
+  /** Given each request to the model and its response, and each MCP
+   * call and its result, when tracing is on (docs/llm-integration.md,
+   * "Tracing"). It never sees the key, which only the client of
+   * OpenRouter holds. */
+  readonly trace?: (entry: TraceEntry) => void;
 }
 
 /** The agent: one conversation for each app, kept until it ends. */
@@ -201,6 +210,7 @@ export class Agent {
   private checked: ModelInfo | undefined;
   private readonly maxRounds: number;
   private readonly now: () => Date;
+  private readonly trace: (entry: TraceEntry) => void;
 
   constructor(
     private readonly openrouter: OpenRouter,
@@ -210,6 +220,7 @@ export class Agent {
   ) {
     this.maxRounds = options.maxRounds ?? MAX_ROUNDS;
     this.now = options.now ?? (() => new Date());
+    this.trace = options.trace ?? (() => {});
   }
 
   /** What OpenRouter says of the model, once it was found to call
@@ -249,6 +260,12 @@ export class Agent {
       _meta: this.meta(prompt),
     });
     const tools = appTools(prompt.app.id, listed);
+    this.trace({
+      prompt: prompt.prompt,
+      kind: "tools",
+      app: prompt.app.id,
+      tools: tools.map((tool) => tool.listed),
+    });
     const history = this.conversations.get(prompt.app.id) ?? [];
     history.push({ role: "user", content: prompt.text });
     const done: string[] = [];
@@ -264,12 +281,29 @@ export class Agent {
           ...history,
         ];
         requests += 1;
+        const offered = tools.map((tool) => tool.function);
+        this.trace({
+          prompt: prompt.prompt,
+          kind: "request",
+          round: requests,
+          model: model.id,
+          messages,
+          tools: offered,
+        });
         const completion = await this.openrouter.complete(
           model.id,
           messages,
-          tools.map((tool) => tool.function),
+          offered,
           (so_far) => onProgress({ text: so_far }),
         );
+        this.trace({
+          prompt: prompt.prompt,
+          kind: "response",
+          round: requests,
+          text: completion.text,
+          toolCalls: completion.toolCalls,
+          usage: completion.usage,
+        });
         tokens += completion.usage.tokens;
         cost += completion.usage.cost;
         text = completion.text;
@@ -354,6 +388,12 @@ export class Agent {
         ? `${tool.title}: asking you in ${prompt.app.name}`
         : tool.title,
     });
+    this.trace({
+      prompt: prompt.prompt,
+      kind: "call",
+      name: tool.listed,
+      arguments: args,
+    });
     try {
       const result = await this.mcp.request("tools/call", {
         name: tool.listed,
@@ -361,6 +401,7 @@ export class Agent {
         _meta: this.meta(prompt),
       });
       const failed = isObject(result) && result["isError"] === true;
+      this.trace({ prompt: prompt.prompt, kind: "result", result });
       return {
         text: resultText(result),
         title: tool.title,
@@ -368,6 +409,7 @@ export class Agent {
       };
     } catch (error) {
       const why = error instanceof Error ? error.message : String(error);
+      this.trace({ prompt: prompt.prompt, kind: "result", error: why });
       return { text: `Error: ${why}`, title: tool.title, changed: false };
     }
   }

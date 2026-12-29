@@ -75,6 +75,9 @@ impl AgentLink {
         if let Some(url) = &config.base_url {
             params["baseUrl"] = json!(url);
         }
+        if config.trace {
+            params["trace"] = json!(true);
+        }
         let message = json!({"jsonrpc": "2.0", "method": "agent.start", "params": params});
         self.link.send(message.to_string().as_bytes());
     }
@@ -161,6 +164,19 @@ mod tests {
         );
         agent.send(br#"{"jsonrpc":"2.0","method":"x"}"#);
         assert_eq!(wait(&mut agent).unwrap()["method"], "x");
+    }
+
+    #[test]
+    fn tracing_is_said_in_agent_start_only_when_it_is_on() {
+        let mut command = Command::new("sh");
+        command.args(["-c", "exec cat >&0"]);
+        let traced = ModelConfig {
+            trace: true,
+            ..config()
+        };
+        let mut agent = AgentLink::spawn(&mut command, None, &traced).unwrap();
+        let start = wait(&mut agent).unwrap();
+        assert_eq!(start["params"]["trace"], true);
     }
 
     #[test]
