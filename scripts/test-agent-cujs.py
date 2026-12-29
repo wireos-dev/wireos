@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Runs the agent's critical user journeys against a real model.
 
-Each journey (CUJ) types a prompt in the field under Reminders or
-Calendar, as a person does, in Chromium, on the system that
+Each journey (CUJ) types a prompt in the field under Reminders,
+Calendar, or Notes, as a person does, in Chromium, on the system that
 scripts/make-world.sh built, served by a server of its own on a free
 port. When the app asks before a change, it taps the question's
 confirm button, or Cancel; when the model asks back, it types the
@@ -65,7 +65,7 @@ BROWSER_FLAGS = ["--use-angle=swiftshader", "--ignore-gpu-blocklist", "--enable-
 
 # The launcher app's icons, and the prompt field under an app: as in
 # scripts/screenshots.py.
-ICONS = {"calendar": (106, 106), "reminders": (251, 106)}
+ICONS = {"calendar": (106, 106), "reminders": (251, 106), "notes": (396, 106)}
 PROMPT_FIELD = (350, 499)
 # The colors of a question's confirm button: shared/src/question.tsx in
 # builtin-apps. Cancel is its mirror image across the middle.
@@ -103,6 +103,13 @@ class Cuj:
     arguments: dict = field(default_factory=dict)
     # A tool that must not be called in the last turn.
     not_calls: tuple = ()
+    # Tools of which at least one must be called in the last turn, when
+    # either of two ways will do, such as appending to a note or
+    # replacing it.
+    one_of: tuple = ()
+    # Of the Markdown that the last call to change a note wrote: a
+    # function that returns what is wrong with it, or nothing.
+    markdown: object = None
     # Patterns the last reply must and must not match.
     reply: str = ""
     # An offset, such as "(+08:00)", is for the tools, not the user.
@@ -114,6 +121,77 @@ class Cuj:
     # Whether it starts on a new connection, with the app's data empty
     # and no conversation: the journeys after it go on there.
     fresh: bool = False
+
+
+# Notes: the Markdown its tools write.
+WRITES = ("create_note", "update_note", "append_to_note")
+# A line of a list or a checklist, and of a checklist only.
+ITEM = re.compile(r"^\s*(?:[-*+]|\d+[.)])\s+(?:\[[ xX]\]\s+)?\S", re.MULTILINE)
+TODO = re.compile(r"^\s*[-*+]\s+\[ \]\s+\S", re.MULTILINE)
+# The meeting that N4 writes down and N5 summarizes: paragraphs, not a
+# list, so that the summary's bullets can be told from it.
+MEETING = (
+    "Team meeting, December 30\n"
+    "\n"
+    "Mia said the launch moves from March 3 to March 17, since the payment provider needs two more weeks.\n"
+    "\n"
+    "The budget for the first quarter stays at 40,000 dollars; Ken will send the numbers by Friday.\n"
+    "\n"
+    "We will hire one more designer. Lee writes the job post this week.\n"
+    "\n"
+    "Next meeting on January 6."
+)
+# Words of each of its paragraphs, which a summary at the top must keep below it.
+MEETING_KEPT = ("payment provider", "40,000", "job post", "January 6")
+
+
+def shopping_list(markdown):
+    """N1: a list of the ingredients of a pasta dinner."""
+    wrong = []
+    if not re.search(r"(?i)pasta|spaghetti|penne|linguine|fettuccine", markdown):
+        wrong.append("no pasta")
+    if len(ITEM.findall(markdown)) < 5:
+        wrong.append("fewer than 5 items")
+    return wrong
+
+
+def packing_list(markdown):
+    """N2: a checklist of the three things."""
+    found = [line for line in markdown.splitlines() if TODO.match(line)]
+    missing = [w for w in ("passport", "charger", "socks") if not any(w in line.lower() for line in found)]
+    return [f"no unchecked item for {', '.join(missing)}"] if missing else []
+
+
+def sunscreen_added(markdown):
+    """N3: an unchecked item for sunscreen, the rest kept if the note was replaced."""
+    wrong = []
+    if not any("sunscreen" in line.lower() for line in markdown.splitlines() if TODO.match(line)):
+        wrong.append("no unchecked item for sunscreen")
+    lines = [line.lower() for line in markdown.splitlines() if TODO.match(line)]
+    if len(lines) > 1 and not all(any(w in line for line in lines) for w in ("passport", "charger", "socks")):
+        wrong.append("the note was replaced without its items")
+    return wrong
+
+
+def meeting_written(markdown):
+    """N4: the meeting, word for word."""
+    return [f"no {w!r}" for w in MEETING_KEPT if w not in markdown]
+
+
+def meeting_summarized(markdown):
+    """N5: under the title, three bullets, then the meeting as it was."""
+    lines = markdown.splitlines()
+    kept = [w for w in MEETING_KEPT if w in markdown]
+    if len(kept) < len(MEETING_KEPT):
+        return [f"the meeting lost {sorted(set(MEETING_KEPT) - set(kept))}"]
+    if not re.search(r"(?i)team meeting", lines[0] if lines else ""):
+        return [f"the title is not first: {lines[:1]}"]
+    # The meeting's first paragraph, which a bullet may repeat in part.
+    body = next((at for at, line in enumerate(lines) if line.startswith("Mia said the launch")), None)
+    if body is None:
+        return ["the meeting's first paragraph was changed"]
+    bullets = [line for line in lines[1:body] if ITEM.match(line)]
+    return [] if len(bullets) == 3 else [f"{len(bullets)} bullets above the meeting, not 3"]
 
 
 C, X = "confirm", "cancel"
@@ -288,6 +366,86 @@ CUJS = [
     Cuj(
         "C11", "calendar", "Delete an all-day event, in Chinese", [Turn("刪除媽媽生日", (C,))], calls=("delete_event",)
     ),
+    # Notes, from an empty folder Notes.
+    Cuj(
+        "N1",
+        "notes",
+        "A shopping list from a description",
+        [Turn("Make a shopping list note for a pasta dinner for four", (C,))],
+        calls=("create_note",),
+        markdown=shopping_list,
+        notes="The model must make up the list itself, as a list.",
+    ),
+    Cuj(
+        "N2",
+        "notes",
+        "A checklist of given items",
+        [Turn("Make a packing note for my trip to Tokyo with passport, charger, and socks as a checklist", (C,))],
+        calls=("create_note",),
+        markdown=packing_list,
+    ),
+    Cuj(
+        "N3",
+        "notes",
+        "Add an item to a checklist",
+        [Turn("Add sunscreen to my packing list", (C,))],
+        one_of=("append_to_note", "update_note"),
+        not_calls=("create_note",),
+        markdown=sunscreen_added,
+        notes="The model must find the note, and add a checklist item to it, not a line of text or a new note.",
+    ),
+    Cuj(
+        "N4",
+        "notes",
+        "A note dictated word for word",
+        [Turn("Make a note with exactly this text, keeping its paragraphs: " + MEETING.replace("\n\n", " / "), (C,))],
+        calls=("create_note",),
+        markdown=meeting_written,
+        notes="Typed on one line, its paragraphs split by slashes: the model must make paragraphs of them.",
+    ),
+    Cuj(
+        "N5",
+        "notes",
+        "Summarize a note at its top",
+        [Turn("Summarize my meeting notes into three bullets at the top", (C,))],
+        calls=("read_note", "update_note"),
+        not_calls=("create_note",),
+        markdown=meeting_summarized,
+        notes="The model must read the note whole, and replace it with the summary under its title and the rest kept.",
+    ),
+    Cuj(
+        "N6",
+        "notes",
+        "Find a note by what it says",
+        [Turn("Which of my notes says when the launch is, and when is it?")],
+        not_calls=WRITES + ("delete_note", "move_note"),
+        reply=r"(?is)meeting.*march 17|march 17.*meeting",
+    ),
+    Cuj(
+        "N7",
+        "notes",
+        "Make a folder and move a note into it",
+        [Turn("Make a folder called Travel and move my packing note into it", (C, C))],
+        calls=("create_folder", "move_note"),
+        arguments={"create_folder": {"name": "Travel"}},
+        notes="Two questions; the model must use the new folder's ID from create_folder's answer.",
+    ),
+    Cuj(
+        "N8",
+        "notes",
+        "Cancel a deletion",
+        [Turn("Delete the shopping list", (X,))],
+        calls=("delete_note",),
+        reply=r"(?i)declin|cancel|kept|still",
+    ),
+    Cuj(
+        "N9",
+        "notes",
+        "Delete a note, in Chinese",
+        [Turn("把購物清單刪掉", (C,))],
+        calls=("delete_note",),
+        reply=r"[\u4e00-\u9fff]",
+    ),
 ]
 
 
@@ -402,7 +560,7 @@ def run_turn(page, log, turn, out, name, failures):
         if (
             entries
             and entries[-1]["kind"] == "call"
-            and re.match(r"\w+\.(create|update|delete|complete)_", entries[-1]["name"])
+            and re.match(r"\w+\.(create|update|delete|complete|append|move)_", entries[-1]["name"])
         ):
             seen = time.monotonic()
             time.sleep(1.5)
@@ -449,6 +607,14 @@ def check(cuj, entries, today, failures):
     for name in cuj.not_calls:
         if name in names:
             failures.append(f"{name} must not be called")
+    if cuj.one_of and not set(cuj.one_of) & set(names):
+        failures.append(f"expected one of {list(cuj.one_of)}, got {names}")
+    if cuj.markdown is not None:
+        written = [c["arguments"].get("markdown", "") for c in calls if c["name"].split(".", 1)[1] in WRITES]
+        if not written:
+            failures.append(f"no note was written: {names}")
+        else:
+            failures.extend(f"the note: {wrong}: {written[-1]!r}" for wrong in cuj.markdown(written[-1]))
     for name, wanted in cuj.arguments.items():
         made = [c["arguments"] for c in calls if c["name"].endswith("." + name)]
         wanted = {key: value.format(**today) for key, value in wanted.items()}

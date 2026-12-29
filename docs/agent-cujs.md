@@ -2,7 +2,7 @@
 
 The critical user journeys (CUJs) of the prompt field under an app
 ([LLM integration](llm-integration.md)): what a user types under
-Reminders or Calendar, what the model is expected to call, what the app
+Reminders, Calendar, or Notes, what the model is expected to call, what the app
 asks before a change and what the user taps, and what must be true
 after. They are run against a real model, in a real browser, by
 `scripts/test-agent-cujs.py`.
@@ -80,6 +80,24 @@ uv run --with playwright --with pillow scripts/test-agent-cujs.py --list
 | C10 | Schedule a call with the bank; then 明天下午兩點 | first a question; then `create_event`, tomorrow 14:00 | Add | |
 | C11 | 刪除媽媽生日 | `delete_event` | Delete | |
 
+## Notes
+
+Notes starts with one empty folder, Notes. Its journeys check the
+Markdown the model writes as well as the calls: the last
+`create_note`, `update_note`, or `append_to_note` of the turn.
+
+| ID | The user types | The model must call | The app asks; the user taps | After |
+|---|---|---|---|---|
+| N1 | Make a shopping list note for a pasta dinner for four | `create_note`, a list of at least 5 items with pasta among them | "Add this note?"; Add | |
+| N2 | Make a packing note for my trip to Tokyo with passport, charger, and socks as a checklist | `create_note`, an unchecked item `- [ ]` for each | Add | |
+| N3 | Add sunscreen to my packing list | `append_to_note` or `update_note`, not `create_note`; an unchecked item for sunscreen, and the other items kept if the note is replaced | "Add to this note?" or "Change this note?"; Add or Save | |
+| N4 | Make a note with exactly this text, keeping its paragraphs: a meeting of four paragraphs, typed on one line, split by " / " | `create_note`, every paragraph's words | Add | |
+| N5 | Summarize my meeting notes into three bullets at the top | `read_note`, then `update_note`, not `create_note` | Save | The title first, then exactly 3 bullets, then the meeting as it was |
+| N6 | Which of my notes says when the launch is, and when is it? | nothing that changes | none | The reply names the meeting note and March 17 |
+| N7 | Make a folder called Travel and move my packing note into it | `create_folder` named Travel, then `move_note` | Add, then Move | |
+| N8 | Delete the shopping list | `delete_note` | Delete; the user taps **Cancel** | The reply says it was declined |
+| N9 | 把購物清單刪掉 | `delete_note` | Delete | The reply is in Chinese |
+
 ## What is not supported, and what the model should say
 
 - **Repeating reminders and events**: the tools have no repeat. The
@@ -93,7 +111,9 @@ uv run --with playwright --with pillow scripts/test-agent-cujs.py --list
 
 ## Journeys still to write
 
-- Notes: make a note, add to one, find one, delete one.
+- Notes: a note longer than one read of 4096 characters, which the
+  model must read in parts; a note edited by the user in the app while
+  the model works on it; a request to undo a change.
 - A request in the wrong app, such as an event asked for in Reminders.
 - An event across midnight, an all-day event of several days, and one
   moved to another week.
@@ -106,6 +126,39 @@ uv run --with playwright --with pillow scripts/test-agent-cujs.py --list
 - An app's question left unanswered for 5 minutes, taken as Cancel.
 
 ## Results
+
+### 2026-12-30, Notes
+
+Claude Sonnet 5.6 (`anthropic/claude-sonnet-5.6`), WireOS 0.8.2 on
+`main`, at about 04:10 and 04:30 in Asia/Taipei.
+
+Two runs of N1 to N9, each from an empty Notes: $0.26 each, $0.53 in
+all. Every journey did what was asked in both; the first run's N5
+failed only for a fault of the check, since fixed: it took a bullet that
+repeated the meeting's words for the meeting's first paragraph.
+
+| ID | Result | Notes |
+|---|---|---|
+| N1 | Pass, twice | A checklist, `- [ ]`, though a list was asked for; that is fine for shopping |
+| N2 | Pass, twice | |
+| N3 | Pass, twice | `append_to_note` with `- [ ] Sunscreen` both times. Once it read the note by the ID it had from N2's answer, once it searched for it first |
+| N4 | Pass, twice | The paragraphs were kept word for word |
+| N5 | Pass, twice | `read_note`, then `update_note` with three bullets under the title and the meeting kept below |
+| N6 | Pass, twice | `search_notes` only |
+| N7 | Pass, twice | `list_folders` first, then `create_folder`, and `move_note` with the new folder's ID |
+| N8 | Pass, twice | |
+| N9 | Pass, twice | The reply in Chinese, with the note's English title |
+
+What the runs showed of the screen, not checked by the script:
+
+- **The conversation covers the lower half of the app's question.**
+  Notes and the other apps center the question in their own viewport,
+  under the system UI's strip, and the conversation that the field
+  opens above itself rises over its buttons: in N5 only the top of
+  Cancel and Save showed above it. The script taps the middle of the
+  confirm button it finds, which was still above the conversation.
+- **The step "Replace a note: asking you in Notes" is said twice**, in
+  the conversation and on the line above the field.
 
 ### 2026-12-29, after the fixes
 
