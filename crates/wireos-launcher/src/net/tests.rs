@@ -130,7 +130,44 @@ fn fetches_are_limited_at_once_and_in_a_minute() {
 }
 
 #[test]
-fn an_app_replaced_at_its_place_loses_what_it_was_allowed() {
+fn a_new_version_keeps_the_answers_about_the_hosts_it_still_declares_and_no_others() {
+    let mut net = Net::default();
+    let now = Instant::now();
+    let meteo = fetch("https://api.open-meteo.com/");
+    let nasa = fetch("https://gibs.earthdata.nasa.gov/");
+    for (id, fetch, allowed) in [(0, &meteo, true), (1, &nasa, false)] {
+        net.asking.push_back(Waiting {
+            index: 2,
+            id,
+            fetch: fetch.clone(),
+        });
+        net.answer(allowed);
+    }
+    net.start(Waiting {
+        index: 2,
+        id: 5,
+        fetch: meteo.clone(),
+    });
+    // The new version declares both: both answers stand, and what the
+    // old one waited for is dropped with it.
+    let both = hosts();
+    let dropped = net.replaced(2, &both);
+    assert!(dropped.is_empty());
+    assert!(net.fetching.is_empty());
+    assert_eq!(net.decide(2, &both, &meteo, true, now), Decision::Fetch);
+    assert!(matches!(
+        net.decide(2, &both, &nasa, true, now),
+        Decision::Refuse(_)
+    ));
+    // A version that declares neither forgets both; declared again, each
+    // is asked about again.
+    net.replaced(2, &[]);
+    assert_eq!(net.decide(2, &both, &meteo, true, now), Decision::Ask);
+    assert_eq!(net.decide(2, &both, &nasa, true, now), Decision::Ask);
+}
+
+#[test]
+fn another_app_at_the_place_loses_what_the_one_before_was_allowed() {
     let mut net = Net::default();
     let now = Instant::now();
     let meteo = fetch("https://api.open-meteo.com/");
@@ -140,12 +177,6 @@ fn an_app_replaced_at_its_place_loses_what_it_was_allowed() {
         fetch: meteo.clone(),
     });
     net.answer(true);
-    net.start(Waiting {
-        index: 2,
-        id: 5,
-        fetch: meteo.clone(),
-    });
-    net.forget(2);
-    assert!(net.fetching.is_empty());
+    net.replaced(2, &[]);
     assert_eq!(net.decide(2, &hosts(), &meteo, true, now), Decision::Ask);
 }

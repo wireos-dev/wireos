@@ -55,9 +55,11 @@ impl Service {
     }
 
     /// Records the hosts that generated app `index` declared, and drops
-    /// what an app at its place before was allowed.
+    /// what an app at its place before was allowed or refused but for
+    /// those hosts, which a new version of it keeps (design decision
+    /// 38).
     pub(super) fn declare_hosts(&mut self, index: usize, hosts: Vec<String>) {
-        let dropped = self.networking.net.forget(index);
+        let dropped = self.networking.net.replaced(index, &hosts);
         self.networking.declared.insert(index, hosts);
         for waiting in dropped {
             self.refuse_fetch(&waiting, "the app was replaced");

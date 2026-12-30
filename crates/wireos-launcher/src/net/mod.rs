@@ -223,10 +223,16 @@ impl Net {
         answered
     }
 
-    /// Forgets what app `index` was allowed, and drops what it waits
-    /// for: it was replaced by another app at its place.
-    pub fn forget(&mut self, index: usize) -> Vec<Waiting> {
-        self.grants.retain(|(of, _), _| *of != index);
+    /// Forgets what app `index` was allowed or refused, but for the hosts
+    /// of `kept`, and drops what it waits for: a new version of it
+    /// replaced it at its place (design decision 38), which declares
+    /// `kept`. A host the old version was answered about stays answered
+    /// while the new one still declares it; a host it newly declares is
+    /// asked about again, as is one it declares again after a version
+    /// that did not.
+    pub fn replaced(&mut self, index: usize, kept: &[String]) -> Vec<Waiting> {
+        self.grants
+            .retain(|(of, host), _| *of != index || kept.contains(host));
         self.asked.remove(&index);
         self.recent.remove(&index);
         self.fetching.retain(|_, waiting| waiting.index != index);
