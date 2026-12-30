@@ -1,7 +1,8 @@
 # TODO
 
 Planned work, grouped by area. `[x]` marks a done item, `[ ]` an open one.
-Priorities: `(P1)` next, `(P2)` later, `(P3)` only if time allows.
+Priorities: `(P1)` next, `(P2)` later, `(P3)` only if time allows,
+`(P4)` kept in mind but not planned.
 
 ## Processes
 
@@ -22,6 +23,11 @@ Priorities: `(P1)` next, `(P2)` later, `(P3)` only if time allows.
   over time; show a placeholder if opening is slow. (P2)
 - [ ] A server daemon of its own, apart from the launcher, that users'
   displays connect to. (P2)
+- [ ] A user's session outlives the WebSocket connection: the apps keep
+  running and their state is kept when the display disconnects, and the
+  display finds them again when it reconnects
+  ([principle 5](docs/philosophy.md#5-a-users-session-outlives-a-connection)).
+  A goal of v1.0, set by the owner on 2026-12-30. (P1)
 - [ ] Let one user connect several displays to the same launcher process,
   once users can log in. (P2)
 - [x] Install the system as a systemd service, in `/opt/wireos`, with a
@@ -41,7 +47,7 @@ Priorities: `(P1)` next, `(P2)` later, `(P3)` only if time allows.
   `apparmor=unconfined`, and a private cgroup namespace, which take
   away Docker's own isolation: for trying and developing, not for
   deployment, which stays `install-world.sh`. (P4)
-- [ ] A Mac app, for 1.0 or 1.1: one app bundle that runs the server
+- [ ] A Mac app, for v1.0 or v1.1: one app bundle that runs the server
   locally and holds a native macOS display, so that WireOS runs on a
   Mac with no server of one's own, and then one for Windows; the
   server runs in a small Linux VM in each. Android, iOS, and iPadOS
@@ -52,13 +58,15 @@ Priorities: `(P1)` next, `(P2)` later, `(P3)` only if time allows.
 ## Apps
 
 - [ ] Run OpenClaw as an app in a container. (P1)
-- [ ] Apps in TypeScript, on ViewWire's widgets written again in
+- [x] Apps in TypeScript, on ViewWire's widgets written again in
   TypeScript; only the core of WireOS stays in Rust
   ([design decision 11](docs/design-decisions.md#11-widgets-and-everything-above-them-are-written-in-typescript)).
   The experiments under [TypeScript apps](#typescript-apps) come
   first. (P1)
 - [ ] Add and remove apps while the system runs, instead of a registry
-  compiled into the launcher. (P2)
+  compiled into the launcher. AI-generated apps are added to a
+  connection's copy of the registry already; installed apps are not.
+  (P2)
 - [x] Build every app from source at a locked revision of its
   repository. (P2)
 - [ ] Let apps talk to each other with MCP. (P2)
@@ -77,8 +85,9 @@ Priorities: `(P1)` next, `(P2)` later, `(P3)` only if time allows.
   the model offers when it asks. (P2)
 - [ ] Wrap the prompt's conversation by the display's measure of the
   text, `report_size`, not by an estimate. (P3)
-- [ ] Let the agent reach OpenRouter and no other host, with rules for
-  the network of its sandbox. (P2)
+- [ ] Let the agent reach OpenRouter and no other host: rules for the
+  network of its sandbox, or its traffic sent through the fetcher with
+  OpenRouter as its one host. (P2)
 - [ ] An assistant that reaches every app, with bounds on rate, tokens,
   and spending
   ([open question 12](docs/open-questions.md#12-what-of-the-llm-integration-is-not-decided)). (P2)
@@ -88,13 +97,13 @@ Priorities: `(P1)` next, `(P2)` later, `(P3)` only if time allows.
   built offline and run without a JIT, with the internet through the
   system
   ([design decision 35](docs/design-decisions.md#35-a-model-writes-an-app-from-a-description-which-is-built-offline-and-runs-as-an-untrusted-app-without-a-jit)). (P1)
-- [ ] Decide the security proposals for generated apps
+- [ ] Decide the security proposals for AI-generated apps
   ([open question 13](docs/open-questions.md#13-what-of-ai-generated-apps-is-not-decided)). (P1)
-- [ ] Refuse writable and executable memory to a generated app with a
+- [ ] Refuse writable and executable memory to an AI-generated app with a
   seccomp filter, on top of the JIT being off. (P2)
-- [ ] The user's real location for generated apps, instead of SFO. (P2)
+- [ ] The user's real location for AI-generated apps, instead of SFO. (P2)
 - [x] Copy the generator's kit, `out/generator`, into an installation. (P2)
-- [ ] Mark a generated app's icon as generated. (P3)
+- [ ] Mark an AI-generated app's icon as such. (P3)
 - [x] More models in Settings › System: Claude Sonnet 5.6, Opus 5.6,
   and Fable 5.2, and GPT-6.2 Sol and GPT-6.3 Astra, of like cost. A
   public demo offers GPT-6 Luna alone, and shows the others grayed out,
@@ -102,14 +111,13 @@ Priorities: `(P1)` next, `(P2)` later, `(P3)` only if time allows.
 - [x] DeepSeek V4.1 Flash in Settings › System › Model, which a public
   demo offers too, beside GPT-6 Luna, the default. Asked by the owner
   on 2026-12-30. (P1)
-- [ ] Try the models added on 2026-12-30, Claude Sonnet 5.6, Opus 5.6,
-  and Fable 5.2, GPT-6.2 Sol, GPT-6.3 Astra, and DeepSeek V4.1 Flash,
-  at the agent's CUJs
-  and at AI-generated apps, and record it in
-  [docs/experiments](docs/experiments), as design decision 36 asks
-  before a model is offered. (P1)
-- [ ] Decide whether Settings › System › Model offers DeepSeek V4.1
-  Flash. (P2)
+- [ ] Try the dearer models added on 2026-12-30, Claude Sonnet 5.6,
+  Opus 5.6, and Fable 5.2, GPT-6.2 Sol, and GPT-6.3 Astra, at the
+  agent's CUJs and at AI-generated apps, and record it beside
+  [the agent's models, and its cache](docs/experiments/agent-models-and-cache.md),
+  as design decision 36 asks before a model is offered. (P1)
+- [x] Decide whether Settings › System › Model offers DeepSeek V4.1
+  Flash: it does, the owner decided on 2026-12-30. (P2)
 - [x] "Use my own OpenRouter API key" in Settings › System: kept in
   memory only, gone when the page is reloaded, and unlocking the
   dearer models on a demo. Asked by the owner on 2026-12-30. (P1)
@@ -130,18 +138,26 @@ Priorities: `(P1)` next, `(P2)` later, `(P3)` only if time allows.
 - [ ] Fold AI-generated apps into cards at the left, as the
   orchestrator does; they are ephemeral by default. Asked by the owner
   on 2026-12-30. (P2)
-- [ ] Compare DeepSeek V4.1 Flash and GPT-6 Luna on AI-generated apps
+- [x] Compare DeepSeek V4.1 Flash and GPT-6 Luna on AI-generated apps
   and the agent's CUJs, with reasoning kept across rounds, and record
-  it in [docs/experiments](docs/experiments). (P1)
+  it: [the agent's models, and its cache](docs/experiments/agent-models-and-cache.md). (P1)
 - [ ] The system on an iPhone's small screen: the bar, the prompt
   field, the system menu, and the apps laid out for a narrow viewport.
   Asked by the owner on 2026-12-30. (P2)
-- [ ] Use one AI-generated term throughout: "AI-generated app", not
-  "generated app" or "an app a model writes". (P2)
-- [ ] Send the agent's traffic through the fetcher, with OpenRouter as
-  its one host. (P2)
+- [x] Use one term throughout the documents: "AI-generated app", not
+  "generated app" or "an app a model writes". Identifiers and file
+  names, such as `generative-apps.md` and `Kind::Generated`, keep
+  theirs. (P2)
+- [x] A light look for the List demo, with a switch under the list, to
+  judge a fade over a light app; the scene `list-light`. Asked by the
+  owner on 2026-12-30. (P2)
+- [ ] Fade a tall system menu's rows into a color that suits a light
+  app, not the dark panel's alone. Deferred by the owner on
+  2026-12-30: the basics and the UX experiments come first. (P4)
 - [x] Tools for Calendar, Reminders, and Notes. (P1)
-- [ ] Keep an app that keeps its data in memory running when it is
+- [ ] Sync Calendar with the user's Google Calendar, both ways, once
+  users sign in. A goal of v1.0, set by the owner on 2026-12-30. (P1)
+- [x] Keep an app that keeps its data in memory running when it is
   closed, until the launcher service ends
   ([design decision 27](docs/design-decisions.md#27-an-app-that-keeps-data-in-memory-runs-until-the-launcher-service-ends)). (P1)
 - [ ] A web browser, Google Chrome, as an app the user browses with:
@@ -247,9 +263,9 @@ Work on a port itself is in
   in place of the five built in. (P3)
 - [x] Choose the Terminal's theme in the Settings app, among 27 of
   Ghostty's themes, each a card with a preview the port draws as data,
-  and take the themes out of its system menu (0.8.1). (P1)
+  and take the themes out of its system menu (v0.8.1). (P1)
 - [x] Let the system UI scroll a system menu taller than the screen
-  (0.9). (P1)
+  (v0.9). (P1)
 - [x] Show that a tall system menu scrolls, with a fade at its edge (a
   layer over the rows at the edge, whose `background_gradient` goes from
   clear to the panel's color, so that the rows fade under it; it takes
@@ -381,8 +397,9 @@ and run on Bun, each built into one executable
   that is called, not only loaded. (P2)
 - [ ] Move apps to Bun's ahead-of-time compiler, `--aot`, once Bun no
   longer calls it experimental: half the memory, and a start in 15 ms. (P2)
-- [ ] Have a language model write a small app against the library from
-  its documents alone. (P2)
+- [x] Have a language model write a small app against the library from
+  its documents alone: AI-generated apps, from
+  [the reference](agent/src/generate/reference.md). (P2)
 - [ ] Keep each app's executable small: about 154 MB of each is the
   runtime, and an installed version takes 2.4 GB. One Bun bound
   read-only into every sandbox, as AI-generated apps already run, is
@@ -391,7 +408,8 @@ and run on Bun, each built into one executable
 
 ## Isolation
 
-- [ ] Log in users. (P1)
+- [ ] Let users register and sign in. A goal of v1.0, set by the owner
+  on 2026-12-30. (P1)
 - [x] Step 1: start each app in namespaces of its own, with bubblewrap:
   no files but its own program and the system's libraries, no other
   process, no network
@@ -408,7 +426,9 @@ and run on Bun, each built into one executable
   ([design decision 19](docs/design-decisions.md#19-a-port-is-built-in-a-container-image-and-run-from-its-root-file-system));
   the apps written for WireOS do not. (P2)
 - [ ] Step 4: let an app reach the hosts its entry in the registry
-  names, and no others, and give it storage for each user. (P2)
+  names, and no others, and give it storage for each user. An
+  AI-generated app reaches the hosts it declared and the user allowed,
+  through the area `net`; the other apps have no network. (P2)
 - [ ] Step 5: filter the system calls an app may make, with seccomp. (P2)
 - [ ] Decide which Linux user each process runs as
   ([open question 2](docs/open-questions.md#2-which-linux-user-does-each-process-run-as)). (P2)
@@ -448,7 +468,7 @@ and run on Bun, each built into one executable
 - [ ] **Settings…** in an app's system menu, which the system adds and
   which opens the Settings app at that app: a reserved item id, and a
   way for the service to open an app at a place in it. Not built in
-  0.8.0. (P2)
+  v0.8.0. (P2)
 - [ ] A string setting's field in the Settings app is inside the
   page's scroll view, where the web display neither drew nor focused
   the field of a choice among many. No setting is a free string yet;
@@ -483,15 +503,15 @@ and run on Bun, each built into one executable
 
 ## Website
 
-- [ ] A website at wireos.dev, beside the demo at demo.wireos.dev:
+- [x] A website at wireos.dev, beside the demo at demo.wireos.dev:
   what WireOS is, the tour, and links to the demo and the
-  repositories. Raised by the owner on 2026-12-29. (P2)
-- [ ] Record the clips again once 0.9.0 is released, with
+  repositories, in the repository `wireos-dev.github.io`. Raised by the
+  owner on 2026-12-29. (P2)
+- [ ] Record the clips again once v0.9.0 is released, with
   `scripts/record.py`: Calendar with the model, Reminders with the
   model, Notes with rich text, and the Terminal; put them in the
   `media` repository under new names and link them from the README.
-  Asked by the owner on 2026-12-29. If generated apps (an app made
-  from a description typed on the home screen) work, record again in
+  Asked by the owner on 2026-12-29. If AI-generated apps work, record again in
   this order: Calendar and Reminders with the model, then generating
   an app, then Notes with rich text and the Terminal; the owner said
   so on 2026-12-30. (P1)
