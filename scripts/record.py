@@ -507,19 +507,15 @@ CLIPS = {
     "try": [Hold(200), Glide(*shots.icon("Calendar"), 300), Tap(), Hold(600), *tap(HOME_BUTTON, 200), Hold(600)],
 }
 
-# What the demo asks the model to write, and then to change in it: of
-# the descriptions tried, one whose app computes something that can be
-# checked, the day length, and came out right every time.
+# What the demo asks the model to write: of the descriptions tried, one
+# whose app computes something that can be checked, the day length, and
+# came out right every time (docs/experiments/cut-off-rounds.md).
 DESCRIPTION = "a chart of the day length in San Francisco over the year, with today marked"
-CHANGE = "also show Taipei, for comparison"
-# The field under an AI-generated app that changes it, "Change this
-# app…", where a native app's prompt field is.
-CHANGE_FIELD = shots.PROMPT_FIELD
 
 
 # The demo of AI-generated apps and the model, in phases: an app written
-# from a description typed on the home screen, its wait cut; the app
-# changed with the field under it; the model moving meetings in Calendar
+# from a description typed on the home screen, its wait cut; the model
+# moving meetings in Calendar
 # and adding reminders before a trip; and rich text in Notes.
 AI_TOUR = {
     "generate": [
@@ -527,17 +523,7 @@ AI_TOUR = {
         Generate(DESCRIPTION),
         Hold(1800),
         *tap(GENERATED_ICON, 600, quick=True),
-        Hold(2200),
-    ],
-    # The service restarts the app in its slot with the new version
-    # during the cut, and says what changed in the conversation, which
-    # covers the app's lower part until it is closed.
-    "change": [
-        Hold(800),
-        Generate(CHANGE, field=CHANGE_FIELD),
-        Hold(1500),
-        Close(),
-        Hold(2000),
+        Hold(3000),
         *tap(HOME_BUTTON, 500),
         Hold(900),
     ],
