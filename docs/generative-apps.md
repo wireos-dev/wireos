@@ -150,7 +150,7 @@ There is no location yet. The model is told that the user is at San
 Francisco International Airport (SFO), 37.62 N, 122.38 W, unless the
 user names another place, and not to ask; `USER_LOCATION` in
 `agent/src/generate/prompt.ts` is that one constant. Where the real
-location comes from is [open question 13](open-questions.md#13-what-of-generated-apps-is-not-decided).
+location comes from is [open question 13](open-questions.md#13-what-of-ai-generated-apps-is-not-decided).
 
 ## What it costs, measured
 
@@ -328,4 +328,4 @@ off, and to need its own budget if it is ever on.
 
 ### Open questions
 
-Listed in [open question 13](open-questions.md#13-what-of-generated-apps-is-not-decided).
+Listed in [open question 13](open-questions.md#13-what-of-ai-generated-apps-is-not-decided).

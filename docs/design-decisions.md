@@ -388,7 +388,7 @@ sandbox yet.
 
 **Decided:** 2026-12-26
 
-ViewWire had versions of its own, up to 0.2.3. The other three
+ViewWire had versions of its own, up to v0.2.3. The other three
 repositories had none: their `Cargo.toml` said 0.1.0 and nothing was
 tagged.
 
@@ -401,7 +401,7 @@ tagged.
   ([Building and running WireOS](building-and-running.md#releases)).
   Updating the lock with `scripts/bump-world.sh` releases nothing.
 - **A repository that did not change gets the new version too.**
-- **The first such version is 0.3.0**, the next after ViewWire's 0.2.3.
+- **The first such version is v0.3.0**, the next after ViewWire's v0.2.3.
 - **This holds for the repositories in `world.lock`.** An app that is
   not built from the lock, such as one that comes as a container image,
   has versions of its own, and has to agree with the system on the
@@ -492,6 +492,12 @@ the cost per process decides how many users a machine serves.
 | Bun with `--aot` now | Experimental; it warns about a module that an AI provider's SDK uses |
 | Bun or Node running the source | More memory and slower startup than one executable, and files for the app to find at runtime |
 | Deno | Its team joined Cloudflare in October 2026, and the runtime gets only fixes for a year |
+
+**Note, 2026-12-30.** An AI-generated app is not built into an
+executable: it is one JavaScript bundle that runs on the Bun of the
+generator's kit, which every such app shares, with `BUN_JSC_useJIT=0`
+([decision 35](#35-a-model-writes-an-app-from-a-description-which-is-built-offline-and-runs-as-an-untrusted-app-without-a-jit)).
+The apps that come with the system are still one executable each.
 
 ## 15. The launcher is a service and an app
 
@@ -1007,7 +1013,7 @@ display's to name.**
   the terminal's on a Mac, as in Ghostty for macOS.
 - **The system UI shows the first key** of an item, after the
   modifier, which the service tells it with the menu: `⌘=` or
-  `Ctrl+=`. (Since 0.8.2 the modifier and the key are drawn apart, as
+  `Ctrl+=`. (Since v0.8.2 the modifier and the key are drawn apart, as
   a Mac's menus draw them, with the key in a column of its own and
   shown as people know it: `⌘ +` and `Ctrl +` for `=`, `−` for `-`.)
 
@@ -1141,7 +1147,7 @@ writes at run time, such as the journal, is the service's data and not
 the installation's; a reverse proxy is the administrator's.
 
 - The files are root's and read-only to the service, which writes
-  nothing: an app that escaped its sandbox as `wireos` could not change
+  only to its private `/tmp`: an app that escaped its sandbox as `wireos` could not change
   the system that runs the next session.
 - **The unit confines the server, and every app with it**, since a
   child inherits it: no capabilities, `NoNewPrivileges`, a user
@@ -1154,7 +1160,11 @@ the installation's; a reverse proxy is the administrator's.
   breaks. `systemd-analyze security` rates its exposure 3.0, "OK".
 - `MemoryDenyWriteExecute` is left out, though the apps run with it:
   Bun's JavaScript engine then has no JIT, and a loop measured 7 times
-  slower.
+  slower. (Which loop was not recorded. The 2.2 times of
+  [AI-generated apps](generative-apps.md#decided-no-jit), 436 ms
+  against 202 ms, is another loop, with the JIT turned off by
+  `BUN_JSC_useJIT=0`; how much slower code is without a JIT depends on
+  the code.)
 - The address is set when installing, `127.0.0.1:8080` by default,
   behind a proxy. There is no configuration file: one more file for
   the uninstallation to know about, for one setting.
@@ -1167,7 +1177,7 @@ the installation's; a reverse proxy is the administrator's.
   unit it was installed with, so that going back to a version installed
   with `--demo`, whose name ends in `-demo`, or without it, runs it as
   it ran. Each version holds the apps' executables, the images of the
-  ports, and the generator's kit, some 2.4 GB, hence 3. Until 0.8.1 an
+  ports, and the generator's kit, some 2.4 GB, hence 3. Until v0.8.1 an
   upgrade replaced `/opt/wireos`, and there was nothing to go back to.
 - **The model's key is the administrator's**, in
   `/opt/wireos/etc/openrouter.toml`, root's, mode 600, in a directory
@@ -1193,9 +1203,9 @@ the installation's; a reverse proxy is the administrator's.
   configuration management, is used as it is. The uninstallation
   leaves it, as packages leave theirs: removing one may leave files
   that it owns elsewhere without an owner, and a UID used again would
-  own them. Until 0.8.1 the script made it and removed it; from 0.8.1
+  own them. Until v0.8.1 the script made it and removed it; from v0.8.1
   the administrator made it, which made the README's steps longer, and
-  0.9 goes back to making it.
+  v0.9 goes back to making it.
 
 | Alternative | Why not |
 |---|---|
@@ -1253,7 +1263,7 @@ and the launcher service talk, which answers part of
 
 ## 31. Every app's settings are (app, key) → value, in one store that the system keeps
 
-**Decided:** 2026-12-29 (a draft, for 0.8.0). **Changed** 2026-12-29,
+**Decided:** 2026-12-29 (a draft, for v0.8.0). **Changed** 2026-12-29,
 as it was built: a port declares its settings in a `settings.json` of
 its recipe, not in `port.toml`, and its adapter has no `on-change`.
 
@@ -1355,7 +1365,7 @@ display or of the app alone.
 
 ## 33. A choice may carry a preview, a drawing as data that the Settings app draws knowing nothing of the app
 
-**Decided:** 2026-12-29, for 0.8.1
+**Decided:** 2026-12-29, for v0.8.1
 
 A theme is known by its colors, not by its name, and the Terminal's
 1,243 names, in a list or in its system menu, were hard to choose from.
@@ -1393,7 +1403,7 @@ each.
 
 ## 34. A model is reached by an agent process of the system's, and acts only through the launcher service's tools
 
-**Decided:** 2026-12-29, for 0.9.0
+**Decided:** 2026-12-29, for v0.9.0
 
 How WireOS calls a large language model; [LLM integration](llm-integration.md)
 has the design. It answers what
@@ -1449,11 +1459,11 @@ left open: where the agent runs, and what the user approves.
 
 ## 35. A model writes an app from a description, which is built offline and runs as an untrusted app without a JIT
 
-**Decided:** 2026-12-30, for 0.9.0; the security proposals in
-[Generated apps](generative-apps.md#security) are not decided
+**Decided:** 2026-12-30, for v0.9.0; the security proposals in
+[AI-generated apps](generative-apps.md#security) are not decided
 
 The user types what app they want in a field on the home screen, and a
-model writes it; [Generated apps](generative-apps.md) has the design.
+model writes it; [AI-generated apps](generative-apps.md) has the design.
 
 - **The field is the system UI's**, a pill near the bottom of the home
   screen, as a phone's search bar, whenever the generator's kit is
@@ -1470,9 +1480,9 @@ model writes it; [Generated apps](generative-apps.md) has the design.
 - **The trial** runs the bundle in its sandbox, in a scene nobody sees,
   taps and types as the model asks, and answers with the screen as
   text.
-- **A generated app is an untrusted app**: bubblewrap, an app's limits,
+- **An AI-generated app is an untrusted app**: bubblewrap, an app's limits,
   the permission `net` alone, its data in memory, for the session.
-- **Generated apps run without a JIT**: `BUN_JSC_useJIT=0` for their
+- **AI-generated apps run without a JIT**: `BUN_JSC_useJIT=0` for their
   process only, which a test verifies by the absence of writable and
   executable memory.
 - **The internet is mediated**: `net.fetch`, answered by the service,
@@ -1490,15 +1500,15 @@ model writes it; [Generated apps](generative-apps.md) has the design.
 |---|---|
 | The launcher app draws the field and relays the prompt | The launcher app is replaceable and untrusted; a field that starts code that runs on the server, and spends the owner's money, belongs to the system, as the prompt field under an app does |
 | The model writes HTML for a web view | The display has no web view, and an app of the system is a ViewWire app; HTML would run on the user's device, not in the sandbox |
-| The generated app runs in the agent's process, or in the service | Untrusted code next to the key, or in the one process that is trusted |
+| The AI-generated app runs in the agent's process, or in the service | Untrusted code next to the key, or in the one process that is trusted |
 | Installing packages from npm for the app | The network in the build, and code nobody chose |
-| A generated app with its own network | It could reach the server's network and send what it has anywhere; the fetcher refuses private addresses, and the user sees each host |
+| An AI-generated app with its own network | It could reach the server's network and send what it has anywhere; the fetcher refuses private addresses, and the user sees each host |
 | A fetch of any host, without a question | A prompt-injected app could send its data anywhere |
 | The JIT on, for speed | A JIT is the most common way from a bug in the engine to code execution, and the apps are untrusted; a UI does not need the speed |
 
 ## 36. The model is a setting of the system, and the file keeps only the key
 
-**Decided:** 2026-12-30, for 0.9.0
+**Decided:** 2026-12-30, for v0.9.0
 
 Which model the agent asks is the user's choice, made in the Settings
 app, Model under System, and not a line of `.config/openrouter.toml`.
@@ -1506,9 +1516,8 @@ app, Model under System, and not a line of `.config/openrouter.toml`.
 - **A choice among models**: an `enum` of OpenRouter's IDs in the
   system's declaration, `crates/wireos-launcher/src/settings/system.json`,
   each with its title. GPT-6 Luna, `openai/gpt-6-luna`, then the cheapest, is
-  the default. A model was to be added once an experiment
-  ([docs/experiments](experiments)) found it good enough at the agent's
-  CUJs and at writing apps; on 2026-12-30 the owner asked for Claude
+  the default. A model was to be added once an experiment found it good
+  enough at the agent's CUJs and at writing apps; on 2026-12-30 the owner asked for Claude
   Sonnet 5.6, Claude Opus 5.6, and Claude Fable 5.2, and OpenAI's models
   of like price, GPT-6.2 Sol (as Sonnet, $2 and $10 a million tokens)
   and GPT-6.3 Astra (as Fable, $8 and $40; OpenAI has none at Opus's $4
@@ -1516,7 +1525,11 @@ app, Model under System, and not a line of `.config/openrouter.toml`.
   then, and still need that experiment ([TODO](../TODO.md)). DeepSeek
   V4.1 Flash, `deepseek/deepseek-v4.1-flash`, the undated ID, at $0.05
   and $0.24, cheaper than Luna's $0.10, was added on 2026-12-30 too, at
-  the owner's request; GPT-6 Luna stays the default.
+  the owner's request; GPT-6 Luna stays the default. The experiment
+  [the agent's models, and its cache](experiments/agent-models-and-cache.md)
+  compared the two, once each: Luna made the same five apps for a third
+  of DeepSeek's cost and passed 17 of 20 journeys against 15. The
+  dearer models are not measured yet.
 - **A public demo offers GPT-6 Luna and DeepSeek V4.1 Flash** on the
   server's key, which every visitor spends, the two cheapest: the others
   are shown grayed out, "(unavailable in demo mode)", and the service refuses them, whatever the Settings

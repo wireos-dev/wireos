@@ -89,7 +89,7 @@ Priorities: `(P1)` next, `(P2)` later, `(P3)` only if time allows.
   system
   ([design decision 35](docs/design-decisions.md#35-a-model-writes-an-app-from-a-description-which-is-built-offline-and-runs-as-an-untrusted-app-without-a-jit)). (P1)
 - [ ] Decide the security proposals for generated apps
-  ([open question 13](docs/open-questions.md#13-what-of-generated-apps-is-not-decided)). (P1)
+  ([open question 13](docs/open-questions.md#13-what-of-ai-generated-apps-is-not-decided)). (P1)
 - [ ] Refuse writable and executable memory to a generated app with a
   seccomp filter, on top of the JIT being off. (P2)
 - [ ] The user's real location for generated apps, instead of SFO. (P2)

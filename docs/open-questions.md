@@ -289,44 +289,17 @@ What is not known:
 
 ## 10. How does an AI agent reach the apps?
 
-**Raised:** 2026-12-29
+**Raised:** 2026-12-29. **Answered:** 2026-12-30, for v0.9.0.
 
-### Question
-
-Apps are MCP servers, and an AI agent is their client through a system
-service
-([design decision 28](design-decisions.md#28-apps-are-mcp-servers-and-an-agent-reaches-them-through-a-system-service)).
-How do the messages travel, where does the agent run, and what may it
-do without asking the user?
-
-Decided so far
-([design decision 30](design-decisions.md#30-mcp-travels-on-the-system-channel-and-the-launcher-service-merges-the-apps-tools)):
-MCP travels on the system channel, the service merges every app's
-tools into one server, each name prefixed by its app, and an app that
-is not running is started hidden for a call. Where the agent runs and
-what the user approves: [design decision 34](design-decisions.md#34-a-model-is-reached-by-an-agent-process-of-the-systems-and-acts-only-through-the-launcher-services-tools),
-a draft for 0.9.0.
-
-### Options and parts
-
-- **The transport between the service and an app**: a socket of its
-  own, as the system channel is, carrying MCP's messages, which the
-  service passes on and can log and limit; or MCP's methods on the
-  system channel itself, which today carries only the app's requests
-  and the service's events, not requests the service makes.
-- **Which apps are reached**: only those that are running, or the
-  service starts an app without a screen to answer a call. Today an app
-  that keeps its data runs until the service ends
-  ([design decision 27](design-decisions.md#27-an-app-that-keeps-data-in-memory-runs-until-the-launcher-service-ends)).
-- **The agent**: a process of its own in a sandbox, with the network to
-  reach a model's provider and nothing else, or a model reached by the
-  service itself.
-- **Approval**: tools that change data, such as deleting an event, are
-  shown to the user before they run, as their annotations say; or
-  every call is shown, at first.
-- **One list or many**: the service merges every app's tools into one
-  server for the agent, with each tool's name prefixed by its app, or
-  the agent sees one server for each app.
+How the messages travel, which apps are reached, and that the service
+merges every app's tools into one server:
+[design decision 30](design-decisions.md#30-mcp-travels-on-the-system-channel-and-the-launcher-service-merges-the-apps-tools).
+Where the agent runs, a process of its own in a sandbox with a network,
+and what the user approves, a change in the app's own UI:
+[design decision 34](design-decisions.md#34-a-model-is-reached-by-an-agent-process-of-the-systems-and-acts-only-through-the-launcher-services-tools),
+which is built. The number is kept so that links to it hold; what of
+the agent is still open is in
+[question 12](#12-what-of-the-llm-integration-is-not-decided).
 
 ## 11. What of unified settings is not decided?
 
@@ -391,20 +364,35 @@ has the design. Not decided:
 - **Agents that run on their own**, on a schedule, and how the user
   sees and stops one.
 - **More than one provider**: a local model, or a provider's own API.
-- **Telling that the model asks**: 0.9.0 takes a reply that ends in a
+- **Which models are offered, and on what evidence**: design decision
+  36 meant a model to be added after an experiment found it good
+  enough, but GPT-6.2 Sol, Claude Opus 5.6, Claude Fable 5.2, and
+  GPT-6.3 Astra were added at the owner's request before any; only GPT-6
+  Luna and DeepSeek V4.1 Flash were measured
+  ([the experiment](experiments/agent-models-and-cache.md)). Whether a
+  model that does worse is taken out, and who decides.
+- **The user's own key beyond the connection**: it is kept in the
+  launcher service's memory and gone with the page. Once users log in,
+  whether it is stored, encrypted, for the user, and whether ViewWire's
+  text field gets a secret kind so that the display does not keep it
+  as typed text.
+- **What a demo spends**: the server's key pays for the two cheapest
+  models for every visitor, bounded only per prompt; a budget per day,
+  per connection, or per address.
+- **Telling that the model asks**: v0.9.0 takes a reply that ends in a
   question mark as a question; a tool the model calls to ask, or a
   structured answer, would not depend on punctuation.
 - **Wrapping text by the display's own measure**: the system UI wraps
   the conversation by estimated widths; the display's `report_size`
   would tell it where a line really ends.
 
-## 13. What of generated apps is not decided?
+## 13. What of AI-generated apps is not decided?
 
 **Raised:** 2026-12-30
 
 [Design decision 35](design-decisions.md#35-a-model-writes-an-app-from-a-description-which-is-built-offline-and-runs-as-an-untrusted-app-without-a-jit)
 decides that apps are generated, offline, and run without a JIT;
-[Generated apps](generative-apps.md#security) lays out the proposals.
+[AI-generated apps](generative-apps.md#security) lays out the proposals.
 Not decided:
 
 - **The security proposals**, each of them: the threat model, the
@@ -421,6 +409,6 @@ Not decided:
   shared app keeps the hosts it was allowed.
 - **Changing an app the user did not make with this conversation**,
   such as a built-in one: a model that rewrites any app.
-- **A mark on a generated app's icon**, so that it is not mistaken for
+- **A mark on an AI-generated app's icon**, so that it is not mistaken for
   one of the system's.
 
