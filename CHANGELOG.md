@@ -98,8 +98,11 @@ one-line summary.
   DeepSeek V4.1 Flash alone, shows the others grayed out, "(unavailable in demo
   mode)", and the service refuses them
   ([design decision 36](docs/design-decisions.md#36-the-model-is-a-setting-of-the-system-and-the-file-keeps-only-the-key)).
-- "Use My Own OpenRouter API Key" in Settings › System: a field that
-  shows marks for what is typed, whose key the launcher service keeps in
+- "Use My Own OpenRouter API Key" in Settings › System: a plain field,
+  which shows what is typed or pasted, as the owner decided on
+  2026-12-31, since a key is not remembered at a glance; once given, the
+  row says only that the user's key is in use, with Remove. The
+  launcher service keeps the key in
   memory for the connection alone, never stored, logged, or said back,
   and gives the agent, which it starts again for it. With it every
   model can be chosen on a demo too

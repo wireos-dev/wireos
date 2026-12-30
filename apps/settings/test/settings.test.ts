@@ -119,21 +119,25 @@ test("a model a demo does not offer is grayed out until the user gives a key", a
   expect(bench.texts()).toContain("The server's key is in use.");
   expect(bench.texts()).toContain("With it, every model can be chosen.");
 
-  // The key is typed into a field that shows marks alone.
+  // The key is typed, or pasted, into a plain field, which shows it.
   const field = bench.fields()[0];
   if (field === undefined) {
     throw new Error("no field");
   }
   bench.typeInto(field.layer, "sk-or-v1-mine");
   await settle(bench);
-  expect(bench.fields()[0]?.value).toBe("\u2022".repeat(13));
-  expect(bench.texts().join("\n")).not.toContain("sk-or-v1-mine");
+  expect(bench.fields()[0]?.value).toBe("sk-or-v1-mine");
   bench.submit();
   await settle(bench);
   expect(editor.asked).toEqual(["setApiKey"]);
   expect(editor.ownKey).toBe("sk-or-v1-mine");
+  // Once given, the key is not shown: the row says that it is in use.
   expect(bench.texts()).toContain("Remove");
+  expect(bench.texts()).toContain("Your own key");
   expect(bench.texts().join("\n")).not.toContain("sk-or-v1-mine");
+  expect(bench.fields().map((shown) => shown.value)).not.toContain(
+    "sk-or-v1-mine",
+  );
   // Every model can be chosen now.
   expect(bench.texts()).not.toContain("unavailable in demo mode");
   bench.tapText("Claude Opus 5.6");

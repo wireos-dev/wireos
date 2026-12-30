@@ -495,11 +495,14 @@ no key at all.
   ([system channel](system-channel.md#the-area-settings)).
 - **It is never said back.** `settings.app` for the system says only
   whether the user's key or the server's is used, `apiKey: {own,
-  server}`. The field shows a mark for each character typed, and the
-  Settings app keeps what was typed in its own memory, so the key is
-  never in a view, and so never in the scene graph the display is sent.
-  The display has it as it is typed, being where it is typed. ViewWire's
-  text field has no secret kind yet ([TODO](../TODO.md)).
+  server}`, and once the key is given the row says only that it is in
+  use, with Remove.
+- **It is shown while it is typed.** The field is a plain text field:
+  what is typed or pasted is in the Settings app's view, and so in the
+  scene graph sent to the user's own display, until it is given. It is
+  not masked, as the owner decided on 2026-12-31: an API key is not
+  something one remembers at a glance, and a plain field takes a paste
+  as any other does.
 - **It reaches the agent as the server's does**, in `agent.start` on
   the agent's standard input. The agent holds the key it was started
   with, so a new key, or the user's taken back, stops the agent of the
@@ -547,8 +550,8 @@ that it was refused, and where to give another.
   the model's provider, is the provider's to keep by its terms. The
   line under the field names the model.
 - **The user's own key is the connection's**: no app but the Settings
-  app can give it, none can read it, and it is never stored, logged, or
-  sent to an app or the display. An app that escaped its sandbox could
+  app can give it, none can read it, and once given it is never stored,
+  logged, or sent to an app or the display. An app that escaped its sandbox could
   read the service's memory as it could the server's key.
 - **A public demo spends its operator's key**: every visitor can, on
   GPT-6 Luna and DeepSeek V4.1 Flash alone, the cheapest of the

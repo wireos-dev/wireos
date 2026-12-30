@@ -6,7 +6,7 @@
 // among many, a grid of cards for a choice whose choices have previews,
 // the value alone for a choice of one, and a field for a string. A setting the user set has
 // Reset, and each app's page ends with Restore Defaults. The system's
-// page also takes the user's own OpenRouter API key, in a masked field,
+// page also takes the user's own OpenRouter API key, in a plain field,
 // which the system keeps in memory for the connection and never says
 // back; a choice that cannot be chosen now, as a model a public demo
 // does not offer on the server's key, is shown grayed out with why.
@@ -35,14 +35,7 @@ import type {
   SettingsEditorArea,
 } from "wireos";
 import { Tap, previewView } from "./preview.tsx";
-import {
-  atFraction,
-  fraction,
-  masked,
-  shown,
-  stepped,
-  unmasked,
-} from "./values.ts";
+import { atFraction, fraction, shown, stepped } from "./values.ts";
 
 export type Msg =
   | { readonly kind: "apps"; readonly apps: readonly SettingsApp[] }
@@ -60,7 +53,7 @@ export type Msg =
   | { readonly kind: "more" }
   | { readonly kind: "closeChooser" }
   | { readonly kind: "back" }
-  | { readonly kind: "keyDraft"; readonly shown: string }
+  | { readonly kind: "keyDraft"; readonly text: string }
   | { readonly kind: "useKey" }
   | { readonly kind: "clearKey" };
 
@@ -181,7 +174,7 @@ export class SettingsAppView implements App<Msg> {
   /** What is typed in a string's field and not yet set. */
   private drafts = new Map<string, string>();
   private chooser: Chooser | undefined;
-  /** The OpenRouter API key being typed, which the field shows masked. */
+  /** The OpenRouter API key being typed. */
   private keyDraft = "";
   private width = 800;
   /** Which pane a narrow screen shows. */
@@ -347,7 +340,7 @@ export class SettingsAppView implements App<Msg> {
         this.pane = "apps";
         break;
       case "keyDraft":
-        this.keyDraft = unmasked(this.keyDraft, message.shown);
+        this.keyDraft = message.text;
         break;
       case "useKey": {
         const key = this.keyDraft.trim();
@@ -765,9 +758,10 @@ export class SettingsAppView implements App<Msg> {
     );
   }
 
-  /** The user's own OpenRouter API key: whose key is used, and a masked
-   * field to give one, or Remove for the one given. The key is never
-   * shown, and never comes back from the system. */
+  /** The user's own OpenRouter API key: whose key is used, and a field
+   * to give one, or Remove for the one given. The field shows what is
+   * typed, as any field does; once given, the key never comes back from
+   * the system, and the row says only that it is in use. */
   private keyRow(
     state: ApiKeyState,
     settings: readonly SettingInfo[],
@@ -805,7 +799,7 @@ export class SettingsAppView implements App<Msg> {
         {state.own ? (
           <Row sizing={FILL_WIDTH} gap={6} vertical="center">
             <Label font={ROW_FONT} color={SECONDARY} sizing={FILL_WIDTH}>
-              {masked("sk-or-v1-key")}
+              Your own key
             </Label>
             <Button colors={DANGER} onTap={{ kind: "clearKey" }}>
               Remove
@@ -814,11 +808,11 @@ export class SettingsAppView implements App<Msg> {
         ) : (
           <Row sizing={FILL_WIDTH} gap={6} vertical="center">
             <TextField
-              text={masked(draft)}
+              text={draft}
               placeholder="sk-or-v1-…"
               font={ROW_FONT}
               color={TEXT}
-              onChange={(typed) => ({ kind: "keyDraft", shown: typed })}
+              onChange={(typed) => ({ kind: "keyDraft", text: typed })}
               onSubmit={() => ({ kind: "useKey" })}
               sizing={FILL_WIDTH}
               style={{ backgroundColor: FIELD, cornerRadius: 8 }}

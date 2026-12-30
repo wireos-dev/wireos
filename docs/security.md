@@ -660,12 +660,15 @@ everything `nosuid`. `privilege_tests` tries it from inside each.
   cannot tell from one that follows a tap.
 - **The user's own OpenRouter API key is in the launcher service's
   memory** for the connection: it is never written to the settings
-  store, a file, or the log, and never sent to an app or the display;
+  store, a file, or the log, and once given never sent to an app or the
+  display;
   only the Settings app, with `settingsEditor`, can give it or take it
   back, and nothing says it back
-  ([LLM integration](llm-integration.md#the-users-own-key)). The display
-  has it as it is typed, in a text field with no secret kind, though
-  the Settings app shows marks in its place. An app that escaped its
+  ([LLM integration](llm-integration.md#the-users-own-key)). Before
+  it is given, the Settings app holds it as it is typed, in a plain
+  text field, whose view, and so the scene graph sent to the user's own
+  display, shows it; it is not masked, as the owner decided on
+  2026-12-31. An app that escaped its
   sandbox could read the service's memory, as it could the server's
   key.
 - **The agent reaches the whole internet**, where it should reach

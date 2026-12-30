@@ -112,9 +112,11 @@ Priorities: `(P1)` next, `(P2)` later, `(P3)` only if time allows,
 - [x] "Use my own OpenRouter API key" in Settings › System: kept in
   memory only, gone when the page is reloaded, and unlocking the
   dearer models on a demo. Asked by the owner on 2026-12-30. (P1)
-- [ ] A secret kind of ViewWire's text field, drawn as marks by the
-  display, for the OpenRouter API key, which the Settings app now masks
-  itself, keeping what is typed in its own memory. (P2)
+- [x] ~~A secret kind of ViewWire's text field, drawn as marks by the
+  display, for the OpenRouter API key.~~ Not done, and no longer
+  pursued: the owner decided on 2026-12-31 that the key's field needs
+  no mask, since an API key is not something one remembers at a glance.
+  It is a plain field, which takes a paste. (P2)
 - [x] The home field's placeholder: "Create an app for me…". (P1)
 - [x] When writing an app fails, hint at choosing another model in
   Settings, rather than retrying with a stronger one by itself. (P1)
