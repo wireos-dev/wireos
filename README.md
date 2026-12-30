@@ -123,13 +123,15 @@ this. But it makes it more approachable:
 - Fine-grained permissions can be tried with no backward compatibility
   to keep: I might allow an assistant to read the papers in my Zotero
   library, but not my notebook.
-- There is no cross-site scripting (XSS). Every app, one that an AI
-  agent writes from a sentence included, is a native WireOS program
-  on the server: it sends a scene graph as data, never HTML or
-  JavaScript, so none of its code runs in the browser. The display
-  builds the page only from the layers' validated values, under a
-  strict Content Security Policy with Trusted Types, and pasted text
-  goes in as plain text.
+- There is no cross-site scripting (XSS). WireOS apps, AI-generated
+  apps included, are native programs on the server: they send a scene
+  graph as data, never HTML or JavaScript, so none of their code runs
+  in the browser. The display is Rust compiled to WebAssembly, under a
+  strict Content Security Policy with Trusted Types, and builds the
+  page only from the layers' validated values. Even its rich text
+  editor, the one place it uses the browser's HTML editing, makes its
+  elements only from parsed Markdown, and takes pasted text as plain
+  text.
 
 **The same session everywhere.** I work in tmux on a cloud machine, and
 attach to the same session from a phone, a tablet, or a laptop. WireOS

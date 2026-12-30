@@ -92,10 +92,11 @@ generative UI（生成式 UI）。
   依赖设备端的日志。
 - 可以尝试细粒度的权限，而且不必顾及向后兼容：例如我可以允许助手读我 Zotero 文献库里的论文，
   但不能读我的笔记本。
-- 没有跨站脚本（XSS）的问题。每个 app，包括 AI agent 用一句话写出来的，都是在服务器上运行的
-  WireOS 原生程序：它发送的是作为数据的场景图（scene graph），从来不是 HTML 或 JavaScript，
-  所以它的代码不会在浏览器里运行。display 只用图层里验证过的值构建网页，并采用严格的
-  Content Security Policy 与 Trusted Types；粘贴的内容一律作为纯文本。
+- 没有跨站脚本（XSS）的问题。WireOS 的 app，包括 AI 生成的 app，都是在服务器上运行的原生程序：
+  它们发送的是作为数据的场景图（scene graph），从来不是 HTML 或 JavaScript，所以它们的代码
+  不会在浏览器里运行。display 是编译成 WebAssembly 的 Rust，采用严格的 Content Security Policy
+  与 Trusted Types，只用图层里验证过的值构建网页。就连唯一用到浏览器 HTML 编辑功能的 rich text
+  编辑器，也只从解析过的 Markdown 生成元素，粘贴的内容一律作为纯文本。
 
 **到处都是同一个会话。** 我平时在一台云端机器上用 tmux 工作，换到手机、平板或笔记本
 电脑上都能 attach 回同一个 session。WireOS 想让不整天泡在终端里的人也能这样。这也是
