@@ -234,12 +234,15 @@ impl SceneGraphApp for StandIn {
         log.push(format!("wheel {x} {y} by {delta_y} on {on}"));
     }
 
-    /// A key named `unfocus` gives the focus up.
+    /// A key named `unfocus` gives the focus up, and one named `focus`
+    /// asks for it again.
     fn key(&mut self, ui: &mut SceneProxy, event: &KeyEvent) {
         let mut log = self.log.lock().unwrap();
         log.push(format!("{:?} {}", event.phase, event.key));
-        if event.key == "unfocus" {
-            ui.set_keyboard_focus(None);
+        match event.key.as_str() {
+            "unfocus" => ui.set_keyboard_focus(None),
+            "focus" => ui.set_keyboard_focus(self.root),
+            _ => {}
         }
     }
 

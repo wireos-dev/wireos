@@ -1215,8 +1215,17 @@ impl Service {
         self.pump_agent(ui);
         self.pump_net(ui);
         self.update_prompt(ui);
-        let wanted = self.front(ui).and_then(|app| app.keyboard_focus(ui));
-        ui.set_keyboard_focus(wanted);
+        let (wanted, requested) = self.front(ui).map_or((None, false), |app| {
+            (app.keyboard_focus(ui), app.take_focus_request())
+        });
+        // An app's own request reaches the display even if the service
+        // believes the field focused: the display may have taken the focus
+        // to a press that the app answered before the blur came.
+        if requested {
+            ui.set_keyboard_focus_again(wanted);
+        } else {
+            ui.set_keyboard_focus(wanted);
+        }
     }
 }
 

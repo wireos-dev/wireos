@@ -3,6 +3,7 @@
 
 use std::sync::atomic::Ordering;
 
+use viewwire_protocol::v1::{Operation, SetKeyboardFocus, Transaction, operation::Kind};
 use viewwire_sdk::{KeyEvent, KeyPhase, LayerId, SceneGraphApp};
 
 use super::testing::StandIns;
@@ -65,6 +66,24 @@ fn an_open_app_that_asks_gets_the_focus_and_the_keys() {
     // The app gives the focus up, and the display is told.
     harness.key(focused, "unfocus");
     assert_eq!(harness.focus(), None);
+}
+
+#[test]
+fn an_apps_request_for_the_focus_reaches_the_display_without_a_change() {
+    let mut harness = harness(true);
+    harness.open("calculator");
+    let focused = harness.focus().expect("the open app asked");
+    // The display takes the focus to a press, as a web display does from
+    // a text field, and the app asks for it back before the service hears
+    // of it: the service believes the layer focused still.
+    let blur = Transaction {
+        operations: vec![Operation {
+            kind: Some(Kind::SetKeyboardFocus(SetKeyboardFocus { layer_id: 0 })),
+        }],
+    };
+    harness.display.scene.apply(&blur, 0.0).expect("applied");
+    harness.key(focused, "focus");
+    assert_eq!(harness.display.scene.keyboard_focus(), Some(focused.get()));
 }
 
 #[test]

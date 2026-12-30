@@ -265,6 +265,12 @@ one-line summary.
 
 ### Fixed
 
+- In Notes, what is typed right after a tool of the toolbar goes into
+  the note again, and the tool applies where the caret or the selection
+  was. The launcher service passes an app's request for the keyboard
+  focus on even while it believes the field focused: the display may
+  have taken the focus to the tap before the service heard, and the
+  request was dropped as no change.
 - DeepSeek V4.1 Flash writes apps again: it made 9 of 9, the day
   length 3 of 3, against none of 3 before. Its reasoning, streamed a
   few characters at a time, was counted piece by piece and thrown away
