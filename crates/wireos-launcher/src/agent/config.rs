@@ -85,7 +85,10 @@ impl ModelConfig {
     /// the log.
     pub fn from_env() -> Option<ModelConfig> {
         let Some(path) = std::env::var_os(MODEL_CONFIG_VARIABLE) else {
-            eprintln!("no model: {MODEL_CONFIG_VARIABLE} is not set");
+            eprintln!(
+                "no OpenRouter API key: {MODEL_CONFIG_VARIABLE} is not set, so the prompt \
+                 field and AI-generated apps are off"
+            );
             return None;
         };
         let path = Path::new(&path);
@@ -111,7 +114,11 @@ impl ModelConfig {
                 Some(config)
             }
             Err(why) => {
-                eprintln!("no model: {}: {why}", path.display());
+                eprintln!(
+                    "no OpenRouter API key: {}: {why}, so the prompt field and \
+                     AI-generated apps are off",
+                    path.display()
+                );
                 None
             }
         }
@@ -172,7 +179,7 @@ impl ModelConfig {
             Some(toml::Value::String(value)) => Ok(Some(value.clone())),
             Some(_) => Err(format!("{key} is not a string")),
         };
-        let api_key = text_of("api_key")?.ok_or("no api_key")?;
+        let api_key = text_of("api_key")?.ok_or("no api_key in it")?;
         if api_key.is_empty()
             || api_key.len() > MAX_KEY_LENGTH
             || !api_key.bytes().all(|byte| byte.is_ascii_graphic())
@@ -303,7 +310,7 @@ mod tests {
                 format!("base_url = \"http://x\"\napi_key = {KEY}"),
                 "not TOML, at line 2",
             ),
-            ("model = \"a/b\"".to_owned(), "no api_key"),
+            ("model = \"a/b\"".to_owned(), "no api_key in it"),
             (format!("api_key = \"{KEY} x\""), "api_key is not a key"),
             (format!("api_key = \"{KEY}\"\nkey = 1"), "unknown key key"),
             (

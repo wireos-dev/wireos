@@ -318,7 +318,7 @@ if [ -z "$print" ]; then
     done
     echo "Installed $version; the server listens on http://$listen/."
     if [ ! -s "$key" ]; then
-        echo "There is no model: put its key in $key, then restart the"
+        echo "There is no OpenRouter API key: put one in $key, then restart the"
         echo "service (docs/building-and-running.md#the-models-key)."
     fi
     echo "Its log: journalctl -u wireos"

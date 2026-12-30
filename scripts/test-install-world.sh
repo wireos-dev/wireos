@@ -82,7 +82,7 @@ expect "the version's files are read-only to others" \
 expect "the unit loads the key from etc" \
     "$(grep -c '^LoadCredential=openrouter.toml:/opt/wireos/etc/openrouter.toml$' $w/system/wireos.service)" 1
 expect "with no key, the installation says so" \
-    "$(grep -c "There is no model: put its key in $key" "$work/stdout")" 1
+    "$(grep -c "There is no OpenRouter API key: put one in $key" "$work/stdout")" 1
 expect "the service is linked, enabled, and restarted" \
     "$(grep systemctl "$work/systemctl.log" | tr '\n' ';')" \
     "systemctl link /opt/wireos/system/wireos.service;systemctl enable wireos.service;systemctl restart wireos.service;"
