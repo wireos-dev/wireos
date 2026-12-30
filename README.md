@@ -350,6 +350,18 @@ and [AI-generated apps](docs/generative-apps.md#security) gives the
 design. A seccomp filter for each app is not in place yet: only the
 systemd unit's filter, beneath every app, limits system calls.
 
+> [!CAUTION]
+> **The Terminal is the weakest point of WireOS's security today.** It
+> runs a shell, so whoever reaches the server can run any program in the
+> Terminal's image. Every system call is open to it until each app has a
+> seccomp filter, and nothing yet limits a user, who need not even sign
+> in. We keep the Terminal anyway, for now, as the place to experiment
+> with agents that need a shell and the tools of a Linux system, such as
+> OpenClaw or Hermes Agent, which WireOS is to integrate. Do not offer it
+> to users you do not trust: `make-world.sh --without-ports` builds the
+> system without it, and [Security](docs/security.md#an-app-from-a-container-image)
+> lists its gaps.
+
 ## Building and running
 
 The system is five repositories. This one holds the server, the

@@ -287,6 +287,15 @@ flowchart TB
 列出了這些測試，[AI 生成的 app](../../generative-apps.md#security) 說明了設計。每個 app 各自的
 seccomp filter 尚未就位：目前只有位於所有 app 之下的 systemd unit 的 filter 在限制 system call。
 
+> [!CAUTION]
+> **Terminal 是 WireOS 目前安全上最脆弱的地方。** 它執行一個 shell，所以任何連得到 server
+> 的人，都能執行 Terminal 映像裡的任何程式。在每個 app 都有自己的 seccomp filter
+> 之前，所有 system call 它都能呼叫；而且目前沒有任何針對使用者的限制，使用者甚至不必登入。
+> 即使如此，我們暫時還是保留 Terminal，作為實驗需要 shell 和 Linux 工具的 agent
+> 的地方，例如 WireOS 未來要整合的 OpenClaw 或 Hermes Agent。請不要把它開放給你不信任的使用者：
+> `make-world.sh --without-ports` 會建置不含它的系統，[安全性](../../security.md#an-app-from-a-container-image)
+> 列出了它的缺口。
+
 ## 建置與執行
 
 整個系統分成五個 repository。這一個放的是伺服器、launcher service、launcher
