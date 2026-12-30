@@ -12,6 +12,7 @@ const PROMPT = {
       prompt: "Friday",
       reply: "Adding",
       doing: "Create an event",
+      working: { tokens: 12345, approximate: true, seconds: 42 },
       done: ["Create an event"],
       failed: false,
     },
@@ -102,4 +103,18 @@ test("the field under an AI-generated app says so, and whether a change can be u
   });
   expect(home).toMatchObject({ prompt: { place: "home" } });
   expect(JSON.stringify(home)).not.toContain("canUndo");
+});
+
+test("how far the agent is must be counts", () => {
+  const exchange = { prompt: "p", reply: "", done: [], failed: false };
+  const told = (working: unknown) =>
+    systemUiEvent("systemUi.promptChanged", {
+      prompt: { ...PROMPT, exchanges: [{ ...exchange, working }] },
+    });
+  expect(told({ tokens: 10, seconds: 2 })).toMatchObject({
+    prompt: {
+      exchanges: [{ working: { tokens: 10, approximate: false, seconds: 2 } }],
+    },
+  });
+  expect(told({ tokens: "10", seconds: 2 })).toBeUndefined();
 });

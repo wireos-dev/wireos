@@ -60,6 +60,8 @@ export interface PromptExchange {
   readonly reply: string;
   /** What is being done now, while the agent works. */
   readonly doing?: string;
+  /** How far the agent is, while it works, as it says once a second. */
+  readonly working?: PromptWorking;
   /** The titles of the tools that changed something. */
   readonly done: readonly string[];
   /** Whether the prompt failed; the reply says why. */
@@ -67,6 +69,15 @@ export interface PromptExchange {
   /** What the system adds after the exchange, such as that another
    * model may do better when writing an app failed. */
   readonly hint?: string;
+}
+
+/** How far the agent is with a prompt: the tokens so far, those of
+ * the request that streams estimated if `approximate`, since OpenRouter
+ * reports them only at its end, and the whole seconds since it began. */
+export interface PromptWorking {
+  readonly tokens: number;
+  readonly approximate: boolean;
+  readonly seconds: number;
 }
 
 /** Where an app's conversation stands: nothing runs, the agent works,
@@ -273,13 +284,30 @@ function exchangeOf(value: unknown): PromptExchange {
   }
   const doing = value["doing"];
   const hint = value["hint"];
+  const working = value["working"];
   return {
     prompt: textOf(value["prompt"]),
     reply: textOf(value["reply"]),
     ...(doing === undefined ? {} : { doing: textOf(doing, 400) }),
+    ...(working === undefined ? {} : { working: workingOf(working) }),
     done: value["done"].map((done: unknown) => textOf(done, 400)),
     failed: value["failed"] === true,
     ...(hint === undefined ? {} : { hint: textOf(hint, 400) }),
+  };
+}
+
+function workingOf(value: unknown): PromptWorking {
+  if (
+    !isObject(value) ||
+    !isNumber(value["tokens"]) ||
+    !isNumber(value["seconds"])
+  ) {
+    throw new NotAMenu();
+  }
+  return {
+    tokens: value["tokens"],
+    approximate: value["approximate"] === true,
+    seconds: value["seconds"],
   };
 }
 

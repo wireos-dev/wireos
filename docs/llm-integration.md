@@ -88,6 +88,22 @@ while it is idle:
   slowly in the app's color, brightening and dimming over a few
   seconds, beside the "Reply…" placeholder. Nothing flashes fast.
 
+The line under the field says how far the agent is, in words that move
+every second: the time since the prompt began and the tokens so far,
+such as "List events · 42 s · ~12,345 tokens", after what is being
+done, or after the model's ID while the conversation is open. A model
+may think for a minute before its first word or tool call, and a line
+that does not change in that time looks broken. OpenRouter reports a
+request's tokens only at its end, so the count is that of the finished
+requests and, for the one that streams, an estimate: a token for every
+4 characters of its text, readable reasoning, and tool calls'
+arguments, with a tilde before it while it holds one. Encrypted
+reasoning is not counted, and a model that thinks without streaming
+anything readable moves only the time until its answer comes. The
+agent sends the count with every `agent.progress`, and sends one once a
+second while nothing else changes; the service keeps the last as the
+exchange's `working` and clears it when the prompt ends.
+
 An assistant that reaches every app, its bounds, and agents that run
 for days come later (CLAUDE.md, "Direction under discussion").
 
@@ -167,7 +183,7 @@ launcher service at the other end:
 |---|---|---|
 | `agent.start`, an event | the service, first | `apiKey`, `baseUrl` if the file names one, and `trace` if tracing is on |
 | `agent.prompt`, a request | the service | the prompt's number, the app's ID and name, the text, the model to ask, the display's time zone, and `kind: "generate"` for a prompt from the home screen's field, which writes an app, or `kind: "change"` with `change`, the AI-generated app's ID, icon, color, and hosts, for one from the field under that app, which changes it; answered when the prompt is done, with the reply, whether it asks, what was done, the model, the tokens, the prompt tokens and those read from the cache, and the cost |
-| `agent.progress`, a notification | the agent | the reply so far, and the tool being called, at most ten times a second |
+| `agent.progress`, a notification | the agent | the reply so far, the tool being called, and the `tokens` so far, whether they are `approximate`, and the `seconds` since the prompt began, at most ten times a second, and once a second while nothing else changes |
 | `tools/list`, `tools/call` | the agent | MCP, revision 2026-07-28, with the prompt's number in `_meta["dev.wireos/prompt"]` |
 
 The service scopes an MCP request by that number: it answers for the

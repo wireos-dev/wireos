@@ -14,6 +14,7 @@ import {
   conversationLines,
   costText,
   doneSteps,
+  workingText,
 } from "../src/prompt.ts";
 import { Harness } from "./harness.ts";
 
@@ -471,4 +472,42 @@ test("under an AI-generated app the field changes it, and an undo beside it goes
   harness.bench.tapText(UNDO);
   await Promise.resolve();
   expect(harness.system.said.at(-1)).toBe("undo");
+});
+
+test("while the model works, the line says the time and the tokens so far", () => {
+  expect(workingText({ tokens: 0, approximate: false, seconds: 3 })).toBe(
+    "3 s",
+  );
+  expect(workingText({ tokens: 12345, approximate: true, seconds: 42 })).toBe(
+    "42 s \u00b7 ~12,345 tokens",
+  );
+  expect(workingText({ tokens: 2000, approximate: false, seconds: 125 })).toBe(
+    "2 min 5 s \u00b7 2,000 tokens",
+  );
+  const harness = new Harness();
+  const working = { tokens: 12345, approximate: true, seconds: 42 };
+  // Open, beside the model's name.
+  show(
+    harness,
+    view("working", [exchange("Lunch", "", { doing: "List events", working })]),
+  );
+  expect(harness.texts()).toContain(
+    "anthropic/claude-sonnet-5.6 \u00b7 42 s \u00b7 ~12,345 tokens",
+  );
+  // Closed, beside what is being done.
+  harness.bench.tapText("\u2715");
+  harness.bench.sync();
+  expect(harness.texts()).toContain(
+    "List events \u00b7 42 s \u00b7 ~12,345 tokens",
+  );
+  // And under the home screen's pill.
+  const home = new Harness();
+  show(home, {
+    ...view("working", [exchange("a moon phase app", "", { working })]),
+    place: "home",
+    height: 96,
+  });
+  expect(home.texts()).toContain(
+    "anthropic/claude-sonnet-5.6 \u00b7 42 s \u00b7 ~12,345 tokens",
+  );
 });

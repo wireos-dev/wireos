@@ -47,7 +47,12 @@ import {
   rgba,
   shadow,
 } from "viewwire";
-import type { PromptExchange, PromptUsage, PromptView } from "wireos";
+import type {
+  PromptExchange,
+  PromptUsage,
+  PromptView,
+  PromptWorking,
+} from "wireos";
 import { MenuRow } from "./row.ts";
 import { widthOf, wrap } from "./wrap.ts";
 
@@ -120,6 +125,22 @@ const GLOW: Transition = {
 export const CONVERSATION = ScrollId.create();
 /** The field, to give it the focus. */
 export const FIELD_ID = FieldId.create();
+
+/** How far the agent is, "42 s \u00b7 ~12,345 tokens": the time since
+ * the prompt began, and its tokens so far, with a tilde while some are
+ * estimated from what streams; no tokens before any are counted. */
+export function workingText(working: PromptWorking): string {
+  const seconds = Math.floor(working.seconds);
+  const time =
+    seconds < 60
+      ? `${seconds} s`
+      : `${Math.floor(seconds / 60)} min ${seconds % 60} s`;
+  if (working.tokens <= 0) {
+    return time;
+  }
+  const tokens = Math.round(working.tokens).toLocaleString("en-US");
+  return `${time} \u00b7 ${working.approximate ? "~" : ""}${tokens} tokens`;
+}
 
 /** The share of the prompts' tokens read from the cache, in percent,
  * below which the line under the field says it in red: most of a
@@ -312,13 +333,17 @@ export class PromptArea {
     const last = view.exchanges.at(-1);
     const cost = view.usage ? costText(view.usage, view.total) : "";
     switch (view.state) {
-      case "working":
+      case "working": {
         // The open conversation says what is being done; the line does
-        // not say it again.
-        if (this.expanded) {
-          return view.model;
-        }
-        return last?.doing ?? "Working\u2026";
+        // not say it again. Either way it says how far the agent is,
+        // which moves every second, so that a model that thinks for a
+        // long time before it writes does not look stuck.
+        const what = this.expanded
+          ? view.model
+          : (last?.doing ?? "Working\u2026");
+        const far = last?.working ? workingText(last.working) : "";
+        return far === "" ? what : `${what} \u00b7 ${far}`;
+      }
       case "asking":
         return ["Waiting for your reply", cost]
           .filter((part) => part !== "")

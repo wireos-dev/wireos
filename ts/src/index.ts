@@ -41,6 +41,7 @@ export {
   type PromptExchange,
   type PromptState,
   type PromptUsage,
+  type PromptWorking,
   type PromptView,
   SystemUi,
   type SystemUiArea,

@@ -15,6 +15,13 @@ one-line summary.
 
 ### Added
 
+- The line under a prompt field says, every second while the agent
+  works, the time since the prompt began and the tokens so far, such
+  as "42 s · ~12,345 tokens", those of the request that streams
+  estimated from its characters until OpenRouter reports them: a model
+  that thinks for a minute before its first word no longer looks
+  stuck.
+
 - A field under an open AI-generated app, "Change this app…": the model
   changes the app from its files as they are, builds and tries it, and
   the new version takes the old one's place, open; if it fails, the old
