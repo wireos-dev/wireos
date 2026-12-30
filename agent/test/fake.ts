@@ -28,6 +28,8 @@ export interface FakeOpenRouter {
   readonly url: string;
   /** The bodies of the completions asked for, and their headers. */
   readonly asked: { body: Record<string, unknown>; auth: string | null }[];
+  /** The IDs whose statistics were asked for. */
+  readonly generations: string[];
   stop(): void;
 }
 
@@ -73,7 +75,15 @@ export const MODELS = {
   ],
 };
 
-function sse(script: Scripted): string {
+/** What the fake's statistics of a generation say: of any. */
+export const GENERATION_STATS = {
+  native_tokens_prompt: 900,
+  native_tokens_completion: 600,
+  native_tokens_cached: 800,
+  total_cost: 0.0005,
+};
+
+function sse(script: Scripted, id: string): string {
   const events: unknown[] = [];
   for (const piece of script.reasoning ?? []) {
     events.push({ choices: [{ delta: { reasoning_details: [piece] } }] });
@@ -132,8 +142,10 @@ function sse(script: Scripted): string {
       prompt_tokens_details: { cached_tokens: script.cached ?? 0 },
     },
   });
-  const provider =
-    script.provider === undefined ? {} : { provider: script.provider };
+  const provider = {
+    id,
+    ...(script.provider === undefined ? {} : { provider: script.provider }),
+  };
   return `: OPENROUTER PROCESSING\n\n${events
     .map(
       (event) =>
@@ -146,6 +158,7 @@ function sse(script: Scripted): string {
  * for, in order; past the last it answers 500. */
 export function fakeOpenRouter(scripts: readonly Scripted[]): FakeOpenRouter {
   const asked: FakeOpenRouter["asked"] = [];
+  const generations: string[] = [];
   let next = 0;
   const server = Bun.serve({
     hostname: "127.0.0.1",
@@ -154,6 +167,11 @@ export function fakeOpenRouter(scripts: readonly Scripted[]): FakeOpenRouter {
       const path = new URL(request.url).pathname;
       if (path === "/api/v1/models") {
         return Response.json(MODELS);
+      }
+      if (path === "/api/v1/generation") {
+        const id = new URL(request.url).searchParams.get("id") ?? "";
+        generations.push(id);
+        return Response.json({ data: { id, ...GENERATION_STATS } });
       }
       if (path !== "/api/v1/chat/completions") {
         return new Response("no", { status: 404 });
@@ -170,7 +188,7 @@ export function fakeOpenRouter(scripts: readonly Scripted[]): FakeOpenRouter {
           { status: 500 },
         );
       }
-      return new Response(sse(script), {
+      return new Response(sse(script, `gen-${next - 1}`), {
         headers: { "Content-Type": "text/event-stream" },
       });
     },
@@ -178,6 +196,7 @@ export function fakeOpenRouter(scripts: readonly Scripted[]): FakeOpenRouter {
   return {
     url: `http://127.0.0.1:${server.port}/api/v1`,
     asked,
+    generations,
     stop: () => server.stop(true),
   };
 }

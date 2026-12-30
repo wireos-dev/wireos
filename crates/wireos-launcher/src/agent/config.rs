@@ -26,6 +26,12 @@ pub const MODEL_CONFIG_VARIABLE: &str = "WIREOS_MODEL_CONFIG";
 /// user's prompts and the apps' data.
 pub const TRACE_VARIABLE: &str = "WIREOS_AGENT_TRACE";
 
+/// The variable that turns on, with `1`, the experiment of the nudge to
+/// write: a round of writing an app that has reasoned past two thirds of
+/// its cap with nothing written is ended there, and the model told to
+/// write (docs/experiments/write-nudge.md). For experiments only.
+pub const WRITE_NUDGE_VARIABLE: &str = "WIREOS_AGENT_WRITE_NUDGE";
+
 /// The variable that names the model to ask, for the field under an app
 /// and for writing apps alike, in place of the system's setting: for
 /// experiments, such as a run of the agent's CUJs or of generated apps
@@ -86,6 +92,9 @@ pub struct ModelConfig {
     /// Whether the agent writes its trace to the log: from
     /// [`TRACE_VARIABLE`], not from the file.
     pub trace: bool,
+    /// Whether the agent ends a long round of writing an app and tells
+    /// the model to write: from [`WRITE_NUDGE_VARIABLE`].
+    pub write_nudge: bool,
     /// The model to ask in place of the system's setting, OpenRouter's
     /// ID such as `anthropic/claude-sonnet-5.6`: from
     /// [`OPENROUTER_MODEL_VARIABLE`].
@@ -124,6 +133,14 @@ impl ModelConfig {
                     eprintln!(
                         "{TRACE_VARIABLE}=1: the agent writes the prompts, the model's \
                          answers, and what the tools return to the log"
+                    );
+                }
+                config.write_nudge =
+                    std::env::var_os(WRITE_NUDGE_VARIABLE).is_some_and(|value| value == "1");
+                if config.write_nudge {
+                    eprintln!(
+                        "{WRITE_NUDGE_VARIABLE}=1: a long round of writing an app is ended \
+                         and the model told to write"
                     );
                 }
                 Some(config)
@@ -210,6 +227,7 @@ impl ModelConfig {
             api_key,
             base_url,
             trace: false,
+            write_nudge: false,
             model: None,
             ignored,
         })
@@ -231,6 +249,7 @@ impl ModelConfig {
                 api_key: key.clone(),
                 base_url: None,
                 trace: false,
+                write_nudge: false,
                 model: None,
                 ignored: Vec::new(),
             },
@@ -421,6 +440,7 @@ mod tests {
         assert_eq!(mine.expose(), "sk-or-v1-mine");
         let server = ModelConfig {
             trace: true,
+            write_nudge: true,
             ..ModelConfig::parse(&format!(
                 "api_key = \"{KEY}\"\nbase_url = \"http://127.0.0.1:9/api/v1\""
             ))
@@ -430,6 +450,7 @@ mod tests {
         assert_eq!(config.api_key.expose(), "sk-or-v1-mine");
         assert_eq!(config.base_url, server.base_url);
         assert!(config.trace);
+        assert!(config.write_nudge);
         let alone = ModelConfig::with_key(None, &mine);
         assert_eq!(alone.api_key, mine);
         assert_eq!(alone.base_url, None);

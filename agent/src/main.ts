@@ -44,7 +44,10 @@ channel.onEvent((method, params) => {
     apiKey: start.apiKey,
     ...(start.baseUrl === undefined ? {} : { baseUrl: start.baseUrl }),
   });
-  agent = new Agent(openrouter, channel, start.trace ? { trace } : {});
+  agent = new Agent(openrouter, channel, {
+    ...(start.trace ? { trace } : {}),
+    writeNudge: start.writeNudge,
+  });
   if (start.trace) {
     console.error(
       "agent: tracing is on: the log gets the user's prompts and the apps' data",

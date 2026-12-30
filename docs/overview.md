@@ -60,6 +60,13 @@ each experiment, in [`experiments/`](experiments):
   on the CUJs of Calendar and Notes, with and without their reasoning
   given back, and the share read from the cache before and after the
   stable prefix
+- [Carrying cut-off rounds over](experiments/cut-off-rounds.md): why
+  DeepSeek V4.1 Flash wrote no app, its reasoning thrown away and its
+  cut-off rounds counted as empty; which providers go on from a round
+  carried over; and the apps made with it, at 32,000 tokens a round
+- [A nudge to write at two thirds of a round](experiments/write-nudge.md):
+  ending a long round of reasoning and telling the model to write, an
+  experiment behind `WIREOS_AGENT_WRITE_NUDGE`, against the runs before
 
 ## Elsewhere
 

@@ -5,7 +5,10 @@ import {
   MAX_MESSAGES,
   MAX_ROUNDS,
   PROMPT_KEY,
+  REASONING_CHARS_PER_TOKEN,
   TRIMMED_MESSAGES,
+  WRITE_AT,
+  WRITE_NOW,
   asks,
   cutOffCalls,
   type TraceEntry,
@@ -445,6 +448,60 @@ test("a round is capped at what the model's provider takes, if less", async () =
     kind: "generate",
   });
   expect(fake?.asked[0]?.body["max_tokens"]).toBe(8192);
+});
+
+test("with the nudge to write, a long round is ended and the model told to write, but not the round after", async () => {
+  const long = (n: number) =>
+    Math.ceil(GENERATE_MAX_TOKENS * WRITE_AT * REASONING_CHARS_PER_TOKEN) + n;
+  const thinking = (n: number): Scripted => ({
+    reasoning: [
+      { type: "reasoning.text", text: "x".repeat(long(n)), index: 0 },
+    ],
+    calls: [{ name: "list_events", arguments: "{}" }],
+  });
+  fake = fakeOpenRouter([thinking(1), thinking(2), { text: ["Done."] }]);
+  const service = fakeService();
+  const run = new Agent(
+    new OpenRouter({ apiKey: KEY, baseUrl: fake.url, generationWaitsMs: [0] }),
+    service,
+    { now: () => NOW, writeNudge: true },
+  );
+  const answer = await run.prompt({ ...prompt("a timer"), kind: "generate" });
+  expect(answer.text).toBe("Done.");
+  // The first round's call never came: it was ended in its reasoning.
+  // The second, as long, was not, and its call was made.
+  const calls = service.requests.filter((r) => r.method === "tools/call");
+  expect(calls).toHaveLength(1);
+  type Sent = { role: string; content: unknown; reasoning_details?: unknown }[];
+  const second = fake?.asked[1]?.body["messages"] as Sent;
+  expect(second.at(-1)).toEqual({ role: "user", content: WRITE_NOW });
+  expect(second.at(-2)?.reasoning_details).toBeDefined();
+  // Its cost is OpenRouter's statistics of it.
+  expect(fake?.generations).toEqual(["gen-0"]);
+});
+
+test("without the nudge to write, a long round goes on", async () => {
+  const service = fakeService();
+  const run = agent(
+    [
+      {
+        reasoning: [
+          {
+            type: "reasoning.text",
+            text: "x".repeat(GENERATE_MAX_TOKENS * 4),
+            index: 0,
+          },
+        ],
+        calls: [{ name: "list_events", arguments: "{}" }],
+      },
+      { text: ["Done."] },
+    ],
+    service,
+  );
+  await run.prompt({ ...prompt("a timer"), kind: "generate" });
+  expect(
+    service.requests.filter((r) => r.method === "tools/call"),
+  ).toHaveLength(1);
 });
 
 const THOUGHT = [

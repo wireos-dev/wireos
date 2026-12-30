@@ -1,5 +1,6 @@
 import { afterEach, expect, test } from "bun:test";
 import {
+  EARLY,
   cutOff,
   explained,
   NO_USAGE,
@@ -250,6 +251,40 @@ test("a completion cut off says so, with the provider's reason and name", async 
     provider: "Cohere",
   });
   expect(cutOff(completion)).toBe(true);
+});
+
+test("a completion that reasons too long is ended, and its usage asked for", async () => {
+  fake = fakeOpenRouter([
+    {
+      reasoning: [
+        { type: "reasoning.text", text: "a".repeat(10), index: 0 },
+        { type: "reasoning.text", text: "b".repeat(10), index: 0 },
+        { type: "reasoning.text", text: "c".repeat(10), index: 0 },
+      ],
+      text: ["never seen"],
+    },
+  ]);
+  const openrouter = new OpenRouter({
+    apiKey: KEY,
+    baseUrl: fake.url,
+    generationWaitsMs: [0],
+  });
+  const completion = await openrouter.complete("m/x", [], [], () => {}, {
+    stopEarly: (chars) => chars >= 20,
+  });
+  expect(completion.finishReason).toBe(EARLY);
+  expect(completion.text).toBe("");
+  expect(completion.reasoningDetails).toEqual([
+    { type: "reasoning.text", text: "a".repeat(10) + "b".repeat(10), index: 0 },
+  ]);
+  expect(fake.generations).toEqual(["gen-0"]);
+  expect(completion.usage).toEqual({
+    tokens: 1500,
+    cost: 0.0005,
+    promptTokens: 900,
+    cachedTokens: 800,
+    cacheWriteTokens: 0,
+  });
 });
 
 /** A server that streams `chunks` of a completion, each after `gapMs`. */

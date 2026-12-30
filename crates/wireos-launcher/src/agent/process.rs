@@ -76,6 +76,9 @@ impl AgentLink {
         if config.trace {
             params["trace"] = json!(true);
         }
+        if config.write_nudge {
+            params["writeNudge"] = json!(true);
+        }
         let message = json!({"jsonrpc": "2.0", "method": "agent.start", "params": params});
         self.link.send(message.to_string().as_bytes());
     }
@@ -175,6 +178,24 @@ mod tests {
         let mut agent = AgentLink::spawn(&mut command, None, &traced).unwrap();
         let start = wait(&mut agent).unwrap();
         assert_eq!(start["params"]["trace"], true);
+    }
+
+    #[test]
+    fn the_nudge_to_write_is_said_in_agent_start_only_when_it_is_on() {
+        let mut command = Command::new("sh");
+        command.args(["-c", "exec cat >&0"]);
+        let mut plain = AgentLink::spawn(&mut command, None, &config()).unwrap();
+        let start = wait(&mut plain).unwrap();
+        assert!(start["params"].get("writeNudge").is_none());
+        let nudged = ModelConfig {
+            write_nudge: true,
+            ..config()
+        };
+        let mut command = Command::new("sh");
+        command.args(["-c", "exec cat >&0"]);
+        let mut agent = AgentLink::spawn(&mut command, None, &nudged).unwrap();
+        let start = wait(&mut agent).unwrap();
+        assert_eq!(start["params"]["writeNudge"], true);
     }
 
     #[test]

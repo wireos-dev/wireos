@@ -520,6 +520,7 @@ system's setting, in the Settings app.
 |---|---|
 | `WIREOS_OPENROUTER_MODEL` | Experiments: one of OpenRouter's model IDs, asked in place of the setting, for the field under an app and for writing apps alike |
 | `WIREOS_AGENT_TRACE=1` | Development: the agent writes each request to the model, its answer, and each call of a tool and its result to the log ([LLM integration](llm-integration.md#tracing)). The log then holds the user's prompts and the apps' data; `start-world.sh --demo` refuses it |
+| `WIREOS_AGENT_WRITE_NUDGE=1` | Experiment: a round of writing an app that has reasoned past two thirds of its cap, with nothing written, is ended there and the model told to write the code now ([the experiment](experiments/write-nudge.md)). Off by default |
 
 ## Testing with a real model
 

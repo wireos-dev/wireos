@@ -9,6 +9,9 @@ export interface Start {
   readonly baseUrl?: string;
   /** Whether the agent writes its trace to standard error. */
   readonly trace: boolean;
+  /** Whether a long round of writing an app is ended and the model told
+   * to write (an experiment: `Agent`'s `writeNudge`). */
+  readonly writeNudge: boolean;
 }
 
 function isObject(value: unknown): value is Record<string, unknown> {
@@ -24,7 +27,7 @@ export function parseStart(params: unknown): Start | undefined {
   if (!isObject(params)) {
     return undefined;
   }
-  const { apiKey, baseUrl, trace } = params;
+  const { apiKey, baseUrl, trace, writeNudge } = params;
   if (!isText(apiKey, 512)) {
     return undefined;
   }
@@ -34,10 +37,14 @@ export function parseStart(params: unknown): Start | undefined {
   if (trace !== undefined && typeof trace !== "boolean") {
     return undefined;
   }
+  if (writeNudge !== undefined && typeof writeNudge !== "boolean") {
+    return undefined;
+  }
   return {
     apiKey,
     ...(baseUrl === undefined ? {} : { baseUrl }),
     trace: trace === true,
+    writeNudge: writeNudge === true,
   };
 }
 

@@ -29,6 +29,7 @@ import {
   type ModelInfo,
   type OpenRouter,
   OpenRouterError,
+  EARLY,
   type ToolCall,
   cutOff,
 } from "./openrouter.ts";
@@ -60,6 +61,25 @@ const GO_ON =
  * rounds, bounded by the rounds and the budget alone. */
 export const CUT_OFF =
   "Your reply was cut off at the length limit. Do not start over: carry on from where your reasoning stopped, and call the tool now.";
+
+/** With the nudge to write on, how far into a round of writing an app,
+ * as a share of its cap, the model's reasoning is ended if it has
+ * written nothing yet, nor called a tool: two thirds, as the owner
+ * proposed on 2026-12-30, from arc-agi-kaggle, where its harness tells
+ * a model to answer when its thinking budget runs out
+ * (docs/experiments/write-nudge.md). */
+export const WRITE_AT = 2 / 3;
+
+/** The characters of DeepSeek V4.1 Flash's reasoning that make a
+ * token: 55,384 in 16,000 through Cohere on 2026-12-30
+ * (docs/experiments/cut-off-rounds.md). The
+ * share of a round is counted from the characters streamed, since the
+ * tokens are reported only at the end. */
+export const REASONING_CHARS_PER_TOKEN = 3.5;
+
+/** What the model is told after its reasoning was ended at `WRITE_AT`. */
+export const WRITE_NOW =
+  "You have reasoned long enough for this round. Do not start over and do not reason it all through again: from where your reasoning stopped, write the code now with the tools, then build and try it, and fix what fails.";
 
 /** What the model is told of tool calls whose arguments a cut-off
  * completion left unfinished, which are not called. */
@@ -335,6 +355,11 @@ export interface AgentOptions {
    * "Tracing"). It never sees the key, which only the client of
    * OpenRouter holds. */
   readonly trace?: (entry: TraceEntry) => void;
+  /** Whether a round of writing an app that has reasoned past
+   * `WRITE_AT` of its cap, with no text and no tool call, is ended
+   * there and the model told to write (`WRITE_NOW`): an experiment, off
+   * by default (docs/experiments/write-nudge.md). */
+  readonly writeNudge?: boolean;
 }
 
 /** The agent: one conversation for each app, kept until it ends. */
@@ -349,6 +374,7 @@ export class Agent {
   private readonly now: () => Date;
   private readonly progressTickMs: number;
   private readonly trace: (entry: TraceEntry) => void;
+  private readonly writeNudge: boolean;
 
   constructor(
     private readonly openrouter: OpenRouter,
@@ -360,6 +386,7 @@ export class Agent {
     this.now = options.now ?? (() => new Date());
     this.progressTickMs = options.progressTickMs ?? PROGRESS_TICK_MS;
     this.trace = options.trace ?? (() => {});
+    this.writeNudge = options.writeNudge ?? false;
   }
 
   /** What OpenRouter says of the model, once it was found to call
@@ -457,6 +484,10 @@ export class Agent {
     let finished = false;
     let overBudget = false;
     let nudges = 0;
+    // Whether the last round was ended at `WRITE_AT`: the round after it
+    // has its whole cap, so that a model that reasons on is not ended
+    // again and again.
+    let endedEarly = false;
     // What the line under the field shows, sent as it changes and again
     // every tick with the tokens and the time so far.
     const began = performance.now();
@@ -509,6 +540,12 @@ export class Agent {
             onStreamed: (chars) => {
               streamed = chars;
             },
+            ...(generating && this.writeNudge && !endedEarly
+              ? {
+                  stopEarly: (chars: number) =>
+                    chars / REASONING_CHARS_PER_TOKEN >= maxTokens * WRITE_AT,
+                }
+              : {}),
           },
         );
         // A completion cut off at `max_tokens` may end inside a tool
@@ -574,6 +611,11 @@ export class Agent {
             ? {}
             : { reasoning: completion.reasoning }),
         });
+        endedEarly = completion.finishReason === EARLY;
+        if (endedEarly) {
+          history.push({ role: "user", content: WRITE_NOW });
+          continue;
+        }
         // A completion cut off before it called a tool is carried on
         // from, its reasoning in the answer above, as many times as the
         // rounds and the budget allow.

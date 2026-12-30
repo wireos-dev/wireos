@@ -22,8 +22,7 @@ export const OPENROUTER_URL = "https://openrouter.ai/api/v1";
  * whole may take: a round that writes an app streams up to
  * `GENERATE_MAX_TOKENS`, 32,000 tokens, and DeepSeek V4.1 Flash
  * streamed 16,000 in 62 seconds through Cohere, slower providers at a
- * quarter of that speed (docs/experiments/agent-models-and-cache.md,
- * "Cut off rounds"). While a model thinks without showing it,
+ * quarter of that speed (docs/experiments/cut-off-rounds.md). While a model thinks without showing it,
  * OpenRouter sends comments, which count as bytes. */
 export const REQUEST_TIMEOUT_MS = 120_000;
 
@@ -58,6 +57,21 @@ export function retryWait(
   const asked = seconds * 1000;
   return asked > MAX_RETRY_AFTER_MS ? undefined : Math.max(jittered, asked);
 }
+
+/** The finish reason of a completion that the agent ended itself
+ * (`CompleteOptions.stopEarly`); not one of OpenRouter's. */
+export const EARLY = "early";
+
+/** The waits before each request for the statistics of a generation
+ * that the agent ended: OpenRouter had them between 3 and 7 seconds
+ * after such a stream was cancelled, on 2026-12-30, and answered 404
+ * before. About 20 seconds in all. */
+export const GENERATION_WAITS_MS: readonly number[] = [3000, 3000, 5000, 8000];
+
+/** The characters of a streamed completion that make a token, about,
+ * for the tokens of one the agent ended if OpenRouter has no statistics
+ * of it. */
+const CHARS_PER_TOKEN_ESTIMATE = 4;
 
 /** The most text of a completion that is kept: a reply is a few
  * sentences. */
@@ -248,6 +262,8 @@ export interface OpenRouterOptions {
   readonly retryDelaysMs?: readonly number[];
   /** {@link REQUEST_TIMEOUT_MS}, or a test's. */
   readonly timeoutMs?: number;
+  /** {@link GENERATION_WAITS_MS}, or a test's. */
+  readonly generationWaitsMs?: readonly number[];
 }
 
 /** A client of OpenRouter, with one key. */
@@ -257,6 +273,7 @@ export class OpenRouter {
   private readonly fetch: typeof fetch;
   private readonly retryDelaysMs: readonly number[];
   private readonly timeoutMs: number;
+  private readonly generationWaitsMs: readonly number[];
 
   constructor(options: OpenRouterOptions) {
     this.apiKey = options.apiKey;
@@ -264,6 +281,7 @@ export class OpenRouter {
     this.fetch = options.fetch ?? fetch;
     this.retryDelaysMs = options.retryDelaysMs ?? RETRY_DELAYS_MS;
     this.timeoutMs = options.timeoutMs ?? REQUEST_TIMEOUT_MS;
+    this.generationWaitsMs = options.generationWaitsMs ?? GENERATION_WAITS_MS;
   }
 
   /** Sends a request, and again after a wait while OpenRouter refuses
@@ -368,6 +386,49 @@ export class OpenRouter {
     };
   }
 
+  /** The usage of the generation `id`, from OpenRouter's statistics of
+   * it, which it has a few seconds after the generation ends: for a
+   * completion the agent ended itself, whose stream never reached the
+   * report of its usage. Undefined if it has none by the last wait. */
+  async generationUsage(id: string | undefined): Promise<Usage | undefined> {
+    if (id === undefined) {
+      return undefined;
+    }
+    for (const wait of this.generationWaitsMs) {
+      await Bun.sleep(wait);
+      const response = await this.sendOnce(
+        `/generation?id=${encodeURIComponent(id)}`,
+      );
+      if (!response.ok) {
+        await response.body?.cancel();
+        continue;
+      }
+      const body: unknown = await response.json();
+      const data = isObject(body) ? body["data"] : undefined;
+      if (!isObject(data)) {
+        return undefined;
+      }
+      const count = (key: string) => {
+        const value = data[key];
+        return typeof value === "number" && Number.isFinite(value) && value > 0
+          ? value
+          : 0;
+      };
+      const prompt = count("native_tokens_prompt");
+      return {
+        tokens: prompt + count("native_tokens_completion"),
+        cost: count("total_cost"),
+        promptTokens: prompt,
+        cachedTokens: count("native_tokens_cached"),
+        cacheWriteTokens: 0,
+      };
+    }
+    console.error(
+      `agent: OpenRouter has no statistics of the generation ${id}: its cost is not counted`,
+    );
+    return undefined;
+  }
+
   /** Asks `model` to complete `messages`, with `tools`, streamed:
    * `onText` is called with the text so far as it grows, and
    * `options.onStreamed` with how many characters have streamed so far,
@@ -403,12 +464,15 @@ export class OpenRouter {
     let finishReason: string | undefined;
     let nativeFinishReason: string | undefined;
     let provider: string | undefined;
+    let generation: string | undefined;
+    let early = false;
     try {
       for await (const event of events(response.body)) {
         if (!isObject(event)) {
           continue;
         }
         provider = text(event["provider"], 64) ?? provider;
+        generation = text(event["id"], 128) ?? generation;
         if (isObject(event["error"])) {
           // An error after the request was taken, such as credits running
           // out mid-answer, which comes with a code as a refusal does.
@@ -449,6 +513,15 @@ export class OpenRouter {
             addCall(calls, part);
           }
         }
+        if (
+          calls.length === 0 &&
+          said === "" &&
+          options.stopEarly?.(streamed) === true
+        ) {
+          // Leaving the loop cancels the stream, and the provider stops.
+          early = true;
+          break;
+        }
       }
     } catch (error) {
       if (error instanceof OpenRouterError) {
@@ -458,6 +531,13 @@ export class OpenRouter {
       throw new OpenRouterError(
         `the model's answer broke off, or fell silent for ${Math.round(this.timeoutMs / 1000)} seconds: ${why}`,
       );
+    }
+    if (early) {
+      finishReason = EARLY;
+      usage = (await this.generationUsage(generation)) ?? {
+        ...NO_USAGE,
+        tokens: Math.round(streamed / CHARS_PER_TOKEN_ESTIMATE),
+      };
     }
     const thought = reasoning.done();
     return {
@@ -485,6 +565,10 @@ export interface CompleteOptions {
    * come so far: OpenRouter reports the tokens only at the end, and
    * these say that the model is at work before then. */
   readonly onStreamed?: (chars: number) => void;
+  /** Asked with the characters streamed so far while the completion
+   * has neither text nor a tool call, only reasoning: true ends it
+   * there, with the finish reason {@link EARLY}. */
+  readonly stopEarly?: (chars: number) => boolean;
 }
 
 /** The characters of a streamed delta that the model wrote: its text,
