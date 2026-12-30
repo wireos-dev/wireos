@@ -6,7 +6,7 @@
 |---|---|
 | `world/` | The other repositories, each an ordinary git checkout to work in: `world/viewwire`, `world/apps/builtin-apps`, `world/apps/demo-apps`, and `world/linux-ports`. `scripts/make-world.sh` clones the ones that are missing |
 | `world.lock` | The pinned commit of each of those repositories, which the system is built from |
-| `out/` | All build artifacts: the built system in `out/bin`, `out/web`, and `out/images`, the commits it was built from in `out/built.txt`, and Cargo's output for the repositories in Rust in `out/target` |
+| `out/` | All build artifacts: the built system in `out/bin`, `out/web`, `out/settings`, the declarations of the apps' settings, `out/generator`, the generator's kit, and `out/images`, the commits it was built from in `out/built.txt`, and Cargo's output for the repositories in Rust in `out/target` |
 | `out/images/linux-ports/` | The container image of each port, exported: `ghostty/rootfs`, the root file system the Terminal runs in, and `ghostty/manifest.toml`; and `base/`, what the ports' images share |
 | `out/linux-ports/` | The work directory of the ports: `ghostty/source`, upstream's source as a git repository with the port's patches applied, `ghostty/build`, and `ghostty/install` |
 
@@ -20,8 +20,9 @@ looks first; `rm -rf out` does not.
 ## Building and running
 
 `scripts/make-world.sh` builds the whole system from source into `out/`:
-the server, the launcher service, the two home apps (the orchestrator
-and the launcher app), the system UI, every app in the registry, and
+the server, the launcher service, the fetcher, the two home apps (the
+orchestrator and the launcher app), the system UI, the Settings app,
+the agent, the generator's kit, every app in the registry, and
 ViewWire's web display. It needs Rust with the
 `wasm32-unknown-unknown` target and the `wasm-bindgen` CLI that
 ViewWire's web display requires; see
@@ -53,8 +54,10 @@ also to leave out registration and login.
 With `.config/openrouter.toml` in the checkout, the model's key
 ([.config/README.md](../.config/README.md)), the script passes its path
 as `WIREOS_MODEL_CONFIG`, and the prompt field under an app with tools
-takes prompts ([LLM integration](llm-integration.md)); without it the
-field is grayed out and says that the key is missing. `--demo` sets no
+takes prompts ([LLM integration](llm-integration.md)), and so does the
+home screen's field, which writes AI-generated apps
+([AI-generated apps](generative-apps.md)); without it both fields are
+grayed out and say that the key is missing. `--demo` sets no
 key unless `--with-model` is given too, since every visitor would spend
 it, and then offers GPT-6 Luna and DeepSeek V4.1 Flash alone; a visitor may give their own key
 in Settings › System.
@@ -438,7 +441,12 @@ launcher 2105990 ended: the display went away
 | `launcher`, the launcher app, the home app by default | The launcher service, at startup, and again if it exits | |
 | `orchestrator` | The same, in place of the launcher app, with `WIREOS_HOME=orchestrator` | |
 | An app, such as `calculator` | The launcher service, when the launcher app requests it because the user tapped its icon | |
-| `agent`, which calls the model | The launcher service, when the first prompt is sent, in a sandbox with a network | OpenRouter, or the `base_url` of the model's settings |
+| `system-ui`, the system UI | The launcher service, at startup, and again if it exits | |
+| `settings`, the Settings app | The same as any app | |
+| `agent`, which calls the model | The launcher service, when the first prompt is sent, in a sandbox with a network | OpenRouter, or the `base_url` of the key file |
+| `wireos-fetcher`, which fetches for AI-generated apps | The launcher service, at a connection's first fetch, in a sandbox with a network | The hosts the service allowed |
+| The build of an AI-generated app: `tsc`, then `bun build`, of the kit | The launcher service, for the model's `build_and_try`, in a sandbox with no network | The kit in `generator` beside the directory of apps, `out/generator`, or in `WIREOS_GENERATOR_DIR` |
+| An AI-generated app, its bundle on the kit's Bun | The launcher service, for the model's trial, and when the user taps its icon | |
 | The Terminal, `/usr/bin/ghostty-vw` of the image `out/images/linux-ports/ghostty` | The same | The shell that the image's passwd entry names, `/bin/bash`, in the same sandbox |
 
 The server prints what the launcher services and the apps write to their
@@ -502,10 +510,35 @@ receive the variable: the environment in a sandbox is empty.
 `scripts/screenshots.py` and `scripts/record.py` set it themselves, for
 each scene and each clip.
 
-`WIREOS_MODEL_CONFIG` names the file of the model's settings, which a
-launcher service reads at startup. It says in its log which model it
-has, or why it has none: not set, missing, not TOML, or readable by
-others than its owner.
+`WIREOS_MODEL_CONFIG` names the key file, which a launcher service
+reads at startup. It says in its log where the key came from, or why
+there is none, `no OpenRouter API key` and why: not set, missing, not
+TOML, or readable by others than its owner. Which model is asked is the
+system's setting, in the Settings app.
+
+| Variable | For |
+|---|---|
+| `WIREOS_OPENROUTER_MODEL` | Experiments: one of OpenRouter's model IDs, asked in place of the setting, for the field under an app and for writing apps alike |
+| `WIREOS_AGENT_TRACE=1` | Development: the agent writes each request to the model, its answer, and each call of a tool and its result to the log ([LLM integration](llm-integration.md#tracing)). The log then holds the user's prompts and the apps' data; `start-world.sh --demo` refuses it |
+
+## Testing with a real model
+
+Two scripts drive the system in Chromium against a real model, with the
+key of `.config/openrouter.toml` and the model of the setting, or of
+`WIREOS_OPENROUTER_MODEL`. Each costs money, so neither is part of
+`check.sh` or CI:
+
+| Script | What it does | Output |
+|---|---|---|
+| `scripts/test-agent-cujs.py` | Runs the [agent's CUJs](agent-cujs.md) in Calendar, Reminders, and Notes with the agent's trace on, and checks what the model called and replied | `out/agent-cujs/` |
+| `scripts/test-generated-apps.py` | Types descriptions in the home screen's field, waits for each AI-generated app, opens it, and takes screenshots, for a person to judge | `out/generated-apps/`, under the model's name |
+
+```sh
+uv run --with playwright --with pillow scripts/test-agent-cujs.py --no-build -k R1
+uv run --with playwright scripts/test-generated-apps.py --no-build
+```
+
+What was measured with them is in [the experiments](experiments/).
 
 ## Installing
 
