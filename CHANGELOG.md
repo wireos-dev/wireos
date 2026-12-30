@@ -221,6 +221,9 @@ one-line summary.
 
 ### Fixed
 
+- Settings lists the apps with their names at the left of each row,
+  as a list reads, and no longer centered.
+
 - A second `finish` in the home screen's field, which replaces the app
   it made, may keep that app's name, which it refused as another app's.
 - A system menu taller than the screen, such as Notes', scrolls under

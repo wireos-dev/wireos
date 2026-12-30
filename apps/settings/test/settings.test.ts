@@ -1,6 +1,10 @@
 import { expect, test } from "bun:test";
 import { Bench } from "viewwire/testing";
-import { PANEL_WIDTH, SettingsAppView } from "../src/settings.tsx";
+import {
+  APP_ROW_INSET,
+  PANEL_WIDTH,
+  SettingsAppView,
+} from "../src/settings.tsx";
 import { FakeEditor } from "./fake.ts";
 
 /** Lets what the fake answers reach the app, and shows it. */
@@ -322,4 +326,22 @@ test("on a wide screen the panel is bounded and centered, and so is a slider", a
     (one) => one[3] === 700,
   );
   expect(whole).toEqual([0, 0, 700, 700]);
+});
+
+test("the apps' names start at the left of their rows, which are tapped whole", async () => {
+  const { bench, editor } = await open();
+  // The sidebar starts at the panel's left, and has a padding of 12.
+  const left = (900 - PANEL_WIDTH) / 2 + 12;
+  const [x, y, , height] = bench.rectOf("Terminal");
+  expect(x).toBe(left + APP_ROW_INSET);
+  expect(bench.rectOf("System")[0]).toBe(left + APP_ROW_INSET);
+  // A tap at the row's right, past the name, selects the app.
+  bench.tap(left + 180, y + height / 2);
+  await settle(bench);
+  expect(bench.texts()).toContain("Theme");
+  // And so does a tap on the name, which lets it through.
+  bench.tapText("Notes");
+  await settle(bench);
+  expect(bench.texts()).toContain("Text Size");
+  expect(editor.asked).toEqual([]);
 });

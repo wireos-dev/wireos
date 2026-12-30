@@ -127,6 +127,11 @@ const SMALL_FONT = { size: 12 } as const;
 const FILL = { width: "fill", height: "fill" } as const;
 const FILL_WIDTH = { width: "fill", height: "fit" } as const;
 const SIDEBAR_WIDTH = 220;
+/** The height of a row of the list of apps, and the space before its
+ * name: a button's, with its padding of 8 above and below and 16 at the
+ * sides. */
+const APP_ROW_HEIGHT = 36;
+export const APP_ROW_INSET = 16;
 /** The widest the panel of the apps and their settings is: on a wider
  * screen it is centered on the backdrop, as the Calculator is, so that a
  * slider is not too long to drag. */
@@ -416,16 +421,31 @@ export class SettingsAppView implements App<Msg> {
         <Scroll sizing={FILL}>
           <Column sizing={FILL_WIDTH} gap={2}>
             {this.apps.map((app) => (
-              <Button
-                colors={
-                  app.app === this.selected && !narrow ? ROW_SELECTED : ROW
-                }
-                font={ROW_FONT}
-                onTap={{ kind: "select", app: app.app }}
-                sizing={FILL_WIDTH}
-              >
-                {app.name}
-              </Button>
+              // A button centers its text, and a list's rows read from
+              // the left: the name is a label over a button of no text,
+              // which the label lets presses through to.
+              <Stack sizing={FILL_WIDTH} horizontal="start" vertical="center">
+                <Button
+                  colors={
+                    app.app === this.selected && !narrow ? ROW_SELECTED : ROW
+                  }
+                  onTap={{ kind: "select", app: app.app }}
+                  sizing={{ width: "fill", height: APP_ROW_HEIGHT }}
+                  text=""
+                />
+                <Row
+                  padding={Insets.symmetric(APP_ROW_INSET, 0)}
+                  style={{ pointerTransparent: true }}
+                >
+                  <Label
+                    font={ROW_FONT}
+                    color={TEXT}
+                    style={{ pointerTransparent: true }}
+                  >
+                    {app.name}
+                  </Label>
+                </Row>
+              </Stack>
             ))}
           </Column>
         </Scroll>
