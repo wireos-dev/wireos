@@ -8,7 +8,7 @@
 > **WireOS is at an early stage, and it has bugs.** Expect things to
 > break, in the demo and in the code; please report what you find.
 >
-> [Report a Bug](https://github.com/wireos-dev/wireos/discussions/new?category=general) · [Suggest a Feature](https://github.com/wireos-dev/wireos/discussions/new?category=ideas) · [Give Feedback](https://github.com/wireos-dev/wireos/discussions/new?category=general)
+> [Report a Bug](https://github.com/wireos-dev/wireos/discussions/new?category=bugs) · [Suggest a Feature](https://github.com/wireos-dev/wireos/discussions/new?category=ideas) · [Give Feedback](https://github.com/wireos-dev/wireos/discussions/new?category=general)
 
 **Try the demo: <https://demo.wireos.dev>**. An AI agent works in it
 in two ways. Under Calendar, Reminders, and Notes, native WireOS apps,

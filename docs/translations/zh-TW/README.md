@@ -9,7 +9,7 @@
 > [!WARNING]
 > **WireOS 還在早期階段，會有 bug。** demo 和程式碼都可能出問題，發現了請告訴我們。
 >
-> [回報 Bug](https://github.com/wireos-dev/wireos/discussions/new?category=general) · [建議功能](https://github.com/wireos-dev/wireos/discussions/new?category=ideas) · [提供意見](https://github.com/wireos-dev/wireos/discussions/new?category=general)
+> [回報 Bug](https://github.com/wireos-dev/wireos/discussions/new?category=bugs) · [建議功能](https://github.com/wireos-dev/wireos/discussions/new?category=ideas) · [提供意見](https://github.com/wireos-dev/wireos/discussions/new?category=general)
 
 **試試 demo：<https://demo.wireos.dev>**。AI agent 在裡面有兩種用法。WireOS 原生 app
 Calendar、Reminders 和 Notes 底下各有一個提示欄：說出要做什麼，例如「星期五中午和 Amy
