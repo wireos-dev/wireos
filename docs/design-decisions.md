@@ -1182,10 +1182,7 @@ the installation's; a reverse proxy is the administrator's.
   same name as its fallback, a TOML comment and no key: `LoadCredential=`
   alone fails the unit, with status 243/CREDENTIALS, when the file is
   not there, and with the fallback the service starts without a model
-  and takes the key at the next restart once it is there. A key that 0.8
-  installed in `/opt/wireos/config` is moved there once, and a link is
-  left in its place for the units of the older versions, which name it
-  and which a rollback puts back; systemd follows it.
+  and takes the key at the next restart once it is there.
 - **The script makes the user `wireos`** the first time, with
   `useradd --system`: no home, no login shell, a group of its own. A
   distribution's package does the same for its service, in its

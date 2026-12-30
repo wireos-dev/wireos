@@ -122,41 +122,6 @@ expect "without the kit, the version has none" "$(ls $w/versions/$v5 | tr '\n' '
     "bin images settings web wireos.service "
 mv "$work/generator" "$tree/out/generator"
 
-# A machine that 0.8 was installed on: its key in config/, and a
-# version with no kit, whose unit names the key there.
-rm -rf $w
-old=20261229T000000Z-v0.8.2
-mkdir -p $w/versions/$old/bin $w/versions/$old/web $w/versions/$old/settings $w/system
-sed 's|/opt/wireos/etc/openrouter.toml|/opt/wireos/config/openrouter.toml|' \
-    system/wireos.service >$w/versions/$old/wireos.service
-cp $w/versions/$old/wireos.service $w/system/wireos.service
-ln -s versions/$old $w/current
-install -d -m 700 $w/config
-echo 'api_key = "sk-or-v1-old"' >$w/config/openrouter.toml
-chmod 600 $w/config/openrouter.toml
-install_world
-expect "the key is moved from config to etc" "$(cat "$key")" 'api_key = "sk-or-v1-old"'
-expect "the moved key keeps its mode and owner" "$(stat -c '%a %U' "$key")" "600 root"
-expect "a link is left at the old place" "$(readlink $w/config/openrouter.toml)" ../etc/openrouter.toml
-expect "the move is said" \
-    "$(grep -c "Moved the model's key from $w/config/openrouter.toml to $key" "$work/stdout")" 1
-install_world --rollback
-expect "a rollback goes to the version of 0.8" "$(readlink $w/current)" "versions/$old"
-expect "its unit names the old place" \
-    "$(grep -c '^LoadCredential=openrouter.toml:/opt/wireos/config/openrouter.toml$' $w/system/wireos.service)" 1
-expect "which still reads the key" "$(cat $w/config/openrouter.toml)" 'api_key = "sk-or-v1-old"'
-install_world
-expect "the link is not moved again" "$(readlink $w/config/openrouter.toml)" ../etc/openrouter.toml
-expect "nor the key changed" "$(cat "$key")" 'api_key = "sk-or-v1-old"'
-
-# A key at both places: neither is touched.
-rm $w/config/openrouter.toml
-echo 'api_key = "sk-or-v1-other"' >$w/config/openrouter.toml
-install_world
-expect "with keys at both places, the new one is kept" "$(cat "$key")" 'api_key = "sk-or-v1-old"'
-expect "and the old one too" "$(cat $w/config/openrouter.toml)" 'api_key = "sk-or-v1-other"'
-expect "and the script says so" "$(grep -c "Both $w/config/openrouter.toml and $key are there" "$work/stderr")" 1
-
 # A key's directory that is not root's alone is made so again.
 chmod 755 $w/etc
 install_world

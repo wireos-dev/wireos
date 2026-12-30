@@ -610,9 +610,7 @@ spend. Which model is asked is chosen in the Settings app
 The service reads the file when it starts, so a new key needs a
 restart. Empty or not there, the service runs without a model, with no
 prompt field and no field to generate apps, and its log says `no model`
-and why. A key that 0.8 installed in `/opt/wireos/config` is moved here
-by the first upgrade, which says so, and leaves a link in its place for
-the units of the versions it may roll back to.
+and why.
 
 ### Logs
 

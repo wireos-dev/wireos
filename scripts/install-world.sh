@@ -43,10 +43,7 @@
 # again, and never copies the checkout's .config/openrouter.toml: a
 # key is chosen for the machine, such as one with little money on it
 # for a public demo, not taken from wherever the system was built. An
-# empty file means no model, and the service runs without one. A file
-# that an earlier version installed at /opt/wireos/config/openrouter.toml
-# is moved there once, and a link left in its place for the units of
-# the versions installed before, which name the old place.
+# empty file means no model, and the service runs without one.
 #
 # Each installation is a version of its own, in
 # /opt/wireos/versions/TIME-VERSION, named for when it was installed and
@@ -118,7 +115,6 @@ esac
 prefix=/opt/wireos
 # The model's key, which the unit names too.
 key=$prefix/etc/openrouter.toml
-old_key=$prefix/config/openrouter.toml
 unit=wireos.service
 user=wireos
 # How many versions are kept, the current one included.
@@ -263,19 +259,6 @@ fi
 # installation, and the file in it, which only the administrator
 # writes once it is there.
 run install -d -m 700 -o root -g root "$prefix/etc"
-if [ -z "$print" ] && [ -f "$old_key" ] && [ ! -L "$old_key" ]; then
-    if [ -e "$key" ] || [ -L "$key" ]; then
-        echo "Both $old_key and $key are there; $key is used," >&2
-        echo "and $old_key is left as it is: remove it once it is not needed." >&2
-    else
-        # The same file system: mode and owner are kept.
-        mv "$old_key" "$key"
-        # The units of the versions installed before name the old place,
-        # and systemd follows the link.
-        ln -s ../etc/openrouter.toml "$old_key"
-        echo "Moved the model's key from $old_key to $key, where it is kept from now on."
-    fi
-fi
 if [ -n "$print" ] || { [ ! -e "$key" ] && [ ! -L "$key" ]; }; then
     run install -m 600 -o root -g root /dev/null "$key"
     [ -n "$print" ] || echo "Made $key, empty: there is no model until a key is put there."

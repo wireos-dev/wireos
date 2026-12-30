@@ -52,9 +52,8 @@ one-line summary.
   and mode 600, which `install-world.sh` makes empty and the
   administrator writes, and which upgrades and rollbacks keep; the unit
   loads it with `LoadCredential=`, and starts without a model when it
-  is not there. The installation no longer copies the checkout's key;
-  one it copied to `/opt/wireos/config` is moved there by the next
-  upgrade, and `install-world.sh --with-model` is no longer needed.
+  is not there. The installation no longer copies the checkout's key,
+  and `install-world.sh --with-model` is no longer needed.
 - `install-world.sh` copies the generator's kit, `out/generator`, into
   each version, so an installed system generates apps; a version is
   about 200 MB larger.
