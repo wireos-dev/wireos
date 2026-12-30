@@ -92,6 +92,10 @@ generative UI（生成式 UI）。
   依賴裝置端的記錄檔。
 - 可以嘗試細粒度的權限，而且不必顧及回溯相容性：例如我可以允許助理讀我 Zotero 文獻庫裡的論文，
   但不能讀我的筆記本。
+- 沒有跨站腳本（XSS）的問題。每個 app，包括 AI agent 用一句話寫出來的，都是在伺服器上執行的
+  WireOS 原生程式：它送出的是當作資料的場景圖（scene graph），從來不是 HTML 或 JavaScript，
+  所以它的程式碼不會在瀏覽器裡執行。display 只用圖層裡驗證過的值建構網頁，並套用嚴格的
+  Content Security Policy 與 Trusted Types；貼上的內容一律當成純文字。
 
 **到處都是同一個工作階段。** 我平常在一台雲端機器上用 tmux 工作，換到手機、平板或
 筆電都能 attach 回同一個 session。WireOS 想讓不是整天待在終端機裡的人也能這樣。這也是
