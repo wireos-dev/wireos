@@ -47,10 +47,6 @@ pub fn path_ok(path: &str) -> bool {
 }
 
 impl Files {
-    pub fn new() -> Files {
-        Files::default()
-    }
-
     /// Writes `text` to `path`, in place of what it held, if the path
     /// may name a source and the sources stay within their bounds.
     pub fn write(&mut self, path: &str, text: &str) -> Result<(), String> {
@@ -173,7 +169,7 @@ mod tests {
 
     #[test]
     fn the_sources_stay_within_their_bounds() {
-        let mut files = Files::new();
+        let mut files = Files::default();
         files.write(ENTRY, "x").unwrap();
         let big = "x".repeat(MAX_FILE_BYTES + 1);
         assert!(
@@ -189,7 +185,7 @@ mod tests {
         assert!(error.contains("at most 12 files"), "{error}");
         // Rewriting a file that is there is not one more.
         files.write("src/f1.ts", "w").unwrap();
-        let mut files = Files::new();
+        let mut files = Files::default();
         let full = "x".repeat(MAX_FILE_BYTES);
         for at in 0..MAX_TOTAL_BYTES / MAX_FILE_BYTES {
             files.write(&format!("src/f{at}.ts"), &full).unwrap();
@@ -200,7 +196,7 @@ mod tests {
 
     #[test]
     fn a_replacement_needs_one_place_that_holds_the_text() {
-        let mut files = Files::new();
+        let mut files = Files::default();
         files.write(ENTRY, "let a = 1;\nlet b = 1;\n").unwrap();
         assert!(
             files
@@ -224,7 +220,7 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("wireos-files-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         std::fs::write(dir.join("left.ts"), "old").unwrap();
-        let mut files = Files::new();
+        let mut files = Files::default();
         files.write(ENTRY, "main").unwrap();
         files.write("src/view.tsx", "view").unwrap();
         files.write_into(&dir).unwrap();

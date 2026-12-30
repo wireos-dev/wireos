@@ -259,6 +259,16 @@ pub enum Reply {
     },
 }
 
+/// The field a prompt was typed in, whose conversation a call is in:
+/// the home screen's, which makes apps, or the one under the
+/// AI-generated app at that index of the registry, which changes it
+/// (design decision 38).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Field {
+    Home,
+    Change(usize),
+}
+
 /// What is being done for a call that is answered later.
 enum Running {
     Building {
@@ -271,21 +281,47 @@ enum Running {
     },
 }
 
-/// The generator of one service: the files of the app being written,
-/// and the build or the trial that runs.
-pub struct Generator {
-    work: WorkDir,
+/// The files that one field's conversation works on.
+#[derive(Default)]
+struct Space {
     files: Files,
     /// Counts the changes to the files.
     revision: u64,
     /// The revision that was last built and tried, if the app ran.
     tried: Option<u64>,
-    running: Option<Running>,
-    /// The registry's index of the app this conversation made, which
-    /// `finish` replaces.
+    /// The registry's index of the app this conversation made or
+    /// changes, which `finish` replaces.
     current: Option<usize>,
+}
+
+/// One version of an AI-generated app: what it was built from, and the
+/// bundle it runs.
+#[derive(Clone, Debug)]
+pub struct Version {
+    pub files: Files,
+    pub bundle: PathBuf,
+    pub spec: AppSpec,
+}
+
+/// The most versions of one app that are kept, the one that runs
+/// among them: the others are for undoing changes.
+pub const MAX_VERSIONS: usize = 8;
+
+/// The generator of one service: the files that each field's
+/// conversation works on, the versions of the apps it made, and the
+/// build or the trial that runs, one at a time.
+pub struct Generator {
+    work: WorkDir,
+    spaces: std::collections::HashMap<Field, Space>,
+    /// The versions of each AI-generated app, by its index in the
+    /// registry, the one that runs last.
+    versions: std::collections::HashMap<usize, Vec<Version>>,
+    /// The field that the build or the trial is for, and what it is.
+    running: Option<(Field, Running)>,
     /// How many apps were made.
     made: usize,
+    /// How many bundles were kept, which names each.
+    kept: u64,
     /// The size of the screen the app is tried on: the open app's.
     size: (f32, f32),
     /// Where the build writes its bundle, which a trial runs: the same
@@ -301,12 +337,11 @@ impl Generator {
         Ok(Generator {
             trial_bundle,
             work,
-            files: Files::new(),
-            revision: 0,
-            tried: None,
+            spaces: std::collections::HashMap::new(),
+            versions: std::collections::HashMap::new(),
             running: None,
-            current: None,
             made: 0,
+            kept: 0,
             size: (800.0, 552.0),
         })
     }
@@ -321,10 +356,64 @@ impl Generator {
         self.running.is_some()
     }
 
-    /// Calls `tool` with `args`.
+    /// The registry's index of the app that `finish` in `field` would
+    /// replace, whose own name it may keep.
+    pub fn replaces(&self, field: Field) -> Option<usize> {
+        match field {
+            Field::Home => self.spaces.get(&field).and_then(|space| space.current),
+            Field::Change(index) => Some(index),
+        }
+    }
+
+    /// Readies the field under app `index` for a prompt that changes it:
+    /// its files become those of the version that runs, whatever an
+    /// earlier prompt there left. False if the generator has no source
+    /// of that app.
+    pub fn begin_change(&mut self, index: usize) -> bool {
+        let Some(files) = self.running_version(index).map(|v| v.files.clone()) else {
+            return false;
+        };
+        self.spaces.insert(
+            Field::Change(index),
+            Space {
+                files,
+                revision: 0,
+                tried: None,
+                current: Some(index),
+            },
+        );
+        true
+    }
+
+    /// The version of app `index` that runs, if the generator made it.
+    pub fn running_version(&self, index: usize) -> Option<&Version> {
+        self.versions
+            .get(&index)
+            .and_then(|versions| versions.last())
+    }
+
+    /// Whether app `index` has a version before the one that runs.
+    pub fn can_undo(&self, index: usize) -> bool {
+        self.versions.get(&index).is_some_and(|v| v.len() > 1)
+    }
+
+    /// Goes back to the version of app `index` before the one that
+    /// runs, which is forgotten, and returns it: the service puts it in
+    /// the registry. None if there is none.
+    pub fn undo(&mut self, index: usize) -> Option<Version> {
+        let versions = self.versions.get_mut(&index).filter(|v| v.len() > 1)?;
+        let undone = versions.pop()?;
+        let _ = std::fs::remove_file(&undone.bundle);
+        let back = versions.last()?.clone();
+        self.follow(index, &back.files);
+        Some(back)
+    }
+
+    /// Calls `tool` with `args`, in the conversation of `field`.
     pub fn call(
         &mut self,
         start: &mut dyn Start,
+        field: Field,
         tool: Tool,
         args: &Value,
         taken: &[&str],
@@ -337,35 +426,42 @@ impl Generator {
         if self.running.is_some() {
             return done(Err("a build runs: wait for its result".to_owned()));
         }
+        let space = self.spaces.entry(field).or_default();
+        let changed = |result: Result<(), String>, revision: &mut u64| {
+            if result.is_ok() {
+                *revision += 1;
+            }
+            result
+        };
         match tool {
             Tool::WriteFile => done(match (text("path"), text("content")) {
                 (Some(path), Some(content)) => {
-                    let written = self.files.write(path, content);
-                    self.changed(written)
+                    let written = space.files.write(path, content);
+                    changed(written, &mut space.revision)
                         .map(|()| format!("wrote {path}, {} bytes", content.len()))
                 }
                 _ => Err("write_file takes a path and a content".to_owned()),
             }),
             Tool::EditFile => done(match (text("path"), text("old_text"), text("new_text")) {
                 (Some(path), Some(old), Some(new)) => {
-                    let edited = self.files.replace(path, old, new);
-                    self.changed(edited).map(|()| format!("edited {path}"))
+                    let edited = space.files.replace(path, old, new);
+                    changed(edited, &mut space.revision).map(|()| format!("edited {path}"))
                 }
                 _ => Err("edit_file takes a path, an old_text, and a new_text".to_owned()),
             }),
             Tool::ReadFile => done(match text("path") {
-                Some(path) => self.files.read(path).map(str::to_owned),
+                Some(path) => space.files.read(path).map(str::to_owned),
                 None => Err("read_file takes a path".to_owned()),
             }),
             Tool::DeleteFile => done(match text("path") {
                 Some(path) => {
-                    let deleted = self.files.delete(path);
-                    self.changed(deleted).map(|()| format!("deleted {path}"))
+                    let deleted = space.files.delete(path);
+                    changed(deleted, &mut space.revision).map(|()| format!("deleted {path}"))
                 }
                 None => Err("delete_file takes a path".to_owned()),
             }),
             Tool::ListFiles => {
-                let list: Vec<String> = (self.files.list().into_iter())
+                let list: Vec<String> = (space.files.list().into_iter())
                     .map(|(path, size)| format!("{path} {size} bytes"))
                     .collect();
                 done(Ok(if list.is_empty() {
@@ -374,31 +470,36 @@ impl Generator {
                     list.join("\n")
                 }))
             }
+            Tool::StartNewApp if matches!(field, Field::Change(_)) => done(Err(
+                "this field changes its app: a new app is made in the home screen's field"
+                    .to_owned(),
+            )),
             Tool::StartNewApp => {
-                self.files = Files::new();
-                self.revision += 1;
-                self.tried = None;
-                self.current = None;
+                *space = Space {
+                    revision: space.revision + 1,
+                    ..Space::default()
+                };
                 done(Ok(
                     "the files are gone; the next finish makes a new app".to_owned()
                 ))
             }
             Tool::BuildAndTry => match Action::list(args.get("actions")) {
-                Ok(actions) => match self.build(start, actions) {
+                Ok(actions) => match self.build(start, field, actions) {
                     Ok(()) => Reply::Later,
                     Err(why) => done(Err(why)),
                 },
                 Err(why) => done(Err(why)),
             },
             Tool::Finish => {
-                if self.tried != Some(self.revision) {
+                if space.tried != Some(space.revision) {
                     return done(Err(
                         "the files changed since they were last built and tried, or the app did \
                          not run: call build_and_try first"
                             .to_owned(),
                     ));
                 }
-                if self.current.is_none() && self.made >= MAX_APPS {
+                let replaces = space.current;
+                if replaces.is_none() && self.made >= MAX_APPS {
                     return done(Err(format!("a session makes at most {MAX_APPS} apps")));
                 }
                 match AppSpec::parse(args, taken) {
@@ -406,7 +507,7 @@ impl Generator {
                         Ok(bundle) => Reply::Finish {
                             spec,
                             bundle,
-                            replaces: self.current,
+                            replaces,
                         },
                         Err(error) => done(Err(format!("the app cannot be kept: {error}"))),
                     },
@@ -416,13 +517,39 @@ impl Generator {
         }
     }
 
-    /// The service put the app on the home screen, at `index` of the
-    /// registry.
-    pub fn finished(&mut self, index: usize) {
-        if self.current.is_none() {
+    /// The service put the app of `field` on the home screen, at `index`
+    /// of the registry, as `spec`, from `bundle`: it is the version that
+    /// runs now, and the one the next change starts from.
+    pub fn finished(&mut self, field: Field, index: usize, spec: AppSpec, bundle: PathBuf) {
+        let space = self.spaces.entry(field).or_default();
+        if space.current.is_none() {
             self.made += 1;
         }
-        self.current = Some(index);
+        space.current = Some(index);
+        let files = space.files.clone();
+        let versions = self.versions.entry(index).or_default();
+        versions.push(Version {
+            files: files.clone(),
+            bundle,
+            spec,
+        });
+        if versions.len() > MAX_VERSIONS {
+            let oldest = versions.remove(0);
+            let _ = std::fs::remove_file(oldest.bundle);
+        }
+        self.follow(index, &files);
+    }
+
+    /// Gives the other fields that work on app `index` its `files`: the
+    /// version that runs changed under them.
+    fn follow(&mut self, index: usize, files: &Files) {
+        for space in self.spaces.values_mut() {
+            if space.current == Some(index) && space.files != *files {
+                space.files = files.clone();
+                space.revision += 1;
+                space.tried = None;
+            }
+        }
     }
 
     /// The ID of the next app: `generated-N`.
@@ -430,21 +557,15 @@ impl Generator {
         format!("generated-{}", self.made + 1)
     }
 
-    fn changed(&mut self, result: Result<(), String>) -> Result<(), String> {
-        if result.is_ok() {
-            self.revision += 1;
-        }
-        result
-    }
-
     /// The bundle that was tried, copied where it stays for as long as
     /// the service: a later build does not change an app on the screen.
     fn keep_bundle(&mut self) -> io::Result<PathBuf> {
-        let kept =
-            self.work
-                .path()
-                .join("apps")
-                .join(format!("{}-{}.js", self.made + 1, self.revision));
+        self.kept += 1;
+        let kept = self
+            .work
+            .path()
+            .join("apps")
+            .join(format!("{}.js", self.kept));
         std::fs::copy(self.bundle(), &kept)?;
         Ok(kept)
     }
@@ -453,8 +574,14 @@ impl Generator {
         self.work.path().join("out").join("app.js")
     }
 
-    fn build(&mut self, start: &mut dyn Start, actions: Vec<Action>) -> Result<(), String> {
-        if self.files.read(files::ENTRY).is_err() {
+    fn build(
+        &mut self,
+        start: &mut dyn Start,
+        field: Field,
+        actions: Vec<Action>,
+    ) -> Result<(), String> {
+        let space = self.spaces.entry(field).or_default();
+        if space.files.read(files::ENTRY).is_err() {
             return Err(format!(
                 "there is no {}: the build starts there",
                 files::ENTRY
@@ -462,32 +589,38 @@ impl Generator {
         }
         let src = self.work.path().join("src");
         let out = self.work.path().join("out");
+        let bundle = self.work.path().join("out").join("app.js");
         let prepare = || -> io::Result<()> {
-            self.files.write_into(&src)?;
-            let _ = std::fs::remove_file(self.bundle());
+            // Emptied first: it holds the files of the field built last.
+            space.files.write_into(&src)?;
+            let _ = std::fs::remove_file(&bundle);
             Ok(())
         };
         prepare().map_err(|error| format!("the files cannot be written: {error}"))?;
+        space.tried = None;
         let steps = [BuildStep::TypeCheck, BuildStep::Bundle]
             .into_iter()
             .map(|step| start.build_step(&src, &out, step))
             .collect::<io::Result<Vec<Step>>>()
             .map_err(|error| format!("the app cannot be built here: {error}"))?;
-        self.tried = None;
-        self.running = Some(Running::Building {
-            build: Build::start(steps, self.bundle()),
-            actions,
-        });
+        self.running = Some((
+            field,
+            Running::Building {
+                build: Build::start(steps, bundle),
+                actions,
+            },
+        ));
         Ok(())
     }
 
     /// Goes on with what runs; returns the result of the call that
     /// asked for it once it is done.
     pub fn poll(&mut self, start: &mut dyn Start) -> Option<Value> {
-        match self.running.take()? {
+        let (field, running) = self.running.take()?;
+        match running {
             Running::Building { build, actions } => {
                 let Some(built) = build.poll() else {
-                    self.running = Some(Running::Building { build, actions });
+                    self.running = Some((field, Running::Building { build, actions }));
                     return None;
                 };
                 let Some(bundle) = built.bundle.clone() else {
@@ -495,10 +628,13 @@ impl Generator {
                 };
                 match self.start_trial(start, &bundle, actions) {
                     Ok(trial) => {
-                        self.running = Some(Running::Trying {
-                            trial: Box::new(trial),
-                            steps: built.steps,
-                        });
+                        self.running = Some((
+                            field,
+                            Running::Trying {
+                                trial: Box::new(trial),
+                                steps: built.steps,
+                            },
+                        ));
                         None
                     }
                     Err(error) => Some(tools::result(
@@ -512,12 +648,13 @@ impl Generator {
             }
             Running::Trying { mut trial, steps } => {
                 let Some(report) = trial.poll() else {
-                    self.running = Some(Running::Trying { trial, steps });
+                    self.running = Some((field, Running::Trying { trial, steps }));
                     return None;
                 };
                 trial.stop();
                 if report.running {
-                    self.tried = Some(self.revision);
+                    let space = self.spaces.entry(field).or_default();
+                    space.tried = Some(space.revision);
                 }
                 Some(tools::result(
                     &report_text(&steps, &report),

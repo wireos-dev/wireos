@@ -61,6 +61,10 @@ pub fn handle(
             }
             Ok(Outcome::doing(Action::Pick(id.clone())))
         }
+        // Whether there is a change to undo is the service's to know:
+        // with none, it does nothing.
+        "undo" if params.is_empty() => Ok(Outcome::doing(Action::Undo)),
+        "undo" => Err(Failure::params("undo takes no parameters")),
         "dismiss" if params.is_empty() => Ok(Outcome::doing(Action::Dismiss)),
         "dismiss" => Err(Failure::params("dismiss takes no parameters")),
         _ => Err(no_such_method()),
@@ -195,6 +199,13 @@ mod tests {
         assert_eq!(dismissed.action, Some(Action::Dismiss));
         assert_eq!(code("dismiss", json!({"x": 1}), None), INVALID_PARAMS);
         assert_eq!(code("open", json!({}), None), METHOD_NOT_FOUND);
+    }
+
+    #[test]
+    fn an_undo_takes_nothing_and_the_service_decides_whether_there_is_one() {
+        let undone = handle("undo", &Map::new(), None, Err("no field")).unwrap();
+        assert_eq!(undone.action, Some(Action::Undo));
+        assert_eq!(code("undo", json!({"version": 1}), None), INVALID_PARAMS);
     }
 
     #[test]

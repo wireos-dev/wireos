@@ -130,6 +130,31 @@ impl Prompts {
         self.running.get(&prompt).copied()
     }
 
+    /// The apps whose prompts the agent works on.
+    pub fn running_apps(&self) -> impl Iterator<Item = usize> + '_ {
+        self.running.values().copied()
+    }
+
+    /// Adds an exchange to app `index`'s conversation that the system
+    /// did of itself, without the agent, such as undoing a change: what
+    /// the user did, as its prompt, and what came of it.
+    pub fn note(&mut self, index: usize, did: &str, reply: &str) {
+        let conversation = self.conversations.entry(index).or_default();
+        if conversation.running.is_some() {
+            return;
+        }
+        conversation.asking = false;
+        conversation.exchanges.push_back(Exchange {
+            prompt: cut(did, MAX_TEXT),
+            reply: cut(reply, MAX_TEXT),
+            ..Exchange::default()
+        });
+        while conversation.exchanges.len() > MAX_EXCHANGES {
+            conversation.exchanges.pop_front();
+        }
+        self.revision += 1;
+    }
+
     /// Starts a prompt of `text` in app `index`, and returns its number.
     /// Refused while the app has a prompt that the agent works on.
     pub fn begin(&mut self, index: usize, text: &str) -> Result<u64, &'static str> {
@@ -399,6 +424,25 @@ mod tests {
         );
         assert_eq!(exchanges[0]["reply"].as_str().unwrap().len(), MAX_TEXT);
         assert!(shown.to_string().len() < 40 * 1024);
+    }
+
+    #[test]
+    fn a_note_is_an_exchange_of_the_systems_while_no_prompt_runs() {
+        let mut prompts = Prompts::new();
+        let prompt = prompts.begin(4, "make it yellow").unwrap();
+        assert_eq!(prompts.running_apps().collect::<Vec<_>>(), [4]);
+        prompts.note(4, "Undo", "not while a prompt runs");
+        prompts.finish(prompt, Ok(&json!({"text": "Done.", "asks": true})));
+        let before = prompts.revision();
+        prompts.note(4, "Undo the last change", "Tips is back as it was before.");
+        assert!(prompts.revision() > before);
+        assert_eq!(prompts.state(4), State::Idle);
+        let shown = prompts.shown(4);
+        let exchanges = shown["exchanges"].as_array().unwrap();
+        assert_eq!(exchanges.len(), 2);
+        assert_eq!(exchanges[1]["prompt"], "Undo the last change");
+        assert_eq!(exchanges[1]["reply"], "Tips is back as it was before.");
+        assert_eq!(exchanges[1]["failed"], false);
     }
 
     #[test]

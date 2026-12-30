@@ -15,6 +15,7 @@ use viewwire_sdk::SceneProxy;
 use super::generate::{GENERATOR_APP_NAME, GENERATOR_COLOR};
 use super::{GENERATOR, HOME_PROMPT_HEIGHT, PROMPT_HEIGHT, PROMPT_KEY, Service};
 use crate::agent::ApiKey;
+use crate::generator::Field;
 use crate::generator::tools::PREFIX as GENERATOR_ID;
 use crate::settings::{MODEL, SYSTEM, system_declaration};
 use crate::system_channel::{INVALID_PARAMS, system_ui};
@@ -98,13 +99,23 @@ impl Service {
         let (Some(config), Some(model)) = (self.agent_config(), self.model_to_ask()) else {
             return;
         };
-        if index == GENERATOR && self.generator().is_none() {
+        let field = self.field_of(index);
+        if field.is_some() && self.generator().is_none() {
+            return;
+        }
+        // A change starts from the files of the version that runs.
+        if let Some(Field::Change(index)) = field
+            && !self
+                .generator
+                .as_mut()
+                .is_some_and(|g| g.begin_change(index))
+        {
             return;
         }
         let Ok(prompt) = self.prompts.begin(index, text) else {
             return;
         };
-        if index == GENERATOR {
+        if field.is_some() {
             self.generated = false;
         }
         if self.agent.as_mut().is_none_or(|agent| agent.is_closed()) {
@@ -124,6 +135,28 @@ impl Service {
                 "prompt": prompt,
                 "kind": "generate",
                 "app": {"id": GENERATOR_ID, "name": GENERATOR_APP_NAME},
+                "text": text,
+                "model": model,
+            })
+        } else if let Some(Field::Change(index)) = field {
+            let entry = &self.registry[index];
+            let hosts = (self.generator.as_ref())
+                .and_then(|g| g.running_version(index))
+                .map(|version| version.spec.hosts.clone());
+            let icon = match entry.face {
+                crate::registry::Face::Glyph(glyph) => glyph,
+                _ => "",
+            };
+            json!({
+                "prompt": prompt,
+                "kind": "change",
+                "app": {"id": GENERATOR_ID, "name": entry.name},
+                "change": {
+                    "program": entry.program,
+                    "icon": icon,
+                    "color": format!("#{:06x}", entry.color),
+                    "hosts": hosts.unwrap_or_default(),
+                },
                 "text": text,
                 "model": model,
             })
@@ -209,9 +242,11 @@ impl Service {
                 {
                     meta.remove(PROMPT_KEY);
                 }
-                // The generator's tools, which are the service's own.
-                if index == GENERATOR {
-                    self.generator_mcp(ui, message);
+                // The generator's tools, which are the service's own, for
+                // the home screen's field and the one under an
+                // AI-generated app.
+                if let Some(field) = self.field_of(index) {
+                    self.generator_mcp(ui, field, message);
                     return;
                 }
                 let forwarded = Value::Object(message).to_string();
@@ -222,7 +257,8 @@ impl Service {
                 let Some(prompt) = message.get("id").and_then(Value::as_u64) else {
                     return;
                 };
-                let writes_app = self.prompts.app_of(prompt) == Some(GENERATOR);
+                let of = self.prompts.app_of(prompt);
+                let field = of.and_then(|index| self.field_of(index));
                 match (message.get("result"), message.get("error")) {
                     (Some(result), None) => {
                         self.prompts.finish(prompt, Ok(result));
@@ -230,9 +266,21 @@ impl Service {
                         // nothing: another model may do better, which
                         // the user chooses; it is never chosen for them.
                         let asks = result.get("asks") == Some(&Value::Bool(true));
-                        if writes_app && !self.generated && !asks {
-                            let hint = self.other_model_hint();
-                            self.prompts.hint(GENERATOR, hint);
+                        if let (Some(field), Some(index)) = (field, of)
+                            && !self.generated
+                            && !asks
+                        {
+                            let hint = match field {
+                                Field::Home => self.other_model_hint().to_owned(),
+                                // The old version runs on, which the user
+                                // is to know.
+                                Field::Change(_) => format!(
+                                    "{} is unchanged. {}",
+                                    self.registry[index].name,
+                                    self.other_model_hint()
+                                ),
+                            };
+                            self.prompts.hint(index, &hint);
                         }
                     }
                     (None, Some(error)) => {
@@ -278,6 +326,11 @@ impl Service {
         // While a tool that asks the user first waits for the answer, the
         // app shows its question, which the conversation must not cover.
         let app_asks = index.is_some_and(|index| self.relay.asks_user_in(index));
+        // Under an AI-generated app the field changes the app.
+        let changes = index.is_some_and(|index| {
+            index != GENERATOR && matches!(self.field_of(index), Some(Field::Change(_)))
+        });
+        let can_undo = changes && self.can_undo_change();
         let screen = self.screen.as_mut().expect("started");
         let has_system = screen.system_ui.has_system();
         let told = (
@@ -286,6 +339,7 @@ impl Service {
             index,
             model.clone().unwrap_or_default(),
             app_asks,
+            can_undo,
         );
         // No field to take away from a system UI that shows none: one
         // that was told nothing yet, or of no field last.
@@ -317,6 +371,10 @@ impl Service {
                 (Some(index), Some(mut shown)) => {
                     let entry = &registry[index];
                     shown["keyMissing"] = json!(missing);
+                    if changes {
+                        shown["place"] = json!("change");
+                        shown["canUndo"] = json!(can_undo);
+                    }
                     if app_asks {
                         shown["appAsks"] = json!(true);
                     }

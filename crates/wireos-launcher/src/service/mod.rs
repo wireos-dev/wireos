@@ -275,9 +275,9 @@ pub struct Service {
     prompts: Prompts,
     /// What the system UI was last told of the prompt field: the
     /// revision of the prompts, the system UI's generation, the app
-    /// the field was under, the model it named, and whether that app
-    /// was asking its user.
-    prompt_told: Option<(u64, usize, Option<usize>, String, bool)>,
+    /// the field was under, the model it named, whether that app was
+    /// asking its user, and whether a change of it could be undone.
+    prompt_told: Option<(u64, usize, Option<usize>, String, bool, bool)>,
     /// Whether the system UI's slot is shown.
     system_ui_shown: bool,
     /// The generator of apps, once a prompt asked for one.
@@ -370,11 +370,13 @@ impl Service {
     }
 
     /// Whether app `index` has a prompt field under it when it is open:
-    /// an app with tools does, and without a key the field says so.
+    /// an app with tools does, and an AI-generated app, whose field
+    /// changes it, where apps can be generated (design decision 38);
+    /// without a key the field says so.
     fn prompted(&self, index: usize) -> bool {
-        self.registry[index]
-            .permissions
-            .contains(&Permission::Tools)
+        let entry = &self.registry[index];
+        entry.permissions.contains(&Permission::Tools)
+            || matches!(entry.kind, crate::registry::Kind::Generated { .. }) && self.can_generate()
     }
 
     /// The frame of app `index` in the slot: below the bar, and above
@@ -499,6 +501,45 @@ impl Service {
             menu,
             kept_menu: None,
         });
+        self.arrange(ui);
+    }
+
+    /// Starts the open app again in its slot, from its entry as the
+    /// registry has it now: a new version of it took its place. The old
+    /// process is stopped, and the new one fades in where it was.
+    fn restart_open(&mut self, ui: &mut SceneProxy) {
+        let Some(old) = self.open.take() else {
+            return;
+        };
+        let index = old.index;
+        old.slot.remove(ui);
+        self.stopped(index);
+        let frame = self.app_frame(ui.viewport(), index);
+        let entry = &self.registry[index];
+        let files = self.given_files(entry);
+        let (app, system) = match self.start.start_with(entry, &files) {
+            Ok(started) => (started.app, started.system),
+            Err(error) => {
+                eprintln!("cannot start {}: {error}", entry.name);
+                (Box::new(Nothing) as Box<dyn SceneGraphApp>, None)
+            }
+        };
+        // Grown from its own frame: it fades in, and does not move.
+        let slot = AppSlot::open(ui, app, frame, frame);
+        let screen = self.screen();
+        screen.bar.show(ui, entry.name);
+        screen.bar.show_menu(ui, false);
+        self.open = Some(Open {
+            index,
+            icon: old.icon,
+            slot,
+            opening: old.opening,
+            closes_at: None,
+            system,
+            menu: None,
+            kept_menu: None,
+        });
+        self.close_menu(ui);
         self.arrange(ui);
     }
 
@@ -822,6 +863,13 @@ impl Service {
             Some(index) if self.prompts.state(index) == State::Working => {
                 Err("a prompt in this app is not done yet")
             }
+            Some(index)
+                if self
+                    .field_of(index)
+                    .is_some_and(|field| self.generator_busy_besides(field)) =>
+            {
+                Err("another app is being written: wait until it is done")
+            }
             Some(_) => Ok(()),
         };
         let permissions = self.permissions(asker);
@@ -871,6 +919,8 @@ impl Service {
             Some(Action::Dismiss) => self.close_menu(ui),
             Some(Action::Prompt(text)) if asker == Asker::SystemUi => self.send_prompt(ui, &text),
             Some(Action::Prompt(_)) => {}
+            Some(Action::Undo) if asker == Asker::SystemUi => self.undo_change(ui),
+            Some(Action::Undo) => {}
             Some(Action::SettingsChanged(changes)) => self.settings_changed(&changes),
             Some(Action::SetApiKey(key)) => self.set_own_key(key),
             None => {}
@@ -1429,6 +1479,8 @@ impl SceneGraphApp for Service {
     }
 }
 
+#[cfg(test)]
+mod change_tests;
 #[cfg(test)]
 mod channel_tests;
 #[cfg(test)]

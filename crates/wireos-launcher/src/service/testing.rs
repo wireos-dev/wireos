@@ -382,6 +382,31 @@ impl Start for StandIns {
         self.generating.load(Ordering::Relaxed)
     }
 
+    /// Builds as if `tsc` passed and `bun build` bundled `main.ts` as
+    /// it is, so that a bundle holds the text of the entry.
+    fn build_step(
+        &mut self,
+        src: &std::path::Path,
+        out: &std::path::Path,
+        step: crate::sandbox::BuildStep,
+    ) -> io::Result<crate::generator::Step> {
+        use crate::sandbox::BuildStep;
+        let mut command = std::process::Command::new("sh");
+        let (name, script) = match step {
+            BuildStep::TypeCheck => ("tsc", format!("test -f {}/main.ts", src.display())),
+            BuildStep::Bundle => (
+                "bun build",
+                format!("cp {}/main.ts {}/app.js", src.display(), out.display()),
+            ),
+        };
+        command.args(["-c", &script]);
+        Ok(crate::generator::Step {
+            name,
+            command,
+            cgroup: None,
+        })
+    }
+
     fn start_fetcher(
         &mut self,
         images: Option<&std::path::Path>,

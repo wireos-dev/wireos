@@ -167,6 +167,9 @@ pub enum Action {
     Dismiss,
     /// The user typed this prompt under the open app.
     Prompt(String),
+    /// The user asked to undo the last change of the open AI-generated
+    /// app, which the field under it made.
+    Undo,
     /// Settings changed, which the apps they are of, and the Settings
     /// app, are to be told of.
     SettingsChanged(Vec<crate::settings::Change>),

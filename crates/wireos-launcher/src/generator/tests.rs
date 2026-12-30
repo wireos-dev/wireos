@@ -201,7 +201,7 @@ fn an_app_is_written_built_tried_and_finished() {
     let mut start = FakeStart { fail_check: false };
     let mut generator = Generator::new().unwrap();
     let call = |generator: &mut Generator, start: &mut FakeStart, tool, args: Value| {
-        generator.call(start, tool, &args, &["Calendar"])
+        generator.call(start, Field::Home, tool, &args, &["Calendar"])
     };
     // Nothing to finish before a build.
     let Reply::Now(result) = call(
@@ -251,7 +251,8 @@ fn an_app_is_written_built_tried_and_finished() {
     assert_eq!(spec.name, "Counter");
     assert_eq!(replaces, None);
     assert_eq!(std::fs::read_to_string(&bundle).unwrap(), "app");
-    generator.finished(9);
+    assert_eq!(generator.replaces(Field::Home), None);
+    generator.finished(Field::Home, 9, spec, bundle);
     assert_eq!(generator.next_program(), "generated-2");
     // A change must be built again before it replaces the app.
     call(
@@ -288,11 +289,12 @@ fn the_compilers_errors_are_the_models_to_read() {
     let mut generator = Generator::new().unwrap();
     generator.call(
         &mut start,
+        Field::Home,
         Tool::WriteFile,
         &json!({"path": "src/main.ts", "content": "x"}),
         &[],
     );
-    generator.call(&mut start, Tool::BuildAndTry, &json!({}), &[]);
+    generator.call(&mut start, Field::Home, Tool::BuildAndTry, &json!({}), &[]);
     let result = wait(&mut generator, &mut start);
     assert_eq!(result["isError"], true);
     assert!(text_of(&result).contains("tsc failed"));
@@ -300,6 +302,7 @@ fn the_compilers_errors_are_the_models_to_read() {
     // A build that failed lets nothing be finished.
     let Reply::Now(result) = generator.call(
         &mut start,
+        Field::Home,
         Tool::Finish,
         &json!({"name": "X", "icon": "X", "color": "#203040"}),
         &[],
@@ -313,19 +316,23 @@ fn the_compilers_errors_are_the_models_to_read() {
 fn a_build_needs_the_entry_and_one_runs_at_a_time() {
     let mut start = FakeStart { fail_check: false };
     let mut generator = Generator::new().unwrap();
-    let Reply::Now(result) = generator.call(&mut start, Tool::BuildAndTry, &json!({}), &[]) else {
+    let Reply::Now(result) =
+        generator.call(&mut start, Field::Home, Tool::BuildAndTry, &json!({}), &[])
+    else {
         panic!()
     };
     assert!(text_of(&result).contains("there is no src/main.ts"));
     generator.call(
         &mut start,
+        Field::Home,
         Tool::WriteFile,
         &json!({"path": "src/main.ts", "content": "x"}),
         &[],
     );
-    generator.call(&mut start, Tool::BuildAndTry, &json!({}), &[]);
+    generator.call(&mut start, Field::Home, Tool::BuildAndTry, &json!({}), &[]);
     let Reply::Now(result) = generator.call(
         &mut start,
+        Field::Home,
         Tool::WriteFile,
         &json!({"path": "src/main.ts", "content": "y"}),
         &[],
@@ -345,4 +352,129 @@ fn the_work_directory_is_private_and_goes_with_the_generator() {
     assert_eq!(mode & 0o777, 0o700);
     drop(generator);
     assert!(!path.exists());
+}
+
+/// Writes `content` as the entry in `field`, builds and tries it, and
+/// finishes it as Counter.
+fn make(generator: &mut Generator, start: &mut FakeStart, field: Field, content: &str) -> Reply {
+    let edit = json!({"path": "src/main.ts", "content": content});
+    generator.call(start, field, Tool::WriteFile, &edit, &[]);
+    generator.call(start, field, Tool::BuildAndTry, &json!({}), &[]);
+    let result = wait(generator, start);
+    assert_eq!(result["isError"], false, "{}", text_of(&result));
+    let spec = json!({"name": "Counter", "icon": "C", "color": "#203040"});
+    generator.call(start, field, Tool::Finish, &spec, &[])
+}
+
+#[test]
+fn a_change_starts_from_the_version_that_runs_replaces_it_and_can_be_undone() {
+    let mut start = FakeStart { fail_check: false };
+    let mut generator = Generator::new().unwrap();
+    assert!(
+        !generator.begin_change(9),
+        "no source of an app not made here"
+    );
+    let Reply::Finish { spec, bundle, .. } = make(&mut generator, &mut start, Field::Home, "v1")
+    else {
+        panic!("finished")
+    };
+    generator.finished(Field::Home, 9, spec, bundle);
+    assert!(!generator.can_undo(9));
+
+    // A change of the app starts from its files, in a field of its own.
+    let change = Field::Change(9);
+    assert!(generator.begin_change(9));
+    assert_eq!(generator.replaces(change), Some(9));
+    let read = |generator: &mut Generator, start: &mut FakeStart, field| {
+        let path = json!({"path": "src/main.ts"});
+        match generator.call(start, field, Tool::ReadFile, &path, &[]) {
+            Reply::Now(result) => text_of(&result).to_owned(),
+            _ => panic!("read at once"),
+        }
+    };
+    assert_eq!(read(&mut generator, &mut start, change), "v1");
+    // Not finished before it is built and tried, and no new app here.
+    let Reply::Now(result) = generator.call(
+        &mut start,
+        change,
+        Tool::Finish,
+        &json!({"name": "Counter", "icon": "C", "color": "#203040"}),
+        &[],
+    ) else {
+        panic!()
+    };
+    assert!(text_of(&result).contains("build_and_try first"));
+    let Reply::Now(result) = generator.call(&mut start, change, Tool::StartNewApp, &json!({}), &[])
+    else {
+        panic!()
+    };
+    assert_eq!(result["isError"], true);
+    assert!(text_of(&result).contains("home screen's field"));
+    let Reply::Finish {
+        spec,
+        bundle,
+        replaces,
+    } = make(&mut generator, &mut start, change, "v2")
+    else {
+        panic!("finished")
+    };
+    assert_eq!(replaces, Some(9));
+    let first = generator.running_version(9).unwrap().bundle.clone();
+    assert_ne!(bundle, first, "each version has a bundle of its own");
+    generator.finished(change, 9, spec, bundle.clone());
+    assert_eq!(
+        generator.next_program(),
+        "generated-2",
+        "no new app was made"
+    );
+    assert!(generator.can_undo(9));
+    // The home screen's conversation, which made the app, follows.
+    assert_eq!(read(&mut generator, &mut start, Field::Home), "v2");
+
+    // What a change left that was not finished is dropped by the next.
+    let edit = json!({"path": "src/main.ts", "content": "half"});
+    generator.call(&mut start, change, Tool::WriteFile, &edit, &[]);
+    assert!(generator.begin_change(9));
+    assert_eq!(read(&mut generator, &mut start, change), "v2");
+
+    // Undone: the version before, its bundle still there; once.
+    let back = generator.undo(9).unwrap();
+    assert_eq!(back.bundle, first);
+    assert_eq!(std::fs::read_to_string(&first).unwrap(), "v1");
+    assert!(!bundle.exists(), "the bundle undone is removed");
+    assert_eq!(read(&mut generator, &mut start, change), "v1");
+    assert_eq!(read(&mut generator, &mut start, Field::Home), "v1");
+    assert!(!generator.can_undo(9));
+    assert!(generator.undo(9).is_none());
+}
+
+#[test]
+fn only_the_last_few_versions_are_kept() {
+    let mut start = FakeStart { fail_check: false };
+    let mut generator = Generator::new().unwrap();
+    let mut bundles = Vec::new();
+    for at in 0..MAX_VERSIONS + 2 {
+        let field = if at == 0 {
+            Field::Home
+        } else {
+            Field::Change(3)
+        };
+        if at > 0 {
+            assert!(generator.begin_change(3));
+        }
+        let Reply::Finish { spec, bundle, .. } =
+            make(&mut generator, &mut start, field, &format!("v{at}"))
+        else {
+            panic!("finished")
+        };
+        bundles.push(bundle.clone());
+        generator.finished(field, 3, spec, bundle);
+    }
+    assert!(!bundles[0].exists() && !bundles[1].exists());
+    assert!(bundles[2].exists());
+    let mut undone = 0;
+    while generator.undo(3).is_some() {
+        undone += 1;
+    }
+    assert_eq!(undone, MAX_VERSIONS - 1);
 }

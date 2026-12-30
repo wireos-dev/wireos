@@ -12,9 +12,10 @@
 use serde_json::{Map, Value, json};
 use viewwire_sdk::SceneProxy;
 
-use super::{Service, slot_frame};
-use crate::generator::{self, Generator, Reply, tools};
-use crate::registry::{Permission, RegisteredApp};
+use super::{GENERATOR, PROMPT_HEIGHT, Service, slot_frame};
+use crate::agent::prompts::State;
+use crate::generator::{self, Field, Generator, Reply, tools};
+use crate::registry::{Kind, Permission, RegisteredApp};
 use crate::system_channel::INVALID_PARAMS;
 
 /// What the agent is told the prompt's app is.
@@ -44,9 +45,35 @@ impl Service {
         self.generator.as_mut()
     }
 
-    /// Answers the agent's MCP request `message` for the generator's
-    /// prompt: its tools, and what calling one comes to.
-    pub(super) fn generator_mcp(&mut self, ui: &mut SceneProxy, message: Map<String, Value>) {
+    /// The field of the generator that a conversation of app `index`
+    /// is in: the home screen's, at [`GENERATOR`], or the one under an
+    /// AI-generated app, which changes it (design decision 38); none
+    /// for any other app.
+    pub(super) fn field_of(&self, index: usize) -> Option<Field> {
+        if index == GENERATOR {
+            return Some(Field::Home);
+        }
+        let entry = self.registry.get(index)?;
+        matches!(entry.kind, Kind::Generated { .. }).then_some(Field::Change(index))
+    }
+
+    /// Whether the agent works on a prompt of the generator's in a field
+    /// other than `field`: one build and trial runs at a time, so one
+    /// such prompt does.
+    pub(super) fn generator_busy_besides(&self, field: Field) -> bool {
+        self.prompts
+            .running_apps()
+            .any(|index| self.field_of(index).is_some_and(|other| other != field))
+    }
+
+    /// Answers the agent's MCP request `message` for a prompt in the
+    /// generator's `field`: its tools, and what calling one comes to.
+    pub(super) fn generator_mcp(
+        &mut self,
+        ui: &mut SceneProxy,
+        field: Field,
+        message: Map<String, Value>,
+    ) {
         let id = message.get("id").cloned().unwrap_or(Value::Null);
         let params = message.get("params").cloned().unwrap_or(Value::Null);
         let reply = match message.get("method").and_then(Value::as_str) {
@@ -57,13 +84,23 @@ impl Service {
                 match tools::Tool::named(name) {
                     None => Reply::Now(tools::result(&format!("there is no tool {name}"), true)),
                     Some(tool) => {
+                        // Tried at the size the app will have: under the
+                        // bar, above the field that changes it.
                         let size = slot_frame(ui.viewport());
-                        let taken: Vec<&str> = self.registry.iter().map(|app| app.name).collect();
+                        let size = (size.width, (size.height - PROMPT_HEIGHT).max(0.0));
+                        let replaces = self.generator.as_ref().and_then(|g| g.replaces(field));
+                        // No AI-generated app may have the name of
+                        // another app, but the one it replaces keeps its
+                        // own.
+                        let taken: Vec<&str> = (self.registry.iter().enumerate())
+                            .filter(|(index, _)| Some(*index) != replaces)
+                            .map(|(_, app)| app.name)
+                            .collect();
                         let start = &mut *self.start;
                         match self.generator.as_mut() {
                             Some(generator) => {
-                                generator.set_size((size.width, size.height));
-                                generator.call(start, tool, &args, &taken)
+                                generator.set_size(size);
+                                generator.call(start, field, tool, &args, &taken)
                             }
                             None => Reply::Now(tools::result("no app can be generated", true)),
                         }
@@ -96,10 +133,6 @@ impl Service {
                 let entry = spec.entry(program, &bundle);
                 let index = self.put_generated(ui, entry, replaces);
                 self.declare_hosts(index, spec.hosts.clone());
-                if let Some(generator) = &mut self.generator {
-                    generator.finished(index);
-                }
-                self.generated = true;
                 eprintln!(
                     "generated app {} is on the home screen{}",
                     spec.name,
@@ -110,6 +143,10 @@ impl Service {
                     }
                 );
                 let result = generator::finished_result(&spec, replaces.is_some());
+                if let Some(generator) = &mut self.generator {
+                    generator.finished(field, index, spec, bundle);
+                }
+                self.generated = true;
                 self.mcp_responses.push(generator::response(&id, result));
             }
         }
@@ -129,10 +166,50 @@ impl Service {
         }
     }
 
+    /// Whether the open app is an AI-generated one with a version before
+    /// the one that runs, which the user may go back to.
+    pub(super) fn can_undo_change(&self) -> bool {
+        let Some(open) = self.open.as_ref().filter(|open| open.closes_at.is_none()) else {
+            return false;
+        };
+        self.field_of(open.index).is_some()
+            && self.prompts.state(open.index) != State::Working
+            && (self.generator.as_ref()).is_some_and(|g| g.can_undo(open.index))
+    }
+
+    /// Puts the version of the open AI-generated app before the one
+    /// that runs in its place, as a change would, and says so in its
+    /// field's conversation.
+    pub(super) fn undo_change(&mut self, ui: &mut SceneProxy) {
+        if !self.can_undo_change() {
+            return;
+        }
+        let Some(index) = self.open.as_ref().map(|open| open.index) else {
+            return;
+        };
+        let Some(version) = self.generator.as_mut().and_then(|g| g.undo(index)) else {
+            return;
+        };
+        let program = self.registry[index].program.to_owned();
+        let entry = version.spec.entry(program, &version.bundle);
+        self.put_generated(ui, entry, Some(index));
+        self.declare_hosts(index, version.spec.hosts.clone());
+        eprintln!(
+            "generated app {} is back at its version before",
+            version.spec.name
+        );
+        self.prompts.note(
+            index,
+            "Undo the last change",
+            &format!("{} is back as it was before.", version.spec.name),
+        );
+    }
+
     /// Puts `entry` in the registry, at `replaces` or after the rest, and
     /// tells the launcher app; returns its index. An app it replaces
-    /// that runs is stopped, so that the new one starts when it is
-    /// opened next.
+    /// that is open starts again in its slot, as the new version; one
+    /// that is kept running is stopped, so that the new one starts when
+    /// it is opened next.
     fn put_generated(
         &mut self,
         ui: &mut SceneProxy,
@@ -150,20 +227,23 @@ impl Service {
                 apps.len() - 1
             }
         };
+        // The registry lives as long as the service: a session makes a
+        // few apps at most, so the few copies of it are kept.
+        let registry: &'static [RegisteredApp] = Box::leak(apps.into_boxed_slice());
+        self.registry = registry;
         if replaces.is_some() {
-            if self.open.as_ref().is_some_and(|open| open.index == index) {
-                self.close(ui);
-            }
             if let Some(at) = self.kept.iter().position(|kept| kept.index == index) {
                 let gone = self.kept.remove(at);
                 gone.slot.remove(ui);
                 self.stopped(index);
             }
+            let open = self.open.as_ref();
+            if open.is_some_and(|open| open.index == index && open.closes_at.is_none()) {
+                self.restart_open(ui);
+            } else if open.is_some_and(|open| open.index == index) {
+                self.close(ui);
+            }
         }
-        // The registry lives as long as the service: a session makes a
-        // few apps at most, so the few copies of it are kept.
-        let registry: &'static [RegisteredApp] = Box::leak(apps.into_boxed_slice());
-        self.registry = registry;
         let event = self.apps.set_registry(registry, index);
         self.send_event(Permission::Apps, &event);
         index
