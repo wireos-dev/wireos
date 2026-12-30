@@ -278,6 +278,7 @@ flowchart TB
                 direction LR
                 app("AI-generated app<br/>Bun with its JIT off:<br/>no writable and executable memory")
                 walls("Namespaces of its own: only loopback,<br/>no other process, host name wireos<br/>Bun, its libraries, and the bundle, read-only:<br/>no /usr, no shell, no setuid file<br/>no_new_privs, no capability")
+                seccomp("A seccomp filter of its own:<br/>fewer system calls, and no memory<br/>made writable and executable<br/>(coming soon)")
             end
         end
 
@@ -311,6 +312,7 @@ flowchart TB
     style service fill:#d1fae5,stroke:#059669,stroke-width:3px,color:#111827
     style app fill:#cffafe,stroke:#0891b2,stroke-width:3px,color:#111827
     style walls fill:#fffbeb,stroke:#d97706,stroke-width:1px,color:#111827
+    style seccomp fill:#ffffff,stroke:#6b7280,stroke-width:2px,stroke-dasharray:6 4,color:#6b7280
     style fetcher fill:#e0e7ff,stroke:#4f46e5,stroke-width:3px,color:#111827
     style display fill:#fee2e2,stroke:#dc2626,stroke-width:3px,color:#111827
     style internet fill:#f1f5f9,stroke:#64748b,stroke-width:2px,color:#111827
