@@ -85,6 +85,25 @@ test("reasoning without details is kept as its text, and too much as none", () =
   expect(junk.done()).toEqual({});
 });
 
+test("reasoning streamed a word at a time is counted as put together", () => {
+  // As DeepSeek V4.1 Flash streamed it through Cohere on 2026-12-30:
+  // 4,887 pieces of a few characters each, every one with its type,
+  // format, and index, for 55,384 characters of reasoning.
+  const words = new ReasoningPieces();
+  const word = "word ";
+  const count = Math.ceil(MAX_REASONING / 4 / word.length);
+  for (let n = 0; n < count; n++) {
+    words.add({
+      reasoning_details: [
+        { type: "reasoning.text", text: word, format: "unknown", index: 0 },
+      ],
+    });
+  }
+  const done = words.done();
+  expect(done.details?.length).toBe(1);
+  expect(done.details?.[0]?.["text"]).toBe(word.repeat(count));
+});
+
 test("the trace is given what can be read, never what is encrypted", () => {
   expect(
     readable([

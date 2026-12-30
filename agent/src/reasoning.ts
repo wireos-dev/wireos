@@ -171,13 +171,25 @@ export class ReasoningPieces {
     if (!isObject(piece) || typeof piece["type"] !== "string") {
       return;
     }
-    this.size += JSON.stringify(piece).length;
-    if (this.size > MAX_REASONING) {
-      return;
-    }
     const index = piece["index"];
     const earlier =
       typeof index === "number" ? this.byIndex.get(index) : undefined;
+    // The size of the details as they are put together, not of the
+    // pieces as they stream: a provider may stream a detail a word at a
+    // time, each piece with its type, format, and index again, which
+    // counted whole came to seven times the reasoning itself, and threw
+    // away the reasoning of every long completion
+    // (docs/experiments/agent-models-and-cache.md, "Cut off rounds").
+    this.size +=
+      earlier === undefined
+        ? JSON.stringify(piece).length
+        : PIECES.reduce((sum, key) => {
+            const value = piece[key];
+            return sum + (typeof value === "string" ? value.length : 0);
+          }, 0);
+    if (this.size > MAX_REASONING) {
+      return;
+    }
     if (earlier === undefined) {
       const detail = { ...piece };
       this.details.push(detail);
