@@ -98,7 +98,9 @@ sequenceDiagram
    2, are cut from what is sent, in steps: 6 writes at once and 4
    trials at once, so that what was sent before changes only every few
    rounds and is read from the cache in the others, and the same way
-   each time.
+   each time. The model's [reasoning](llm-integration.md#reasoning) is
+   given back to it in each round after, and dropped with the files and
+   trials before the newest cut.
 
 ## The internet
 

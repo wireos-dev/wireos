@@ -15,6 +15,13 @@ one-line summary.
 
 ### Added
 
+- The agent asks a model that reasons for its reasoning, at the model's
+  default effort, and gives it back to the model, unchanged, in every
+  request after, between a prompt's tool calls and across the prompts
+  of a conversation, in each provider's form: OpenAI's encrypted
+  reasoning, Anthropic's signed thinking
+  ([reasoning](docs/llm-integration.md#reasoning)). It is never shown,
+  and the trace has what of it can be read.
 - The line under the prompt field, and under the home screen's field
   while an app is generated, says the share of the prompts' tokens that
   the provider read from its cache, "· 72% cached", as OpenRouter

@@ -16,6 +16,12 @@ import {
   generatorPrompt,
 } from "./generate/prompt.ts";
 import {
+  boundedReasoning,
+  readable,
+  reasoningRequest,
+  withoutReasoning,
+} from "./reasoning.ts";
+import {
   type ChatMessage,
   type FunctionTool,
   type ModelInfo,
@@ -260,6 +266,9 @@ export interface AgentOptions {
 /** The agent: one conversation for each app, kept until it ends. */
 export class Agent {
   private readonly conversations = new Map<string, ChatMessage[]>();
+  /** The model each app's conversation was last with, whose reasoning
+   * it holds: another model's would be refused. */
+  private readonly reasonedBy = new Map<string, string>();
   private readonly checked = new Map<string, ModelInfo>();
   private readonly maxRounds: number;
   private readonly generateBudget: number;
@@ -323,7 +332,15 @@ export class Agent {
       app: prompt.app.id,
       tools: tools.map((tool) => tool.listed),
     });
-    const history = this.conversations.get(prompt.app.id) ?? [];
+    let history = this.conversations.get(prompt.app.id) ?? [];
+    if (this.reasonedBy.get(prompt.app.id) !== model.id) {
+      history = history.map(withoutReasoning);
+      this.reasonedBy.set(prompt.app.id, model.id);
+    }
+    const reasoning =
+      model.reasoning === undefined
+        ? {}
+        : { reasoning: reasoningRequest(model.reasoning) };
     history.push({
       role: "user",
       content: userMessage(prompt.text, this.now(), prompt.timeZone),
@@ -364,7 +381,9 @@ export class Agent {
           messages,
           offered,
           (so_far) => onProgress({ text: so_far }),
-          generating ? { maxTokens: GENERATE_MAX_TOKENS } : {},
+          generating
+            ? { maxTokens: GENERATE_MAX_TOKENS, ...reasoning }
+            : reasoning,
         );
         this.trace({
           prompt: prompt.prompt,
@@ -373,6 +392,17 @@ export class Agent {
           text: completion.text,
           toolCalls: completion.toolCalls,
           usage: completion.usage,
+          // What of the model's reasoning can be read, never what is
+          // encrypted; only here, with tracing on, since it may hold
+          // the user's data.
+          ...(completion.reasoningDetails === undefined &&
+          completion.reasoning === undefined
+            ? {}
+            : {
+                reasoning:
+                  completion.reasoning ??
+                  readable(completion.reasoningDetails ?? []),
+              }),
         });
         tokens += completion.usage.tokens;
         cost += completion.usage.cost;
@@ -392,6 +422,15 @@ export class Agent {
                   function: { name: call.name, arguments: call.arguments },
                 })),
               }),
+          // The reasoning goes back to the model, unchanged, in every
+          // request after, and in the next prompts while the
+          // conversation lasts (reasoning.ts).
+          ...(completion.reasoningDetails === undefined
+            ? {}
+            : { reasoning_details: completion.reasoningDetails }),
+          ...(completion.reasoning === undefined
+            ? {}
+            : { reasoning: completion.reasoning }),
         });
         // A model that stops writing an app without finishing it, and
         // without a word, as one that put its work in its reasoning, is
@@ -423,7 +462,7 @@ export class Agent {
         }
       }
     } finally {
-      this.conversations.set(prompt.app.id, trimmed(history));
+      this.conversations.set(prompt.app.id, boundedReasoning(trimmed(history)));
     }
     if (overBudget) {
       text = `Stopped: this app reached its budget of $${this.generateBudget.toFixed(2)}.`;

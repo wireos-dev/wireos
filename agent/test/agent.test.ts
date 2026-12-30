@@ -335,3 +335,68 @@ test("a generation stops at its budget, and says so", async () => {
   expect(answer.requests).toBe(2);
   expect(answer.text).toBe("Stopped: this app reached its budget of $2.00.");
 });
+
+const THOUGHT = [
+  { type: "reasoning.summary", summary: "I list", index: 0 },
+  { type: "reasoning.summary", summary: " first.", index: 0 },
+  { type: "reasoning.encrypted", data: "gAAA==", id: "rs_1", index: 1 },
+];
+const KEPT_THOUGHT = [
+  { type: "reasoning.summary", summary: "I list first.", index: 0 },
+  { type: "reasoning.encrypted", data: "gAAA==", id: "rs_1", index: 1 },
+];
+
+test("the model's reasoning is asked for and given back unchanged, never shown", async () => {
+  const entries: TraceEntry[] = [];
+  const progress: { text: string }[] = [];
+  const run = agent(
+    [
+      {
+        reasoning: THOUGHT,
+        calls: [{ name: "list_events", arguments: "{}" }],
+      },
+      { text: ["Nothing tomorrow."] },
+      { text: ["Done."] },
+    ],
+    fakeService(),
+    (entry) => entries.push(entry),
+  );
+  const answer = await run.prompt(prompt("What do I have?"), (p) =>
+    progress.push(p),
+  );
+  expect(fake?.asked[0]?.body["reasoning"]).toEqual({ effort: "medium" });
+  type Sent = { role: string; reasoning_details?: unknown }[];
+  const second = fake?.asked[1]?.body["messages"] as Sent;
+  expect(second[2]).toMatchObject({
+    role: "assistant",
+    reasoning_details: KEPT_THOUGHT,
+  });
+  // And in the next prompt of the conversation.
+  await run.prompt(prompt("Thanks", 2));
+  const third = fake?.asked[2]?.body["messages"] as Sent;
+  expect(third[2]?.reasoning_details).toEqual(KEPT_THOUGHT);
+  // Never in what is shown; in the trace, only what can be read.
+  const shown = JSON.stringify([answer, progress]);
+  expect(shown).not.toContain("I list");
+  expect(shown).not.toContain("gAAA");
+  const response = entries.find((entry) => entry["kind"] === "response");
+  expect(response?.["reasoning"]).toBe("I list first.");
+});
+
+test("another model is not given the reasoning of the last", async () => {
+  const run = agent([
+    { reasoning: THOUGHT, text: ["Which day?"] },
+    { text: ["Done."] },
+  ]);
+  await run.prompt(prompt("Lunch"));
+  await run.prompt(prompt("Friday", 2, SONNET));
+  const sent = fake?.asked[1]?.body["messages"] as unknown[];
+  expect(JSON.stringify(sent)).not.toContain("reasoning_details");
+  expect(JSON.stringify(sent)).toContain("Which day?");
+});
+
+test("a model that does not reason is not asked to", async () => {
+  const run = agent([{ text: ["Done."] }]);
+  await run.prompt(prompt("Lunch", 1, "plain/tools"));
+  expect(fake?.asked[0]?.body["reasoning"]).toBeUndefined();
+});

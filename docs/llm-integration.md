@@ -231,6 +231,44 @@ keeps what it sends so:
   its start would change with every prompt once full, and nothing of it
   could be read from the cache.
 
+## Reasoning
+
+A model that reasons thinks before it answers, and the agent gives
+that reasoning back to it, with the answer it came with, in every
+request after: between the rounds of a prompt, its tool calls, and in
+the next prompts of the conversation while it lasts. A model that sees
+none of its earlier reasoning thinks it all again, or, seeing answers
+with no reasoning before them, stops reasoning after the first round.
+
+- **It is asked for** with the request's `reasoning`, for a model that
+  OpenRouter lists with the parameter: at the effort the model reasons
+  with by default, which OpenRouter's list of models says, so that
+  asking for it changes nothing of how much the model thinks; for a
+  model whose reasoning is off by default, as Anthropic's are, it turns
+  it on (`enabled: true` where the default effort is not one it takes).
+  GPT-6 Luna, Claude's models, and DeepSeek's reason at `medium`, or
+  `high` for DeepSeek's.
+- **It is given back unchanged**, as OpenRouter's `reasoning_details`
+  on the assistant's message: each provider has its own form, which it
+  checks. OpenAI's models give a summary and the reasoning itself
+  encrypted, Anthropic's give the thinking with a signature, DeepSeek's
+  the text alone. The details stream in pieces, which the agent puts
+  together by their `index`, adding the text of each to the last and
+  taking the signature that comes at the end. A model whose reasoning
+  comes as text without details is given it back as `reasoning`.
+- **It is bounded**: a completion's reasoning past 256 KiB of JSON is not
+  kept, since a part would be refused; past 200,000 characters in a
+  conversation, the reasoning of the oldest answers is dropped, in one
+  step, down to half; generation drops it before its newest cut, with
+  the files and trials it was about. Each in steps, so that what is
+  sent stays the same in the rounds between and is read from the cache.
+  When the model of the setting changes, the conversation's reasoning
+  is dropped: another provider would refuse it.
+- **It is never shown**, not in the field, not to the app: it is the
+  model's, and it may hold the user's data. With tracing on, the trace
+  has what of it can be read, the summary or the text, never what is
+  encrypted.
+
 ## Tracing
 
 To see what the model was asked and what it did, start the server with
@@ -244,7 +282,7 @@ the rest, for each step of a prompt, `agent trace: ` and then JSON:
 |---|---|
 | `tools` | the names of the app's tools that the prompt may use |
 | `request` | the round, the model, the messages, the system prompt among them, and the tools offered |
-| `response` | the round, the text, the tool calls, and the usage: the tokens, the cost, the prompt tokens, and those read from and written to the cache |
+| `response` | the round, the text, the tool calls, the usage: the tokens, the cost, the prompt tokens, and those read from and written to the cache; and the [reasoning](#reasoning) that can be read |
 | `call` | the tool's name and its arguments, as sent to the service |
 | `result` | what the app answered, or why the call failed |
 

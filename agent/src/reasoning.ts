@@ -18,6 +18,8 @@
 // never shown, not to the user and not to an app, and is in the trace
 // only when tracing is on.
 
+import type { ChatMessage } from "./openrouter.ts";
+
 /** One detail of the reasoning, as OpenRouter gives it; kept whole,
  * since a provider refuses one that was changed. */
 export type ReasoningDetail = Readonly<Record<string, unknown>>;
@@ -157,4 +159,53 @@ export function readable(details: readonly ReasoningDetail[]): string {
     )
     .filter((text) => text !== "")
     .join("\n\n");
+}
+
+/** `message` without its reasoning. */
+export function withoutReasoning(message: ChatMessage): ChatMessage {
+  if (
+    message.role !== "assistant" ||
+    (message.reasoning_details === undefined && message.reasoning === undefined)
+  ) {
+    return message;
+  }
+  const { reasoning_details: _details, reasoning: _text, ...rest } = message;
+  return rest;
+}
+
+/** How much reasoning `message` carries, in characters of its JSON. */
+function reasoningSize(message: ChatMessage): number {
+  if (message.role !== "assistant") {
+    return 0;
+  }
+  return (
+    JSON.stringify(message.reasoning_details ?? []).length +
+    (message.reasoning?.length ?? 0)
+  );
+}
+
+/** The most reasoning a conversation keeps, in characters of its JSON:
+ * about 50,000 tokens. Past it, the reasoning of the oldest answers is
+ * dropped until half of it is left: in one step, as the conversation is
+ * trimmed, so that what is sent stays the same in the prompts between
+ * and is read from the provider's cache. */
+export const MAX_KEPT_REASONING = 200_000;
+
+/** `messages`, with the reasoning of the oldest answers dropped if they
+ * carry more than `MAX_KEPT_REASONING` in all. */
+export function boundedReasoning(
+  messages: readonly ChatMessage[],
+  most = MAX_KEPT_REASONING,
+): ChatMessage[] {
+  let size = messages.reduce((sum, message) => sum + reasoningSize(message), 0);
+  if (size <= most) {
+    return [...messages];
+  }
+  return messages.map((message) => {
+    if (size <= most / 2) {
+      return message;
+    }
+    size -= reasoningSize(message);
+    return withoutReasoning(message);
+  });
 }

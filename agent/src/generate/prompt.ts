@@ -5,6 +5,7 @@
 // launcher service's tools.
 
 import type { ChatMessage } from "../openrouter.ts";
+import { withoutReasoning } from "../reasoning.ts";
 import reference from "./reference.md" with { type: "text" };
 
 export { reference };
@@ -77,8 +78,9 @@ export function generatorPrompt(): string {
 }
 
 /** `history` with the bulk that the model no longer needs cut: the
- * results of `build_and_try` but the last few, and the contents of files
- * written before the last few writes, in steps. The history itself is kept whole;
+ * results of `build_and_try` but the last few, the contents of files
+ * written before the last few writes, and the reasoning before them, in
+ * steps. The history itself is kept whole;
  * only what is sent is cut. */
 export function compacted(history: readonly ChatMessage[]): ChatMessage[] {
   const tryCalls = new Set<string>();
@@ -109,7 +111,15 @@ export function compacted(history: readonly ChatMessage[]): ChatMessage[] {
     0,
     cutCount(writes.length, KEPT_WRITES, CUT_WRITES),
   );
-  return history.map((message, at): ChatMessage => {
+  // The model's reasoning before the newest cut goes too: it is of
+  // files and trials that are cut, and it goes in the same steps.
+  const newestCut = Math.max(
+    -1,
+    ...cutResults,
+    ...cutWrites.map((write) => write.message),
+  );
+  return history.map((kept, at): ChatMessage => {
+    const message = at < newestCut ? withoutReasoning(kept) : kept;
     if (message.role === "tool" && cutResults.has(at)) {
       const head = message.content.slice(0, 300);
       return {
