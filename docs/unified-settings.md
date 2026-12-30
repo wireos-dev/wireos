@@ -5,7 +5,7 @@ that come with the system, and the ports of Linux software, which have
 settings files of their own. Settings are the **user's**, not a
 device's or an app's: the same on every device the user connects
 from, and in one store that every app's settings are part of, so that
-what is set once, such as the text size of the system, holds in every
+what is set once, such as a zoom level of the system, holds in every
 app that follows it. Built in 0.8.0; where what was built differs
 from the draft, the draft was changed and says why. The decision is
 [design decision 31](design-decisions.md#31-every-apps-settings-are-app-key-value-in-one-store-that-the-system-keeps),
@@ -34,7 +34,7 @@ A setting is **(app, key) → value**:
 
 - **App** is the app's ID in the registry, such as `notes` or
   `linux-ports/ghostty`. `system` is the system's own, such as the
-  text size every app starts with.
+  model that answers the prompt field.
 - **Key** is a name of the app's, of letters, digits, `.`, `_`, and
   `-`, at most 64 bytes, such as `fontSize` or `theme`.
 - **Value** is JSON: a boolean, a number, or a string. No objects and
@@ -353,9 +353,10 @@ has no way yet to open an app at a place in it
 - **The Terminal**, `linux-ports/ghostty`: its font size and theme,
   through its adapter, as the example above; the font size is set from
   its system menu as well, and the theme is one of 27 with previews.
-- **System:** the text size apps start with. It is declared, and the
-  Settings app shows and sets it, but no app follows it yet: which
-  system settings apps follow is
+- **System:** the text size apps started with was declared in 0.8.0
+  and removed, since no app followed it; a zoom level may take its
+  place. A value a user set for it stays in the store, unseen, as for
+  any setting removed. Which system settings apps follow is
   [open](open-questions.md#11-what-of-unified-settings-is-not-decided).
 - **System, Model:** the model that answers the prompt fields and
   writes AI-generated apps, one of six of OpenRouter's IDs, GPT-6 Luna

@@ -185,6 +185,12 @@ one-line summary.
   panel: Notes' "Strikethrough" was cut off, and its Lists and Edit
   groups could not be reached.
 
+### Removed
+
+- The system's Text Size in Settings › System, which no app followed.
+  A zoom level may take its place; a value set for it stays in the
+  store, unseen.
+
 ## [0.8.2] - 2026-12-30
 
 Labels as wide as the display measures them, so the system menu's

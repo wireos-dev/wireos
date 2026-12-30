@@ -175,11 +175,12 @@ fn a_name_that_cannot_be_shown_is_not_a_choice() {
 }
 
 #[test]
-fn the_system_declares_the_text_size_that_apps_start_with() {
+fn the_system_declares_only_the_model() {
     let system = system_declaration();
     assert_eq!(system.app, SYSTEM);
-    let size = system.setting("textSize").unwrap();
-    assert_eq!(size.default, json!(16));
+    // The text size was declared in 0.8.0 and removed: no app followed it.
+    assert!(system.setting("textSize").is_none());
+    assert_eq!(system.settings.len(), 1);
 }
 
 #[test]

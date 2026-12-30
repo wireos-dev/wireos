@@ -2,15 +2,6 @@
   "app": "system",
   "settings": [
     {
-      "key": "textSize",
-      "title": "Text Size",
-      "description": "The size of text apps start with. Apps do not follow it yet.",
-      "type": "integer",
-      "minimum": 12,
-      "maximum": 24,
-      "default": 16
-    },
-    {
       "key": "model",
       "title": "Model",
       "description": "The model that answers the prompt field and writes new apps.",

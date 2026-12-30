@@ -139,7 +139,7 @@ fn an_app_reaches_no_other_apps_settings_whatever_it_names() {
         &mut settings,
         "notes",
         "set",
-        json!({"key": "textSize", "value": 20}),
+        json!({"key": "model", "value": "openai/gpt-6-luna"}),
     )
     .unwrap_err();
     assert_eq!(failure.code, INVALID_PARAMS);

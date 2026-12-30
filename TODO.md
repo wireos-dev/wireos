@@ -451,9 +451,12 @@ and run on Bun, each built into one executable
   find out why before one is, in ViewWire or in the app. (P2)
 - [ ] Keep the store in a file of each user's once users log in; today
   it is in memory and lasts as long as the connection. (P2)
-- [ ] Apps follow the system's text size, once
+- [x] Remove the system's text size from Settings › System: no app
+  followed it. (P2)
+- [ ] A zoom level in Settings › System, in place of the old text
+  size, once
   [open question 11](docs/open-questions.md#11-what-of-unified-settings-is-not-decided)
-  says how it combines with an app's own. (P2)
+  says how it combines with an app's own. (P3)
 - [ ] The adapter formats `ini`, `json`, `environment`, and
   `arguments`, each when a port needs it; only `key-value` is
   built. (P3)
