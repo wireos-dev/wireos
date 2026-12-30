@@ -95,12 +95,19 @@ is small, under 100,000 lines. And because every app runs on a server,
 experiments are not held back by the resource constraints of the
 device.
 
-**AI integration.** Suppose every app is also a Model Context Protocol
-(MCP) server, so that an assistant can call it. On a phone, each app
-then needs an MCP server of its own in the cloud, or must be installed
-on the device before the assistant can call it. In WireOS the apps
-already run side by side on the server, where a model can reach them.
-And a UI described as data is one a model can generate: generative UI.
+**AI integration.** Calendar, Reminders, and Notes are also Model
+Context Protocol (MCP) servers. Under each is a prompt field: say what
+to do, such as "Lunch with Amy on Friday at noon", and a model, through
+OpenRouter, does it with that app's tools, and the app asks you before
+each change ([LLM integration](docs/llm-integration.md)). On a phone,
+each app would need an MCP server of its own in the cloud, or would
+have to be installed on the device before an assistant could call it.
+In WireOS the apps already run side by side on the server, where a
+model can reach them. And a UI described as data is one a model can
+write: in the home screen's field, "Create an app for me…", a model
+writes an app in TypeScript, builds it offline in a sandbox, tries it,
+and puts it on the home screen, where it runs as untrusted code,
+without a JIT ([AI-generated apps](docs/generative-apps.md)).
 
 **Security.** Why not build on the web, which has become the go-to
 platform for cross-platform apps? Because an AI assistant written as
@@ -152,8 +159,12 @@ process of its own; the service starts every one of them in a sandbox and
 validates every message it sends before the display sees it. An app
 makes requests to the system over a second connection, the system
 channel, and only the requests its permissions allow: the launcher app
-may request that an app be opened, and the other apps have no such
-connection at all. A native app runs on the server's own `/usr`, read
+may request that an app be opened; Calendar, Reminders, and Notes
+offer their tools, which the agent calls for a prompt; an AI-generated
+app may fetch from the hosts the user allowed; and an app without a
+permission has no such connection at all. The agent, which holds the
+model's key, and the fetcher, which fetches for AI-generated apps, are
+processes of the system's, each in a sandbox with a network. A native app runs on the server's own `/usr`, read
 only; a port, such as the Terminal, runs on its own container image, the
 root file system that its recipe built, and sees nothing of the
 server's.
@@ -176,6 +187,10 @@ flowchart LR
         subgraph sandbox2["Sandbox, on the port's container image"]
             app2("Ported app<br/>such as the Terminal")
         end
+        subgraph sandbox3["Sandbox, with a network"]
+            agent("Agent<br/>holds the model's key")
+            fetcher("Fetcher<br/>for AI-generated apps")
+        end
 
     end
 
@@ -190,6 +205,10 @@ flowchart LR
     sandbox0 -.- planned
     sandbox1 -.- planned
     sandbox2 -.- planned
+    service <-- "MCP, the open app's tools" --> agent
+    service <-- "allowed fetches" --> fetcher
+    agent <-- "HTTPS" --> internet("OpenRouter, and<br/>public hosts")
+    fetcher <-- "HTTPS" --> internet
 
     linkStyle 3 stroke:#db2777,stroke-width:3px,stroke-dasharray:3 5
     style machine fill:#f8fafc,stroke:#94a3b8,stroke-width:2px,color:#111827
@@ -202,12 +221,18 @@ flowchart LR
     style home fill:#fce7f3,stroke:#db2777,stroke-width:3px,color:#111827
     style app1 fill:#cffafe,stroke:#0891b2,stroke-width:3px,color:#111827
     style app2 fill:#cffafe,stroke:#0891b2,stroke-width:3px,color:#111827
+    style sandbox3 fill:#fef3c7,stroke:#d97706,stroke-width:3px,color:#111827
+    style agent fill:#e0e7ff,stroke:#4f46e5,stroke-width:3px,color:#111827
+    style fetcher fill:#e0e7ff,stroke:#4f46e5,stroke-width:3px,color:#111827
+    style internet fill:#f1f5f9,stroke:#64748b,stroke-width:2px,color:#111827
     style planned fill:#f3e8ff,stroke:#9333ea,stroke-width:3px,stroke-dasharray:6 4,color:#111827
 ```
 
 In its sandbox an app sees its own binary and the system libraries,
 mounted read-only, and nothing else: no files of other apps or users, no
-other process, and no network. An app that is a port of Linux
+other process, and no network. An AI-generated app has no network
+either, and fetches through the system, from the hosts it declared and
+the user allowed. An app that is a port of Linux
 software, which so far is the Terminal, sees the container image it
 was built in, in place of the system libraries, and can write its home
 directory, which is empty each time it starts. Each app has limits of
@@ -219,7 +244,8 @@ in place, what is not, and
 ## Building and running
 
 The system is five repositories. This one holds the server, the
-launcher service, and the launcher app, and its scripts clone the other
+launcher service, the launcher app, the system UI, the Settings app,
+the agent, and the fetcher, and its scripts clone the other
 four, ViewWire, the two of apps, and the ports of Linux software, into
 `world/` and build everything into `out/`.
 
@@ -268,7 +294,12 @@ cd wireos
 ./scripts/start-world.sh
 ```
 
-and open <http://localhost:8080/>. `start-world.sh` starts the server
+and open <http://localhost:8080/>. The prompt fields need an
+[OpenRouter](https://openrouter.ai/) API key: put it in
+`.config/openrouter.toml` before starting the server, as
+[.config/README.md](.config/README.md) says, or give your own in
+Settings › System. Without one the fields are shown grayed out, and
+say that the key is missing. `start-world.sh` starts the server
 in a cgroup of its own, given by `systemd-run`, in which it limits each
 app
 ([Building and running](docs/building-and-running.md#resource-limits)).

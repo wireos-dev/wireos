@@ -72,11 +72,15 @@ Android 17 有超過 1 億 8 千萬行程式碼，分散在 1,000 多個 Git rep
 WireOS 是一個研究專案，為了能快速嘗試各種做法而做。它的程式碼很少，不到 10 萬行。
 而且因為每個 app 都在伺服器上執行，實驗不受裝置資源的限制。
 
-**AI 整合。** 假設每個 app 同時也是一個 Model Context Protocol（MCP）server，
-讓助理可以呼叫它。那麼在手機上，每個 app 不是得在雲端有自己的 MCP server，就是得
-先安裝在裝置上，助理才能呼叫它。在 WireOS 裡，app 本來就並排跑在伺服器上，模型可以
-直接接觸到它們。而且，以資料來描述的 UI，也正是模型能夠產生的 UI，也就是
-generative UI（生成式 UI）。
+**AI 整合。** Calendar、Reminders 和 Notes 同時也是 Model Context Protocol（MCP）
+server。它們底下各有一個提示欄（prompt field）：說出要做什麼，例如「星期五中午和 Amy
+吃午餐」，模型就會透過 OpenRouter，用這個 app 的工具去做，而 app 在每次變更前都會先
+問你（[LLM 整合](../../llm-integration.md)）。在手機上，每個 app 不是得在雲端有自己的
+MCP server，就是得先安裝在裝置上，助理才能呼叫它。在 WireOS 裡，app 本來就並排跑在
+伺服器上，模型可以直接接觸到它們。而且，以資料來描述的 UI，也正是模型能夠寫出來的
+UI：在主畫面的欄位「Create an app for me…」裡，模型會用 TypeScript 寫出一個 app，
+在沙箱裡離線建置、試用，再放到主畫面上；它以不受信任的程式碼執行，而且沒有 JIT
+（[AI 生成的 app](../../generative-apps.md)）。
 
 **安全。** 為什麼不直接用 web？web 已經是跨平台 app 的首選。原因是把 AI 助理寫成一個
 巨大的 monolithic（單體式）JavaScript 程式，各部分之間就沒有任何隔離。
@@ -113,7 +117,10 @@ app，或是 orchestrator（一項實驗，目前還不能開啟任何 app）；
 也各自是一個行程。launcher service 把它們全都啟動在沙箱
 裡，並且在顯示端看到之前，先驗證它們送出的每一則訊息。App 透過第二條連線，也就是
 system channel（系統通道），向系統送出請求，而且只能送出它的權限所允許的請求：
-launcher app 可以請求開啟某個 app，其他 app 則根本沒有這條連線。原生 app 在伺服器自己的
+launcher app 可以請求開啟某個 app；Calendar、Reminders 和 Notes 提供自己的工具，
+讓 agent 為提示呼叫；AI 生成的 app 可以從使用者允許的主機抓取資料；沒有權限的 app
+則根本沒有這條連線。持有模型金鑰的 agent，以及為 AI 生成的 app 抓取資料的
+fetcher，都是系統自己的行程，各自在一個有網路的沙箱裡。原生 app 在伺服器自己的
 `/usr` 上執行，而且是唯讀的；port（例如 Terminal）則在它自己的 container image 上執行，
 也就是它的 recipe 建出來的 root file system，完全看不到伺服器的檔案。
 
@@ -135,6 +142,10 @@ flowchart LR
         subgraph sandbox2["沙箱，使用 port 自己的 container image"]
             app2("移植的 app<br/>例如 Terminal")
         end
+        subgraph sandbox3["沙箱，有網路"]
+            agent("Agent<br/>持有模型的金鑰")
+            fetcher("Fetcher<br/>為 AI 生成的 app 抓取")
+        end
 
     end
 
@@ -149,6 +160,10 @@ flowchart LR
     sandbox0 -.- planned
     sandbox1 -.- planned
     sandbox2 -.- planned
+    service <-- "MCP，開啟中 app 的工具" --> agent
+    service <-- "允許的抓取" --> fetcher
+    agent <-- "HTTPS" --> internet("OpenRouter，以及<br/>公開的主機")
+    fetcher <-- "HTTPS" --> internet
 
     linkStyle 3 stroke:#db2777,stroke-width:3px,stroke-dasharray:3 5
     style machine fill:#f8fafc,stroke:#94a3b8,stroke-width:2px,color:#111827
@@ -161,11 +176,16 @@ flowchart LR
     style home fill:#fce7f3,stroke:#db2777,stroke-width:3px,color:#111827
     style app1 fill:#cffafe,stroke:#0891b2,stroke-width:3px,color:#111827
     style app2 fill:#cffafe,stroke:#0891b2,stroke-width:3px,color:#111827
+    style sandbox3 fill:#fef3c7,stroke:#d97706,stroke-width:3px,color:#111827
+    style agent fill:#e0e7ff,stroke:#4f46e5,stroke-width:3px,color:#111827
+    style fetcher fill:#e0e7ff,stroke:#4f46e5,stroke-width:3px,color:#111827
+    style internet fill:#f1f5f9,stroke:#64748b,stroke-width:2px,color:#111827
     style planned fill:#f3e8ff,stroke:#9333ea,stroke-width:3px,stroke-dasharray:6 4,color:#111827
 ```
 
 在沙箱裡，app 只看得到自己的執行檔和系統函式庫，都以唯讀方式掛載，除此之外什麼都
-看不到：沒有其他 app 或其他使用者的檔案，沒有其他行程，也沒有網路。如果 app 是
+看不到：沒有其他 app 或其他使用者的檔案，沒有其他行程，也沒有網路。AI 生成的 app 同樣沒有網路，而是透過系統，從它宣告過、
+使用者也允許的主機抓取資料。如果 app 是
 Linux 軟體的 port（目前只有 Terminal），它看到的不是系統函式庫，而是建置它的
 container image，並且可以寫入自己的家目錄，每次啟動時家目錄都是空的。每個 app 都有
 記憶體、task 數量和 CPU 時間的上限。之後還會再做
@@ -174,8 +194,8 @@ container image，並且可以寫入自己的家目錄，每次啟動時家目�
 
 ## 建置與執行
 
-整個系統分成五個 repository。這一個放的是伺服器、launcher service 和 launcher
-app，它的 script 會把另外四個，也就是 ViewWire、兩個 app 的 repository 和 Linux
+整個系統分成五個 repository。這一個放的是伺服器、launcher service、launcher
+app、system UI、Settings app、agent 和 fetcher，它的 script 會把另外四個，也就是 ViewWire、兩個 app 的 repository 和 Linux
 軟體的 ports，clone 到 `world/` 底下，再把所有東西建置到 `out/` 裡。
 
 ### Linux
@@ -220,7 +240,10 @@ cd wireos
 ./scripts/start-world.sh
 ```
 
-然後開啟 <http://localhost:8080/>。`start-world.sh` 會在 `systemd-run` 給的
+然後開啟 <http://localhost:8080/>。提示欄需要一把 [OpenRouter](https://openrouter.ai/)
+API key：啟動伺服器之前，照 [.config/README.md](../../../.config/README.md) 的說明放進
+`.config/openrouter.toml`，或在 Settings › System 裡填入你自己的。沒有 key 時，這些
+欄位會顯示為灰色，並說明缺少 key。`start-world.sh` 會在 `systemd-run` 給的
 cgroup 裡啟動伺服器，伺服器在其中限制每個 app 的資源（[建置與執行](../../building-and-running.md#resource-limits)）。第一次建置會為各個 port 的 image 下載 Debian 的
 base image 和套件；port 是移植過來的現有 Linux 軟體，例如移植自 Ghostty 的 Terminal。
 沒有 `podman` 時，`./scripts/make-world.sh --without-ports` 會建置 ports 以外的所有東西。
