@@ -22,6 +22,8 @@ mod limits;
 #[cfg(all(test, target_os = "linux"))]
 mod limits_tests;
 pub mod net;
+#[cfg(all(test, target_os = "linux"))]
+mod privilege_tests;
 mod process;
 mod registry;
 mod runtime_files;

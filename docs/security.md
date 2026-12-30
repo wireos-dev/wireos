@@ -532,6 +532,37 @@ under `crates/wireos-launcher/src/` unless they say otherwise.
 - `scripts/test-scripts.sh`: `check-tracked.sh` refuses a key in
   `.config`; `install-world.sh` never copies the checkout's key.
 
+### No privilege in any sandbox
+
+A flaw in a setuid program, or in the C library it loads, is a way to
+root from any process that can run it, as a bug of glibc found decades
+after it was written showed with `sudo`. No sandbox lets that happen:
+bubblewrap sets `no_new_privs`, drops every capability, and mounts
+everything `nosuid`. `privilege_tests` tries it from inside each.
+
+- `privilege_tests::a_program_app_cannot_gain_a_privilege`,
+  `the_agent_cannot_gain_a_privilege`,
+  `the_fetcher_cannot_gain_a_privilege_and_its_pictures_are_nosuid`,
+  `a_generated_apps_build_cannot_gain_a_privilege` (both steps),
+  `a_generated_app_cannot_gain_a_privilege`, and
+  `an_app_of_an_image_cannot_gain_a_privilege`: `NoNewPrivs` is 1;
+  the inheritable, permitted, effective, bounding, and ambient sets of
+  capabilities are empty; and every mount in `/proc/self/mountinfo`,
+  the writable ones included, is `nosuid`.
+- `privilege_tests::a_setuid_program_gives_a_program_app_no_root`,
+  `a_setuid_program_gives_the_agent_no_root`, and
+  `a_setuid_program_gives_a_build_no_root`, the sandboxes with the
+  machine's `/usr`: its setuid `sudo -n id -u` and `su -c 'id -u' root`
+  fail and print no 0, though the bit is still on the file.
+- `privilege_tests::no_image_of_a_port_holds_a_setuid_or_setgid_file`:
+  every exported root file system under `out/images/linux-ports`;
+  `linux-ports`'s `scripts/rootfs.sh finish` takes the bits away.
+- `privilege_tests::the_generators_kit_holds_no_setuid_or_setgid_file`:
+  `out/generator`, which `agent/generate/kit.sh` refuses to finish with
+  one in it.
+- `scripts/test-install-world.sh`: no installed file is setuid or
+  setgid, though `out/` held one of each.
+
 ### Resource limits
 
 - `limits_tests`: an app starts in its cgroup with its rlimits; a fork

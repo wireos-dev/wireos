@@ -28,6 +28,14 @@ one-line summary.
   each fails, and tests that a descriptor an app attaches to a message
   is not kept by the service
   ([security](docs/security.md#what-is-in-place)).
+- Tests that no sandbox can gain a privilege: in a program app, the
+  agent, the fetcher, a generated app's build, a generated app, and an
+  app of a port's image, `no_new_privs` is set, no capability is held,
+  and every mount is `nosuid`; the machine's setuid `sudo` and `su` give
+  no root; and no file of a port's image, the generator's kit, or an
+  installed version is setuid or setgid. `agent/generate/kit.sh`
+  refuses to finish a kit with one
+  ([security](docs/security.md#no-privilege-in-any-sandbox)).
 - More models in Settings › System › Model, at the owner's request and
   before the experiment that is to try them: Claude Sonnet 5.6, GPT-6.2
   Sol, Claude Opus 5.6, Claude Fable 5.2, and GPT-6.3 Astra, beside
