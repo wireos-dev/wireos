@@ -87,3 +87,19 @@ test("the home screen's field says that it is the home screen's", () => {
   });
   expect(event).toMatchObject({ kind: "prompt", prompt: { place: "home" } });
 });
+
+test("the field under an AI-generated app says so, and whether a change can be undone", () => {
+  const event = systemUiEvent("systemUi.promptChanged", {
+    prompt: { ...PROMPT, place: "change", canUndo: true },
+  });
+  expect(event).toMatchObject({
+    kind: "prompt",
+    prompt: { place: "change", canUndo: true },
+  });
+  // Only that field can undo.
+  const home = systemUiEvent("systemUi.promptChanged", {
+    prompt: { ...PROMPT, place: "home", canUndo: true },
+  });
+  expect(home).toMatchObject({ prompt: { place: "home" } });
+  expect(JSON.stringify(home)).not.toContain("canUndo");
+});

@@ -56,7 +56,8 @@ export type PromptMsg =
   | { readonly kind: "draft"; readonly text: string }
   | { readonly kind: "submit" }
   | { readonly kind: "collapse" }
-  | { readonly kind: "expand" };
+  | { readonly kind: "expand" }
+  | { readonly kind: "undo" };
 
 export const FIELD_HEIGHT = 36;
 export const LINE_HEIGHT = 18;
@@ -85,6 +86,13 @@ export const KEY_HINT =
   "Give your own in Settings \u203a System, or put the server's in its key file";
 /** The home screen's placeholder. */
 export const HOME_PLACEHOLDER = "Create an app for me\u2026";
+/** The placeholder of the field under an AI-generated app, which changes
+ * the app (WireOS's design decision 38). */
+export const CHANGE_PLACEHOLDER = "Change this app\u2026";
+/** The button beside that field that goes back to the version before the
+ * last change, and its width. */
+export const UNDO = "Undo";
+const UNDO_WIDTH = 64;
 
 const TEXT = hex(0xe6e9ef);
 const DIM = hex(0x8b93a1);
@@ -442,7 +450,9 @@ export class PromptArea {
           ? "Working\u2026"
           : view.place === "home"
             ? HOME_PLACEHOLDER
-            : `Ask ${view.app.name}\u2026`;
+            : view.place === "change"
+              ? CHANGE_PLACEHOLDER
+              : `Ask ${view.app.name}\u2026`;
     // Without a key, nothing to type in: the words alone, grayed out.
     const input = missing
       ? element<Msg>(
@@ -547,6 +557,42 @@ export class PromptArea {
     return element<Msg>(new Stack({ horizontal: "start" }), {
       sizing: { width: "fill", height },
       children: [cue(ground, false), cue(sheen, true), text],
+    });
+  }
+
+  /** The field under an app, `width` wide, and beside it, under an
+   * AI-generated app with a version before the one that runs, the
+   * button that goes back to it, while nothing runs. */
+  private fieldRow<Msg>(
+    view: PromptView,
+    width: number,
+    wrapIn: (message: PromptMsg) => Msg,
+  ): View<Msg> {
+    const undo =
+      view.canUndo === true &&
+      view.state !== "working" &&
+      view.keyMissing !== true;
+    if (!undo) {
+      return this.field(view, width, wrapIn);
+    }
+    const button = element<Msg>(
+      new Button<Msg>(
+        UNDO,
+        { background: FIELD, pressedBackground: STRIP, text: TEXT },
+        { onTap: wrapIn({ kind: "undo" }), cornerRadius: 10 },
+      ),
+      { sizing: { width: UNDO_WIDTH, height: FIELD_HEIGHT } },
+    );
+    const fieldWidth = width - UNDO_WIDTH - MARGIN;
+    return element<Msg>(new Row({ gap: MARGIN }), {
+      sizing: { width: "fill", height: FIELD_HEIGHT },
+      children: [
+        element<Msg>(new Stack(), {
+          sizing: { width: fieldWidth, height: FIELD_HEIGHT },
+          children: this.field(view, fieldWidth, wrapIn),
+        }),
+        button,
+      ],
     });
   }
 
@@ -658,7 +704,7 @@ export class PromptArea {
       {
         sizing: { width: "fill", height: view.height },
         style: { backgroundColor: STRIP },
-        children: [status, this.field(view, width - 2 * MARGIN, wrapIn)],
+        children: [status, this.fieldRow(view, width - 2 * MARGIN, wrapIn)],
       },
     );
     // Keyed, so that the strip, and the field in it, stay the same

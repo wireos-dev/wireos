@@ -105,9 +105,14 @@ export interface PromptView {
   /** What the connection's prompts cost in all. */
   readonly total: { readonly cost: number; readonly requests: number };
   /** `"home"` for the home screen's field, where the user describes an
-   * app for a model to write (design decision 35); else the field is
-   * under the open app. */
-  readonly place?: "home";
+   * app for a model to write (design decision 35); `"change"` for the
+   * field under an AI-generated app, where the user asks for the app to
+   * be changed (design decision 38); else the field is under an open
+   * app that the model operates through its tools. */
+  readonly place?: "home" | "change";
+  /** Under an AI-generated app, whether a version before the one that
+   * runs can be gone back to, with `undo`. */
+  readonly canUndo?: boolean;
   /** Whether there is no OpenRouter API key: the field is then shown
    * grayed out, says so, and takes no prompt. */
   readonly keyMissing?: boolean;
@@ -133,6 +138,9 @@ export interface SystemUiArea {
   /** Sends what the user typed in the prompt field under the open app.
    * Rejected if no field is shown, or a prompt of the app runs. */
   prompt(text: string): Promise<void>;
+  /** Puts the version of the open AI-generated app before the one that
+   * runs back in its place. Does nothing if there is none. */
+  undo(): Promise<void>;
   /** Has `handler` called for every event of the area from now on. */
   onEvent(handler: (event: SystemUiEvent) => void): void;
 }
@@ -326,7 +334,7 @@ function promptOf(value: unknown): PromptView | undefined {
   }
   const usage = usageOf(value["usage"]);
   const place = value["place"];
-  if (place !== undefined && place !== "home") {
+  if (place !== undefined && place !== "home" && place !== "change") {
     throw new NotAMenu();
   }
   return {
@@ -340,6 +348,9 @@ function promptOf(value: unknown): PromptView | undefined {
     total: { cost: total["cost"], requests: total["requests"] },
     ...(value["keyMissing"] === true ? { keyMissing: true } : {}),
     ...(value["appAsks"] === true ? { appAsks: true } : {}),
+    ...(place === "change" && value["canUndo"] === true
+      ? { canUndo: true }
+      : {}),
   };
 }
 
@@ -395,6 +406,10 @@ export class SystemUi implements SystemUiArea {
 
   async prompt(text: string): Promise<void> {
     await this.channel.request("systemUi.prompt", { text });
+  }
+
+  async undo(): Promise<void> {
+    await this.channel.request("systemUi.undo");
   }
 
   onEvent(handler: (event: SystemUiEvent) => void): void {

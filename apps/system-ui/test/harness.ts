@@ -62,6 +62,11 @@ export class FakeSystemUi implements SystemUiArea {
       : Promise.reject(new Error(why));
   }
 
+  undo(): Promise<void> {
+    this.said.push("undo");
+    return Promise.resolve();
+  }
+
   onEvent(handler: (event: SystemUiEvent) => void): void {
     this.handlers.push(handler);
   }

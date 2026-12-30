@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import type { PromptExchange, PromptView } from "wireos";
 import {
+  CHANGE_PLACEHOLDER,
   FIELD_HEIGHT,
   GLOW_MS,
   KEY_HINT,
@@ -9,6 +10,7 @@ import {
   PILL_MARK,
   PILL_MAX_WIDTH,
   SHEEN_MS,
+  UNDO,
   conversationLines,
   costText,
   doneSteps,
@@ -443,4 +445,30 @@ test("a hint of the system's ends its exchange", () => {
     700,
   ).map((line) => line.text);
   expect(lines.at(-1)).toBe("Another model may do better.");
+});
+
+test("under an AI-generated app the field changes it, and an undo beside it goes back a version", async () => {
+  const harness = new Harness();
+  const change = { ...view("idle"), place: "change" as const };
+  show(harness, change);
+  // No undo before a change.
+  expect(harness.texts()).not.toContain(UNDO);
+  const whole = harness.bench.field(CHANGE_PLACEHOLDER).rect[2];
+  harness.bench.typeInto(CHANGE_PLACEHOLDER, "make the background yellow");
+  harness.bench.submit();
+  harness.bench.sync();
+  expect(harness.system.said).toEqual(["prompt make the background yellow"]);
+  // Not while the change is made.
+  show(harness, { ...change, state: "working", canUndo: true });
+  expect(harness.texts()).not.toContain(UNDO);
+  show(harness, { ...change, canUndo: true });
+  expect(harness.texts()).toContain(UNDO);
+  const [x, y, width] = harness.bench.field(CHANGE_PLACEHOLDER).rect;
+  expect(width).toBeLessThan(whole);
+  const [undoX, undoY] = harness.bench.rectOf(UNDO);
+  expect(undoX).toBeGreaterThan(x + width);
+  expect(Math.abs(undoY - y)).toBeLessThan(FIELD_HEIGHT);
+  harness.bench.tapText(UNDO);
+  await Promise.resolve();
+  expect(harness.system.said.at(-1)).toBe("undo");
 });

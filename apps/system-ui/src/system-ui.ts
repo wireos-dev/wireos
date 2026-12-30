@@ -321,6 +321,11 @@ export class SystemUi implements App<Msg> {
       case "expand":
         this.prompt.expanded = this.prompt.view !== undefined;
         break;
+      case "undo":
+        this.area.undo().catch(() => {
+          // Nothing to undo any more: the service says what there is.
+        });
+        break;
       default:
         unreachable(message);
     }
