@@ -3,7 +3,7 @@
 
 import type { Rect, ViewportSize } from "viewwire";
 import type { AppInfo } from "wireos";
-import { folderTileRect, homeTileRect } from "./layout.ts";
+import { folderTileRect, homeTileRect, metrics } from "./layout.ts";
 
 /** A gray glass, as a folder's tile is on a tablet. */
 export const FOLDER_COLOR = 0x8a93a3;
@@ -52,12 +52,13 @@ export function homeItems(apps: readonly AppInfo[]): Item[] {
 
 /** Where the tile of the icon of folder `name` is on the home screen. */
 export function folderIconRect(
-  [width]: ViewportSize,
+  viewport: ViewportSize,
   items: readonly Item[],
   name: string,
 ): Rect {
   const isFolder = (item: Item) => item.kind === "folder" && item.name === name;
-  return homeTileRect(width, items.length, items.findIndex(isFolder));
+  const place = items.findIndex(isFolder);
+  return homeTileRect(viewport[0], items.length, place, metrics(viewport));
 }
 
 /** Where the tile of the icon of app `id` is in a viewport: on the home
@@ -71,7 +72,12 @@ export function tileRect(
   for (const [place, item] of items.entries()) {
     if (item.kind === "app") {
       if (item.app.id === id) {
-        return homeTileRect(viewport[0], items.length, place);
+        return homeTileRect(
+          viewport[0],
+          items.length,
+          place,
+          metrics(viewport),
+        );
       }
       continue;
     }

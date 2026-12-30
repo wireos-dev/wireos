@@ -34,15 +34,16 @@ import {
 import { ICON_OPACITY, SHINE_STAGGER_MS, glassTile } from "./glass.ts";
 import type { AppInfo } from "wireos";
 import { type Item, itemColor, itemName } from "./items.ts";
-import { LABEL_HEIGHT, TILE_SIZE } from "./layout.ts";
+import { type Metrics, WIDE } from "./layout.ts";
 
 const LABEL_COLOR = 0xc4cad4;
-const LABEL_FONT_SIZE = 0.16 * TILE_SIZE;
-const GLYPH_FONT_SIZE = 0.42 * TILE_SIZE;
-/** The size of each of four glyphs on a tile, and the space around the
- * four. */
-const QUAD_FONT_SIZE = 0.27 * TILE_SIZE;
-const QUAD_INSET = 0.21 * TILE_SIZE;
+/** The measures of a tile's face, as fractions of the tile's size, the
+ * same as the launcher service draws the copy of an icon with
+ * (`icon_copy.rs`): the size of one glyph, and the size of each of four
+ * glyphs and the space around the four. */
+const GLYPH_FONT_SIZE = 0.42;
+const QUAD_FONT_SIZE = 0.27;
+const QUAD_INSET = 0.21;
 /** The glyphs of a face of three, each as its center and its font's
  * size, in fractions of a tile's size: one large, low on the left, and
  * two small at the right, as of gears that mesh. The launcher service
@@ -53,10 +54,10 @@ export const TRIO: readonly (readonly [number, number, number])[] = [
   [0.72, 0.73, 0.26],
 ];
 /** The small tiles on a folder's icon: their size and the space between
- * them, two to a row, near the middle, where the glass bends them
- * least. */
-const SMALL_TILE_SIZE = 0.26 * TILE_SIZE;
-const SMALL_TILE_GAP = 0.08 * TILE_SIZE;
+ * them, as fractions of the tile's size, two to a row, near the middle,
+ * where the glass bends them least. */
+const SMALL_TILE_SIZE = 0.26;
+const SMALL_TILE_GAP = 0.08;
 /** Opacity of a pressed icon, as a fraction of its usual opacity. */
 export const PRESSED_OPACITY = 0.6;
 /** How long the highlight takes to glide to the pointer's latest
@@ -80,9 +81,13 @@ export type IconMsg =
   | { readonly kind: "openFolder"; readonly name: string };
 
 /** The layers of a face's glyphs, white, within a square the size of a
- * tile at the origin of the layer they are put in: one text, large, or
- * four, in two rows of two. */
-function glyphLayers(ui: SceneProxy, face: readonly string[]): LayerId[] {
+ * tile, `tile`, at the origin of the layer they are put in: one text,
+ * large, or four, in two rows of two, or three. */
+function glyphLayers(
+  ui: SceneProxy,
+  face: readonly string[],
+  tile: number,
+): LayerId[] {
   const glyph = (content: string, fontSize: number, frame: Props["frame"]) =>
     ui.createLayer({
       frame,
@@ -99,36 +104,27 @@ function glyphLayers(ui: SceneProxy, face: readonly string[]): LayerId[] {
       const [x, y, font] = TRIO[index] ?? [0.5, 0.5, 0];
       // A square twice the font's size, centered on the glyph's center,
       // which the text is centered in.
-      const side = 2 * font * TILE_SIZE;
-      const frame = rect(
-        x * TILE_SIZE - side / 2,
-        y * TILE_SIZE - side / 2,
-        side,
-        side,
-      );
-      return glyph(content, font * TILE_SIZE, frame);
+      const side = 2 * font * tile;
+      const frame = rect(x * tile - side / 2, y * tile - side / 2, side, side);
+      return glyph(content, font * tile, frame);
     });
   }
   if (face.length !== 4) {
-    const whole = rect(0, 0, TILE_SIZE, TILE_SIZE);
-    return [glyph(face[0] ?? "", GLYPH_FONT_SIZE, whole)];
+    const whole = rect(0, 0, tile, tile);
+    return [glyph(face[0] ?? "", GLYPH_FONT_SIZE * tile, whole)];
   }
-  const cell = (TILE_SIZE - 2 * QUAD_INSET) / 2;
+  const inset = QUAD_INSET * tile;
+  const cell = (tile - 2 * inset) / 2;
   return face.map((text, index) => {
     const row = Math.floor(index / 2);
     const column = index % 2;
-    const frame = rect(
-      QUAD_INSET + column * cell,
-      QUAD_INSET + row * cell,
-      cell,
-      cell,
-    );
-    return glyph(text, QUAD_FONT_SIZE, frame);
+    const frame = rect(inset + column * cell, inset + row * cell, cell, cell);
+    return glyph(text, QUAD_FONT_SIZE * tile, frame);
   });
 }
 
 /** How much smaller a small tile is than an app's own. */
-export const SMALL_TILE_SCALE = SMALL_TILE_SIZE / TILE_SIZE;
+export const SMALL_TILE_SCALE = SMALL_TILE_SIZE;
 
 /**
  * The small tiles on a folder's icon, one for each app in the folder, two
@@ -138,28 +134,30 @@ export const SMALL_TILE_SCALE = SMALL_TILE_SIZE / TILE_SIZE;
  * miniature from its backing store. The display draws the text at the
  * size it ends up on screen, so it stays sharp.
  */
-function smallTiles(ui: SceneProxy, apps: readonly AppInfo[]): LayerId[] {
-  const inset = (TILE_SIZE - 2 * SMALL_TILE_SIZE - SMALL_TILE_GAP) / 2;
-  const pitch = SMALL_TILE_SIZE + SMALL_TILE_GAP;
+function smallTiles(
+  ui: SceneProxy,
+  apps: readonly AppInfo[],
+  m: Metrics,
+): LayerId[] {
+  const size = m.tile;
+  const small = SMALL_TILE_SIZE * size;
+  const gap = SMALL_TILE_GAP * size;
+  const inset = (size - 2 * small - gap) / 2;
+  const pitch = small + gap;
   return apps.map((app, position) => {
     const row = Math.floor(position / 2);
     const column = position % 2;
     const tile = ui.createLayer({
-      frame: rect(
-        inset + column * pitch,
-        inset + row * pitch,
-        TILE_SIZE,
-        TILE_SIZE,
-      ),
+      frame: rect(inset + column * pitch, inset + row * pitch, size, size),
       transform: {
         scale: [SMALL_TILE_SCALE, SMALL_TILE_SCALE],
         anchor: [0, 0],
       },
       backgroundColor: hex(app.color),
-      cornerRadius: 0.225 * TILE_SIZE,
+      cornerRadius: m.cornerRadius,
       pointerTransparent: true,
     });
-    ui.setChildren(tile, glyphLayers(ui, app.face));
+    ui.setChildren(tile, glyphLayers(ui, app.face, size));
     return tile;
   });
 }
@@ -174,27 +172,29 @@ export class Icon implements WidgetView<IconMsg> {
   private hovered = false;
 
   /**
-   * The icon of `item`. `order` is its place among the icons shown with
-   * it, which staggers the band of light that sweeps across them.
+   * The icon of `item`, with the measures `metrics`. `order` is its
+   * place among the icons shown with it, which staggers the band of
+   * light that sweeps across them.
    */
   constructor(
     readonly item: Item,
     private readonly order: number,
+    readonly metrics: Metrics = WIDE,
   ) {}
 
   mount(ui: SceneProxy, layer: LayerId): void {
-    const { item } = this;
+    const { item, metrics: m } = this;
     const content =
       item.kind === "app"
-        ? glyphLayers(ui, item.app.face)
-        : smallTiles(ui, item.apps);
+        ? glyphLayers(ui, item.app.face, m.tile)
+        : smallTiles(ui, item.apps, m);
     const delay = this.order * SHINE_STAGGER_MS;
-    this.layers = glassTile(ui, itemColor(item), content, delay);
+    this.layers = glassTile(ui, itemColor(item), content, delay, m);
     const label = ui.createLayer({
-      frame: rect(0, TILE_SIZE, TILE_SIZE, LABEL_HEIGHT),
+      frame: rect(0, m.tile, m.tile, m.labelHeight),
       text: {
         content: itemName(item),
-        font: { family: "sans-serif", size: LABEL_FONT_SIZE },
+        font: { family: "sans-serif", size: m.labelFontSize },
         horizontalAlignment: HorizontalAlignment.CENTER,
       },
       textColor: hex(LABEL_COLOR),
@@ -203,7 +203,8 @@ export class Icon implements WidgetView<IconMsg> {
   }
 
   measure(): Size {
-    return size(TILE_SIZE, TILE_SIZE + LABEL_HEIGHT);
+    const { tile, labelHeight } = this.metrics;
+    return size(tile, tile + labelHeight);
   }
 
   pointer(cx: EventCx<IconMsg>, event: WidgetPointer): Response {
@@ -239,7 +240,7 @@ export class Icon implements WidgetView<IconMsg> {
   }
 
   makeWidget(): Icon {
-    return new Icon(this.item, this.order);
+    return new Icon(this.item, this.order, this.metrics);
   }
 
   /** An icon stands for the same item for as long as it is shown. */
@@ -262,7 +263,8 @@ export class Icon implements WidgetView<IconMsg> {
    * coordinates if it is over the tile, swelling it as the pointer
    * enters; otherwise lets it settle. */
   private hoverAt(ui: SceneProxy, x: number, y: number): void {
-    const within = (at: number) => at >= 0 && at < TILE_SIZE;
+    const { tile } = this.metrics;
+    const within = (at: number) => at >= 0 && at < tile;
     if (!within(x) || !within(y)) {
       this.unhover(ui);
       return;
@@ -270,7 +272,7 @@ export class Icon implements WidgetView<IconMsg> {
     if (!this.hovered) {
       this.wobble(ui);
     }
-    this.glass.lightFrom(ui, x / TILE_SIZE, y / TILE_SIZE);
+    this.glass.lightFrom(ui, x / tile, y / tile);
     this.hovered = true;
   }
 

@@ -13,10 +13,10 @@ import {
   size,
 } from "viewwire";
 import {
-  FOLDER_TITLE_HEIGHT,
   folderPanel,
   folderTileRect,
   gridPositions,
+  metrics,
 } from "./layout.ts";
 
 /** Fills the viewport, and lays every child over all of it. */
@@ -51,9 +51,10 @@ export class HomeScreen implements WidgetView<never> {
     return constraints.max;
   }
 
-  place(cx: LayoutCx, { width }: Size): void {
+  place(cx: LayoutCx, { width, height }: Size): void {
     const icons = cx.children;
-    const positions = gridPositions(width, icons.length);
+    const m = metrics([width, height]);
+    const positions = gridPositions(width, icons.length, m);
     for (const [index, icon] of icons.entries()) {
       const [x, y] = positions[index] ?? [0, 0];
       cx.place(icon, x, y);
@@ -83,9 +84,10 @@ export class FolderScreen implements WidgetView<CloseFolder> {
   measure(cx: LayoutCx, constraints: Constraints): Size {
     const { width, height } = constraints.max;
     const panel = folderPanel([width, height], this.count);
+    const titleHeight = metrics([width, height]).folderTitleHeight;
     const [title, body] = cx.children;
     if (title !== undefined && body !== undefined) {
-      cx.measure(title, Constraints.tight(size(width, FOLDER_TITLE_HEIGHT)));
+      cx.measure(title, Constraints.tight(size(width, titleHeight)));
       cx.measure(body, Constraints.tight(size(panel.width, panel.height)));
     }
     return constraints.max;
@@ -93,9 +95,10 @@ export class FolderScreen implements WidgetView<CloseFolder> {
 
   place(cx: LayoutCx, { width, height }: Size): void {
     const panel = folderPanel([width, height], this.count);
+    const titleHeight = metrics([width, height]).folderTitleHeight;
     const [title, body] = cx.children;
     if (title !== undefined && body !== undefined) {
-      cx.place(title, 0, Math.fround(panel.y - FOLDER_TITLE_HEIGHT));
+      cx.place(title, 0, Math.fround(panel.y - titleHeight));
       cx.place(body, panel.x, panel.y);
     }
   }

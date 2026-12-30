@@ -24,6 +24,7 @@ import {
   type CubicBezier,
   HorizontalAlignment,
   IDENTITY,
+  Keyed,
   Label,
   Particles,
   type Rect,
@@ -42,7 +43,13 @@ import {
 import type { AppInfo, AppsArea, AppsEvent, OpenApp } from "wireos";
 import { Icon, type IconMsg } from "./icon.ts";
 import { type Item, folderIconRect, homeItems, tileRect } from "./items.ts";
-import { TILE_SIZE, fit, folderPanel, homeTransform } from "./layout.ts";
+import {
+  type Metrics,
+  fit,
+  folderPanel,
+  homeTransform,
+  metrics,
+} from "./layout.ts";
 import {
   type CloseFolder,
   FolderPanel,
@@ -72,8 +79,11 @@ export const HOME_ZOOM = 1.15;
 const FOLDER_PANEL_COLOR = rgba(1, 1, 1, 0.16);
 export const FOLDER_PANEL_BLUR = 24;
 const FOLDER_SCRIM_COLOR = rgba(0, 0, 0, 0.45);
-const FOLDER_PANEL_RADIUS = 0.36 * TILE_SIZE;
-const FOLDER_TITLE_FONT_SIZE = 0.34 * TILE_SIZE;
+/** The radius of a folder panel's corners and the size of its name's
+ * font, as fractions of a tile's size: picked to look like iPadOS's
+ * open folder. */
+const FOLDER_PANEL_RADIUS = 0.36;
+const FOLDER_TITLE_FONT_SIZE = 0.34;
 export const FOLDER_MS = 320;
 
 /** What the launcher app's widgets and the system send it. */
@@ -323,8 +333,23 @@ export class Launcher implements App<Msg> {
       sizing: Sizing.FILL,
       style: transform ? { transform, opacity: running ? 0 : 1 } : {},
       animate: zoom(running ? OPEN_MS : CLOSE_MS),
-      children: this.items.map((item, order) => new Icon(item, order)),
+      children: this.icons(
+        this.items.map((item, order) => [item, order] as const),
+      ),
     });
+  }
+
+  /** The icons of `items`, each with its order, at the size the
+   * viewport gives them. An icon is keyed by its size, so that icons
+   * of another size, after the screen turned, are made anew. */
+  private icons(items: readonly (readonly [Item, number])[]): Keyed<Msg> {
+    const m: Metrics = metrics(this.viewport);
+    return new Keyed(
+      items.map(([item, order]) => [
+        `${m.tile}/${order}`,
+        new Icon(item, order, m),
+      ]),
+    );
   }
 
   /**
@@ -348,19 +373,23 @@ export class Launcher implements App<Msg> {
       folderPanel(this.viewport, apps.length),
       folderIconRect(this.viewport, this.items, name),
     );
+    const { tile } = metrics(this.viewport);
+    const titleFont = FOLDER_TITLE_FONT_SIZE * tile;
     const title = new Label(name, {
-      font: { family: "sans-serif", size: FOLDER_TITLE_FONT_SIZE, weight: 600 },
+      font: { family: "sans-serif", size: titleFont, weight: 600 },
       alignment: HorizontalAlignment.CENTER,
       color: hex(0xffffff),
     });
     const panel = element<Msg>(new FolderPanel(), {
       style: {
         ...frosted({ blur: FOLDER_PANEL_BLUR, tint: FOLDER_PANEL_COLOR }),
-        cornerRadius: FOLDER_PANEL_RADIUS,
+        cornerRadius: FOLDER_PANEL_RADIUS * tile,
         transform: open ? IDENTITY : closed,
       },
       animate: zoom(FOLDER_MS),
-      children: apps.map((app, order) => new Icon({ kind: "app", app }, order)),
+      children: this.icons(
+        apps.map((app, order) => [{ kind: "app", app }, order] as const),
+      ),
     });
     return element(new FolderScreen(apps.length), {
       sizing: Sizing.FILL,

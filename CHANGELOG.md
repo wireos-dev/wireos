@@ -13,6 +13,19 @@ one-line summary.
 
 ## [Unreleased]
 
+### Changed
+
+- On a phone held upright, the home screen has four icons to a row, as
+  iOS's has, each sized to fit the width: 60 points on a screen 390
+  wide, with labels of 12. The launcher app tells a phone held upright
+  from its viewport, taller than wide and under 500 logical pixels
+  wide; other screens keep icons of 88. The copy of an icon that grows
+  into its app starts at the icon's size, whichever it is.
+- Calendar's header has two rows on a screen under 480 logical pixels
+  wide: the modes, Today, and + above, and the title with ‹ and ›
+  below. On a phone held upright, › and + were cut off, and where the
+  row overflowed changed from one run to the next.
+
 ### Added
 
 - The line under a prompt field says, every second while the agent

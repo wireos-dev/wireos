@@ -8,7 +8,7 @@
 // sends nothing while it plays.
 
 import { Gloss, type LayerId, type SceneProxy, hex } from "viewwire";
-import { TILE_CORNER_RADIUS, TILE_SIZE } from "./layout.ts";
+import { type Metrics, WIDE } from "./layout.ts";
 
 /** Opacity of an icon, glass and all, so that the glowing particles
  * behind it show through a little. */
@@ -19,20 +19,21 @@ export const SHINE_STAGGER_MS = 80;
 /**
  * An icon's tile under glass in `color`, with the layers of `content` on
  * its face, whose band of light sweeps across `delayMs` after the first
- * icon's.
+ * icon's, sized by `m`.
  */
 export function glassTile(
   ui: SceneProxy,
   color: number,
   content: readonly LayerId[],
   delayMs: number,
+  m: Metrics = WIDE,
 ): Gloss {
   const options = {
     color: hex(color),
-    cornerRadius: TILE_CORNER_RADIUS,
+    cornerRadius: m.cornerRadius,
     shineDelayMs: delayMs,
   };
-  const gloss = new Gloss(ui, options, [TILE_SIZE, TILE_SIZE]);
+  const gloss = new Gloss(ui, options, [m.tile, m.tile]);
   ui.setChildren(gloss.face, content);
   ui.set(gloss.tile, { opacity: ICON_OPACITY });
   return gloss;
