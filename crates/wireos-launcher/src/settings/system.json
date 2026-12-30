@@ -8,6 +8,7 @@
       "type": "string",
       "enum": [
         "openai/gpt-6-luna",
+        "deepseek/deepseek-v4.1-flash",
         "anthropic/claude-sonnet-5.6",
         "openai/gpt-6.2-sol",
         "anthropic/claude-opus-5.6",
@@ -16,6 +17,7 @@
       ],
       "enumTitles": [
         "GPT-6 Luna",
+        "DeepSeek V4.1 Flash",
         "Claude Sonnet 5.6",
         "GPT-6.2 Sol",
         "Claude Opus 5.6",

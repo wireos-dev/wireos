@@ -347,11 +347,12 @@ api_key = "sk-or-v1-..."
 Which model is asked is not in it: it is the system's setting Model,
 under System in the Settings app
 ([design decision 36](design-decisions.md#36-the-model-is-a-setting-of-the-system-and-the-file-keeps-only-the-key)),
-whose choices are GPT-6 Luna, `openai/gpt-6-luna`, the default and the
-cheapest; Claude Sonnet 5.6 and GPT-6.2 Sol, at $2 and $10 a million
+whose choices are GPT-6 Luna, `openai/gpt-6-luna`, the default, at
+$0.10 a million tokens in; DeepSeek V4.1 Flash,
+`deepseek/deepseek-v4.1-flash`, at $0.05 and $0.24, the cheapest; Claude Sonnet 5.6 and GPT-6.2 Sol, at $2 and $10 a million
 tokens in and out; Claude Opus 5.6, at $4 and $20; and Claude Fable 5.2
 and GPT-6.3 Astra, at $8 and $40. A public demo on the server's key
-offers GPT-6 Luna alone: the others are shown grayed out, "(unavailable
+offers GPT-6 Luna and DeepSeek V4.1 Flash alone: the others are shown grayed out, "(unavailable
 in demo mode)", and the service refuses them, whatever the Settings app
 shows. The service
 reads it as it sends each prompt, which names the model to the agent,
@@ -416,7 +417,8 @@ every child inherits an environment.
 Settings › System has **Use My Own OpenRouter API Key**: a field where
 the user pastes a key of their own, which the model is then asked with
 for this connection, in place of the server's. It is for a public demo,
-where the server's key pays for GPT-6 Luna alone, and for a server with
+where the server's key pays for GPT-6 Luna and DeepSeek V4.1 Flash
+alone, and for a server with
 no key at all.
 
 - **It is kept in memory only**, in the launcher service of the
@@ -480,7 +482,8 @@ that it was refused, and where to give another.
   sent to an app or the display. An app that escaped its sandbox could
   read the service's memory as it could the server's key.
 - **A public demo spends its operator's key**: every visitor can, on
-  GPT-6 Luna alone, the cheapest of the choices. So
+  GPT-6 Luna and DeepSeek V4.1 Flash alone, the cheapest of the
+  choices. So
   `start-world.sh --demo` sets no model, even when
   `.config/openrouter.toml` is there, unless `--with-model` is given
   too, and an installation, a demo's too, has the key that its

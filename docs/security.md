@@ -370,7 +370,8 @@ set it for each app, not the unit for all.
   key.
 - **The agent reaches the whole internet**, where it should reach
   OpenRouter alone, and a public demo with a key spends it for every
-  visitor, on GPT-6 Luna alone, the cheapest choice, with no limit on
+  visitor, on GPT-6 Luna and DeepSeek V4.1 Flash alone, the cheapest
+  choices, with no limit on
   rate or spending but 8 rounds with the model for a prompt under an
   app, and 40 rounds and $2 for one that writes an app, and 12
   AI-generated apps a connection. The model's words, shown in the system UI's

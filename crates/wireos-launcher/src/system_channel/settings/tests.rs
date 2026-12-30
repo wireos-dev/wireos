@@ -461,7 +461,7 @@ const DEMO: KeyState = KeyState {
 };
 
 #[test]
-fn a_demo_on_the_servers_key_offers_the_cheapest_model_alone_and_says_why() {
+fn a_demo_on_the_servers_key_offers_the_cheapest_models_alone_and_says_why() {
     let mut settings = settings();
     let page = edit_with(&mut settings, "app", json!({"app": "system"}), DEMO)
         .unwrap()
@@ -476,6 +476,7 @@ fn a_demo_on_the_servers_key_offers_the_cheapest_model_alone_and_says_why() {
     let unavailable = model["unavailable"].as_array().unwrap();
     assert!(unavailable.contains(&json!("anthropic/claude-opus-5.6")));
     assert!(!unavailable.contains(&json!("openai/gpt-6-luna")));
+    assert!(!unavailable.contains(&json!("deepseek/deepseek-v4.1-flash")));
     assert_eq!(model["unavailableNote"], "unavailable in demo mode");
     // The service refuses one, whatever the Settings app shows.
     let opus = json!({"app": "system", "key": "model", "value": "anthropic/claude-opus-5.6"});
@@ -486,6 +487,13 @@ fn a_demo_on_the_servers_key_offers_the_cheapest_model_alone_and_says_why() {
         settings.value(SYSTEM, MODEL),
         Some(json!("openai/gpt-6-luna"))
     );
+    let deepseek =
+        json!({"app": "system", "key": "model", "value": "deepseek/deepseek-v4.1-flash"});
+    assert!(edit_with(&mut settings, "setFor", deepseek, DEMO).is_ok());
+    assert_eq!(
+        settings.value(SYSTEM, MODEL),
+        Some(json!("deepseek/deepseek-v4.1-flash"))
+    );
     let luna = json!({"app": "system", "key": "model", "value": "openai/gpt-6-luna"});
     assert!(edit_with(&mut settings, "setFor", luna, DEMO).is_ok());
 
@@ -494,7 +502,8 @@ fn a_demo_on_the_servers_key_offers_the_cheapest_model_alone_and_says_why() {
     let page = edit_with(&mut settings, "app", json!({"app": "system"}), own)
         .unwrap()
         .result;
-    assert!(page["settings"][1].get("unavailable").is_none());
+    assert_eq!(page["settings"][0]["key"], "model");
+    assert!(page["settings"][0].get("unavailable").is_none());
     assert!(edit_with(&mut settings, "setFor", opus.clone(), own).is_ok());
     assert!(edit(&mut settings, "setFor", opus).is_ok());
     // Another app's page says nothing of the key.

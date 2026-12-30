@@ -99,8 +99,12 @@ Priorities: `(P1)` next, `(P2)` later, `(P3)` only if time allows.
   and Fable 5.2, and GPT-6.2 Sol and GPT-6.3 Astra, of like cost. A
   public demo offers GPT-6 Luna alone, and shows the others grayed out,
   "(unavailable in demo mode)". Asked by the owner on 2026-12-30. (P1)
+- [x] DeepSeek V4.1 Flash in Settings › System › Model, which a public
+  demo offers too, beside GPT-6 Luna, the default. Asked by the owner
+  on 2026-12-30. (P1)
 - [ ] Try the models added on 2026-12-30, Claude Sonnet 5.6, Opus 5.6,
-  and Fable 5.2, GPT-6.2 Sol, and GPT-6.3 Astra, at the agent's CUJs
+  and Fable 5.2, GPT-6.2 Sol, GPT-6.3 Astra, and DeepSeek V4.1 Flash,
+  at the agent's CUJs
   and at AI-generated apps, and record it in
   [docs/experiments](docs/experiments), as design decision 36 asks
   before a model is offered. (P1)

@@ -1505,7 +1505,7 @@ app, Model under System, and not a line of `.config/openrouter.toml`.
 
 - **A choice among models**: an `enum` of OpenRouter's IDs in the
   system's declaration, `crates/wireos-launcher/src/settings/system.json`,
-  each with its title. GPT-6 Luna, `openai/gpt-6-luna`, the cheapest, is
+  each with its title. GPT-6 Luna, `openai/gpt-6-luna`, then the cheapest, is
   the default. A model was to be added once an experiment
   ([docs/experiments](experiments)) found it good enough at the agent's
   CUJs and at writing apps; on 2026-12-30 the owner asked for Claude
@@ -1513,11 +1513,13 @@ app, Model under System, and not a line of `.config/openrouter.toml`.
   of like price, GPT-6.2 Sol (as Sonnet, $2 and $10 a million tokens)
   and GPT-6.3 Astra (as Fable, $8 and $40; OpenAI has none at Opus's $4
   and $20), the newest of each line on OpenRouter. They were added
-  then, and still need that experiment ([TODO](../TODO.md)). Whether
-  DeepSeek V4.1 Flash is offered is not decided.
-- **A public demo offers GPT-6 Luna alone** on the server's key, which
-  every visitor spends: the others are shown grayed out, "(unavailable
-  in demo mode)", and the service refuses them, whatever the Settings
+  then, and still need that experiment ([TODO](../TODO.md)). DeepSeek
+  V4.1 Flash, `deepseek/deepseek-v4.1-flash`, the undated ID, at $0.05
+  and $0.24, cheaper than Luna's $0.10, was added on 2026-12-30 too, at
+  the owner's request; GPT-6 Luna stays the default.
+- **A public demo offers GPT-6 Luna and DeepSeek V4.1 Flash** on the
+  server's key, which every visitor spends, the two cheapest: the others
+  are shown grayed out, "(unavailable in demo mode)", and the service refuses them, whatever the Settings
   app shows. With the user's own OpenRouter API key, which the Settings
   app gives for the connection and the service keeps in memory alone
   ([LLM integration](llm-integration.md#the-users-own-key)), every

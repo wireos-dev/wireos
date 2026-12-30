@@ -20,8 +20,7 @@ pub mod value;
 pub use declaration::{Adapter, Declaration, Format, Kind, Setting};
 pub use store::{SqliteStore, Store};
 
-/// The app ID of the system's own settings, such as the text size every
-/// app starts with.
+/// The app ID of the system's own settings, such as the model.
 pub const SYSTEM: &str = "system";
 
 /// The key of the system's setting of the model, OpenRouter's ID of
@@ -29,9 +28,10 @@ pub const SYSTEM: &str = "system";
 pub const MODEL: &str = "model";
 
 /// The models of [`MODEL`] that a public demo offers on the server's
-/// key, the cheapest: the others are shown and cannot be chosen there
-/// unless the user gave their own key (design decision 36).
-pub const DEMO_MODELS: [&str; 1] = ["openai/gpt-6-luna"];
+/// key, the cheapest: GPT-6 Luna, the default, and DeepSeek V4.1 Flash,
+/// which costs less still. The others are shown and cannot be chosen
+/// there unless the user gave their own key (design decision 36).
+pub const DEMO_MODELS: [&str; 2] = ["openai/gpt-6-luna", "deepseek/deepseek-v4.1-flash"];
 
 /// Why a model not in [`DEMO_MODELS`] cannot be chosen on a demo, as the
 /// Settings app shows it after the model's title.

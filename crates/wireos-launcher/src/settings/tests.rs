@@ -192,6 +192,7 @@ fn the_system_declares_the_model_each_choice_an_openrouter_id_with_a_title() {
         panic!("the model is a choice: {:?}", model.kind);
     };
     assert_eq!(values[0], "openai/gpt-6-luna");
+    assert!(values.contains(&"deepseek/deepseek-v4.1-flash".to_owned()));
     assert!(values.contains(&"anthropic/claude-sonnet-5.6".to_owned()));
     assert!(values.contains(&"anthropic/claude-opus-5.6".to_owned()));
     assert!(values.contains(&"anthropic/claude-fable-5.2".to_owned()));

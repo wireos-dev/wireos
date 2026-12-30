@@ -56,7 +56,7 @@ as `WIREOS_MODEL_CONFIG`, and the prompt field under an app with tools
 takes prompts ([LLM integration](llm-integration.md)); without it the
 field is grayed out and says that the key is missing. `--demo` sets no
 key unless `--with-model` is given too, since every visitor would spend
-it, and then offers GPT-6 Luna alone; a visitor may give their own key
+it, and then offers GPT-6 Luna and DeepSeek V4.1 Flash alone; a visitor may give their own key
 in Settings › System.
 
 The script first prints the commit each repository is at. What it builds

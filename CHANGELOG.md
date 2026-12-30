@@ -18,8 +18,9 @@ one-line summary.
 - More models in Settings › System › Model, at the owner's request and
   before the experiment that is to try them: Claude Sonnet 5.6, GPT-6.2
   Sol, Claude Opus 5.6, Claude Fable 5.2, and GPT-6.3 Astra, beside
-  GPT-6 Luna, the default. A public demo on the server's key offers
-  GPT-6 Luna alone, shows the others grayed out, "(unavailable in demo
+  GPT-6 Luna, the default, and DeepSeek V4.1 Flash, which costs less
+  than Luna. A public demo on the server's key offers GPT-6 Luna and
+  DeepSeek V4.1 Flash alone, shows the others grayed out, "(unavailable in demo
   mode)", and the service refuses them
   ([design decision 36](docs/design-decisions.md#36-the-model-is-a-setting-of-the-system-and-the-file-keeps-only-the-key)).
 - "Use My Own OpenRouter API Key" in Settings › System: a field that

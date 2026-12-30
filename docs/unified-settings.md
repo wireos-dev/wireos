@@ -359,11 +359,11 @@ has no way yet to open an app at a place in it
   any setting removed. Which system settings apps follow is
   [open](open-questions.md#11-what-of-unified-settings-is-not-decided).
 - **System, Model:** the model that answers the prompt fields and
-  writes AI-generated apps, one of six of OpenRouter's IDs, GPT-6 Luna
+  writes AI-generated apps, one of seven of OpenRouter's IDs, GPT-6 Luna
   by default, listed as choices
   ([design decision 36](design-decisions.md#36-the-model-is-a-setting-of-the-system-and-the-file-keeps-only-the-key)).
   On a public demo on the server's key, `settings.app` names all but
-  GPT-6 Luna in `unavailable`, with `unavailableNote`, "unavailable in
+  GPT-6 Luna and DeepSeek V4.1 Flash in `unavailable`, with `unavailableNote`, "unavailable in
   demo mode": the Settings app shows them grayed out with the note and
   nothing to tap, and `settings.setFor` refuses them.
 - **System, Use My Own OpenRouter API Key:** not a setting, and not in
