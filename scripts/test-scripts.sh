@@ -158,6 +158,9 @@ if command -v systemd-analyze >/dev/null; then
     expect "systemd-analyze verifies the unit as a demo" "$problems" ""
 fi
 
+# install-world.sh for real, in a user namespace with a fake /opt.
+scripts/test-install-world.sh || failed=1
+
 # check-tracked.sh, on a repository of its own in a temporary directory.
 repo=$(mktemp -d)
 trap 'rm -rf "$repo"' EXIT
