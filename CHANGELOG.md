@@ -70,6 +70,9 @@ one-line summary.
   of apps changed.
 - `scripts/test-generated-apps.py`, which generates apps through the UI
   with a real model and takes screenshots of them.
+- A system menu taller than the screen fades at each edge beyond which
+  there are more rows to scroll to, with ViewWire's `scrollFades`; and
+  the List demo's rows, at the edges of the list.
 
 ### Changed
 

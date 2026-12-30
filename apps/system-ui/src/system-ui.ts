@@ -38,6 +38,7 @@ import {
   Keys,
   Label,
   Row,
+  type ScrollPosition,
   ScrollView,
   Sizing,
   Stack,
@@ -48,6 +49,7 @@ import {
   frosted,
   hex,
   rgba,
+  scrollFades,
   shadow,
   unreachable,
 } from "viewwire";
@@ -74,7 +76,9 @@ export type Msg =
   | { readonly kind: "key"; readonly event: KeyEvent }
   | { readonly kind: "prompt"; readonly message: PromptMsg }
   /** The service refused a prompt, for this reason. */
-  | { readonly kind: "refused"; readonly why: string };
+  | { readonly kind: "refused"; readonly why: string }
+  /** The system menu's entries are scrolled to here. */
+  | { readonly kind: "scrolled"; readonly position: ScrollPosition };
 
 /** The width of the panel, and the space around it. */
 export const PANEL_WIDTH = 248;
@@ -109,6 +113,15 @@ const MODIFIER_GAP = 4;
  * checked. */
 export const CHECK = "\u2713";
 export const DOT = "\u25cf";
+/** How tall the fade is at an edge of the entries with more to scroll
+ * to, and the color the rows fade into there. The glass shows the app
+ * through its tint, so no color matches it over every app: this one is
+ * the tint a little lighter and more opaque, which hides the rows' text
+ * at the edge and leaves a band only a little darker than the glass
+ * over a light app, and lighter over a dark one. */
+export const FADE_HEIGHT = 28;
+const FADE_COLOR = rgba(0.24, 0.26, 0.31, 0.88);
+
 /** The panel fades in and grows a little from under the button. */
 const ENTER: Transition = {
   durationMs: 140,
@@ -173,6 +186,8 @@ export class SystemUi implements App<Msg> {
   private opened = 0;
   /** The item the keys highlight, by its id. */
   private highlighted: string | undefined;
+  /** Where the open system menu's entries are scrolled, once heard. */
+  private scrolled: ScrollPosition | undefined;
   /** The prompt field under the open app, if it has one. */
   readonly prompt = new PromptArea();
   private send: (message: Msg) => void = () => {};
@@ -184,6 +199,13 @@ export class SystemUi implements App<Msg> {
   /** The system menu that is open, if one is. */
   get menu(): Open | undefined {
     return this.open;
+  }
+
+  /** Which edges of the entries fade, since there is more to scroll to
+   * beyond them. */
+  get fades(): { readonly top: boolean; readonly bottom: boolean } {
+    const { offset, range } = this.scrolled ?? { offset: 0, range: 0 };
+    return { top: offset > 0, bottom: offset < range };
   }
 
   /** The id of the item the keys highlight, if any. */
@@ -215,6 +237,9 @@ export class SystemUi implements App<Msg> {
       case "refused":
         this.prompt.refusal = message.why;
         break;
+      case "scrolled":
+        this.scrolled = message.position;
+        break;
       case "pick":
         this.pick(message.id);
         break;
@@ -235,6 +260,8 @@ export class SystemUi implements App<Msg> {
         this.opened += 1;
         this.open = { ...event, serial: this.opened };
         this.highlighted = undefined;
+        // A new panel's entries are at their start.
+        this.scrolled = undefined;
         break;
       case "changed":
         if (this.open) {
@@ -499,19 +526,31 @@ export class SystemUi implements App<Msg> {
           opacity: 0,
           transform: { scale: [0.96, 0.96], anchor: [1, 0] },
         },
-        children: [
-          owner,
-          element(new ScrollView("vertical"), {
-            // As tall as the entries, or as the panel has room for.
-            sizing: { width: "fill", height: "fit" },
-            children: element(new Column({ horizontal: "start" }), {
-              sizing: { width: "fill", height: "fit" },
-              children,
-            }),
-          }),
-        ],
+        children: [owner, this.entries(children)],
       },
     );
+  }
+
+  /** The entries, which scroll when the panel has no room for them all,
+   * with a fade over the rows at each edge beyond which there is more. */
+  private entries(children: View<Msg>[]): View<Msg> {
+    const scroll = element<Msg>(
+      new ScrollView<Msg>("vertical", {
+        onScroll: (position) => ({ kind: "scrolled", position }),
+      }),
+      {
+        // As tall as the entries, or as the panel has room for.
+        sizing: { width: "fill", height: "fit" },
+        children: element(new Column({ horizontal: "start" }), {
+          sizing: { width: "fill", height: "fit" },
+          children,
+        }),
+      },
+    );
+    return scrollFades(scroll, this.scrolled, {
+      color: FADE_COLOR,
+      length: FADE_HEIGHT,
+    });
   }
 
   view(): View<Msg> {

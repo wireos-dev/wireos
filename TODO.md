@@ -201,14 +201,17 @@ Work on a port itself is in
   and take the themes out of its system menu (0.8.1). (P1)
 - [x] Let the system UI scroll a system menu taller than the screen
   (0.9). (P1)
-- [ ] Show that a tall system menu scrolls, with a fade at its edge (a
+- [x] Show that a tall system menu scrolls, with a fade at its edge (a
   layer over the rows at the edge, whose `background_gradient` goes from
   clear to the panel's color, so that the rows fade under it; it takes
-  no pointer, and shows only while there is more to scroll to), and
-  scroll the item the arrow keys highlight into view, which needs a
-  scroll-into-view in ViewWire; end a label too long for the system
-  menu with an ellipsis. No system menu is so tall since Notes' left
-  its text's format, style, and lists to the toolbar. (P3)
+  no pointer, and shows only while there is more to scroll to):
+  ViewWire's `scrollFades`, from the scroll view's `onScroll`. Notes'
+  system menu overflows a window less than 307 pixels high, the
+  Terminal's one less than about 220; the scenes `system-menu-short*`
+  and `list` show the fades. (P3)
+- [ ] Scroll the item of a tall system menu that the arrow keys
+  highlight into view, which needs a scroll-into-view in ViewWire; end
+  a label too long for the system menu with an ellipsis. (P3)
 - [ ] Keep the Terminal's font size and theme when it closes: needs
   storage for an app
   ([open question 9](docs/open-questions.md#9-how-do-apps-share-a-users-home-directory)). (P2)

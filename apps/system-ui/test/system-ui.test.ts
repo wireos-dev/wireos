@@ -1,8 +1,9 @@
 import { expect, test } from "bun:test";
-import { Commands } from "viewwire";
+import { Commands, SCROLL_REPORT_INTERVAL } from "viewwire";
 import {
   CHECK,
   DOT,
+  FADE_HEIGHT,
   PANEL_BLUR,
   PANEL_MARGIN,
   KEY_WIDTH,
@@ -298,3 +299,93 @@ test("a menu taller than the screen scrolls under the app's name, no row squeeze
   harness.bench.tapText("Edit 4");
   expect(harness.system.said).toEqual(["pick Edit.4"]);
 });
+
+/** The fades drawn over the entries, each as `[y, height]`: gradients
+ * that are not clear. */
+function fadesDrawn(harness: Harness): [number, number][] {
+  return harness.bench
+    .draw()
+    .filter((one) => one.kind === "gradient" && (one.opacity ?? 1) > 0)
+    .map((one) => [one.rect?.[1] ?? 0, one.rect?.[3] ?? 0]);
+}
+
+/** The time the widgets read, as `performance.now`, while a test of the
+ * fades runs: a scroll view tells where it is once a second at most. */
+let clock = 0;
+
+/** Runs `body` with `clock` as the widgets' time. */
+function withClock(body: () => void): void {
+  const realNow = performance.now.bind(performance);
+  clock = 0;
+  performance.now = () => clock;
+  try {
+    body();
+  } finally {
+    performance.now = realNow;
+  }
+}
+
+/** Lets a second pass, so that the scroll view tells where it is, and a
+ * fade come or go. */
+function settle(harness: Harness): void {
+  clock += SCROLL_REPORT_INTERVAL;
+  harness.bench.tick();
+  harness.bench.now += 1000;
+  harness.bench.sync();
+}
+
+test("a tall menu fades at the edges beyond which there is more", () =>
+  withClock(() => {
+    const harness = new Harness();
+    harness.open(TALL);
+    settle(harness);
+    // At the start, only the bottom fades, at the panel's bottom edge.
+    expect(harness.app.fades).toEqual({ top: false, bottom: true });
+    const panel = harness.bench.draw().find((one) => one.kind === "backdrop");
+    const [, top, , height] = panel?.rect ?? [0, 0, 0, 0];
+    const [bottom] = fadesDrawn(harness);
+    expect(fadesDrawn(harness)).toHaveLength(1);
+    expect(bottom?.[1]).toBe(FADE_HEIGHT);
+    expect((bottom?.[0] ?? 0) + FADE_HEIGHT).toBeGreaterThan(top + height - 10);
+    // Scrolled partway, both edges fade.
+    const [nameX] = harness.bench.rectOf("Terminal");
+    harness.bench.wheel(nameX, 300, 0, 200);
+    settle(harness);
+    expect(harness.app.fades).toEqual({ top: true, bottom: true });
+    expect(fadesDrawn(harness)).toHaveLength(2);
+    // At the end, only the top. The fades take no tap: the row under the
+    // top one is picked.
+    harness.bench.wheel(nameX, 300, 0, 2000);
+    settle(harness);
+    expect(harness.app.fades).toEqual({ top: true, bottom: false });
+    const [fade] = fadesDrawn(harness);
+    expect(fadesDrawn(harness)).toHaveLength(1);
+    const under = harness.bench
+      .draw()
+      .filter((one) => one.kind === "text" && one.text?.includes(" "))
+      .find((one) => {
+        const [, y = 0, , h = 0] = one.rect ?? [];
+        const middle = y + h / 2;
+        return (
+          middle > (fade?.[0] ?? 0) && middle < (fade?.[0] ?? 0) + FADE_HEIGHT
+        );
+      });
+    expect(under?.text).toBeDefined();
+    harness.bench.tapText(under?.text ?? "");
+    expect(harness.system.said).toEqual([
+      `pick ${under?.text?.replace(" ", ".")}`,
+    ]);
+  }));
+
+test("a menu that fits does not fade, and a new one starts at its top", () =>
+  withClock(() => {
+    const harness = new Harness();
+    harness.open(TALL);
+    harness.bench.wheel(harness.bench.rectOf("Terminal")[0], 300, 0, 200);
+    settle(harness);
+    harness.system.emit({ kind: "closed" });
+    harness.open();
+    settle(harness);
+    expect(harness.app.fades).toEqual({ top: false, bottom: false });
+    expect(fadesDrawn(harness)).toEqual([]);
+  }));
