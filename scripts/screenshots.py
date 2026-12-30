@@ -309,14 +309,30 @@ PHONE = {
     "is_mobile": True,
     "has_touch": True,
 }
+# The safe area of that iPhone held upright, as a web app added to its
+# home screen has it: the status bar and its notch above, 47 points,
+# and the home indicator below, 34, as Apple's layout guides give them.
+# The web display keeps the scene inside it.
+PHONE_SAFE_AREA = {"top": 47, "bottom": 34}
 # The page's options of the scenes that are not drawn at DEVICE_SCALE.
 SCENE_DEVICES = {
     "phone-home": PHONE,
     "phone-reminders": PHONE,
+    "phone-calendar": PHONE,
+    "phone-calendar-week": PHONE,
 }
-# Reminders' icon on the phone's home screen, the second of the first
-# row of two.
-PHONE_REMINDERS = (275, 105)
+# The safe-area insets that the scenes drawn on a phone have.
+SCENE_SAFE_AREAS = {name: PHONE_SAFE_AREA for name in SCENE_DEVICES}
+# On the phone's home screen, four icons to a row of 60 points, 30 apart
+# and from the edges (apps/launcher/src/layout.ts), below the margin of
+# 42 and the safe area: the centers of Calendar's and Reminders' icons,
+# the first two.
+PHONE_ICON_Y = PHONE_SAFE_AREA["top"] + 42 + 30
+PHONE_CALENDAR = (60, PHONE_ICON_Y)
+PHONE_REMINDERS = (150, PHONE_ICON_Y)
+# Calendar's Week button on a phone, the second of its modes, in the
+# first row of its header below the bar of 48.
+PHONE_CALENDAR_WEEK = (107, PHONE_SAFE_AREA["top"] + 48 + 30)
 
 # Over the system menu's entries, in its panel at the right below the
 # bar, and how far to scroll them to show both of their edges fading.
@@ -372,6 +388,19 @@ SCENES = {
     # under an app with tools.
     "phone-home": [Wait(1000)],
     "phone-reminders": [Wait(500), Click(*PHONE_REMINDERS), Wait(1500)],
+    # Calendar's header on a phone waits in real time for the sizes of
+    # its buttons' texts, which the display measures, and then for the
+    # colors of the mode chosen.
+    "phone-calendar": [Wait(500), Click(*PHONE_CALENDAR), Wait(1500), Idle(1.0), Wait(1000)],
+    "phone-calendar-week": [
+        Wait(500),
+        Click(*PHONE_CALENDAR),
+        Wait(1500),
+        Click(*PHONE_CALENDAR_WEEK),
+        Wait(1000),
+        Idle(1.0),
+        Wait(1000),
+    ],
     "hover": [Wait(500), Move(*icon("Calendar")), Wait(1000)],
     "calendar": [Wait(500), *open_app("Calendar"), Wait(1500)],
     "calendar-week": [
@@ -774,7 +803,10 @@ def fake_model():
 # that a scene opens is a few seconds past it. libfaketime is preloaded
 # into the server, which passes it to the launcher service and the apps:
 # these scenes start the apps without a sandbox, which would keep it out.
-FIXED_CLOCK = {"calendar-week": "2026-12-16 10:20:00"}
+FIXED_CLOCK = {
+    name: "2026-12-16 10:20:00"
+    for name in ("calendar-week", "phone-calendar", "phone-calendar-week")
+}
 TIME_ZONE = "Asia/Taipei"
 FAKETIME = Path("/usr/lib/x86_64-linux-gnu/faketime/libfaketime.so.1")
 # Scenes that must draw the same pixels as another scene.
@@ -977,16 +1009,28 @@ async def shoot_all(url, out, scenes, clock=None):
                         "viewport": SCENE_VIEWPORTS.get(name, VIEWPORT),
                         "device_scale_factor": DEVICE_SCALE,
                     }
-                    await shoot_scene(browser, f"{url}/?renderer={renderer}", steps, path, zone, device)
+                    await shoot_scene(
+                        browser,
+                        f"{url}/?renderer={renderer}",
+                        steps,
+                        path,
+                        zone,
+                        device,
+                        SCENE_SAFE_AREAS.get(name),
+                    )
         finally:
             await browser.close()
 
 
-async def shoot_scene(browser, url, steps, path, time_zone=None, device=None):
+async def shoot_scene(browser, url, steps, path, time_zone=None, device=None, safe_area=None):
     """Draws `steps` on a page with `device`'s options for Playwright's
-    `new_page`, or else in VIEWPORT at DEVICE_SCALE."""
+    `new_page`, or else in VIEWPORT at DEVICE_SCALE, and with the
+    safe-area insets `safe_area`, in CSS pixels, if it is given."""
     device = device or {"viewport": VIEWPORT, "device_scale_factor": DEVICE_SCALE}
     page = await browser.new_page(**device, timezone_id=time_zone)
+    if safe_area:
+        cdp = await page.context.new_cdp_session(page)
+        await cdp.send("Emulation.setSafeAreaInsetsOverride", {"insets": safe_area})
     errors = []
     log = []
     # Warnings are expected while the GPU is lost.
