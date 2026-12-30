@@ -185,9 +185,13 @@ Work on a port itself is in
 - [x] Choose the Terminal's theme in the Settings app, among 27 of
   Ghostty's themes, each a card with a preview the port draws as data,
   and take the themes out of its system menu (0.8.1). (P1)
-- [ ] Let the system UI scroll a system menu taller than the screen, and end a
-  label too long for the system menu with an ellipsis; no system menu
-  is so tall since the Terminal's lost its themes. (P4)
+- [x] Let the system UI scroll a system menu taller than the screen
+  (0.9). (P1)
+- [ ] Show that a tall system menu scrolls, with a fade at its edge, and
+  scroll the item the arrow keys highlight into view, which needs a
+  scroll-into-view in ViewWire; end a label too long for the system
+  menu with an ellipsis. No system menu is so tall since Notes' left
+  its text's format and style to the toolbar. (P3)
 - [ ] Keep the Terminal's font size and theme when it closes: needs
   storage for an app
   ([open question 9](docs/open-questions.md#9-how-do-apps-share-a-users-home-directory)). (P2)
