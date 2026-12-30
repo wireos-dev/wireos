@@ -1,4 +1,4 @@
-# Apps generated from a description
+# AI-generated apps
 
 The user types what app they want in the field at the bottom of the home
 screen, such as "a pomodoro timer with start/pause", and a model writes
@@ -28,7 +28,7 @@ which this builds on.
   the next free place, and the launcher app is told the list of apps
   changed (`apps.changed`). A second prompt in the same conversation
   changes the app in place, unless the model starts a new one.
-- **The question.** The first time a generated app fetches from a host,
+- **The question.** The first time an AI-generated app fetches from a host,
   the launcher service asks, over everything, the bar included:
   "‹App› wants to reach api.open-meteo.com — Don't allow / Allow".
 
@@ -106,7 +106,7 @@ sequenceDiagram
 
 ## The internet
 
-A generated app has no network of its own. The `wireos` package's
+An AI-generated app has no network of its own. The `wireos` package's
 `Net` asks the system, over the system channel, `net.fetch` with a URL
 and `as`, `"text"` or `"image"`:
 
@@ -154,30 +154,20 @@ location comes from is [open question 13](open-questions.md#13-what-of-generated
 
 ## What it costs, measured
 
-On 2026-12-30, through the UI, in Chromium, with
-`scripts/test-generated-apps.py`, one attempt each. "Made" is that the
-app reached the home screen and opened; whether it is good was judged
-from the screenshots.
-
-| Description | Model | Made | Requests | Builds | Time | Cost | Judged |
-|---|---|---|---|---|---|---|---|
-| a tip calculator | Claude Sonnet 5.6 | yes | 4 | 2 | 0.7 min | $0.145 | Good: bill, tip presets and steppers, split, round up |
-| a tip calculator | DeepSeek V4.1 Flash 1214 | yes | 12 | 4 | 0.9 min | $0.0075 | Good, plainer |
-| a pomodoro timer with start/pause | DeepSeek V4.1 Flash 1214 | yes | 6 | 1 | 0.5 min | $0.0040 | Good: 25:00, Start, Reset, skip to break |
-| a habit tracker with a list I can add to and check off | DeepSeek V4.1 Flash 1214 | yes | 8 | 2 | 0.9 min | $0.0061 | Good, but seeded with made-up streaks |
-| a bouncing-ball toy with 3D cards | DeepSeek V4.1 Flash 1214 | no | 3 | 0 | 2.9 min | $0.0076 | Answered with nothing three times, even when told to go on |
-| a bouncing-ball toy with 3D cards | Claude Sonnet 5.6 | yes | 5 | 3 | 1.3 min | $0.244 | Good: lit 3D cards that flip, a ball, Kick, Float, Reset |
-| the satellite cloud imagery near me | DeepSeek V4.1 Flash 1214 | yes | 19 | 7 | 1.6 min | $0.023 | Good: NASA true color around SFO two days ago, temperature and cloud cover from Open-Meteo, two hosts allowed |
-| the satellite cloud imagery near me | Claude Sonnet 5.6 | yes | 9 | 5 | 1.6 min | $0.442 | Richer controls, but the picture came out black but for the coastline: a layer and time GIBS had no imagery for, which the model could not see, since a trial fetches nothing |
+What writing apps cost with each model, and how often it worked, is in
+the experiment [the agent's models, and its
+cache](experiments/agent-models-and-cache.md): with GPT-6 Luna, the
+default, five apps took $0.035 in all, about 6 minutes, and each was
+made.
 
 ## Security
 
-A generated app is **untrusted code**: written by a model, from a
+An AI-generated app is **untrusted code**: written by a model, from a
 description that may come from anyone who can type in the field, and
 from what the model read, which may include text a web page or an API
 wrote to steer it. Everything about it is treated as an attacker's.
 
-> **Decided:** generated apps run **without a JIT**. Everything else in
+> **Decided:** AI-generated apps run **without a JIT**. Everything else in
 > this section is a **proposal for discussion, not yet decided**: what
 > was built is one option, which the owner may change. The options and
 > their trade-offs are laid out for that discussion.
@@ -186,7 +176,7 @@ wrote to steer it. Everything about it is treated as an attacker's.
 
 JavaScriptCore compiles hot JavaScript to machine code at run time,
 which needs memory that is writable and then executable: the most
-common way a bug in an engine becomes code execution. A generated app's
+common way a bug in an engine becomes code execution. An AI-generated app's
 process is started with `BUN_JSC_useJIT=0` (`--setenv` in its
 bubblewrap command), for that process only; the system's own apps keep
 the JIT. JavaScriptCore then interprets everything (its LLInt), and
@@ -194,7 +184,9 @@ turns off its baseline, DFG, FTL, and regular-expression JITs with it.
 
 - **It takes effect**: Bun's `BUN_JSC_dumpOptions=1` shows
   `useJIT=false (default: true)`; a hot loop takes 436 ms instead of
-  202 ms; and after it `/proc/self/maps` has one mapping that is
+  202 ms, 2.2 times as long (another loop than the one that measured 7
+  times slower under `MemoryDenyWriteExecute`, in
+  [security](security.md#the-installed-service)); and after it `/proc/self/maps` has one mapping that is
   writable and executable with the JIT and none without.
 - **Tests**: `sandbox::tests::a_generated_app_runs_without_a_jit_with_its_bundle_and_bun_alone`
   checks the command, and
@@ -228,7 +220,7 @@ turns off its baseline, DFG, FTL, and regular-expression JITs with it.
 | Prompt injection of the model | A fetched page, or an API's answer, read by the model while it writes | The model sees only what its trials draw, never a fetch's body, since a trial fetches nothing; what a tool returns is data, as the system prompt says |
 | The build reaches the network or the machine | A `postinstall`, a macro, an import of a package | No package is installed (`--no-install`), macros are off (`--no-macros`), the build has no network, sees only the kit read-only and the sources, and writes only its `out` |
 | The model is made to spend | A description that loops | 40 rounds and $2 for one prompt, 12 apps a session |
-| The key leaks | An app asks for it | Only the agent holds it; a generated app is given nothing, not in its environment (`--clearenv`), its files, or its messages |
+| The key leaks | An app asks for it | Only the agent holds it; an AI-generated app is given nothing, not in its environment (`--clearenv`), its files, or its messages |
 
 ### The sandbox (proposal)
 
@@ -239,12 +231,12 @@ the same isolation as a program's (`--unshare-all`, `--cap-drop ALL`,
 `/proc` and `/dev` of its own); the cgroup and rlimits of an app; and a
 system channel that answers `net` alone. Open for discussion:
 
-- **Run generated apps as another user**, apart from the system's
+- **Run AI-generated apps as another user**, apart from the system's
   processes, so that an escape does not reach the key or the service
   (the same question as for the key in
   [open question 12](open-questions.md#12-what-of-the-llm-integration-is-not-decided)).
 - **Tighter limits** than an app's: less memory and CPU, since nothing a
-  generated app does needs much.
+  AI-generated app does needs much.
 - **seccomp**, beyond W^X: a list of the system calls Bun needs.
 
 ### The build (proposal)
@@ -263,15 +255,16 @@ Built: [as above](#the-internet). The choices to discuss:
 | Option | For | Against |
 |---|---|---|
 | Hosts declared at `finish` and allowed by the user, each, once a session (built) | The user sees each host; an app cannot reach a host it did not declare, so a page it fetched cannot send it elsewhere | A question per host; a declared host is what the model chose, which the user may not judge |
-| No network for generated apps | Nothing leaves | "Satellite imagery near me" and most useful apps cannot be made |
+| No network for AI-generated apps | Nothing leaves | "Satellite imagery near me" and most useful apps cannot be made |
 | A list of hosts the system trusts, no question | No question | Who keeps the list; an app could still send what it has to one of them |
 | Allowed hosts remembered beyond the session | Fewer questions | There is no "beyond the session" yet: users do not log in |
 
 - **The same machinery for the agent.** The fetcher is the egress
   through which the agent's own traffic could later go, with OpenRouter
   as its one host: that would answer H1 of the security review, the
-  agent's sandbox with a network (`out/security-review/llm.md`), with
-  rules the sandbox does not have.
+  agent's sandbox with a network, which reaches the whole internet
+  ([security](security.md#what-is-not-protected-yet)), with rules the
+  sandbox does not have.
 - **Only GET**, no headers or bodies of the app's: no API that needs a
   key, and no POST. A key the user owns could be kept by the system and
   attached by the fetcher, never shown to the app.

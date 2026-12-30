@@ -55,6 +55,11 @@ each experiment, in [`experiments/`](experiments):
 - [A terminal's character grid as layers](experiments/terminal-grid.md):
   layers, bytes, time, and alignment of text layers for runs of cells,
   for the port of `st`, compared with a grid layer on paper
+- [The agent's models, and its cache](experiments/agent-models-and-cache.md):
+  GPT-6 Luna and DeepSeek V4.1 Flash writing five AI-generated apps and
+  on the CUJs of Calendar and Notes, with and without their reasoning
+  given back, and the share read from the cache before and after the
+  stable prefix
 
 ## Elsewhere
 

@@ -37,7 +37,7 @@ and the log says so; delete it.
 For experiments, `WIREOS_OPENROUTER_MODEL` in the server's environment
 names another of OpenRouter's model IDs in place of the setting, for
 the prompt field under an app and for writing apps from the home screen
-([Generated apps](../docs/generative-apps.md)) alike. For example:
+([AI-generated apps](../docs/generative-apps.md)) alike. For example:
 
 ```sh
 WIREOS_OPENROUTER_MODEL=anthropic/claude-sonnet-5.6 scripts/start-world.sh --listen 127.0.0.1:8081

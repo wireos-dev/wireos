@@ -24,7 +24,8 @@ uv run --with playwright --with pillow scripts/test-agent-cujs.py --list
 - **It costs money**: it asks the model of the system's setting, or the
   one `WIREOS_OPENROUTER_MODEL` names for an experiment, with the key of
   `.config/openrouter.toml`, or of the file `WIREOS_MODEL_CONFIG` names, about
-  $0.01 to $0.03 a journey with Claude Sonnet 5.6, more as an app's
+  $0.01 to $0.03 a journey with Claude Sonnet 5.6, and a few hundredths
+  of a cent with GPT-6 Luna, the default, more as an app's
   conversation grows, and prints the cost at the end. So it is not part
   of `scripts/check.sh` or CI, which have no key.
 - It starts a server of its own on a free port with
@@ -127,6 +128,12 @@ Markdown the model writes as well as the calls: the last
 - An app's question left unanswered for 5 minutes, taken as Cancel.
 
 ## Results
+
+How GPT-6 Luna and DeepSeek V4.1 Flash fared on the journeys of
+Calendar and Notes, 17 and 15 of 20, and what the cache saved on
+Reminders', are in the experiment
+[the agent's models, and its cache](experiments/agent-models-and-cache.md).
+The runs below are with Claude Sonnet 5.6.
 
 ### 2026-12-30, Notes
 

@@ -1,7 +1,7 @@
 # LLM integration
 
 How WireOS calls a large language model, and how what the model asks
-for reaches an app, as 0.9.0 does it. The decision is
+for reaches an app, as v0.9.0 does it. The decision is
 [design decision 34](design-decisions.md#34-a-model-is-reached-by-an-agent-process-of-the-systems-and-acts-only-through-the-launcher-services-tools),
 and what is not decided is in
 [open question 12](open-questions.md#12-what-of-the-llm-integration-is-not-decided).
@@ -13,7 +13,7 @@ The apps are MCP servers
 Calendar, Reminders, and Notes offer their operations as tools. The
 launcher service passes each call to its app over the system channel
 ([design decision 30](design-decisions.md#30-mcp-travels-on-the-system-channel-and-the-launcher-service-merges-the-apps-tools)).
-Its only client so far is a test. 0.9 gives it a real one: a model,
+Its only client was a test. v0.9 gives it a real one: a model,
 through OpenRouter.
 
 ## The first version: a prompt under the open app
@@ -32,6 +32,11 @@ only `calendar.*`. Calendar, Reminders, and Notes have tools, and each
 asks the user before a change. Above the field, a small conversation
 area shows the prompt and the answer as it streams, and what was done;
 under it, one line says what the request cost.
+
+With no app open, **the home screen has a field of the same kind**,
+"Create an app for me…", where a model writes an app from a
+description, with the launcher service's `generator` tools instead of
+an app's ([AI-generated apps](generative-apps.md)).
 
 ## The conversation
 
@@ -151,7 +156,7 @@ launcher service at the other end:
 | Message | From | What it carries |
 |---|---|---|
 | `agent.start`, an event | the service, first | `apiKey`, `baseUrl` if the file names one, and `trace` if tracing is on |
-| `agent.prompt`, a request | the service | the prompt's number, the app's ID and name, the text, the model to ask, and the display's time zone; answered when the prompt is done, with the reply, whether it asks, what was done, the model, the tokens, the prompt tokens and those read from the cache, and the cost |
+| `agent.prompt`, a request | the service | the prompt's number, the app's ID and name, the text, the model to ask, the display's time zone, and `kind: "generate"` for a prompt from the home screen's field, which writes an app; answered when the prompt is done, with the reply, whether it asks, what was done, the model, the tokens, the prompt tokens and those read from the cache, and the cost |
 | `agent.progress`, a notification | the agent | the reply so far, and the tool being called, at most ten times a second |
 | `tools/list`, `tools/call` | the agent | MCP, revision 2026-07-28, with the prompt's number in `_meta["dev.wireos/prompt"]` |
 
@@ -170,10 +175,12 @@ name may not have a dot, and puts it back for the call.
   JSON Schema of its arguments, from the tool's MCP declaration. The
   model's tool calls come back; the agent makes each an MCP `tools/call`
   and sends the result back, until the model answers in words.
-- **The agent checks the model as it starts**: OpenRouter lists each
-  model with the parameters it supports, and one without `tools` is
-  refused, with the reason in the field's line and in the log. The
-  three of [.config/README.md](../.config/README.md) support it.
+- **The agent checks the model on the first prompt that names it**:
+  OpenRouter lists each model with the parameters it supports, and one
+  without `tools` is refused, with the reason in the field's line and
+  in the log; a model found good is not asked about again. Every
+  choice of the setting supports it, and so do the models that
+  [.config/README.md](../.config/README.md) lists.
 - **A refusal that passes is tried again**: too many requests (429)
   or a provider down or busy (502, 503), after about 1, 2, and 4
   seconds, each with jitter, or what `Retry-After` asks for up to 30
@@ -196,7 +203,7 @@ name may not have a dot, and puts it back for the call.
 
 OpenRouter reports each request's tokens and cost when asked
 (`usage: {include: true}`). The line under the field ends with them,
-after the answer: "Claude Sonnet 5.6 · 1,240 tokens · 72% cached ·
+after the answer: "GPT-6 Luna · 1,240 tokens · 72% cached ·
 $0.0040", for every request of the prompt together, and the total for
 the connection once there was more than one prompt: "· $0.0125 in
 all". The share cached is the prompt tokens that the provider read
@@ -499,15 +506,15 @@ that it was refused, and where to give another.
   administrator put in `/opt/wireos/etc/openrouter.toml`, which for a
   demo is to be one with little money on it.
 
-## Apps a model writes
+## AI-generated apps
 
 The same agent writes an app from a description typed in the home
 screen's field, with the launcher service's tools of the generator and
 the same model;
-[Generated apps](generative-apps.md) has
+[AI-generated apps](generative-apps.md) has
 the design.
 
-## Where 0.9.0 differs from the draft
+## Where v0.9.0 differs from the draft
 
 - **Notes is there too**: its tools ask before a change as
   Calendar's and Reminders' do, so it has a field as well.

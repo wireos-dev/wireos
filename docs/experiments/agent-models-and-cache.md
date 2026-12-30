@@ -1,0 +1,121 @@
+# Experiment: the agent's models, and its cache
+
+**Done:** 2026-12-30\
+**For:** [design decision 36](../design-decisions.md#36-the-model-is-a-setting-of-the-system-and-the-file-keeps-only-the-key),
+whose default model, GPT-6 Luna, these runs compare with DeepSeek V4.1
+Flash; and the [caching](../llm-integration.md#caching) and
+[reasoning](../llm-integration.md#reasoning) of the agent, which they
+measure before and after.
+
+Each number is of one run. They show a direction, not a proof: a model
+answers differently from one run to the next, and five apps and twenty
+journeys are few.
+
+## Conclusion
+
+- **GPT-6 Luna writes the five apps as well as DeepSeek V4.1 Flash, at
+  a third of the price**, $0.035 against $0.093, and in less time.
+  DeepSeek's apps were a little richer, with sample data and buttons for
+  regions, but one had a stray starfield; Luna's were cleaner.
+- **In the prompt field, Luna passed more journeys for half the
+  price**: 17 of 20 against 15, $0.0053 against $0.011.
+- **Giving the model its reasoning back** cost no more and took fewer
+  builds and requests with both models: 17 builds against 22 and 24.
+- **A system prompt that stays the same** from one prompt to the next,
+  and cuts made in steps, raised the share read from the cache to above
+  90%, and lowered the cost by 15% for generation and by half for
+  Reminders' journeys.
+
+## Conditions
+
+- WireOS on `main`, on 2026-12-30, in the afternoon in Asia/Taipei,
+  driven in Chromium by `scripts/test-generated-apps.py` and
+  `scripts/test-agent-cujs.py`, one connection for each app or app's
+  journeys.
+- The models through OpenRouter: GPT-6 Luna (`openai/gpt-6-luna`),
+  DeepSeek V4.1 Flash (`deepseek/deepseek-v4.1-flash`), and Claude
+  Haiku 5.5, each named with `WIREOS_OPENROUTER_MODEL`, at the default
+  effort of its reasoning.
+- "Cached" is the share of the prompt tokens that the provider read
+  from its cache, as OpenRouter reports it, over all the requests of
+  the run.
+- The traces, logs, and screenshots are in `out/cache-exp/runs/`, which
+  is not committed.
+
+## Five AI-generated apps
+
+The descriptions: a tip calculator, a pomodoro timer, a habit tracker,
+a bouncing-ball toy with 3D cards, and the satellite cloud imagery near
+the user. "Reasoning kept" is the agent as it is, which gives the model
+its reasoning back in every request after; "not kept", before that
+change.
+
+| Model | Reasoning | Made | Cached | Cost | Time | Requests | Builds |
+|---|---|---|---|---|---|---|---|
+| DeepSeek V4.1 Flash | kept | 5 of 5 | 86% | $0.093 | 7.7 min | 74 | 17 |
+| DeepSeek V4.1 Flash | not kept | 5 of 5 | 83% | $0.098 | 7.7 min | 78 | 24 |
+| GPT-6 Luna | kept | 5 of 5 | 93% | $0.035 | 5.9 min | 67 | 17 |
+| GPT-6 Luna | not kept | 5 of 5 | 93% | $0.038 | 6.0 min | 77 | 22 |
+
+Judged from the screenshots, DeepSeek's apps were a little richer, with
+sample data and buttons for regions, and one had a starfield that the
+description did not ask for. Luna's were cleaner.
+
+## The prompt field: Calendar and Notes
+
+The [agent's CUJs](../agent-cujs.md) of Calendar and Notes, 20
+journeys, with reasoning kept:
+
+| Model | Passed | Cached | Cost | Requests |
+|---|---|---|---|---|
+| DeepSeek V4.1 Flash | 15 of 20 | 78% | $0.011 | 55 |
+| GPT-6 Luna | 17 of 20 | 93% | $0.0053 | 57 |
+
+Most of the journeys that failed ended without a question that the
+journey expected to be asked. One prompt of each run
+was not sent, a fault of the script's timing. DeepSeek also searched
+for a note where the journey expected it to read the note by its ID,
+and once called a tool whose question the script did not expect.
+
+## The cache, before and after
+
+With GPT-6 Luna, before and after the system prompt was made the same
+for every prompt, the time moved to the user's message, and old files,
+trials, and messages cut in steps rather than one at a time
+([caching](../llm-integration.md#caching)):
+
+| Run | Cached before | Cached after | Cost before | Cost after |
+|---|---|---|---|---|
+| Generation | 77% | 92% | $0.0189 | $0.0160 |
+| Reminders' journeys | 71% | 91% | $0.0034 | $0.0018 |
+
+Claude Haiku 5.5, which caches only what the agent marks, read 90% of
+generation's prompt tokens from the cache, and 92% to 95% of each
+prompt's after the first in the journeys.
+
+## An earlier run: Claude Sonnet 5.6 and DeepSeek V4.1 Flash 1214
+
+Earlier on 2026-12-30, before the changes for the cache and for
+reasoning, through the UI with `scripts/test-generated-apps.py`, one
+attempt each. "Made" is that the app reached the home screen and
+opened; whether it is good was judged from the screenshots.
+
+| Description | Model | Made | Requests | Builds | Time | Cost | Judged |
+|---|---|---|---|---|---|---|---|
+| a tip calculator | Claude Sonnet 5.6 | yes | 4 | 2 | 0.7 min | $0.145 | Good: bill, tip presets and steppers, split, round up |
+| a tip calculator | DeepSeek V4.1 Flash 1214 | yes | 12 | 4 | 0.9 min | $0.0075 | Good, plainer |
+| a pomodoro timer with start/pause | DeepSeek V4.1 Flash 1214 | yes | 6 | 1 | 0.5 min | $0.0040 | Good: 25:00, Start, Reset, skip to break |
+| a habit tracker with a list I can add to and check off | DeepSeek V4.1 Flash 1214 | yes | 8 | 2 | 0.9 min | $0.0061 | Good, but seeded with made-up streaks |
+| a bouncing-ball toy with 3D cards | DeepSeek V4.1 Flash 1214 | no | 3 | 0 | 2.9 min | $0.0076 | Answered with nothing three times, even when told to go on |
+| a bouncing-ball toy with 3D cards | Claude Sonnet 5.6 | yes | 5 | 3 | 1.3 min | $0.244 | Good: lit 3D cards that flip, a ball, Kick, Float, Reset |
+| the satellite cloud imagery near me | DeepSeek V4.1 Flash 1214 | yes | 19 | 7 | 1.6 min | $0.023 | Good: NASA true color around SFO two days ago, temperature and cloud cover from Open-Meteo, two hosts allowed |
+| the satellite cloud imagery near me | Claude Sonnet 5.6 | yes | 9 | 5 | 1.6 min | $0.442 | Richer controls, but the picture came out black but for the coastline: a layer and time GIBS had no imagery for, which the model could not see, since a trial fetches nothing |
+
+## Not measured
+
+- The dearer models of the setting, GPT-6.2 Sol, Claude Opus 5.6,
+  Claude Fable 5.2, and GPT-6.3 Astra, which were added at the owner's
+  request before any run.
+- More than one run of each, and harder descriptions, where the models
+  may differ more than here.
+- Reminders' journeys with DeepSeek.
