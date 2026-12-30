@@ -20,6 +20,11 @@ execs the binary. The shell is started with file descriptors 0, 1, and
 system channel has the three
 ([Security](security.md#what-is-in-place)).
 
+Two processes of the system's that are not apps speak the same framing
+with the service on their standard input: the agent, whose messages are
+in [LLM integration](llm-integration.md#the-agents-channel), and the
+fetcher, which the area [`net`](#the-area-net) passes its fetches to.
+
 Nothing here is ViewWire's: the library that apps are written with
 knows nothing of the system channel.
 
@@ -113,6 +118,7 @@ screen. Each is a number: `x` and `y` from -100,000 to 100,000, and
 | `apps.opened` | `id` | An app has started to grow out of its icon: after the response to `apps.open`, or when the user pressed the icon of an app that was still closing, which starts the app anew |
 | `apps.closing` | `id` | The app has started to shrink back into its icon: the user pressed Home, or the app exited by itself |
 | `apps.closed` | `id` | The app is gone |
+| `apps.changed` | `id`: the app that is new or was replaced | The list of apps changed: an AI-generated app was added for the session, or changed in place. The launcher app asks for `apps.list` again |
 
 The service draws the app, the bar above it with the Home button, and
 the copy of the icon that grows with the app, from the rectangle it was
@@ -142,7 +148,7 @@ For an app that has a system menu, which the system draws: the app describes
 it as data, and when the user picks an item, the service says which.
 The rationale is in
 [design decision 23](design-decisions.md#23-an-apps-system-menu-is-data-and-the-system-ui-draws-it).
-Of the apps of the registry, the Terminal has this permission.
+Of the apps of the registry, the Terminal and Notes have this permission.
 
 | Method | Parameters | Result |
 |---|---|---|
@@ -202,9 +208,11 @@ checked; the system menu that is open on the screen is then drawn again.
 
 ## The area `systemUi`
 
-For the system UI alone, which draws the system menu of the app in front, and
+For the system UI alone, which draws the system menu of the app in front,
 the prompt field under an app with tools
-([LLM integration](llm-integration.md)). It is told the system menu, and says
+([LLM integration](llm-integration.md)), and, with no app open, the home
+screen's field that writes AI-generated apps
+([AI-generated apps](generative-apps.md)). It is told the system menu, and says
 which item was picked; it is told the prompt field's conversation, and sends
 what the user typed; it never talks to the app or to the agent, and the service
 decides when its slot is seen.
@@ -213,14 +221,14 @@ decides when its slot is seen.
 |---|---|---|
 | `systemUi.pick` | `id`: the item the user picked | Nothing. The system menu closes, and the app is sent `menu.picked`. Error -32000 if no system menu is open; error -32001 if the open system menu has no such item, or it is disabled |
 | `systemUi.dismiss` | None | Nothing. The system menu closes, if it is open |
-| `systemUi.prompt` | `text`: what the user typed, 1 to 2,000 characters, not only spaces | Nothing, once the prompt is on its way to the agent for the app of the field. Error -32602 for another text; error -32000 if no prompt field is shown, there is no OpenRouter API key, or the app's last prompt is not done |
+| `systemUi.prompt` | `text`: what the user typed, 1 to 2,000 characters, not only spaces | Nothing, once the prompt is on its way to the agent for the app of the field, or, from the home screen's field, to the agent as a prompt that writes an app. Error -32602 for another text; error -32000 if no prompt field is shown, there is no OpenRouter API key, or the app's last prompt is not done |
 
 | Event | Parameters | When |
 |---|---|---|
 | `systemUi.menuOpened` | `app`: the `name` and the `color` of the app whose system menu it is, from the registry, not from the app; `items`, as in `menu.set`, with every field written out; `anchor`, the menu button's rectangle in the system UI's viewport, which begins below the bar, so its `y` is negative; and `shortcutModifier`, `"meta"` or `"control"`, what the shortcuts are pressed with on the display's platform | The user tapped the menu button. The slot is shown with it |
 | `systemUi.menuChanged` | `items`, `anchor`, and `shortcutModifier` | The app set its system menu again while it was open, the screen was resized, or the display said another modifier: one event for each pass of the service, however many changes there were |
 | `systemUi.menuClosed` | None | The system menu closed: the app closed or took its system menu away, the user tapped the menu button again or Home, or the system UI asked. The slot is hidden with it |
-| `systemUi.promptChanged` | `prompt`: `null` when no field is shown; or the field's `app`, its `name` and `color`; `model`, the model's ID; `height`, the strip's height at the bottom of the viewport, which the app's slot leaves free; `state`, `"idle"`, `"working"`, or `"asking"`, when the model waits for a reply; `exchanges`, the app's conversation, oldest first, each with its `prompt`, `reply`, what it is `doing`, if anything, the tools it has `done`, whether it `failed`, and a `hint` of the system's, if any, such as that another model may do better; `usage`, the last prompt's `model` name, `tokens`, `cost` in dollars, and `requests`, or `null`; `total`, the `cost` and `requests` of the connection; and `keyMissing`, true when there is no OpenRouter API key, when `model` is "" and the field is shown grayed out and takes no prompt | An app with tools came to the front or went, or its conversation changed, at most once for each pass of the service. The slot is shown while a field is or a system menu is open |
+| `systemUi.promptChanged` | `prompt`: `null` when no field is shown; or the field's `app`, its `name` and `color`; `model`, the model's ID; `height`, the strip's height at the bottom of the viewport, which the app's slot leaves free; `state`, `"idle"`, `"working"`, or `"asking"`, when the model waits for a reply; `exchanges`, the app's conversation, oldest first, each with its `prompt`, `reply`, what it is `doing`, if anything, the tools it has `done`, whether it `failed`, and a `hint` of the system's, if any, such as that another model may do better; `usage`, the last prompt's `model` name, `tokens`, `cost` in dollars, `promptTokens` and `cachedTokens`, those of the prompt tokens read from the provider's cache, and `requests`, or `null`; `total`, the `cost` and `requests` of the connection; `keyMissing`, true when there is no OpenRouter API key, when `model` is "" and the field is shown grayed out and takes no prompt; and `place`, `"home"` for the home screen's field, whose `app` is "New app", and left out for the field under an app | An app with tools came to the front or went, the home screen came to the front with the generator's kit built, or its conversation changed, at most once for each pass of the service. The slot is shown while a field is or a system menu is open |
 
 While the system menu is open the system UI has the keys: the service asks the
 display for the focus that the system UI asks for, and gives the app in
@@ -299,9 +307,32 @@ where [Unified settings](unified-settings.md) first had one
 that would still be longer, which only a declaration at its bounds
 could make, is answered with an error, not sent.
 
+## The area `net`
+
+For an app with the permission `net`, which has no network of its own:
+for now, an AI-generated app, which has this permission alone
+([design decision 35](design-decisions.md#35-a-model-writes-an-app-from-a-description-which-is-built-offline-and-runs-as-an-untrusted-app-without-a-jit)).
+The service decides what may be fetched and the fetcher,
+`wireos-fetcher`, fetches it; [AI-generated apps](generative-apps.md#the-internet)
+has what each checks. `wireos`'s `Net` uses it.
+
+| Method | Parameters | Result |
+|---|---|---|
+| `net.fetch` | `url`, an `https` URL on port 443 of a host name, with no user name or password, spaces, or control characters, at most 2,048 characters; `as`, `"text"` or `"image"` | For text: `status`, `text`, at most 48 KiB, and `type`, the content type. For a picture: `path`, where the server serves it again as PNG, `/session/TOKEN/N.png`, and `width` and `height` |
+
+Every refusal is error -32000, with why: a URL that breaks the rules
+above, a host the app did not declare, one the user did not allow, or
+was not asked about because the app is not in front, more than 4
+fetches at once or 60 a minute, a picture where the server serves
+none, and what the fetcher refused or could not fetch. The first fetch
+of a host that the app declared, while it is in front, is answered
+only after the user chose, in a question the service draws over
+everything; a host refused stays refused for the session.
+
 ## Later
 
-Areas that are planned, none of them implemented: per-user storage and
-access to the hosts an app's entry lists
-([the sandbox, step 4](security.md#the-sandbox-step-by-step)), and an
-AI agent, the client of the area `tools`.
+Planned and not implemented: per-user storage, and an assistant that
+reaches every app's tools, not the open app's alone. The area `net`
+answers what step 4 of [the sandbox](security.md#the-sandbox-step-by-step)
+planned as access to the hosts an app's entry lists, for the apps
+written by a model; the agent is the client of the area `tools`.
