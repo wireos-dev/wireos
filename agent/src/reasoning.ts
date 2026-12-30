@@ -65,15 +65,82 @@ export function reasoningInfo(
   };
 }
 
-/** The request's `reasoning` for a model that reasons: with the effort
- * the model reasons with by default, so that asking for its reasoning
- * back changes nothing of how much it reasons, and turns it on for a
- * model whose reasoning is off by default, as Anthropic's are. */
-export function reasoningRequest(info: ReasoningInfo): object {
-  const effort = info.defaultEffort;
-  return effort !== undefined && info.efforts.includes(effort)
-    ? { effort }
-    : { enabled: true };
+/** The efforts OpenRouter names, from the least reasoning to the most.
+ * Each model takes some of them and calls one its default; where that
+ * default sits differs from one model to the next, GPT-6 Luna's and
+ * Claude's at `medium`, Claude Fable's and DeepSeek's at `high`, so an
+ * effort is chosen by steps from the model's own default, along the
+ * efforts it takes, and never by name.
+ *
+ * The idea of one ladder that every model's own names are placed on
+ * comes from arc-agi-kaggle (`arc_kaggle/llm/apis.py` and its README's
+ * table of `--effort`), where the same three levels are sent to every
+ * API as that API names them: `high` is Claude's `high` but the open
+ * models' `xhigh`. Here the models' own lists from OpenRouter's
+ * `/models` say what each takes. */
+export const EFFORTS = [
+  "none",
+  "minimal",
+  "low",
+  "medium",
+  "high",
+  "xhigh",
+  "max",
+] as const;
+
+/** What the model is asked for: `prompt`, a prompt under an app, which
+ * should answer soon; `generate`, an app to write, where more thought
+ * gives fewer broken apps. */
+export type ReasoningKind = "prompt" | "generate";
+
+/** How many steps from the model's default effort each kind asks for. */
+export const EFFORT_STEPS: Readonly<Record<ReasoningKind, number>> = {
+  prompt: -1,
+  generate: 1,
+};
+
+/** The level each kind asks for of a model that takes efforts and names
+ * no default, on arc-agi-kaggle's three levels. */
+const WITHOUT_DEFAULT: Readonly<Record<ReasoningKind, string>> = {
+  prompt: "low",
+  generate: "high",
+};
+
+/** The effort to ask `info`'s model for, for `kind`: one step above or
+ * below its default among the efforts it takes, in the order of
+ * `EFFORTS`, and no further than its least or its most. Never `none`,
+ * which turns reasoning off, and a model that must reason refuses.
+ * Undefined if the model names no effort it takes as its default, or
+ * no default and not the level of `WITHOUT_DEFAULT`. */
+export function effortFor(
+  info: ReasoningInfo,
+  kind: ReasoningKind,
+): string | undefined {
+  const taken = EFFORTS.filter(
+    (effort) => effort !== "none" && info.efforts.includes(effort),
+  ) as string[];
+  const fallback = WITHOUT_DEFAULT[kind];
+  if (info.defaultEffort === undefined) {
+    return taken.includes(fallback) ? fallback : undefined;
+  }
+  const at = taken.indexOf(info.defaultEffort);
+  if (at < 0) {
+    return undefined;
+  }
+  const to = Math.min(Math.max(at + EFFORT_STEPS[kind], 0), taken.length - 1);
+  return taken[to];
+}
+
+/** The request's `reasoning` for a model that reasons, with the effort
+ * of `effortFor`; for a model whose efforts are not known, reasoning
+ * turned on, as Anthropic's are not by default, at the model's own
+ * effort. */
+export function reasoningRequest(
+  info: ReasoningInfo,
+  kind: ReasoningKind,
+): object {
+  const effort = effortFor(info, kind);
+  return effort !== undefined ? { effort } : { enabled: true };
 }
 
 /** The details of a completion's reasoning, put together from the

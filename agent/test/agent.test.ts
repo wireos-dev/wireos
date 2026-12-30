@@ -312,6 +312,8 @@ test("a model that stops writing an app with no word is told to go on", async ()
     kind: "generate",
   });
   expect(answer.text).toBe("Done.");
+  // An app is written a step above the model's default, medium.
+  expect(fake?.asked[0]?.body["reasoning"]).toEqual({ effort: "high" });
   const messages = fake?.asked[1]?.body["messages"] as {
     role: string;
     content: unknown;
@@ -364,7 +366,8 @@ test("the model's reasoning is asked for and given back unchanged, never shown",
   const answer = await run.prompt(prompt("What do I have?"), (p) =>
     progress.push(p),
   );
-  expect(fake?.asked[0]?.body["reasoning"]).toEqual({ effort: "medium" });
+  // A step below the model's default, medium: a prompt should answer soon.
+  expect(fake?.asked[0]?.body["reasoning"]).toEqual({ effort: "low" });
   type Sent = { role: string; reasoning_details?: unknown }[];
   const second = fake?.asked[1]?.body["messages"] as Sent;
   expect(second[2]).toMatchObject({

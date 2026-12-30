@@ -249,13 +249,22 @@ none of its earlier reasoning thinks it all again, or, seeing answers
 with no reasoning before them, stops reasoning after the first round.
 
 - **It is asked for** with the request's `reasoning`, for a model that
-  OpenRouter lists with the parameter: at the effort the model reasons
-  with by default, which OpenRouter's list of models says, so that
-  asking for it changes nothing of how much the model thinks; for a
-  model whose reasoning is off by default, as Anthropic's are, it turns
-  it on (`enabled: true` where the default effort is not one it takes).
-  GPT-6 Luna, Claude's models, and DeepSeek's reason at `medium`, or
-  `high` for DeepSeek's.
+  OpenRouter lists with the parameter, at an effort a step from the
+  model's default, along the efforts it takes, both of which
+  OpenRouter's list of models says: a step below for a prompt under an
+  app, which should answer soon, and a step above for an AI-generated
+  app, where more thought gives fewer broken apps. Models name their
+  efforts differently, GPT-6 Luna's and Claude's default is `medium`,
+  Claude Fable's and DeepSeek's `high`, and DeepSeek V4.1 Flash takes
+  `low`, `high`, and `max` alone, so the step is along the model's own
+  list, never by name: GPT-6 Luna is asked `low` and `high`, DeepSeek
+  V4.1 Flash `low` and `max`. It is never `none`, which turns reasoning
+  off, and stops at the model's least and most. A model that names no
+  default is asked `low` and `high` if it takes them, the levels of
+  arc-agi-kaggle's table of efforts, where the idea of one ladder for
+  every model's names comes from; else reasoning is just turned on
+  (`enabled: true`), as Anthropic's is off by default.
+  `agent/src/reasoning.ts` has the ladder and the steps.
 - **It is given back unchanged**, as OpenRouter's `reasoning_details`
   on the assistant's message: each provider has its own form, which it
   checks. OpenAI's models give a summary and the reasoning itself

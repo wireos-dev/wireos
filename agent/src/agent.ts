@@ -340,7 +340,12 @@ export class Agent {
     const reasoning =
       model.reasoning === undefined
         ? {}
-        : { reasoning: reasoningRequest(model.reasoning) };
+        : {
+            reasoning: reasoningRequest(
+              model.reasoning,
+              generating ? "generate" : "prompt",
+            ),
+          };
     history.push({
       role: "user",
       content: userMessage(prompt.text, this.now(), prompt.timeZone),

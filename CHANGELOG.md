@@ -32,8 +32,10 @@ one-line summary.
 - When writing an AI-generated app fails, the conversation ends with a
   hint at choosing another model in Settings › System; no model is
   chosen for the user.
-- The agent asks a model that reasons for its reasoning, at the model's
-  default effort, and gives it back to the model, unchanged, in every
+- The agent asks a model that reasons for its reasoning, a step below
+  the model's default effort for a prompt under an app and a step above
+  it for an AI-generated app, along the efforts the model takes, and
+  gives it back to the model, unchanged, in every
   request after, between a prompt's tool calls and across the prompts
   of a conversation, in each provider's form: OpenAI's encrypted
   reasoning, Anthropic's signed thinking
@@ -128,6 +130,11 @@ one-line summary.
 
 ### Changed
 
+- The launcher app's home screen has the proportions of iOS's: its
+  columns are spread evenly over the screen's width, the icons and the
+  edges at least half an icon apart, and rows closer, so that the icons
+  are no longer small for the space between them. 700 logical pixels
+  wide fit five columns, not four.
 - Without an OpenRouter API key, the prompt field under an app and the
   home screen's field are shown grayed out, with nothing to type in,
   and say "Missing OpenRouter API key" and where to give one, instead

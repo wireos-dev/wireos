@@ -5,17 +5,59 @@ import {
   MAX_REASONING,
   ReasoningPieces,
   boundedReasoning,
+  effortFor,
   readable,
   reasoningRequest,
 } from "../src/reasoning.ts";
 
-test("the effort asked for is the model's own, or reasoning is just turned on", () => {
+// The models' reasoning as OpenRouter's /models said it on 2026-12-30.
+const LUNA = {
+  efforts: ["max", "xhigh", "high", "medium", "low", "none"],
+  defaultEffort: "medium",
+};
+const FABLE = {
+  efforts: ["max", "xhigh", "high", "medium", "low"],
+  defaultEffort: "high",
+};
+const DEEPSEEK = {
+  efforts: ["max", "high", "low", "none"],
+  defaultEffort: "high",
+};
+
+test("an app is written one effort above the model's default, a prompt one below", () => {
+  expect(effortFor(LUNA, "generate")).toBe("high");
+  expect(effortFor(LUNA, "prompt")).toBe("low");
+  expect(effortFor(FABLE, "generate")).toBe("xhigh");
+  expect(effortFor(FABLE, "prompt")).toBe("medium");
+  // Steps are along the efforts the model takes, not their names.
+  expect(effortFor(DEEPSEEK, "generate")).toBe("max");
+  expect(effortFor(DEEPSEEK, "prompt")).toBe("low");
+  expect(reasoningRequest(LUNA, "generate")).toEqual({ effort: "high" });
+});
+
+test("an effort stops at the model's least and most, and is never none", () => {
+  const ends = { efforts: ["none", "low", "high"], defaultEffort: "low" };
+  expect(effortFor(ends, "prompt")).toBe("low");
+  expect(effortFor({ ...ends, defaultEffort: "high" }, "generate")).toBe(
+    "high",
+  );
+  // Names OpenRouter does not have are left out.
+  const odd = { efforts: ["low", "turbo", "high"], defaultEffort: "low" };
+  expect(effortFor(odd, "generate")).toBe("high");
+});
+
+test("without a known default, the common level, or reasoning just turned on", () => {
+  expect(effortFor({ efforts: ["low", "medium", "high"] }, "prompt")).toBe(
+    "low",
+  );
+  expect(effortFor({ efforts: ["low", "medium", "high"] }, "generate")).toBe(
+    "high",
+  );
+  expect(reasoningRequest({ efforts: [] }, "prompt")).toEqual({
+    enabled: true,
+  });
   expect(
-    reasoningRequest({ efforts: ["low", "medium"], defaultEffort: "medium" }),
-  ).toEqual({ effort: "medium" });
-  expect(reasoningRequest({ efforts: [] })).toEqual({ enabled: true });
-  expect(
-    reasoningRequest({ efforts: ["high"], defaultEffort: "medium" }),
+    reasoningRequest({ efforts: ["high"], defaultEffort: "medium" }, "prompt"),
   ).toEqual({ enabled: true });
 });
 
