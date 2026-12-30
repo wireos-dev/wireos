@@ -2,7 +2,7 @@
 // trusts the service, but a message that is not as it sends them is a
 // mistake that is better found here.
 
-import type { Prompt } from "./agent.ts";
+import type { AppToChange, Prompt } from "./agent.ts";
 
 export interface Start {
   readonly apiKey: string;
@@ -47,6 +47,7 @@ export function parsePrompt(params: unknown): Prompt | undefined {
     return undefined;
   }
   const { prompt, text, timeZone, kind, model } = params;
+  const change = changeOf(params["change"]);
   const { id, name } = params["app"];
   if (
     !Number.isSafeInteger(prompt) ||
@@ -55,7 +56,8 @@ export function parsePrompt(params: unknown): Prompt | undefined {
     !isText(text, 4096) ||
     !isText(model, 128) ||
     (timeZone !== undefined && !isText(timeZone, 64)) ||
-    (kind !== undefined && kind !== "generate")
+    (kind !== undefined && kind !== "generate" && kind !== "change") ||
+    (kind === "change") !== (change !== undefined)
   ) {
     return undefined;
   }
@@ -66,5 +68,26 @@ export function parsePrompt(params: unknown): Prompt | undefined {
     model,
     ...(timeZone === undefined ? {} : { timeZone }),
     ...(kind === undefined ? {} : { kind }),
+    ...(change === undefined ? {} : { change }),
   };
+}
+
+/** The app a prompt of the kind `change` changes, or undefined. */
+function changeOf(value: unknown): AppToChange | undefined {
+  if (!isObject(value)) {
+    return undefined;
+  }
+  const { program, icon, color, hosts } = value;
+  if (
+    !isText(program, 64) ||
+    !isText(icon, 8) ||
+    typeof color !== "string" ||
+    !/^#[0-9a-f]{6}$/.test(color) ||
+    !Array.isArray(hosts) ||
+    hosts.length > 8 ||
+    !hosts.every((host) => isText(host, 253))
+  ) {
+    return undefined;
+  }
+  return { program, icon, color, hosts: hosts as string[] };
 }

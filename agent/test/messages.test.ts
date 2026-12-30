@@ -26,3 +26,31 @@ test("agent.prompt needs its number, its app, its text, and its model", () => {
     parsePrompt({ prompt: 1, app, text: "hi", model: "x".repeat(129) }),
   ).toBeUndefined();
 });
+
+test("agent.prompt of the kind change carries the app it changes, and only it", () => {
+  const app = { id: "generator", name: "Tips" };
+  const model = "openai/gpt-6-luna";
+  const change = {
+    program: "generated-1",
+    icon: "%",
+    color: "#2f6fde",
+    hosts: ["api.example.com"],
+  };
+  const base = { prompt: 3, app, text: "yellow", model };
+  expect(parsePrompt({ ...base, kind: "change", change })).toEqual({
+    ...base,
+    kind: "change",
+    change,
+  });
+  expect(parsePrompt({ ...base, kind: "change" })).toBeUndefined();
+  expect(parsePrompt({ ...base, kind: "generate", change })).toBeUndefined();
+  for (const bad of [
+    { ...change, color: "blue" },
+    { ...change, hosts: "a.com" },
+    { ...change, program: "" },
+  ]) {
+    expect(
+      parsePrompt({ ...base, kind: "change", change: bad }),
+    ).toBeUndefined();
+  }
+});

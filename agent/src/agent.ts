@@ -12,6 +12,8 @@ import {
   GENERATE_BUDGET,
   GENERATE_MAX_TOKENS,
   MAX_GENERATE_ROUNDS,
+  type SourceFile,
+  changeMessage,
   compacted,
   generatorPrompt,
 } from "./generate/prompt.ts";
@@ -75,11 +77,28 @@ export interface Prompt {
   readonly timeZone?: string;
   /** `generate` for a prompt of the home screen's field, which asks
    * for an app to be written with the generator's tools (design
-   * decision 35); else a prompt in the app. */
-  readonly kind?: "generate";
+   * decision 35); `change` for one of the field under an AI-generated
+   * app, which asks for that app to be changed with the same tools,
+   * from its files as they are (design decision 38); else a prompt in
+   * the app. */
+  readonly kind?: "generate" | "change";
+  /** For a prompt of the kind `change`, the app to change. */
+  readonly change?: AppToChange;
   /** OpenRouter's ID of the model to ask, which the service takes from
    * the system's setting with each prompt. */
   readonly model: string;
+}
+
+/** An AI-generated app that a prompt of the kind `change` changes, as
+ * the registry has it: its files are read with the generator's tools. */
+export interface AppToChange {
+  /** Its ID in the registry, such as `generated-1`, which keys its
+   * conversation. */
+  readonly program: string;
+  readonly icon: string;
+  /** As `#rrggbb`. */
+  readonly color: string;
+  readonly hosts: readonly string[];
 }
 
 /** What the line under the field shows while the agent works. */
@@ -319,7 +338,13 @@ export class Agent {
     prompt: Prompt,
     onProgress: (progress: Progress) => void = () => {},
   ): Promise<Answer> {
-    const generating = prompt.kind === "generate";
+    const generating = prompt.kind === "generate" || prompt.kind === "change";
+    // An app's field of changes has a conversation of its own, apart
+    // from the home screen's and from every other app's.
+    const conversation =
+      prompt.kind === "change" && prompt.change !== undefined
+        ? `${prompt.app.id}/${prompt.change.program}`
+        : prompt.app.id;
     const model = await this.check(prompt.model);
     const maxRounds = generating ? MAX_GENERATE_ROUNDS : this.maxRounds;
     const listed = await this.mcp.request("tools/list", {
@@ -332,10 +357,10 @@ export class Agent {
       app: prompt.app.id,
       tools: tools.map((tool) => tool.listed),
     });
-    let history = this.conversations.get(prompt.app.id) ?? [];
-    if (this.reasonedBy.get(prompt.app.id) !== model.id) {
+    let history = this.conversations.get(conversation) ?? [];
+    if (this.reasonedBy.get(conversation) !== model.id) {
       history = history.map(withoutReasoning);
-      this.reasonedBy.set(prompt.app.id, model.id);
+      this.reasonedBy.set(conversation, model.id);
     }
     const reasoning =
       model.reasoning === undefined
@@ -346,9 +371,18 @@ export class Agent {
               generating ? "generate" : "prompt",
             ),
           };
+    const typed = userMessage(prompt.text, this.now(), prompt.timeZone);
     history.push({
       role: "user",
-      content: userMessage(prompt.text, this.now(), prompt.timeZone),
+      content:
+        prompt.kind === "change" && prompt.change !== undefined
+          ? changeMessage(
+              prompt.app.name,
+              prompt.change,
+              await this.sources(prompt),
+              typed,
+            )
+          : typed,
     });
     const done: string[] = [];
     let tokens = 0;
@@ -467,7 +501,7 @@ export class Agent {
         }
       }
     } finally {
-      this.conversations.set(prompt.app.id, boundedReasoning(trimmed(history)));
+      this.conversations.set(conversation, boundedReasoning(trimmed(history)));
     }
     if (overBudget) {
       text = `Stopped: this app reached its budget of $${this.generateBudget.toFixed(2)}.`;
@@ -485,6 +519,31 @@ export class Agent {
       cachedTokens,
       requests,
     };
+  }
+
+  /** The files of the app that `prompt` changes, as the service has
+   * them for it now, read with the generator's own tools: in the user's
+   * message they are what the model starts from, and not more than a
+   * message of the agent's channel could carry at once. */
+  private async sources(prompt: Prompt): Promise<SourceFile[]> {
+    const call = async (name: string, args: Record<string, unknown>) =>
+      resultText(
+        await this.mcp.request("tools/call", {
+          name: `${prompt.app.id}.${name}`,
+          arguments: args,
+          _meta: this.meta(prompt),
+        }),
+      );
+    const listed = await call("list_files", {});
+    const paths = listed
+      .split("\n")
+      .map((line) => line.split(" ")[0] ?? "")
+      .filter((path) => /^src\/[a-z0-9-]+\.tsx?$/.test(path));
+    const files: SourceFile[] = [];
+    for (const path of paths) {
+      files.push({ path, content: await call("read_file", { path }) });
+    }
+    return files;
   }
 
   /** Makes the model's tool call `call` an MCP `tools/call`. */

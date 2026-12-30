@@ -403,3 +403,82 @@ test("a model that does not reason is not asked to", async () => {
   await run.prompt(prompt("Lunch", 1, "plain/tools"));
   expect(fake?.asked[0]?.body["reasoning"]).toBeUndefined();
 });
+
+const GENERATOR = { id: "generator", name: "Tips" };
+const TIPS = {
+  program: "generated-1",
+  icon: "%",
+  color: "#2f6fde",
+  hosts: ["api.example.com"],
+};
+
+/** A service whose generator holds the files of `files`, and answers
+ * every other call with `ok`. */
+function generatorService(files: Record<string, string>) {
+  return fakeService(
+    (name, args) => {
+      const text =
+        name === "generator.list_files"
+          ? Object.entries(files)
+              .map(([path, content]) => `${path} ${content.length} bytes`)
+              .join("\n")
+          : name === "generator.read_file"
+            ? (files[(args as { path: string }).path] ?? "")
+            : "ok";
+      return { content: [{ type: "text", text }], isError: false };
+    },
+    { tools: [] },
+  );
+}
+
+test("a change starts from the app's files as they are, in a conversation of the app's own", async () => {
+  const files = { "src/main.ts": "const bg = 'black';\n", "src/x.ts": "x" };
+  const service = generatorService(files);
+  const run = agent(
+    [{ text: ["Made it yellow."] }, { text: ["Done."] }],
+    service,
+  );
+  const change = {
+    prompt: 7,
+    app: GENERATOR,
+    text: "make the background yellow",
+    model: LUNA,
+    timeZone: "Asia/Taipei",
+    kind: "change" as const,
+    change: TIPS,
+  };
+  const answer = await run.prompt(change);
+  expect(answer.text).toBe("Made it yellow.");
+  // The files were read with the generator's tools, for this prompt.
+  const calls = service.requests.filter((r) => r.method === "tools/call");
+  expect(calls.map((r) => r.params["name"])).toEqual([
+    "generator.list_files",
+    "generator.read_file",
+    "generator.read_file",
+  ]);
+  expect(calls[1]?.params["_meta"]).toMatchObject({ [PROMPT_KEY]: 7 });
+  const messages = fake?.asked[0]?.body["messages"] as {
+    role: string;
+    content: unknown;
+  }[];
+  // The system prompt is a generation's, so the cache is shared.
+  expect(JSON.stringify(messages[0])).toContain("You write apps for WireOS");
+  const user = JSON.stringify(messages.at(-1)?.content);
+  expect(user).toContain(
+    'Change the app \\"Tips\\" (icon \\"%\\", color #2f6fde',
+  );
+  expect(user).toContain("hosts: api.example.com");
+  expect(user).toContain("--- src/main.ts\\nconst bg = 'black';\\n");
+  expect(user).toContain("The user asks: [");
+  expect(user).toContain("make the background yellow");
+  // The next change goes on in the same conversation; the home
+  // screen's field has its own.
+  await run.prompt({ ...change, prompt: 8, text: "bigger text" });
+  const second = fake?.asked[1]?.body["messages"] as { content: unknown }[];
+  expect(JSON.stringify(second)).toContain("make the background yellow");
+  expect(JSON.stringify(second)).toContain("Made it yellow.");
+  const home = agent([{ text: ["Hi."] }], generatorService(files));
+  await home.prompt({ ...prompt("a timer"), app: GENERATOR, kind: "generate" });
+  const fresh = fake?.asked[0]?.body["messages"] as { content: unknown }[];
+  expect(JSON.stringify(fresh)).not.toContain("Change the app");
+});
