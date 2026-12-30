@@ -3,11 +3,15 @@ import type { PromptExchange, PromptView } from "wireos";
 import {
   FIELD_HEIGHT,
   GLOW_MS,
+  KEY_HINT,
+  KEY_MISSING,
   PILL_MARGIN,
   PILL_MARK,
   PILL_MAX_WIDTH,
   SHEEN_MS,
+  conversationLines,
   costText,
+  doneSteps,
 } from "../src/prompt.ts";
 import { Harness } from "./harness.ts";
 
@@ -95,8 +99,10 @@ test("the conversation opens over the app while the model works, and wraps", () 
     const [x, , width] = harness.bench.rectOf(line);
     expect(x + width).toBeLessThanOrEqual(800);
   }
-  // The strip's line says what is being done.
-  expect(texts.filter((text) => text === "List events").length).toBe(1);
+  // The conversation says what is being done, and the strip's line does
+  // not say it again: it names the model.
+  expect(texts.filter((text) => text.startsWith("List events")).length).toBe(1);
+  expect(texts).toContain("anthropic/claude-sonnet-5.6");
 });
 
 test("done, a short answer closes to one line with the cost, and a tap opens it", () => {
@@ -282,7 +288,7 @@ test("while the model waits for a reply, the field glows slowly in the app's col
 test("on the home screen the field is a pill, centered near the bottom, that asks for an app", () => {
   const harness = new Harness();
   show(harness, { ...view("idle"), place: "home", height: 96 });
-  const field = harness.bench.field("Describe an app\u2026");
+  const field = harness.bench.field("Create an app for me\u2026");
   const [x, y, width] = field.rect;
   // Centered with margins, near the bottom, and never under a screen's edge.
   expect(x).toBeGreaterThanOrEqual(PILL_MARGIN);
@@ -295,8 +301,62 @@ test("on the home screen the field is a pill, centered near the bottom, that ask
   // Presses beside the pill go through to the home screen.
   expect(harness.bench.display.hitTest(10, 580, harness.bench.now)).toBe(0);
   expect(harness.bench.display.hitTest(400, 300, harness.bench.now)).toBe(0);
-  harness.bench.typeInto("Describe an app\u2026", "a tip calculator");
+  harness.bench.typeInto("Create an app for me\u2026", "a tip calculator");
   harness.bench.submit();
   harness.bench.sync();
   expect(harness.system.said).toEqual(["prompt a tip calculator"]);
+});
+
+test("without a key the field is shown grayed out, says so, and takes nothing", () => {
+  const harness = new Harness();
+  show(harness, { ...view("idle"), model: "", keyMissing: true });
+  const texts = harness.texts();
+  expect(texts).toContain(KEY_MISSING);
+  expect(texts).toContain(KEY_HINT);
+  // Nothing to type in, and nothing is sent.
+  expect(harness.bench.fields()).toEqual([]);
+  // So on the home screen too.
+  show(harness, {
+    ...view("idle"),
+    model: "",
+    keyMissing: true,
+    place: "home",
+    height: 96,
+  });
+  expect(harness.texts()).toContain(KEY_MISSING);
+  expect(harness.bench.fields()).toEqual([]);
+});
+
+test("each step is listed once, under its own prompt, before the reply", () => {
+  expect(
+    doneSteps(["Replace a note", "Create a folder", "Replace a note"]),
+  ).toEqual(["Replace a note \u00d72", "Create a folder"]);
+  const lines = conversationLines(
+    [
+      exchange("Summarize my notes", "I added three bullets.", {
+        done: ["Replace a note", "Replace a note"],
+      }),
+      exchange("Make a folder", "", { doing: "Create a folder: asking you" }),
+    ],
+    700,
+  ).map((line) => line.text);
+  expect(lines).toEqual([
+    "\u203a Summarize my notes",
+    "\u2713 Replace a note \u00d72",
+    "I added three bullets.",
+    "\u203a Make a folder",
+    "Create a folder: asking you\u2026",
+  ]);
+});
+
+test("a hint of the system's ends its exchange", () => {
+  const lines = conversationLines(
+    [
+      exchange("a tip calculator", "Stopped after 40 rounds.", {
+        hint: "Another model may do better.",
+      }),
+    ],
+    700,
+  ).map((line) => line.text);
+  expect(lines.at(-1)).toBe("Another model may do better.");
 });

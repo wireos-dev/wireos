@@ -14,6 +14,10 @@
 // sheen of a few colors moves along the field; while the model waits
 // for the user's reply, the field glows slowly in the app's color. Both
 // are animations of layers, which the display plays on its own clock.
+//
+// Without an OpenRouter API key the field is still shown, grayed out,
+// with nothing to type in, and says that the key is missing and where to
+// give one: a field that is not there reads as no such feature.
 
 import {
   Button,
@@ -67,6 +71,14 @@ export const PILL_MARGIN = 24;
 /** What the pill's leading mark is. */
 export const PILL_MARK = "\u2726";
 const PILL = rgba(0.13, 0.14, 0.18, 0.78);
+
+/** What the field says without an OpenRouter API key, and where to give
+ * one. */
+export const KEY_MISSING = "Missing OpenRouter API key";
+export const KEY_HINT =
+  "Give your own in Settings \u203a System, or put the server's in its key file";
+/** The home screen's placeholder. */
+export const HOME_PLACEHOLDER = "Create an app for me\u2026";
 
 const TEXT = hex(0xe6e9ef);
 const DIM = hex(0x8b93a1);
@@ -135,17 +147,35 @@ export function conversationLines(
   };
   for (const exchange of exchanges) {
     add(`\u203a ${exchange.prompt}`, DIM);
+    // What was done, before the reply that says it was, as it happened:
+    // the steps of a prompt stay under it, and never read as the next
+    // prompt's.
+    for (const done of doneSteps(exchange.done)) {
+      add(`\u2713 ${done}`, DIM);
+    }
     if (exchange.reply !== "") {
       add(exchange.reply, exchange.failed ? FAILED : TEXT);
-    }
-    for (const done of exchange.done) {
-      add(`\u2713 ${done}`, DIM);
     }
     if (exchange.doing !== undefined) {
       add(`${exchange.doing}\u2026`, DIM);
     }
+    if (exchange.hint !== undefined) {
+      add(exchange.hint, DIM);
+    }
   }
   return lines;
+}
+
+/** The steps of what was done, each once, in the order first done, with
+ * how many times if more than once: "Replace a note \u00d72". */
+export function doneSteps(done: readonly string[]): string[] {
+  const counts = new Map<string, number>();
+  for (const step of done) {
+    counts.set(step, (counts.get(step) ?? 0) + 1);
+  }
+  return [...counts].map(([step, count]) =>
+    count === 1 ? step : `${step} \u00d7${count}`,
+  );
 }
 
 /** The prompt field's state that is the system UI's own: what the user
@@ -190,6 +220,7 @@ export class PromptArea {
     const text = this.draft.trim();
     if (
       this.view === undefined ||
+      this.view.keyMissing === true ||
       this.view.state === "working" ||
       text === ""
     ) {
@@ -203,6 +234,9 @@ export class PromptArea {
 
   /** The line under the field. */
   private status(view: PromptView, width: number): string {
+    if (view.keyMissing === true) {
+      return KEY_HINT;
+    }
     if (this.refusal !== undefined) {
       return this.refusal;
     }
@@ -210,6 +244,11 @@ export class PromptArea {
     const cost = view.usage ? costText(view.usage, view.total) : "";
     switch (view.state) {
       case "working":
+        // The open conversation says what is being done; the line does
+        // not say it again.
+        if (this.expanded) {
+          return view.model;
+        }
         return last?.doing ?? "Working\u2026";
       case "asking":
         return ["Waiting for your reply", cost]
@@ -290,26 +329,43 @@ export class PromptArea {
     height = FIELD_HEIGHT,
     radius = 10,
   ): View<Msg> {
-    const placeholder =
-      view.state === "asking"
+    const missing = view.keyMissing === true;
+    const placeholder = missing
+      ? KEY_MISSING
+      : view.state === "asking"
         ? "Reply\u2026"
         : view.state === "working"
           ? "Working\u2026"
           : view.place === "home"
-            ? "Describe an app\u2026"
+            ? HOME_PLACEHOLDER
             : `Ask ${view.app.name}\u2026`;
-    const input = element<Msg>(
-      new TextField<Msg>(this.draft, {
-        id: FIELD_ID,
-        placeholder,
-        font: { size: FONT_SIZE },
-        color: TEXT,
-        onChange: (text) => wrapIn({ kind: "draft", text }),
-        onSubmit: () => wrapIn({ kind: "submit" }),
-      }),
-      { sizing: { width: "fill", height } },
-    );
-    const accent = hex(view.app.color);
+    // Without a key, nothing to type in: the words alone, grayed out.
+    const input = missing
+      ? element<Msg>(
+          new Row({
+            padding: { left: 10, right: 10, top: 0, bottom: 0 },
+            vertical: "center",
+          }),
+          {
+            sizing: { width: "fill", height },
+            style: { pointerTransparent: true },
+            children: element<Msg>(
+              new Label(placeholder, { font: { size: FONT_SIZE }, color: DIM }),
+            ),
+          },
+        )
+      : element<Msg>(
+          new TextField<Msg>(this.draft, {
+            id: FIELD_ID,
+            placeholder,
+            font: { size: FONT_SIZE },
+            color: TEXT,
+            onChange: (text) => wrapIn({ kind: "draft", text }),
+            onSubmit: () => wrapIn({ kind: "submit" }),
+          }),
+          { sizing: { width: "fill", height } },
+        );
+    const accent = missing ? DIM : hex(view.app.color);
     // The cues are keyed by the state, so that each starts its animation
     // as the state begins; the text field is not, so that it stays the
     // same field, and keeps the keyboard focus, from a prompt to the
@@ -338,6 +394,7 @@ export class PromptArea {
       style: {
         backgroundColor: view.place === "home" ? PILL : FIELD,
         cornerRadius: radius,
+        ...(missing ? { opacity: 0.5 } : {}),
         ...glow.style,
       },
     });

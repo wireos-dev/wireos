@@ -177,7 +177,10 @@ function text(value: unknown, longest = 256): string | undefined {
  * https://openrouter.ai/docs/api-reference/errors. The code is the HTTP
  * status of a refused request, or the `code` of an error in the stream. */
 const MEANINGS: ReadonlyMap<number, string> = new Map([
-  [401, "The OpenRouter key is not valid, or was revoked"],
+  [
+    401,
+    "OpenRouter refused the API key: it is not valid, or was revoked. Give another in Settings \u203a System, or put a valid one in the server's key file",
+  ],
   [
     402,
     "The OpenRouter account is out of credits: add credits at https://openrouter.ai/settings/credits",

@@ -98,6 +98,10 @@ test("a documented error code is said in words a user can act on", () => {
     "The OpenRouter account is out of credits: add credits at " +
       "https://openrouter.ai/settings/credits (OpenRouter answered 402: Insufficient credits)",
   );
+  expect(explained(401, "No auth credentials found")).toStartWith(
+    "OpenRouter refused the API key",
+  );
+  expect(explained(401, undefined)).toContain("Settings \u203a System");
   expect(explained(429, undefined)).toStartWith("Too many requests");
   // An undocumented one is said as OpenRouter said it.
   expect(explained(500, "boom")).toBe("OpenRouter answered 500: boom");
