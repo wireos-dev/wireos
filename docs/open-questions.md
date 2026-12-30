@@ -416,3 +416,41 @@ Not decided:
 - **A mark on an AI-generated app's icon**, so that it is not mistaken for
   one of the system's.
 
+
+## 14. How do agents that need a shell, such as OpenClaw, run?
+
+Raised by the owner on 2026-12-30. Not before v1.x. OpenClaw and Hermes
+Agent are command-line programs, in Node and in Python, that run a shell
+and `git` and reach a model's API. The Terminal is kept, though it is
+the weakest point of security, to experiment with them. The Terminal's
+image has no Node, no Python, and no `git`, its home directory is empty
+each time it starts, and its sandbox has no network.
+
+The direction proposed, not decided:
+
+- **The Terminal stays small.** Adding Node, Python, and `git` to its
+  image would give them to everyone who opens a shell, and widen what
+  the weakest app reaches.
+- **An image for each agent, with the Terminal's front end.** The
+  Terminal's front end, `linux-ports/ghostty`, is given which image to
+  run and which command, in place of its own image and a shell. An agent
+  is then an image in `linux-ports`, such as `linux-ports/openclaw`, the
+  shared base with Node and a pinned OpenClaw, and its manifest names
+  the command; the registry lists it as an app of its own, with its own
+  sandbox, seccomp profile, and permissions.
+- **Not `node-ports` yet.** A port is upstream software changed to be a
+  ViewWire app; an agent in a terminal is not changed, and the build of
+  images is in `linux-ports`. A repository `node-ports` is for when
+  several Node programs are made ViewWire apps.
+
+What is open:
+
+- **The network.** An agent must reach its model at least. Open to all
+  hosts; to the hosts it names, as an AI-generated app is; or through a
+  proxy of the system's, as the fetcher is, which the agent's code may
+  not support.
+- **Its home directory.** An agent keeps memory and a workspace across
+  sessions: where it is kept, how large it may grow, and whether it is
+  each user's, which needs users to sign in.
+- **The model's key.** Whether the agent is given the key, or reaches
+  the model through the system, as the system's agent process does.

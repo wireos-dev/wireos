@@ -489,6 +489,10 @@ and run on Bun, each built into one executable
   that needs a blocked call may break for now. It is the weakest point
   of security, as the README warns. Asked by the owner on 2026-12-30,
   worked on in `~/Code/wireos-0.9.1`, branch `0.9.1/seccomp`. (P1)
+- [ ] Run agents that need a shell, such as OpenClaw and Hermes Agent,
+  each from an image of its own with the Terminal's front end
+  ([open question 14](docs/open-questions.md#14-how-do-agents-that-need-a-shell-such-as-openclaw-run)).
+  Not before v1.x. (P4)
 - [ ] Step 5: filter the system calls an app may make, with seccomp,
   an allowlist for the native and AI-generated apps, whose calls are
   few and known. (P2)
