@@ -454,3 +454,47 @@ What is open:
   each user's, which needs users to sign in.
 - **The model's key.** Whether the agent is given the key, or reaches
   the model through the system, as the system's agent process does.
+
+## 15. How does a coding agent outside WireOS develop and test its apps?
+
+Raised by the owner on 2026-12-31, for developing apps. A coding agent
+such as Claude Code, running where its own tools are, on a developer's
+machine or in a cloud session, connects to WireOS over MCP and develops
+an app there: writes it, has it built, opens it, operates it, and checks
+what it draws.
+
+Today the same is done by Claude Code on the Linux server that runs
+WireOS, through Playwright: `scripts/screenshots.py`,
+`scripts/test-rich-text.py`, and the other end-to-end tests tap pixels
+in headless Chromium, which draws in software with the CPU, and need a
+checkout and a shell on the server. What MCP would add:
+
+- **The scene graph in place of pixels.** ViewWire's scene graph says
+  what is drawn: a layer with the text "Save" at a place, a text field,
+  its contents. An agent reads that, and taps a layer, not a point;
+  a screenshot is asked for when the look itself is checked.
+- **No browser in the loop.** The display's pixels are drawn only for a
+  screenshot, and a step does not wait for Chromium's software
+  rendering, which is what fills the CPU today.
+- **No checkout or shell on the server.** A developer without access to
+  the machine develops against a WireOS, as an AI-generated app is
+  built: in a sandbox with no network, run as an untrusted app.
+- **Not inside WireOS.** An agent in the Terminal, or a WireOS app
+  showing Claude Code's headless output, was considered and set aside:
+  there an agent has none of the GUI test tools it develops with.
+
+The tools the generator already has (write a file, build, try the app on
+a screen nobody sees, take a screenshot) are half of it.
+
+What is open:
+
+- **The endpoint and its authentication.** An MCP endpoint over HTTPS,
+  with OAuth, for a user's session: it needs users to sign in and
+  sessions that outlive the WebSocket connection, v1.0's work.
+- **Which apps it may reach.** Only the apps it built, or any app of
+  the session's, with what permission, and how the user grants it.
+- **The tools.** Read an app's scene graph, or a part of it; press,
+  type, and scroll at a layer; take a screenshot; wait until the scene
+  is still; read the app's log.
+- **Whether the end-to-end tests here move to it**, in place of
+  Playwright.
