@@ -114,11 +114,30 @@ function declared(): Map<string, SettingInfo[]> {
           key: "model",
           title: "Model",
           type: "string",
-          enum: ["openai/gpt-6-luna"],
-          enumTitles: ["GPT-6 Luna"],
+          enum: [
+            "openai/gpt-6-luna",
+            "anthropic/claude-sonnet-5.6",
+            "openai/gpt-6.2-sol",
+            "anthropic/claude-opus-5.6",
+            "anthropic/claude-fable-5.2",
+          ],
+          enumTitles: [
+            "GPT-6 Luna",
+            "Claude Sonnet 5.6",
+            "GPT-6.2 Sol",
+            "Claude Opus 5.6",
+            "Claude Fable 5.2",
+          ],
           default: "openai/gpt-6-luna",
           value: "openai/gpt-6-luna",
           isSet: false,
+          unavailable: [
+            "anthropic/claude-sonnet-5.6",
+            "openai/gpt-6.2-sol",
+            "anthropic/claude-opus-5.6",
+            "anthropic/claude-fable-5.2",
+          ],
+          unavailableNote: "unavailable in demo mode",
         },
       ],
     ],
@@ -134,6 +153,8 @@ const NAMES: Record<string, string> = {
 export class FakeEditor implements SettingsEditorArea {
   readonly settings = declared();
   readonly asked: string[] = [];
+  /** The user's own key, as the service would keep it. */
+  ownKey: string | undefined;
   private handlers: SettingsEditorHandler[] = [];
 
   async apps(): Promise<readonly SettingsApp[]> {
@@ -150,11 +171,19 @@ export class FakeEditor implements SettingsEditorArea {
       throw new Error(`${app} has no settings`);
     }
     const name = NAMES[app] ?? app;
+    const own = this.ownKey !== undefined;
     return {
       app,
       name,
       color: "#000000",
-      settings: settings.map((one) => ({ ...one })),
+      settings: settings.map((one) => {
+        if (!own || one.unavailable === undefined) {
+          return { ...one };
+        }
+        const { unavailable: _, unavailableNote: __, ...rest } = one;
+        return rest;
+      }),
+      ...(app === "system" ? { apiKey: { own, server: true } } : {}),
     };
   }
 
@@ -213,6 +242,16 @@ export class FakeEditor implements SettingsEditorArea {
         this.put(app, setting.key, undefined);
       }
     }
+  }
+
+  async setApiKey(apiKey: string): Promise<void> {
+    this.asked.push("setApiKey");
+    this.ownKey = apiKey;
+  }
+
+  async clearApiKey(): Promise<void> {
+    this.asked.push("clearApiKey");
+    this.ownKey = undefined;
   }
 
   onChanged(handler: SettingsEditorHandler): void {

@@ -4,9 +4,11 @@ import {
   atFraction,
   fit,
   fraction,
+  masked,
   shown,
   stepOf,
   stepped,
+  unmasked,
 } from "../src/values.ts";
 
 const SIZE: SettingInfo = {
@@ -71,4 +73,20 @@ test("a value is shown by its title", () => {
   expect(shown(theme, "Nord")).toBe("Nord");
   expect(shown(SIZE, 18)).toBe("18");
   expect(shown(SIZE, true)).toBe("On");
+});
+
+test("a masked field shows marks alone and keeps what was typed", () => {
+  expect(masked("sk-or")).toBe("\u2022".repeat(5));
+  expect(masked("")).toBe("");
+  // A paste into an empty field, then a character typed at the end.
+  let secret = unmasked("", "sk-or-v1");
+  expect(secret).toBe("sk-or-v1");
+  secret = unmasked(secret, `${masked(secret)}x`);
+  expect(secret).toBe("sk-or-v1x");
+  // A character typed in the middle, and one deleted.
+  expect(unmasked("abc", "\u2022Z\u2022\u2022")).toBe("aZbc");
+  expect(unmasked("abc", "\u2022\u2022")).toBe("ab");
+  // Cleared, or pasted over.
+  expect(unmasked("abc", "")).toBe("");
+  expect(unmasked("abc", "new")).toBe("new");
 });

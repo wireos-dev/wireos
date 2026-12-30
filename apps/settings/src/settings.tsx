@@ -5,7 +5,11 @@
 // list of choices for a choice among few, a searchable list for a choice
 // among many, a grid of cards for a choice whose choices have previews,
 // the value alone for a choice of one, and a field for a string. A setting the user set has
-// Reset, and each app's page ends with Restore Defaults.
+// Reset, and each app's page ends with Restore Defaults. The system's
+// page also takes the user's own OpenRouter API key, in a masked field,
+// which the system keeps in memory for the connection and never says
+// back; a choice that cannot be chosen now, as a model a public demo
+// does not offer on the server's key, is shown grayed out with why.
 //
 // The app holds nothing of its own: it asks the system for each page,
 // over the system channel with the permission settingsEditor, and asks
@@ -22,6 +26,7 @@ import {
 } from "viewwire";
 import { views } from "viewwire/jsx";
 import type {
+  ApiKeyState,
   AppSettings,
   Preview,
   SettingInfo,
@@ -30,7 +35,14 @@ import type {
   SettingsEditorArea,
 } from "wireos";
 import { Tap, previewView } from "./preview.tsx";
-import { atFraction, fraction, shown, stepped } from "./values.ts";
+import {
+  atFraction,
+  fraction,
+  masked,
+  shown,
+  stepped,
+  unmasked,
+} from "./values.ts";
 
 export type Msg =
   | { readonly kind: "apps"; readonly apps: readonly SettingsApp[] }
@@ -47,7 +59,10 @@ export type Msg =
   | { readonly kind: "page"; readonly page: Chooser["page"] }
   | { readonly kind: "more" }
   | { readonly kind: "closeChooser" }
-  | { readonly kind: "back" };
+  | { readonly kind: "back" }
+  | { readonly kind: "keyDraft"; readonly shown: string }
+  | { readonly kind: "useKey" }
+  | { readonly kind: "clearKey" };
 
 /** The searchable list of a choice among many. */
 interface Chooser {
@@ -92,6 +107,11 @@ const DANGER = { ...PLAIN, text: RED };
 const ROW = { background: SIDEBAR, pressedBackground: SEPARATOR, text: TEXT };
 const ROW_SELECTED = { ...ROW, background: SELECTED };
 const CHOICE = { background: WHITE, pressedBackground: FIELD, text: TEXT };
+const UNAVAILABLE = {
+  background: WHITE,
+  pressedBackground: WHITE,
+  text: SECONDARY,
+};
 const SEGMENT_SELECTED = {
   background: ACCENT,
   pressedBackground: hex(0x0062cc),
@@ -150,6 +170,8 @@ export class SettingsAppView implements App<Msg> {
   /** What is typed in a string's field and not yet set. */
   private drafts = new Map<string, string>();
   private chooser: Chooser | undefined;
+  /** The OpenRouter API key being typed, which the field shows masked. */
+  private keyDraft = "";
   private width = 800;
   /** Which pane a narrow screen shows. */
   private pane: "apps" | "settings" = "apps";
@@ -313,6 +335,28 @@ export class SettingsAppView implements App<Msg> {
       case "back":
         this.pane = "apps";
         break;
+      case "keyDraft":
+        this.keyDraft = unmasked(this.keyDraft, message.shown);
+        break;
+      case "useKey": {
+        const key = this.keyDraft.trim();
+        this.keyDraft = "";
+        if (key !== "") {
+          this.error = undefined;
+          this.ask(this.editor.setApiKey(key), () => ({
+            kind: "changed",
+            app: "system",
+          }));
+        }
+        break;
+      }
+      case "clearKey":
+        this.error = undefined;
+        this.ask(this.editor.clearApiKey(), () => ({
+          kind: "changed",
+          app: "system",
+        }));
+        break;
       default:
         unreachable(message);
     }
@@ -424,6 +468,8 @@ export class SettingsAppView implements App<Msg> {
           <Scroll sizing={FILL}>
             <Column sizing={FILL_WIDTH} gap={14} horizontal="start">
               {settings.settings.map((setting) => this.settingRow(setting))}
+              {settings.apiKey !== undefined &&
+                this.keyRow(settings.apiKey, settings.settings)}
               <Row sizing={FILL_WIDTH} horizontal="end">
                 {anySet ? (
                   <Button colors={DANGER} onTap={{ kind: "restore" }}>
@@ -570,15 +616,22 @@ export class SettingsAppView implements App<Msg> {
     ) {
       return (
         <Row sizing={FILL_WIDTH} gap={6}>
-          {setting.enum.map((choice) => (
-            <Button
-              colors={setting.value === choice ? SEGMENT_SELECTED : PLAIN}
-              font={ROW_FONT}
-              onTap={{ kind: "set", key, value: choice }}
-            >
-              {shown(setting, choice)}
-            </Button>
-          ))}
+          {setting.enum.map((choice) =>
+            setting.unavailable?.includes(choice) === true &&
+            setting.value !== choice ? (
+              <Button colors={UNAVAILABLE} font={ROW_FONT}>
+                {`${shown(setting, choice)} (${setting.unavailableNote ?? "unavailable"})`}
+              </Button>
+            ) : (
+              <Button
+                colors={setting.value === choice ? SEGMENT_SELECTED : PLAIN}
+                font={ROW_FONT}
+                onTap={{ kind: "set", key, value: choice }}
+              >
+                {shown(setting, choice)}
+              </Button>
+            ),
+          )}
         </Row>
       );
     }
@@ -690,9 +743,82 @@ export class SettingsAppView implements App<Msg> {
     );
   }
 
-  /** A choice of a setting, checked if it is the value. */
+  /** The user's own OpenRouter API key: whose key is used, and a masked
+   * field to give one, or Remove for the one given. The key is never
+   * shown, and never comes back from the system. */
+  private keyRow(
+    state: ApiKeyState,
+    settings: readonly SettingInfo[],
+  ): View<Msg> {
+    const locked = settings.some(
+      (setting) => (setting.unavailable?.length ?? 0) > 0,
+    );
+    const whose = state.own
+      ? "Your key is in use for this connection."
+      : state.server
+        ? "The server's key is in use."
+        : "There is no key: the prompt fields are off until you give one.";
+    const kept =
+      "Your key is kept in memory for this connection only: it is never saved, and is gone when the page is reloaded.";
+    const unlocks = locked ? " With it, every model can be chosen." : "";
+    const draft = this.keyDraft;
+    return (
+      <Column
+        sizing={FILL_WIDTH}
+        gap={6}
+        horizontal="start"
+        padding={{ left: 0, top: 0, right: 0, bottom: 10 }}
+      >
+        <Label font={ROW_FONT} color={TEXT} sizing={FILL_WIDTH}>
+          Use My Own OpenRouter API Key
+        </Label>
+        <Label font={SMALL_FONT} color={SECONDARY} sizing={FILL_WIDTH}>
+          {`${whose} ${kept}${state.own ? "" : unlocks}`}
+        </Label>
+        {state.own ? (
+          <Row sizing={FILL_WIDTH} gap={6} vertical="center">
+            <Label font={ROW_FONT} color={SECONDARY} sizing={FILL_WIDTH}>
+              {masked("sk-or-v1-key")}
+            </Label>
+            <Button colors={DANGER} onTap={{ kind: "clearKey" }}>
+              Remove
+            </Button>
+          </Row>
+        ) : (
+          <Row sizing={FILL_WIDTH} gap={6} vertical="center">
+            <TextField
+              text={masked(draft)}
+              placeholder="sk-or-v1-…"
+              font={ROW_FONT}
+              color={TEXT}
+              onChange={(typed) => ({ kind: "keyDraft", shown: typed })}
+              onSubmit={() => ({ kind: "useKey" })}
+              sizing={FILL_WIDTH}
+              style={{ backgroundColor: FIELD, cornerRadius: 8 }}
+            />
+            {draft.trim() !== "" && (
+              <Button colors={PLAIN} onTap={{ kind: "useKey" }}>
+                Use
+              </Button>
+            )}
+          </Row>
+        )}
+      </Column>
+    );
+  }
+
+  /** A choice of a setting, checked if it is the value; grayed out,
+   * with why, and nothing to tap, if it cannot be chosen now. */
   private choiceRow(setting: SettingInfo, choice: string): View<Msg> {
     const checked = setting.value === choice;
+    if (setting.unavailable?.includes(choice) === true && !checked) {
+      const why = setting.unavailableNote ?? "unavailable";
+      return (
+        <Button colors={UNAVAILABLE} font={ROW_FONT} sizing={FILL_WIDTH}>
+          {`    ${shown(setting, choice)} (${why})`}
+        </Button>
+      );
+    }
     return (
       <Button
         colors={CHOICE}

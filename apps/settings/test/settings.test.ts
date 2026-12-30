@@ -80,6 +80,18 @@ test("a boolean is a toggle, and a string a field that is set on Enter", async (
 
 test("a choice of one shows its value, with nothing to tap", async () => {
   const { bench, editor } = await open();
+  const model = editor.settings.get("system")?.[0];
+  if (model === undefined) {
+    throw new Error("no model");
+  }
+  editor.settings.set("system", [
+    {
+      ...model,
+      enum: ["openai/gpt-6-luna"],
+      enumTitles: ["GPT-6 Luna"],
+      unavailable: [],
+    },
+  ]);
   bench.tapText("System");
   await settle(bench);
   const texts = bench.texts();
@@ -88,6 +100,49 @@ test("a choice of one shows its value, with nothing to tap", async () => {
   bench.tapText("GPT-6 Luna");
   await settle(bench);
   expect(editor.asked).toEqual([]);
+});
+
+test("a model a demo does not offer is grayed out until the user gives a key", async () => {
+  const { bench, editor } = await open();
+  bench.tapText("System");
+  await settle(bench);
+  const grayed = "    Claude Opus 5.6 (unavailable in demo mode)";
+  expect(bench.texts()).toContain(grayed);
+  bench.tapText(grayed);
+  await settle(bench);
+  expect(editor.asked).toEqual([]);
+  expect(bench.texts()).toContain(
+    "The server's key is in use.".concat(
+      " Your key is kept in memory for this connection only: it is never saved, and is gone when the page is reloaded.",
+      " With it, every model can be chosen.",
+    ),
+  );
+
+  // The key is typed into a field that shows marks alone.
+  const field = bench.fields()[0];
+  if (field === undefined) {
+    throw new Error("no field");
+  }
+  bench.typeInto(field.layer, "sk-or-v1-mine");
+  await settle(bench);
+  expect(bench.fields()[0]?.value).toBe("\u2022".repeat(13));
+  expect(bench.texts().join("\n")).not.toContain("sk-or-v1-mine");
+  bench.submit();
+  await settle(bench);
+  expect(editor.asked).toEqual(["setApiKey"]);
+  expect(editor.ownKey).toBe("sk-or-v1-mine");
+  expect(bench.texts()).toContain("Remove");
+  expect(bench.texts().join("\n")).not.toContain("sk-or-v1-mine");
+  // Every model can be chosen now.
+  bench.tapText("    Claude Opus 5.6");
+  await settle(bench);
+  expect(editor.asked.at(-1)).toBe(
+    'setFor system model "anthropic/claude-opus-5.6"',
+  );
+  bench.tapText("Remove");
+  await settle(bench);
+  expect(editor.asked.at(-1)).toBe("clearApiKey");
+  expect(editor.ownKey).toBeUndefined();
 });
 
 test("what the system refuses is said", async () => {

@@ -82,3 +82,31 @@ export function shown(setting: SettingInfo, value: SettingValue): string {
   }
   return value;
 }
+
+/** What a masked field shows for each character of a secret. */
+export const MASK = "\u2022";
+
+/** `secret` as a masked field shows it: a mark for each character, so
+ * that the secret itself is never in the view, nor on the display. */
+export function masked(secret: string): string {
+  return MASK.repeat([...secret].length);
+}
+
+/** The secret after an edit of a masked field whose secret was
+ * `before`: `shown` is the field's text as the display sent it, in which
+ * each mark stands for a character of `before`, in order, and anything
+ * else was typed or pasted. A deletion is taken from the end. */
+export function unmasked(before: string, shown: string): string {
+  const old = [...before];
+  let at = 0;
+  let secret = "";
+  for (const character of shown) {
+    if (character !== MASK) {
+      secret += character;
+    } else if (at < old.length) {
+      secret += old[at];
+      at += 1;
+    }
+  }
+  return secret;
+}
