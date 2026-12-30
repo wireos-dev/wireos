@@ -107,7 +107,17 @@ model can reach them. And a UI described as data is one a model can
 write: in the home screen's field, "Create an app for me…", a model
 writes an app in TypeScript, builds it offline in a sandbox, tries it,
 and puts it on the home screen, where it runs as untrusted code,
-without a JIT ([AI-generated apps](docs/generative-apps.md)).
+without a JIT ([AI-generated apps](docs/generative-apps.md)). Each
+AI-generated app runs in a sandbox of its own with no network at all,
+not even a socket: it reaches the internet only through the system,
+which fetches over HTTPS from the hosts the app declared and the user
+allowed. A cloud OS can confine code a model wrote this tightly because
+the server is Linux, with namespaces, seccomp, and cgroups. To do the
+same directly on iOS or Android would likely take changes deep in the
+operating system: iOS lets an app neither start another process nor
+run native code it downloaded, and Android gives an app no sandbox of
+its own with limits on memory and CPU time
+([Running the server on the device](docs/server-on-device.md)).
 
 **Security.** Why not build on the web, which has become the go-to
 platform for cross-platform apps? Because an AI assistant written as

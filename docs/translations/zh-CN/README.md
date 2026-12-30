@@ -80,7 +80,13 @@ MCP server，要么得先安装到设备上，助手才能调用它。在 WireOS
 服务器上，模型可以直接接触到它们。而且，用数据来描述的 UI，也正是模型能够写出来的
 UI：在主屏幕的输入栏“Create an app for me…”里，模型会用 TypeScript 写出一个 app，
 在沙箱里离线构建、试用，再放到主屏幕上；它作为不受信任的代码运行，而且没有 JIT
-（[AI 生成的 app](../../generative-apps.md)）。
+（[AI 生成的 app](../../generative-apps.md)）。每个 AI 生成的 app 都运行在自己的沙箱里，
+完全没有网络，连 socket 都开不了：它只能通过系统上网，由系统以 HTTPS 去抓取 app 声明过、
+用户也允许的 host。云端 OS 之所以能把模型写的代码关得这么紧，是因为服务器是 Linux，有
+namespace、seccomp 和 cgroup。要直接在 iOS 或 Android 上做到同样的安全性，可能得改操作系统
+的底层：iOS 不让 app 启动另一个 process，也不让它运行下载来的原生代码；Android 则没办法让
+app 自己做出一个能限制内存与 CPU 时间的沙箱
+（[在设备上运行服务器](../../server-on-device.md)）。
 
 **安全。** 为什么不直接用 web？web 已经是跨平台 app 的首选。原因是把 AI 助手写成一个
 巨大的 monolithic（单体式）JavaScript 程序，各部分之间就没有任何隔离。
