@@ -1155,6 +1155,52 @@ def _(e):
     e.expect("# T\n## a\nb")
 
 
+@scenario("the editor stays over its place when the page scrolls", variants=TAPS)
+def _(e):
+    # With its on-screen keyboard, iOS Safari scrolls the page to show the
+    # focused field, which draws nothing and calls no frame of the
+    # display's: the control must move with the canvas by itself. The
+    # page is made taller than the window, with the canvas kept at its
+    # size, and scrolled as Safari does.
+    lines(e, "a")
+    offset = """() => {
+      const canvas = document.getElementById('viewwire').getBoundingClientRect();
+      const editor = __rt.editor().getBoundingClientRect();
+      return [editor.left - canvas.left, editor.top - canvas.top, scrollY];
+    }"""
+    e.page.evaluate("""() => {
+      const canvas = document.getElementById('viewwire');
+      canvas.style.height = canvas.getBoundingClientRect().height + 'px';
+      document.body.style.height = '200%';
+    }""")
+    e.settle()
+    try:
+        before = e.page.evaluate(offset)
+        # The amount is any that the page can scroll by.
+        at_once = e.page.evaluate(f"() => {{ scrollTo(0, 150); return ({offset})(); }}")
+        e.page.wait_for_timeout(QUIET_MS)
+        later = e.page.evaluate(offset)
+    finally:
+        e.page.evaluate("""() => {
+          scrollTo(0, 0);
+          document.body.style.height = '';
+          document.getElementById('viewwire').style.height = '';
+        }""")
+        e.settle()
+    if at_once[2] == 0:
+        raise Failure("the page did not scroll")
+    for when, got in (("at once", at_once), ("later", later)):
+        if abs(got[0] - before[0]) > 1 or abs(got[1] - before[1]) > 1:
+            raise Failure(
+                f"the editor moved off its place on the canvas {when} after the page scrolled: "
+                f"from {before[:2]} to {got[:2]}"
+            )
+    if e.page.evaluate("() => document.activeElement !== __rt.editor()"):
+        raise Failure("the editor lost the focus")
+    e.type("b")
+    e.expect("# T\nab")
+
+
 @scenario("a command after a tap in the text", variants=TAPS)
 def _(e):
     lines(e, "one", "two")
