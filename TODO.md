@@ -319,7 +319,8 @@ Work on a port itself is in
 - [ ] Keep the Terminal's cursor line above the on-screen keyboard,
   which covers the bottom of the screen: the viewport the display
   reports could shrink to the visual viewport while the keyboard is
-  up. Check on an iPad what Safari does first. (P2)
+  up. Check on an iPad what Safari does first. Lowered by the owner on
+  2026-12-31. (P4)
 - [ ] Show an IME's composition in the Terminal while it is in
   progress: the display sends its text only once it ends, and until
   then the text is seen only in the IME's candidates. Needs text input

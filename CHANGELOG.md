@@ -273,6 +273,10 @@ one-line summary.
   the agent gave up after two; and a request timed out after 120
   seconds in all, which a long round passes. It now times out only
   after 120 seconds with nothing from OpenRouter.
+- On an iPad, text typed with the on-screen keyboard shows as it is
+  typed, in the field: when Safari scrolled the page for the keyboard,
+  the field's control stayed behind, over Notes' toolbar or out of
+  sight, until the keyboard was dismissed.
 - An AI-generated app opened right after it was made no longer shows
   an empty conversation above its field, left open from the home
   screen's.
