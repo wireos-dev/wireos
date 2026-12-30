@@ -6,6 +6,9 @@
 
 > 本文译自英文版 README。内容以英文版为准，译文可能落后于英文版。
 
+> [!WARNING]
+> **WireOS 还处于早期阶段，会有 bug。** 演示和代码都可能出问题，发现了请告诉我们。
+
 **试用演示：<https://demo.wireos.dev>**。AI agent 在里面有两种用法。WireOS 原生 app
 Calendar、Reminders 和 Notes 下方各有一个提示栏：说出要做什么，例如“周五中午和 Amy
 吃午饭”，agent 就会用这个 app 的工具去做。在主屏幕上用一句话描述一个 app，agent 就会

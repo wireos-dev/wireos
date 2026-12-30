@@ -4,6 +4,10 @@
 
 [繁體中文](docs/translations/zh-TW/README.md) · [简体中文](docs/translations/zh-CN/README.md)
 
+> [!WARNING]
+> **WireOS is at an early stage, and it has bugs.** Expect things to
+> break, in the demo and in the code; please report what you find.
+
 **Try the demo: <https://demo.wireos.dev>**. An AI agent works in it
 in two ways. Under Calendar, Reminders, and Notes, native WireOS apps,
 is a prompt field: say what to do, such as "Lunch with Amy on Friday
