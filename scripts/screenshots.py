@@ -131,14 +131,16 @@ HOME = ["Calendar", "Reminders", "Notes", "Utilities", "Demo", "Settings"]
 FOLDERS = {"Utilities": ["Calculator", "Terminal"], "Demo": ["Cards", "Controls", "List"]}
 # Where the launcher app puts the middle of the first icon on the home
 # screen, in the viewport above, and the middle of the first row of a
-# folder's panel; the distance between two icons in a row, and between
-# two rows of the home screen; and how many icons a row of the home
-# screen holds in the viewport, as apps/launcher/src/layout.ts says.
-HOME_FIRST = (106, 106)
+# folder's panel; the distance between two icons in a row of the home
+# screen, which spreads them to its width, and of a folder's panel, and
+# between two rows of the home screen; and how many icons a row of the
+# home screen holds in the viewport, as apps/launcher/src/layout.ts says.
+HOME_FIRST = (87, 106)
 FOLDER_ROW_MIDDLE = (350, 248)
-ICON_PITCH = 145
-ROW_PITCH = 151
-HOME_COLUMNS = 4
+ICON_PITCH = 131.3
+FOLDER_ICON_PITCH = 127.6
+ROW_PITCH = 142.6
+HOME_COLUMNS = 5
 
 
 def folder_of(name):
@@ -153,11 +155,14 @@ def icon(name):
     folder = folder_of(name)
     if folder is None:
         row, column = divmod(HOME.index(name), HOME_COLUMNS)
-        return (HOME_FIRST[0] + column * ICON_PITCH, HOME_FIRST[1] + row * ROW_PITCH)
+        return (
+            round(HOME_FIRST[0] + column * ICON_PITCH),
+            round(HOME_FIRST[1] + row * ROW_PITCH),
+        )
     apps = FOLDERS[folder]
     assert len(apps) <= 3, "a folder of one row"
     offset = apps.index(name) - (len(apps) - 1) / 2
-    return (round(FOLDER_ROW_MIDDLE[0] + offset * ICON_PITCH), FOLDER_ROW_MIDDLE[1])
+    return (round(FOLDER_ROW_MIDDLE[0] + offset * FOLDER_ICON_PITCH), FOLDER_ROW_MIDDLE[1])
 
 
 CALCULATOR_ICON = icon("Calculator")

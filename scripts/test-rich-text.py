@@ -64,7 +64,7 @@ VIEWPORT = {"width": 1400, "height": 600}
 # launcher app's icon, the list's New Note, the editor's back button, the
 # first note of the list (the one changed last), and the toolbar's
 # buttons, in the order app.tsx lays them out.
-NOTES_ICON = (790, 210)
+NOTES_ICON = (700, 211)
 NEW_NOTE = (1270, 155)
 BACK = (118, 150)
 FIRST_NOTE = (300, 330)

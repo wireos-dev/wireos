@@ -68,7 +68,7 @@ BROWSER_FLAGS = ["--use-angle=swiftshader", "--ignore-gpu-blocklist", "--enable-
 
 # The launcher app's icons, and the prompt field under an app: as in
 # scripts/screenshots.py.
-ICONS = {"calendar": (106, 106), "reminders": (251, 106), "notes": (396, 106)}
+ICONS = {"calendar": (87, 106), "reminders": (219, 106), "notes": (350, 106)}
 PROMPT_FIELD = (350, 499)
 # The colors of a question's confirm button: shared/src/question.tsx in
 # builtin-apps. Cancel is its mirror image across the middle.

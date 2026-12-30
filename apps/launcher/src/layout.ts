@@ -1,9 +1,11 @@
 // Where things are on the home screen: its measures, and the places of
 // the icons on it and in a folder's panel.
 //
-// The home screen keeps a tablet's proportions: everything is sized
-// relative to the icon, whose label is about a sixth of its height, and
-// icons are about two thirds of an icon apart.
+// The home screen keeps the proportions of iOS's: everything is sized
+// relative to the icon, whose label is about a sixth of its height. On
+// an iPhone an icon is 60 points in a column about 87 wide, with the
+// screen's width spread evenly between the icons and the edges, about
+// half an icon each; a row is about 1.6 icons high, label included.
 
 import { type Rect, type Transform, type ViewportSize, rect } from "viewwire";
 
@@ -26,11 +28,14 @@ export const TILE_SIZE = 88;
 export const LABEL_HEIGHT = ofTile(0.32);
 /** About the proportion of a tablet's app icons. */
 export const TILE_CORNER_RADIUS = ofTile(0.225);
-/** Space left of the grid and above the first row. */
+/** Space above the first row. */
 export const MARGIN = ofTile(0.7);
-export const COLUMN_GAP = ofTile(0.65);
+/** The least space between two icons in a row, and between an icon and
+ * the edge of the screen; the home screen spreads its columns wider to
+ * fill its width. */
+export const COLUMN_GAP = ofTile(0.45);
 /** Space between the bottom of a label and the icon below. */
-export const ROW_GAP = ofTile(0.4);
+export const ROW_GAP = ofTile(0.3);
 /** Space between the edge of a folder's panel and its icons. */
 export const FOLDER_PADDING = ofTile(0.42);
 /** At most this many icons in a row of a folder's panel. */
@@ -49,21 +54,21 @@ function columnsIn(available: number): number {
 }
 
 /** The top-left corners of `count` icons on a screen `width` wide. As on
- * a tablet's home screen, icons fill rows from the top left at fixed
- * spacing; a wider screen fits more columns rather than spreading them
- * apart. */
+ * iOS's home screen, icons fill rows from the top left, in as many
+ * columns as fit at least `COLUMN_GAP` apart and from the edges, and
+ * the width left is spread evenly between the icons and the edges. */
 export function gridPositions(
   width: number,
   count: number,
 ): [x: number, y: number][] {
-  const columns = Math.max(columnsIn(f(width - f(2 * MARGIN))), 1);
+  const columns = Math.max(columnsIn(f(width - f(2 * COLUMN_GAP))), 1);
+  const icons = f(columns * TILE_SIZE);
+  const gap = Math.max(f(f(width - icons) / (columns + 1)), 0);
+  const pitch = f(TILE_SIZE + gap);
   return Array.from({ length: count }, (_, index) => {
     const row = Math.floor(index / columns);
     const column = index % columns;
-    return [
-      f(MARGIN + f(column * COLUMN_PITCH)),
-      f(MARGIN + f(row * ROW_PITCH)),
-    ];
+    return [f(gap + f(column * pitch)), f(MARGIN + f(row * ROW_PITCH))];
   });
 }
 
@@ -74,7 +79,7 @@ export function homeTileRect(
   count: number,
   place: number,
 ): Rect {
-  const [x, y] = gridPositions(width, count)[place] ?? [MARGIN, MARGIN];
+  const [x, y] = gridPositions(width, count)[place] ?? [0, MARGIN];
   return rect(x, y, TILE_SIZE, TILE_SIZE);
 }
 
