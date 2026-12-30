@@ -62,8 +62,8 @@ from playwright.async_api import async_playwright
 ROOT = Path(__file__).resolve().parent.parent
 
 # The page in CSS pixels, at two device pixels per CSS pixel. The display
-# draws two device pixels per logical pixel, so positions in the scenes are
-# both CSS and logical pixels.
+# draws two device pixels per logical pixel on a screen that is not a
+# phone's, so positions in the scenes are both CSS and logical pixels.
 VIEWPORT = {"width": 700, "height": 525}
 DEVICE_SCALE = 2
 
@@ -298,6 +298,26 @@ SCENE_VIEWPORTS = {
     "system-menu-short-scrolled": SHORT,
     "system-menu-short-end": SHORT,
 }
+# A phone held upright, as Playwright's iPhone 13 is: 390 by 844 CSS
+# pixels at three device pixels each, a touch screen and no mouse. The
+# web display draws at three device pixels per logical pixel on it, so
+# positions in its scenes too are both CSS and logical pixels.
+PHONE = {
+    "viewport": {"width": 390, "height": 844},
+    "screen": {"width": 390, "height": 844},
+    "device_scale_factor": 3,
+    "is_mobile": True,
+    "has_touch": True,
+}
+# The page's options of the scenes that are not drawn at DEVICE_SCALE.
+SCENE_DEVICES = {
+    "phone-home": PHONE,
+    "phone-reminders": PHONE,
+}
+# Reminders' icon on the phone's home screen, the second of the first
+# row of two.
+PHONE_REMINDERS = (275, 105)
+
 # Over the system menu's entries, in its panel at the right below the
 # bar, and how far to scroll them to show both of their edges fading.
 SHORT_MENU_ENTRIES = (VIEWPORT["width"] - 130, 150)
@@ -348,6 +368,10 @@ def prompt(text):
 
 SCENES = {
     "home": [Wait(1000)],
+    # On a phone, with a model set, so that the prompt field is shown
+    # under an app with tools.
+    "phone-home": [Wait(1000)],
+    "phone-reminders": [Wait(500), Click(*PHONE_REMINDERS), Wait(1500)],
     "hover": [Wait(500), Move(*icon("Calendar")), Wait(1000)],
     "calendar": [Wait(500), *open_app("Calendar"), Wait(1500)],
     "calendar-week": [
@@ -615,7 +639,7 @@ LAUNCHER = "launcher"
 # The scenes drawn with a model set, the fake one; the others have none.
 # Those of a public demo, WIREOS_DEMO=1, are drawn with it too.
 DEMO = {name for name in SCENES if name.startswith("demo-")}
-WITH_MODEL = {name for name in SCENES if name.startswith("prompt")} | DEMO
+WITH_MODEL = {name for name in SCENES if name.startswith(("prompt", "phone-"))} | DEMO
 
 
 # The app the fake model writes, in the colors of its background and its
@@ -949,14 +973,20 @@ async def shoot_all(url, out, scenes, clock=None):
                     path = out / renderer / f"{name}.png"
                     print(f"==> {path}")
                     zone = TIME_ZONE if clock is not None else None
-                    viewport = SCENE_VIEWPORTS.get(name, VIEWPORT)
-                    await shoot_scene(browser, f"{url}/?renderer={renderer}", steps, path, zone, viewport)
+                    device = SCENE_DEVICES.get(name) or {
+                        "viewport": SCENE_VIEWPORTS.get(name, VIEWPORT),
+                        "device_scale_factor": DEVICE_SCALE,
+                    }
+                    await shoot_scene(browser, f"{url}/?renderer={renderer}", steps, path, zone, device)
         finally:
             await browser.close()
 
 
-async def shoot_scene(browser, url, steps, path, time_zone=None, viewport=VIEWPORT):
-    page = await browser.new_page(viewport=viewport, device_scale_factor=DEVICE_SCALE, timezone_id=time_zone)
+async def shoot_scene(browser, url, steps, path, time_zone=None, device=None):
+    """Draws `steps` on a page with `device`'s options for Playwright's
+    `new_page`, or else in VIEWPORT at DEVICE_SCALE."""
+    device = device or {"viewport": VIEWPORT, "device_scale_factor": DEVICE_SCALE}
+    page = await browser.new_page(**device, timezone_id=time_zone)
     errors = []
     log = []
     # Warnings are expected while the GPU is lost.

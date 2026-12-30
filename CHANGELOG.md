@@ -179,6 +179,13 @@ one-line summary.
 
 ### Changed
 
+- On a phone everything is drawn half as large again: ViewWire's web
+  display draws at 3 device pixels per logical pixel there, and at 2
+  elsewhere, chosen once when the page loads from a coarse pointer that
+  cannot hover and a screen under 600 CSS pixels on its shorter side;
+  `?scale=2` or `?scale=3` overrides it. `scripts/screenshots.py` draws
+  two scenes on an emulated iPhone, 390 by 844 at 3 device pixels per
+  CSS pixel: `phone-home` and `phone-reminders`.
 - In the Settings app, a list of choices, such as Settings › System ›
   Model, is a rounded group of rows as in iOS's Settings: each choice's
   title at the start, a check at the end of the chosen one, and under
