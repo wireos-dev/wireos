@@ -7,6 +7,9 @@
 //! no network. Its standard input is still the socket to the launcher, so
 //! the app itself does not change.
 //!
+//! An app a model wrote sees, of the machine's libraries, only those its
+//! runtime loads; see [`Sandbox::generated_command`].
+//!
 //! An app that comes as a container image sees the image's root file
 //! system in place of the system's libraries, and a home directory in
 //! memory that it can write; see [`Sandbox::image_command`].
@@ -21,6 +24,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use crate::image::Image;
+use crate::runtime_files;
 
 /// The variable that chooses the sandbox: `bwrap` or `none`.
 pub const SANDBOX_VARIABLE: &str = "WIREOS_SANDBOX";
@@ -172,8 +176,11 @@ impl Sandbox {
 
     /// The command that runs `bundle`, the JavaScript of an app a model
     /// generated, on `runtime`, the generator's Bun, in this sandbox:
-    /// as a program's, with the two files and nothing else of the
-    /// generator, and with JavaScriptCore's JIT off (design decision 35).
+    /// with the two files and nothing else of the generator, with
+    /// JavaScriptCore's JIT off (design decision 35), and with nothing
+    /// of the machine's `/usr` but the interpreter and the libraries
+    /// that `runtime` loads, which [`runtime_files::needed`] resolves
+    /// on this machine (design decision 37).
     pub fn generated_command(self, runtime: &Path, bundle: &Path) -> io::Result<Command> {
         if self == Sandbox::None {
             return Err(io::Error::new(
@@ -184,24 +191,9 @@ impl Sandbox {
                 ),
             ));
         }
-        let mut command = isolated();
-        command.args(NO_JIT);
-        for path in SYSTEM_PATHS {
-            command.args(["--ro-bind-try", path, path]);
-        }
-        command
-            .args(["--proc", "/proc", "--dev", "/dev"])
-            .arg("--ro-bind")
-            .arg(runtime.canonicalize()?)
-            .arg(GENERATED_RUNTIME)
-            .arg("--ro-bind")
-            .arg(bundle.canonicalize()?)
-            .arg(GENERATED_BUNDLE)
-            .args(["--remount-ro", "/dev", "--remount-ro", "/"])
-            .args(["--chdir", "/", "--", GENERATED_RUNTIME])
-            .args(RUNTIME_FLAGS)
-            .arg(GENERATED_BUNDLE);
-        Ok(command)
+        let runtime = runtime.canonicalize()?;
+        let files = runtime_files::needed(&runtime)?;
+        generated_with(&runtime, bundle, &files)
     }
 
     /// The command that runs `step` of a generated app's build, in a
@@ -291,6 +283,36 @@ pub enum BuildStep {
     /// `out/app.js`, with no macros, which would run code as it builds.
     Bundle,
 }
+
+/// [`Sandbox::generated_command`] with `files`, the files of the machine
+/// that `runtime` needs, which are bound read-only where they are, and
+/// nothing else of the machine.
+fn generated_with(runtime: &Path, bundle: &Path, files: &[PathBuf]) -> io::Result<Command> {
+    let mut command = isolated();
+    command.args(NO_JIT);
+    for file in files {
+        command.arg("--ro-bind").arg(file).arg(file);
+    }
+    command
+        // What the loader finds the libraries by, as it did when it
+        // listed them: data, not code.
+        .args(["--ro-bind-try", LOADER_CACHE, LOADER_CACHE])
+        .args(["--proc", "/proc", "--dev", "/dev"])
+        .arg("--ro-bind")
+        .arg(runtime)
+        .arg(GENERATED_RUNTIME)
+        .arg("--ro-bind")
+        .arg(bundle.canonicalize()?)
+        .arg(GENERATED_BUNDLE)
+        .args(["--remount-ro", "/dev", "--remount-ro", "/"])
+        .args(["--chdir", "/", "--", GENERATED_RUNTIME])
+        .args(RUNTIME_FLAGS)
+        .arg(GENERATED_BUNDLE);
+    Ok(command)
+}
+
+/// The dynamic loader's cache of where libraries are.
+const LOADER_CACHE: &str = "/etc/ld.so.cache";
 
 /// Where a generated app's runtime and its bundle are in its sandbox.
 const GENERATED_RUNTIME: &str = "/app/bun";
@@ -561,10 +583,24 @@ mod tests {
     fn a_generated_app_runs_without_a_jit_with_its_bundle_and_bun_alone() {
         let (kit, work) = kit();
         let (bun, bundle) = (kit.join("bin/bun"), work.join("apps/1-3.js"));
-        let command = Sandbox::Bubblewrap
-            .generated_command(&bun, &bundle)
-            .unwrap();
+        let libc = PathBuf::from("/lib/x86_64-linux-gnu/libc.so.6");
+        let command = generated_with(&bun, &bundle, std::slice::from_ref(&libc)).unwrap();
         let joined = arguments(&command);
+        // The machine's files are the runtime's libraries alone, one by
+        // one: no /usr, /bin, or other directory of programs.
+        assert!(
+            joined.contains(
+                "--ro-bind /lib/x86_64-linux-gnu/libc.so.6 /lib/x86_64-linux-gnu/libc.so.6"
+            ),
+            "{joined}"
+        );
+        for directory in SYSTEM_PATHS.iter().filter(|path| **path != LOADER_CACHE) {
+            assert!(
+                !joined.contains(&format!(" {directory} ")),
+                "{directory}: {joined}"
+            );
+        }
+        assert_eq!(joined.matches("--ro-bind-try").count(), 1, "{joined}");
         assert!(joined.contains("--setenv BUN_JSC_useJIT 0"), "{joined}");
         assert!(
             joined.contains(&format!("--ro-bind {} /app/bun", bun.display())),

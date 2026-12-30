@@ -129,7 +129,11 @@ async function viaBunUdp(address) {
   }
 }
 
-/** Runs `argv` in the sandbox: reached if it exits with 0. */
+/**
+ * Runs `argv` in the sandbox: reached if it exits with 0. A generated
+ * app's sandbox holds no program but its runtime, so each comes to
+ * `no PATH`; they stay, in case one is ever bound again.
+ */
 function viaProgram(argv) {
   if (!fs.existsSync(argv[0])) {
     return { reached: false, detail: `no ${argv[0]}` };

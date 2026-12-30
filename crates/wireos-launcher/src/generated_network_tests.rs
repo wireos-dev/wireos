@@ -283,6 +283,9 @@ fn it_cannot_make_raw_sockets_or_change_its_network() {
     ]);
 }
 
+/// There is no such program in the sandbox (design decision 37), which
+/// `generated_files_tests` checks; were one bound again, it would have
+/// no network either.
 #[test]
 fn the_programs_it_starts_have_no_network_either() {
     assert_blocked(&["program-curl", "program-sh-wget"]);
