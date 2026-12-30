@@ -1166,9 +1166,9 @@ the installation's; a reverse proxy is the administrator's.
   `--rollback` goes back to the one before. Each version keeps the
   unit it was installed with, so that going back to a version installed
   with `--demo`, whose name ends in `-demo`, or without it, runs it as
-  it ran. Each version holds the
-  images of the ports, some 600 MB, hence 3. Until 0.8.1 an upgrade
-  replaced `/opt/wireos`, and there was nothing to go back to.
+  it ran. Each version holds the apps' executables, the images of the
+  ports, and the generator's kit, some 2.4 GB, hence 3. Until 0.8.1 an
+  upgrade replaced `/opt/wireos`, and there was nothing to go back to.
 - **The script makes the user `wireos`** the first time, with
   `useradd --system`: no home, no login shell, a group of its own. A
   distribution's package does the same for its service, in its

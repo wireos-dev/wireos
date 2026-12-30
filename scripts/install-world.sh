@@ -1,7 +1,8 @@
 #!/bin/sh
 # Installs the system that scripts/make-world.sh built into out/ as a
 # service of the machine: the server, the launcher service, the apps,
-# the web display, and the images of the ports, in /opt/wireos, run by
+# the web display, the images of the ports, and the generator's kit, in
+# /opt/wireos, run by
 # systemd as the user wireos (docs/building-and-running.md#installing).
 #
 # The user wireos, a system user with no home and no login shell, is
@@ -257,6 +258,13 @@ run mkdir -p "$target" "$prefix/system"
 run cp -R out/bin out/web out/settings "$target/"
 if [ -n "$print" ] || [ -d out/images ]; then
     run cp -R out/images "$target/"
+fi
+# The generator's kit, which the launcher service finds beside bin/.
+# Without it, no app is generated, and the rest runs.
+if [ -n "$print" ] || [ -d out/generator ]; then
+    run cp -R out/generator "$target/"
+else
+    echo "out/generator is not there: this version generates no app" >&2
 fi
 if [ -n "$model" ]; then
     run install -d -m 700 "$prefix/config"

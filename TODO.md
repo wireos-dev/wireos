@@ -95,8 +95,7 @@ Priorities: `(P1)` next, `(P2)` later, `(P3)` only if time allows.
 - [ ] Refuse writable and executable memory to a generated app with a
   seccomp filter, on top of the JIT being off. (P2)
 - [ ] The user's real location for generated apps, instead of SFO. (P2)
-- [ ] Copy the generator's kit, `out/generator`, into an installation,
-  which `install-world.sh` does not yet. (P2)
+- [x] Copy the generator's kit, `out/generator`, into an installation. (P2)
 - [ ] Mark a generated app's icon as generated. (P3)
 - [ ] Send the agent's traffic through the fetcher, with OpenRouter as
   its one host. (P2)

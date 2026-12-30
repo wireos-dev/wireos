@@ -534,7 +534,7 @@ the system's own commands:
 
 | What | How |
 |---|---|
-| `/opt/wireos/versions/TIME-VERSION/bin`, `web`, `settings`, `images` | Copied from `out/`, one directory for each installation, named for when it was installed and the version `make-world.sh` built, with `-demo` after it for one installed with `--demo`, owned by root and read-only to the service, with no set-user-ID or set-group-ID bit |
+| `/opt/wireos/versions/TIME-VERSION/bin`, `web`, `settings`, `images`, `generator` | Copied from `out/`, one directory for each installation, named for when it was installed and the version `make-world.sh` built, with `-demo` after it for one installed with `--demo`, owned by root and read-only to the service, with no set-user-ID or set-group-ID bit |
 | `/opt/wireos/versions/TIME-VERSION/wireos.service` | The unit as that version was installed, with its address and mode, which going back to it puts back |
 | `/opt/wireos/current` | A link to the version that runs, which the unit names |
 | `/opt/wireos/config/openrouter.toml` | The model's settings, copied from the checkout's `.config/openrouter.toml` if it is there, not with `--demo` unless `--with-model` is given; owned by root, mode 600, in a directory of mode 700, which the service cannot read: the unit loads it with `LoadCredential=` ([LLM integration](llm-integration.md#where-the-settings-are)) |
@@ -554,7 +554,10 @@ the whole name of its directory or the version at its end, such as
 address and the current one marked. Going back to a version puts back
 its unit too, with the address and the mode it was installed with. A
 system installed before versions were kept, with its files at the top
-of `/opt/wireos`, is moved to this layout by the next upgrade. `sudo ./scripts/uninstall-world.sh`
+of `/opt/wireos`, is moved to this layout by the next upgrade. Each
+version takes about 2.4 GB, most of it the apps' executables in `bin`,
+of which the images of the ports are 100 MB and the generator's kit
+200 MB, so 3 kept take about 7 GB. `sudo ./scripts/uninstall-world.sh`
 undoes each command, `systemctl disable --now` and
 `rm -rf /opt/wireos`, and leaves nothing behind but what the service
 wrote to the journal, and the user `wireos`, which is the

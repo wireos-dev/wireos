@@ -50,6 +50,9 @@ one-line summary.
   `/opt/wireos/config`, root's, which the unit loads with
   `LoadCredential=`. A demo has no model unless `--with-model` is
   given.
+- `install-world.sh` copies the generator's kit, `out/generator`, into
+  each version, so an installed system generates apps; a version is
+  about 200 MB larger.
 - The model, a setting of the system's, Model under System in the
   Settings app, for the field under an app and the one that writes
   apps alike; its one choice for now is GPT-6 Luna, and others are

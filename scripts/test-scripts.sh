@@ -58,6 +58,7 @@ installed="useradd --system --user-group --no-create-home --home-dir /nonexisten
 mkdir -p /opt/wireos/versions/V /opt/wireos/system
 cp -R out/bin out/web out/settings /opt/wireos/versions/V/
 cp -R out/images /opt/wireos/versions/V/
+cp -R out/generator /opt/wireos/versions/V/
 sed s/127.0.0.1:8080/ADDRESS/ system/wireos.service > /opt/wireos/versions/V/wireos.service
 cp /opt/wireos/versions/V/wireos.service /opt/wireos/system/wireos.service
 chmod -R u-s,g-s,go-w /opt/wireos/versions/V /opt/wireos/system
