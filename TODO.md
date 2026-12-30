@@ -135,6 +135,15 @@ Priorities: `(P1)` next, `(P2)` later, `(P3)` only if time allows,
   conversation, which now covers its buttons when either is tall: let
   the dialog's height follow its wrapped text, and lay the
   conversation out above it. (P1)
+- [x] Close the conversation while an app asks its user, so that it
+  never covers the app's dialog, and open it again after if it was
+  open: the service says `appAsks` in `systemUi.promptChanged`.
+  Asked by the owner on 2026-12-30. (P1)
+- [x] Draw "N% cached" in red under the field when it is under 80%.
+  Asked by the owner on 2026-12-30. (P2)
+- [x] Ask a step above the model's default reasoning effort for an
+  AI-generated app and a step below for a prompt under an app, along
+  the efforts each model takes. Asked by the owner on 2026-12-30. (P1)
 - [ ] Fold AI-generated apps into cards at the left, as the
   orchestrator does; they are ephemeral by default. Asked by the owner
   on 2026-12-30. (P2)
