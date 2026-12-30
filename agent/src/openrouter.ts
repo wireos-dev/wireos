@@ -90,6 +90,33 @@ function text(value: unknown, longest = 256): string | undefined {
   return typeof value === "string" ? value.slice(0, longest) : undefined;
 }
 
+/** What OpenRouter's error codes mean, in words a user can act on:
+ * https://openrouter.ai/docs/api-reference/errors. The code is the HTTP
+ * status of a refused request, or the `code` of an error in the stream. */
+const MEANINGS: ReadonlyMap<number, string> = new Map([
+  [401, "The OpenRouter key is not valid, or was revoked"],
+  [
+    402,
+    "The OpenRouter account is out of credits: add credits at https://openrouter.ai/settings/credits",
+  ],
+  [403, "OpenRouter's moderation refused the prompt"],
+  [408, "The model took too long to answer"],
+  [429, "Too many requests to the model: try again in a moment"],
+  [502, "The model is down, or answered something that was not an answer"],
+  [503, "No provider of the model can take the request now: try again later"],
+]);
+
+/** An error of OpenRouter's, as it is said: what it means, if its code
+ * is one OpenRouter documents, then the code and OpenRouter's words. */
+export function explained(
+  code: number | undefined,
+  said: string | undefined,
+): string {
+  const meaning = code === undefined ? undefined : MEANINGS.get(code);
+  const raw = `OpenRouter answered ${code ?? "an error"}${said ? `: ${said}` : ""}`;
+  return meaning === undefined ? raw : `${meaning} (${raw})`;
+}
+
 /** The message of an error that OpenRouter answered with, as far as it
  * is text. */
 async function refusal(response: Response): Promise<string> {
@@ -102,7 +129,7 @@ async function refusal(response: Response): Promise<string> {
   } catch {
     // Not JSON: the status says enough.
   }
-  return `OpenRouter answered ${response.status}${said ? `: ${said}` : ""}`;
+  return explained(response.status, said);
 }
 
 export interface OpenRouterOptions {
@@ -199,8 +226,13 @@ export class OpenRouter {
         continue;
       }
       if (isObject(event["error"])) {
-        const why = text(event["error"]["message"]) ?? "an error";
-        throw new OpenRouterError(`the model failed: ${why}`);
+        // An error after the request was taken, such as credits running
+        // out mid-answer, which comes with a code as a refusal does.
+        const code = event["error"]["code"];
+        const why = text(event["error"]["message"]);
+        throw new OpenRouterError(
+          `the model failed: ${explained(typeof code === "number" ? code : undefined, why)}`,
+        );
       }
       const reported = event["usage"];
       if (isObject(reported)) {

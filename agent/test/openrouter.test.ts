@@ -1,5 +1,5 @@
 import { afterEach, expect, test } from "bun:test";
-import { OpenRouter, OpenRouterError } from "../src/openrouter.ts";
+import { explained, OpenRouter, OpenRouterError } from "../src/openrouter.ts";
 import { type FakeOpenRouter, fakeOpenRouter } from "./fake.ts";
 
 const KEY = "sk-or-v1-fake";
@@ -69,6 +69,42 @@ test("a refusal says OpenRouter's reason and never the key", async () => {
   expect(error).toBeInstanceOf(OpenRouterError);
   expect(String(error)).toContain("OpenRouter answered 500: no more scripted");
   expect(String(error)).not.toContain(KEY);
+});
+
+test("a documented error code is said in words a user can act on", () => {
+  expect(explained(402, "Insufficient credits")).toBe(
+    "The OpenRouter account is out of credits: add credits at " +
+      "https://openrouter.ai/settings/credits (OpenRouter answered 402: Insufficient credits)",
+  );
+  expect(explained(429, undefined)).toStartWith("Too many requests");
+  // An undocumented one is said as OpenRouter said it.
+  expect(explained(500, "boom")).toBe("OpenRouter answered 500: boom");
+  expect(explained(undefined, "boom")).toBe(
+    "OpenRouter answered an error: boom",
+  );
+});
+
+test("a refusal for want of credits says so", async () => {
+  const refusing = Bun.serve({
+    port: 0,
+    fetch: () =>
+      Response.json(
+        { error: { code: 402, message: "Insufficient credits" } },
+        { status: 402 },
+      ),
+  });
+  try {
+    const openrouter = new OpenRouter({
+      apiKey: KEY,
+      baseUrl: `http://127.0.0.1:${refusing.port}`,
+    });
+    const error = await openrouter.complete("m/x", [], []).catch((e) => e);
+    expect(error).toBeInstanceOf(OpenRouterError);
+    expect(String(error)).toContain("out of credits");
+    expect(String(error)).not.toContain(KEY);
+  } finally {
+    refusing.stop(true);
+  }
 });
 
 test("a server that cannot be reached is said", async () => {

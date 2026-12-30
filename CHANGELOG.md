@@ -73,6 +73,10 @@ one-line summary.
 
 ### Changed
 
+- An error that OpenRouter documents is said in words the user can act
+  on, with OpenRouter's own: an account out of credits (402), an
+  invalid key, moderation, a timeout, too many requests, or a model
+  that is down, whether the request is refused or fails mid-answer.
 - Notes' system menu leaves the text's format and style to the
   toolbar, and keeps the note's commands, the lists, and undo and redo:
   one system menu holds what a Mac spreads over the menus of its menu
