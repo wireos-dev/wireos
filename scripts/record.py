@@ -35,6 +35,24 @@ libfaketime like the apps: the model's seconds over the network are a
 few frames of the clip, and the agent's timeouts are longer in real
 time by as much as its clock is slowed.
 
+A Generate step asks for an app in the home screen's field, or for a
+change in the field under an AI-generated app, and its wait, minutes in
+real time, is cut: frames are not photographed while the model writes
+the app, the clock of the server and the launcher service runs at the
+real speed meanwhile, and a second of a card that says how long it
+took, "3 minutes later", stands in its place. The clock
+is changed through libfaketime's FAKETIME_TIMESTAMP_FILE, which the
+slowed processes read again every second, with FAKETIME_XRESET, so that
+it neither jumps forward nor back when its speed changes. An app the
+model wrote runs only in the sandbox, so a clip with one is in
+SANDBOXED.
+
+A clip in PHASES is made of phases, each starting and ending on the home
+screen but for the generated app's two, and --only plays some of them,
+to try them without the rest:
+
+    uv run --with playwright --with pillow scripts/record.py --clip ai-tour --only calendar --dry-run
+
 --dry-run plays a clip at about the real speed, without libfaketime,
 and photographs a frame a second into out/recordings/NAME/dry-run/, to
 see that the steps land where they should before the hour a clip takes.
@@ -66,7 +84,7 @@ import time
 from dataclasses import dataclass
 from pathlib import Path
 
-from PIL import Image, ImageDraw
+from PIL import Image, ImageDraw, ImageFilter, ImageFont
 from playwright.async_api import async_playwright
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -121,6 +139,19 @@ NOTES_HEADING = (214, 75)
 NOTES_BOLD = (34, 113)
 NOTES_CHECKLIST = (355, 113)
 NOTES_FIRST_BOX = (24, 297)
+# The home screen's field, "Create an app for me…", and the icon of the
+# first app generated, after the items of the registry.
+HOME_FIELD = (350, 469)
+GENERATED_ICON = (
+    round(shots.HOME_FIRST[0] + len(shots.HOME) % shots.HOME_COLUMNS * shots.ICON_PITCH),
+    round(shots.HOME_FIRST[1] + len(shots.HOME) // shots.HOME_COLUMNS * shots.ROW_PITCH),
+)
+# The card that stands in place of a cut wait: its background, under the
+# last frame before the cut, blurred, and its text.
+CARD_DIM = 0.35
+CARD_BLUR = 24
+CARD_FONT = Path("/usr/share/fonts/truetype/noto/NotoSans-Regular.ttf")
+CARD_TEXT_PX = 34
 
 
 @dataclass
@@ -141,7 +172,12 @@ class Glide:
 
 @dataclass
 class Tap:
-    """Presses where the pointer is and releases a moment later."""
+    """Presses where the pointer is and releases a moment later; or, if
+    `quick`, in the same frame. A press of two frames lasts seconds in
+    real time, and the launcher app opens no AI-generated app from a
+    press that long, though it does a native one."""
+
+    quick: bool = False
 
 
 @dataclass
@@ -203,6 +239,21 @@ class Prompt:
 
 
 @dataclass
+class Generate:
+    """Types `text` in the field at `field`, the home screen's by
+    default, and sends it; lets the clip run `lead_ms`, short, since the
+    launcher service works slowed meanwhile, then cuts the wait until the
+    service says that the request is done, and shows a card of `card_ms`
+    that says how long it took in its place."""
+
+    text: str
+    field: tuple = HOME_FIELD
+    ms: int = 45
+    lead_ms: int = 500
+    card_ms: int = 1000
+
+
+@dataclass
 class Close:
     """Taps the ✕ of the conversation area above the prompt field, if it
     is open, so that the app under it shows."""
@@ -224,8 +275,39 @@ def conversation_close(png):
     return CLOSE_X, y / scale + CLOSE_BELOW_TOP
 
 
-def tap(at, ms=400):
-    return [Glide(*at, ms), Tap()]
+def later(seconds):
+    """What the card of a cut wait of `seconds` says."""
+    minutes = round(seconds / 60)
+    if minutes == 0:
+        return f"{max(round(seconds), 1)} seconds later"
+    return "1 minute later" if minutes == 1 else f"{minutes} minutes later"
+
+
+def card_frames(before, after, text, count):
+    """`count` frames of a card that says `text`, over `before`, the
+    screenshot of the frame before the cut, blurred and dimmed: it fades
+    in from `before` and out to `after`, the screenshot of the frame
+    after it, a sixth of its frames each way."""
+    before = Image.open(io.BytesIO(before)).convert("RGB")
+    after = Image.open(io.BytesIO(after)).convert("RGB").resize(before.size)
+    scale = shots.DEVICE_SCALE
+    card = before.filter(ImageFilter.GaussianBlur(CARD_BLUR * scale))
+    card = Image.blend(Image.new("RGB", card.size, (0, 0, 0)), card, CARD_DIM)
+    draw = ImageDraw.Draw(card)
+    font = ImageFont.truetype(str(CARD_FONT), CARD_TEXT_PX * scale)
+    draw.text((card.width / 2, card.height / 2), text, font=font, fill=(255, 255, 255), anchor="mm")
+    fade = max(count // 6, 1)
+    for index in range(count):
+        if index < fade:
+            yield Image.blend(before, card, (index + 1) / (fade + 1))
+        elif index >= count - fade:
+            yield Image.blend(card, after, (index - (count - fade) + 1) / (fade + 1))
+        else:
+            yield card
+
+
+def tap(at, ms=400, quick=False):
+    return [Glide(*at, ms), Tap(quick)]
 
 
 def new_event(hour, title):
@@ -416,16 +498,139 @@ CLIPS = {
     "try": [Hold(200), Glide(*shots.icon("Calendar"), 300), Tap(), Hold(600), *tap(HOME_BUTTON, 200), Hold(600)],
 }
 
+# What the demo asks the model to write, and then to change in it: of
+# the descriptions tried, one whose app computes something that can be
+# checked, the day length, and came out right every time.
+DESCRIPTION = "a chart of the day length in San Francisco over the year, with today marked"
+CHANGE = "also show Taipei, for comparison"
+# The field under an AI-generated app that changes it, "Change this
+# app…", where a native app's prompt field is.
+CHANGE_FIELD = shots.PROMPT_FIELD
+
+
+# The demo of AI-generated apps and the model, in phases: an app written
+# from a description typed on the home screen, its wait cut; the app
+# changed with the field under it; the model moving meetings in Calendar
+# and adding reminders before a trip; and rich text in Notes.
+AI_TOUR = {
+    "generate": [
+        Hold(800),
+        Generate(DESCRIPTION),
+        Hold(1800),
+        *tap(GENERATED_ICON, 600, quick=True),
+        Hold(2200),
+    ],
+    # The service restarts the app in its slot with the new version
+    # during the cut, and says what changed in the conversation, which
+    # covers the app's lower part until it is closed.
+    "change": [
+        Hold(800),
+        Generate(CHANGE, field=CHANGE_FIELD),
+        Hold(1500),
+        Close(),
+        Hold(2000),
+        *tap(HOME_BUTTON, 500),
+        Hold(900),
+    ],
+    # As "calendar-llm", but Calendar is opened in sight; its events are
+    # made unseen, since it keeps them only while it runs.
+    "calendar": [
+        Hold(500),
+        *tap(shots.icon("Calendar"), 600),
+        Hold(1100),
+        *tap(CALENDAR_DAY, 450),
+        Hold(500),
+        *tap(CALENDAR_NEXT, 400),
+        Hold(500),
+        Offstage(
+            [
+                Glide(*calendar_hour(12)),
+                Wheel(-5000),
+                Hold(500),
+                Wheel(CALENDAR_SCROLL),
+                Hold(800),
+                *new_event(9, "Team standup"),
+                *new_event(10, "Design review"),
+                *new_event(12, "1:1 with Amy"),
+                Glide(*START),
+                Hold(500),
+            ]
+        ),
+        Hold(1200),
+        Prompt("Move all of tomorrow's meetings an hour later"),
+        Hold(1200),
+        Close(),
+        Hold(1500),
+        *tap(HOME_BUTTON, 500),
+        Hold(900),
+    ],
+    "reminders": [
+        *tap(shots.icon("Reminders"), 600),
+        Hold(1300),
+        Prompt(
+            "I fly to Tokyo next Friday for a week. Add reminders for what I need to do before I leave",
+            answer="Yes, please",
+            pause_ms=500,
+        ),
+        Hold(1200),
+        Close(),
+        Hold(1500),
+        *tap(HOME_BUTTON, 500),
+        Hold(900),
+    ],
+    "notes": CLIPS["notes"],
+}
+CLIPS["ai-tour"] = [step for phase in AI_TOUR.values() for step in phase]
+# The clips made of phases, which --only picks from.
+PHASES = {"ai-tour": AI_TOUR}
 
 # The home app of each clip that is not the launcher app's.
 HOME_APPS = {"orchestrator": shots.ORCHESTRATOR}
-# The clips that open a port, which starts only in the sandbox.
-SANDBOXED = {"tour", "terminal"}
+# The clips that open a port, or an app a model wrote, which start only
+# in the sandbox.
+SANDBOXED = {"tour", "terminal", "ai-tour"}
 # The clips that ask the model, which .config/openrouter.toml, or the
 # file WIREOS_MODEL_CONFIG names, sets. They cost money.
-WITH_MODEL = {"calendar-llm", "reminders-llm"}
-# How long, in real time, a prompt and its questions may take.
+WITH_MODEL = {"calendar-llm", "reminders-llm", "ai-tour"}
+# How long, in real time, a prompt and its questions may take, and the
+# cut wait of a Generate.
 PROMPT_TIMEOUT_S = 900
+GENERATE_TIMEOUT_S = 1800
+
+
+def flatten(steps):
+    for step in steps:
+        if isinstance(step, Offstage):
+            yield from flatten(step.steps)
+        else:
+            yield step
+
+
+class Clock:
+    """The clock of the server and the launcher service, by libfaketime's
+    FAKETIME_TIMESTAMP_FILE at `path`: `rate` of the real one while
+    frames are photographed, and the real one in a cut wait. libfaketime
+    reads the file again every second (FAKETIME_CACHE_DURATION)."""
+
+    def __init__(self, path, rate):
+        self.path = path
+        self.rate = rate
+        self.slow()
+
+    def environment(self):
+        return [f"FAKETIME_TIMESTAMP_FILE={self.path}", "FAKETIME_XRESET=1", "FAKETIME_CACHE_DURATION=1"]
+
+    def _set(self, rate):
+        # Whole, never half written, when libfaketime reads it.
+        part = self.path.with_suffix(".part")
+        part.write_text(f"+0 x{rate:.9f}\n")
+        part.replace(self.path)
+
+    def slow(self):
+        self._set(self.rate)
+
+    def real(self):
+        self._set(1)
 
 
 def main():
@@ -441,16 +646,29 @@ def main():
     parser.add_argument(
         "--dry-run", action="store_true", help="play the clip at the real speed and photograph a frame a second"
     )
+    parser.add_argument(
+        "--only", action="append", metavar="PHASE", help="play only this phase of a clip in PHASES (repeatable)"
+    )
     args = parser.parse_args()
+    # The clip's steps, and its name, which names its directory.
+    name = args.clip
+    args.steps = CLIPS[args.clip]
+    if args.only:
+        phases = PHASES.get(args.clip, {})
+        unknown = [phase for phase in args.only if phase not in phases]
+        if unknown:
+            raise SystemExit(f"{args.clip} has no phase {', '.join(unknown)}; it has {', '.join(phases) or 'none'}")
+        name = "-".join([args.clip, *args.only])
+        args.steps = [step for phase in args.only for step in phases[phase]]
     if args.dry_run:
-        dry_run(args, ROOT / "out" / "recordings" / args.clip / "dry-run")
+        dry_run(args, ROOT / "out" / "recordings" / name / "dry-run")
         return
     if not args.faketime.exists():
         raise SystemExit(f"{args.faketime} is not there; install libfaketime or pass --faketime")
-    out = ROOT / "out" / "recordings" / args.clip
+    out = ROOT / "out" / "recordings" / name
     if not args.encode_only:
         record(args, out)
-    encode(out, args.clip, args.fps)
+    encode(out, name, args.fps)
 
 
 def record(args, out):
@@ -462,8 +680,12 @@ def record(args, out):
     # One frame of the clip is this much of the server's time, and
     # `frame_seconds` of real time.
     rate = 1 / args.fps / args.frame_seconds
-    with server(args.faketime, rate, args.clip, out) as (url, log):
-        pointer = asyncio.run(record_clip(f"{url}/?renderer={args.renderer}", CLIPS[args.clip], frames, args, log))
+    # A clip that cuts a wait changes the speed of the clock as it runs.
+    cuts = any(isinstance(step, Generate) for step in flatten(args.steps))
+    clock = Clock(out / "faketime.rc", rate) if cuts else None
+    with server(args.faketime, rate, args.clip, out, clock) as (url, log):
+        url = f"{url}/?renderer={args.renderer}"
+        pointer = asyncio.run(record_clip(url, args.steps, frames, args, log, clock))
     (out / "pointer.txt").write_text("".join(f"{x} {y} {int(down)}\n" for x, y, down in pointer))
 
 
@@ -472,14 +694,15 @@ def dry_run(args, out):
     for old in out.glob("*.png"):
         old.unlink()
     with server(None, 1, args.clip, out) as (url, log):
-        pointer = asyncio.run(record_clip(f"{url}/?renderer={args.renderer}", CLIPS[args.clip], out, args, log))
+        pointer = asyncio.run(record_clip(f"{url}/?renderer={args.renderer}", args.steps, out, args, log))
     print(f"{len(pointer)} frames, {len(pointer) / args.fps:.1f} s; pictures of every {args.fps}th in {out}")
 
 
 @contextlib.contextmanager
-def server(faketime, rate, clip, out):
+def server(faketime, rate, clip, out, clock=None):
     """The system in out/, as `clip` needs it, with a clock that runs at
-    `rate` of the real one, by libfaketime, unless faketime is None. Only
+    `rate` of the real one, by libfaketime, unless faketime is None; or
+    that `clock` sets, if it is given. Only
     the clips in SANDBOXED run the apps in a sandbox, which would keep
     libfaketime out of them; a dry run always does. The apps keep their
     resource limits, as `shots.delegated` gives them. Yields the URL,
@@ -488,6 +711,8 @@ def server(faketime, rate, clip, out):
     port = shots.free_port()
     built = ROOT / "out"
     environment = {**os.environ, "WIREOS_HOME": HOME_APPS.get(clip, shots.LAUNCHER)}
+    # It would take the place of the file that `clock` writes.
+    environment.pop("FAKETIME", None)
     if faketime is not None and clip not in SANDBOXED:
         environment["WIREOS_SANDBOX"] = "none"
     log = None
@@ -499,7 +724,10 @@ def server(faketime, rate, clip, out):
         log = out / "server.log"
     # libfaketime is preloaded by `env`, after systemd-run, whose own
     # clock it would slow too.
-    slowed = [] if faketime is None else [f"LD_PRELOAD={faketime}", f"FAKETIME=+0 x{rate:.9f}"]
+    slowed = []
+    if faketime is not None:
+        speed = clock.environment() if clock else [f"FAKETIME=+0 x{rate:.9f}"]
+        slowed = [f"LD_PRELOAD={faketime}", *speed]
     command = [
         "env",
         *slowed,
@@ -521,10 +749,11 @@ def server(faketime, rate, clip, out):
         process.wait()
 
 
-async def record_clip(url, steps, frames, args, log=None):
+async def record_clip(url, steps, frames, args, log=None, clock=None):
     """Plays `steps` and photographs every frame. Returns where the pointer
     was in each, and whether it was pressed. `log` is the server's, read
-    for the agent's trace in a clip that asks the model."""
+    for the agent's trace in a clip that asks the model; `clock` is the
+    server's, run at the real speed while a wait is cut."""
     frame_ms = 1000 / args.fps
     pointer = []
     position = list(START)
@@ -595,10 +824,17 @@ async def record_clip(url, steps, frames, args, log=None):
                 await page.mouse.move(*position)
                 await frame()
 
-        async def press(release=True):
+        async def press(release=True, quick=False):
             nonlocal down
             await page.mouse.down()
             down = True
+            if quick and release:
+                await page.mouse.up()
+                # The pointer is drawn pressed in one frame.
+                await frame()
+                down = False
+                await frame()
+                return
             if not seen and release:
                 # A frame here takes long enough to be a long press.
                 await page.mouse.up()
@@ -667,6 +903,70 @@ async def record_clip(url, steps, frames, args, log=None):
                 await hold(step.read_ms)
                 await prompt(step, step.answer)
 
+        async def cut_wait(until, card_ms):
+            """Photographs no frame until `until()` is true, with the
+            server's clock and the page's at the real speed, then puts in
+            `card_ms` of a card that says how long it took."""
+            nonlocal started
+            before = await page.screenshot(timeout=shots.SCREENSHOT_TIMEOUT_MS)
+            began = last = time.monotonic()
+            if clock:
+                clock.real()
+            while not until():
+                if time.monotonic() - began > GENERATE_TIMEOUT_S:
+                    raise SystemExit(f"the wait was not over within {GENERATE_TIMEOUT_S} s")
+                await asyncio.sleep(1)
+                now = time.monotonic()
+                # A frame a second, for the display to keep up.
+                ms = (now - last) * 1000
+                await shots.advance(page, ms, step=ms)
+                last = now
+            elapsed = time.monotonic() - began
+            if clock:
+                clock.slow()
+                # For every process to read the clock's file again.
+                await asyncio.sleep(2)
+                await shots.advance(page, frame_ms, step=frame_ms)
+            text = later(elapsed)
+            print(f"cut {elapsed:.0f} s: {text}", flush=True)
+            after = await page.screenshot(timeout=shots.SCREENSHOT_TIMEOUT_MS)
+            count = max(round(card_ms / frame_ms), 1)
+            for index, image in enumerate(card_frames(before, after, text, count)):
+                if not args.dry_run:
+                    image.save(frames / f"{len(pointer):05d}.png")
+                elif index == count // 2:
+                    image.save(frames / f"{len(pointer) // args.fps:03d}s-card.png")
+                # No pointer on the card.
+                pointer.append((-1, -1, False))
+            started = time.monotonic() - len(pointer) * args.frame_seconds
+
+        async def generate(step):
+            """Asks for an app, or a change to one, and cuts the wait for
+            it."""
+            nonlocal cost
+            if log is None:
+                raise SystemExit("a Generate needs the server's log: list the clip in WITH_MODEL")
+            await glide(*step.field, 450)
+            await press()
+            await hold(250)
+            await type_text(step.text, step.ms)
+            first = log.mark()
+            done = log.done
+            await page.keyboard.press("Enter")
+            await frame()
+            await hold(step.lead_ms)
+
+            def over():
+                log.read()
+                return log.done != done
+
+            if not over():
+                await cut_wait(over, step.card_ms)
+            spent = sum(e["usage"]["cost"] for e in log.entries[first:] if e["kind"] == "response")
+            cost += spent
+            reply = [e["text"] for e in log.entries[first:] if e["kind"] == "response"][-1:]
+            print(f"the model is done, for ${spent:.4f}: {reply}", flush=True)
+
         async def play(steps):
             nonlocal down, seen
             for step in steps:
@@ -679,7 +979,7 @@ async def record_clip(url, steps, frames, args, log=None):
                 elif isinstance(step, Glide):
                     await glide(step.x, step.y, step.ms)
                 elif isinstance(step, (Tap, Down)):
-                    await press(isinstance(step, Tap))
+                    await press(isinstance(step, Tap), isinstance(step, Tap) and step.quick)
                 elif isinstance(step, Up):
                     await page.mouse.up()
                     down = False
@@ -694,6 +994,8 @@ async def record_clip(url, steps, frames, args, log=None):
                     await frame()
                 elif isinstance(step, Prompt):
                     await prompt(step)
+                elif isinstance(step, Generate):
+                    await generate(step)
                 elif isinstance(step, Close):
                     found = conversation_close(await page.screenshot(timeout=shots.SCREENSHOT_TIMEOUT_MS))
                     if found is not None:
@@ -750,6 +1052,8 @@ def encode(out, name, fps):
 def with_pointer(image, x, y, down):
     """`image` with an arrow whose tip is at (x, y) in CSS pixels, and a
     ring around the tip while the pointer is pressed."""
+    if x < 0:
+        return image
     scale = shots.DEVICE_SCALE
     layer = Image.new("RGBA", image.size, (0, 0, 0, 0))
     draw = ImageDraw.Draw(layer)
