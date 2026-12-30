@@ -3,8 +3,8 @@
 # in a user namespace of its own, with a tmpfs over /opt and fakes of
 # the commands that would change the machine: systemctl, useradd,
 # getent, bwrap, and date, which names each version. It installs,
-# upgrades, rolls back, and moves the model's key from where versions
-# before 0.9 kept it, and checks the files, their modes, and their
+# upgrades, and rolls back, keeping the model's key in
+# /opt/wireos/etc, and checks the files, their modes, and their
 # owners. scripts/test-scripts.sh runs it; where unprivileged user
 # namespaces are not allowed, it says so and passes.
 set -eu

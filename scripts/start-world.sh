@@ -9,27 +9,30 @@
 #   scripts/start-world.sh --demo               as a public demo runs
 #   scripts/start-world.sh --print              print the command only
 #
-# A model is set, for the prompt field under an app with tools
-# (docs/llm-integration.md), when .config/openrouter.toml is there: its
-# path is passed as WIREOS_MODEL_CONFIG. A WIREOS_MODEL_CONFIG in the
+# The model's key is set, for the prompt field under an app with tools
+# (docs/llm-integration.md) and the home screen's field that writes
+# AI-generated apps (docs/generative-apps.md), when
+# .config/openrouter.toml is there: its path is passed as
+# WIREOS_MODEL_CONFIG. Without one both fields are shown grayed out,
+# saying that the key is missing, until a user gives their own in
+# Settings > System. A WIREOS_MODEL_CONFIG in the
 # environment names another file instead, and an empty one none.
 #
 # --demo starts the system as demo.wireos.dev runs it: the home screen
 # is the launcher app, as it is by default, so that a visitor can open
 # the apps, and it refuses a WIREOS_HOME that names another; and
 # WIREOS_DEMO=1 has the launcher service say, as it starts, that no
-# app's data is kept. A demo has no model, since every visitor's prompt
+# app's data is kept. A demo has no key, since every visitor's prompt
 # would be paid for with the owner's key, unless --with-model asks for
-# one. Later it
+# one; with it, the demo offers the cheapest models alone. Later it
 # is also to leave out what a public demo must not offer, such as
 # registration and login.
 #
 # The model is chosen in the Settings app, under System. For
 # experiments, WIREOS_OPENROUTER_MODEL names another, as OpenRouter's
 # ID, for the prompt field under an app and for writing apps from the
-# home screen's field (docs/generative-apps.md) alike. It reaches the
-# server as the other variables do; a demo with no model generates
-# nothing.
+# home screen's field alike. It reaches the server as the other
+# variables do.
 #
 # WIREOS_AGENT_TRACE=1 has the agent write each request to the model,
 # its answer, and each call of a tool and its result to the log, for

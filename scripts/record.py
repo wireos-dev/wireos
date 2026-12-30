@@ -23,8 +23,9 @@ each frame afterwards.
 
 A clip may start from steps that are played but not photographed
 (Offstage), such as the events a calendar is given first. A clip in
-WITH_MODEL asks the real model that .config/openrouter.toml, or the file
-WIREOS_MODEL_CONFIG names, sets, and costs money: the server runs with
+WITH_MODEL asks the real model of the system's setting, with the key of
+.config/openrouter.toml, or of the file WIREOS_MODEL_CONFIG names, and
+costs money: the server runs with
 the agent's trace on and its log in out/recordings/NAME/server.log, from
 which the recorder knows when the model has called a tool that the app
 asks about, and when it is done. What the model does is not known in

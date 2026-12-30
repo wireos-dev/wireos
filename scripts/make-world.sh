@@ -1,7 +1,9 @@
 #!/bin/sh
 # Builds the whole system from source into out/: the server, the launcher
-# service, the home apps, every app in the launcher service's registry,
-# and ViewWire's web display. An app is a program in out/bin, or, for a
+# service, the fetcher, the home apps, the system UI, the Settings app,
+# the agent, the generator's kit that AI-generated apps are built with
+# and run on, every app in the launcher service's registry, and
+# ViewWire's web display. An app is a program in out/bin, or, for a
 # port of Linux software, a container image in out/images.
 #
 # The other repositories are checked out under world/, and are cloned
