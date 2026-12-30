@@ -7,6 +7,7 @@ use super::testing::{Channel, Display, StandIns};
 use super::tests::Harness;
 use super::*;
 use crate::registry::{Face, Kind, LAUNCHER_APP};
+use crate::settings::{Declaration, MODEL, SYSTEM, Settings, system_declaration};
 
 const fn app(program: &'static str, permissions: &'static [Permission]) -> RegisteredApp {
     RegisteredApp {
@@ -31,7 +32,7 @@ static REGISTRY: [RegisteredApp; 3] = [
 const KEY: &str = "sk-or-v1-fake";
 
 fn model() -> ModelConfig {
-    let text = format!("api_key = \"{KEY}\"\nmodel = \"anthropic/claude-sonnet-5.6\"");
+    let text = format!("api_key = \"{KEY}\"");
     ModelConfig::parse(&text).unwrap()
 }
 
@@ -44,8 +45,14 @@ struct Prompting {
 
 impl Prompting {
     fn new(model: Option<ModelConfig>) -> Prompting {
+        Prompting::with(model, Settings::in_memory(vec![system_declaration()]))
+    }
+
+    fn with(model: Option<ModelConfig>, settings: Settings) -> Prompting {
         let start = StandIns::default();
-        let mut service = Service::of(start.clone(), &REGISTRY, &LAUNCHER_APP).model(model);
+        let mut service = Service::of(start.clone(), &REGISTRY, &LAUNCHER_APP)
+            .model(model)
+            .settings(settings);
         let mut ui = SceneProxy::new();
         service.start(&mut ui);
         let mut display = Display::new();
@@ -110,7 +117,7 @@ fn an_app_with_tools_has_the_field_under_it_and_is_shorter_by_it() {
     prompting.harness.open("calendar");
     let told = prompting.told().expect("told");
     assert_eq!(told["app"]["name"], "calendar");
-    assert_eq!(told["model"], "anthropic/claude-sonnet-5.6");
+    assert_eq!(told["model"], "openai/gpt-6-luna");
     assert_eq!(told["height"], f64::from(PROMPT_HEIGHT));
     assert_eq!(told["state"], "idle");
     assert!(prompting.system_ui_shows());
@@ -157,7 +164,7 @@ fn a_prompt_reaches_the_agent_with_its_app_and_the_agent_only_that_apps_tools() 
     // The model is named with each prompt, not once as the agent starts.
     assert!(first[0]["params"].get("model").is_none());
     assert_eq!(first[1]["method"], "agent.prompt");
-    assert_eq!(first[1]["params"]["model"], "anthropic/claude-sonnet-5.6");
+    assert_eq!(first[1]["params"]["model"], "openai/gpt-6-luna");
     let prompt = first[1]["params"]["prompt"].as_u64().unwrap();
     assert_eq!(first[1]["id"], prompt);
     assert_eq!(
@@ -259,4 +266,87 @@ fn an_agent_that_cannot_be_started_fails_the_prompt_with_why() {
     assert_eq!(told["exchanges"][0]["failed"], true);
     let why = told["exchanges"][0]["reply"].as_str().unwrap();
     assert!(why.starts_with("The agent cannot be started"), "{why}");
+}
+
+/// The system's declaration with a second model to choose, as it will
+/// have once an experiment finds one good enough.
+fn two_models() -> Settings {
+    let system = json!({"app": "system", "settings": [{
+        "key": "model", "title": "Model", "type": "string",
+        "enum": ["openai/gpt-6-luna", "anthropic/claude-sonnet-5.6"],
+        "enumTitles": ["GPT-6 Luna", "Claude Sonnet 5.6"],
+        "default": "openai/gpt-6-luna",
+    }]});
+    let declaration = Declaration::parse(&system.to_string(), SYSTEM).unwrap();
+    Settings::in_memory(vec![declaration])
+}
+
+#[test]
+fn the_next_prompt_asks_the_model_the_setting_names_now_in_the_same_agent() {
+    let mut prompting = Prompting::with(Some(model()), two_models());
+    prompting.harness.open("calendar");
+    assert_eq!(prompting.told().unwrap()["model"], "openai/gpt-6-luna");
+    prompting.prompt("Lunch");
+    let mut agent = prompting.harness.start.agent();
+    let first = arrived(&mut prompting.harness, &mut agent);
+    assert_eq!(first[1]["params"]["model"], "openai/gpt-6-luna");
+    let prompt = &first[1]["id"];
+    let result = json!({"text": "Done.", "asks": false, "done": [],
+        "model": "GPT-6 Luna", "tokens": 10, "cost": 0.0, "requests": 1});
+    let done = json!({"jsonrpc": "2.0", "id": prompt, "result": result});
+    agent.send(done.to_string().as_bytes());
+    let _ = prompting.told();
+
+    // The user chooses another model in the Settings app.
+    let sonnet = json!("anthropic/claude-sonnet-5.6");
+    let service = &mut prompting.harness.service;
+    service.settings.set(SYSTEM, MODEL, &sonnet).unwrap();
+    // The field names it at once, and the next prompt asks it, of the
+    // agent that runs: it is not started again.
+    assert_eq!(prompting.told().unwrap()["model"], sonnet);
+    prompting.prompt("Friday");
+    let next = arrived(&mut prompting.harness, &mut agent);
+    assert_eq!(next[0]["method"], "agent.prompt");
+    assert_eq!(next[0]["params"]["model"], sonnet);
+    assert!(prompting.harness.start.agents.lock().unwrap().is_empty());
+}
+
+#[test]
+fn a_variable_of_experiments_names_the_model_in_place_of_the_setting() {
+    let config = ModelConfig {
+        model: Some("deepseek/deepseek-v4.1-flash-1214".to_owned()),
+        ..model()
+    };
+    let prompting = Prompting::with(Some(config.clone()), two_models());
+    let service = &prompting.harness.service;
+    assert_eq!(
+        service.model_of(0).as_deref(),
+        Some("deepseek/deepseek-v4.1-flash-1214")
+    );
+    assert_eq!(
+        service.model_of(GENERATOR).as_deref(),
+        Some("deepseek/deepseek-v4.1-flash-1214")
+    );
+    // The generator's own variable wins for generating apps alone.
+    let config = ModelConfig {
+        generator_model: Some("anthropic/claude-sonnet-5.6".to_owned()),
+        ..config
+    };
+    let prompting = Prompting::with(Some(config), two_models());
+    let service = &prompting.harness.service;
+    assert_eq!(
+        service.model_of(GENERATOR).as_deref(),
+        Some("anthropic/claude-sonnet-5.6")
+    );
+    assert_eq!(
+        service.model_of(0).as_deref(),
+        Some("deepseek/deepseek-v4.1-flash-1214")
+    );
+    // Without either, the setting names it for both.
+    let prompting = Prompting::with(Some(model()), two_models());
+    let service = &prompting.harness.service;
+    assert_eq!(
+        service.model_of(GENERATOR).as_deref(),
+        Some("openai/gpt-6-luna")
+    );
 }

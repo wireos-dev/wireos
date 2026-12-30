@@ -1,5 +1,9 @@
 //! The settings of the model: one TOML file with the OpenRouter key,
-//! `api_key`, and the model to ask, `model` (design decision 34).
+//! `api_key`, and where OpenRouter is, `base_url`, if not at its own
+//! address (design decision 34). Which model to ask is not here but a
+//! setting of the system's, which the user chooses in the Settings app
+//! (design decision 36); a `model` or `generator_model` line left in an
+//! older file is ignored, and the log says so.
 //!
 //! The file is the one [`MODEL_CONFIG_VARIABLE`] names: a checkout's
 //! `.config/openrouter.toml`, which `start-world.sh` names, or the copy
@@ -22,10 +26,19 @@ pub const MODEL_CONFIG_VARIABLE: &str = "WIREOS_MODEL_CONFIG";
 /// user's prompts and the apps' data.
 pub const TRACE_VARIABLE: &str = "WIREOS_AGENT_TRACE";
 
+/// The variable that names the model to ask, in place of the system's
+/// setting: for experiments, such as a run of the agent's CUJs with a
+/// model that is not yet among the setting's choices.
+pub const MODEL_VARIABLE: &str = "WIREOS_MODEL";
+
 /// The variable that names the model that generates apps, in place of
-/// the file's `generator_model` (design decision 35): for trying one
-/// model after another without editing the file, which holds the key.
+/// the setting and of [`MODEL_VARIABLE`] (design decision 35): for
+/// trying one model after another at writing apps.
 pub const GENERATOR_MODEL_VARIABLE: &str = "WIREOS_GENERATOR_MODEL";
+
+/// The keys an older file had, which are read no more: the model is
+/// chosen in the Settings app.
+const IGNORED_KEYS: [&str; 2] = ["model", "generator_model"];
 
 /// The longest file that is read: one of three keys is a few hundred
 /// bytes.
@@ -52,21 +65,24 @@ impl std::fmt::Debug for ApiKey {
     }
 }
 
-/// What the file says.
+/// What the file says, and the variables of experiments.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ModelConfig {
     pub api_key: ApiKey,
-    /// OpenRouter's ID of the model, such as `anthropic/claude-sonnet-5.6`.
-    pub model: String,
     /// Where OpenRouter's API is, if not at `https://openrouter.ai/api/v1`:
     /// for a test's fake server, or another server of the same API.
     pub base_url: Option<String>,
     /// Whether the agent writes its trace to the log: from
     /// [`TRACE_VARIABLE`], not from the file.
     pub trace: bool,
-    /// The model that generates apps, if not `model`: the file's
-    /// `generator_model`, or [`GENERATOR_MODEL_VARIABLE`], which wins.
+    /// The model to ask in place of the system's setting, OpenRouter's
+    /// ID such as `anthropic/claude-sonnet-5.6`: from [`MODEL_VARIABLE`].
+    pub model: Option<String>,
+    /// The model that generates apps in place of the setting and of
+    /// `model`: from [`GENERATOR_MODEL_VARIABLE`].
     pub generator_model: Option<String>,
+    /// The keys of [`IGNORED_KEYS`] that the file has.
+    pub ignored: Vec<&'static str>,
 }
 
 impl ModelConfig {
@@ -81,17 +97,17 @@ impl ModelConfig {
         let path = Path::new(&path);
         match ModelConfig::read(path) {
             Ok(mut config) => {
-                if let Some(model) = std::env::var_os(GENERATOR_MODEL_VARIABLE) {
-                    match model.to_str().filter(|model| model_ok(model)) {
-                        Some(model) => config.generator_model = Some(model.to_owned()),
-                        None => {
-                            eprintln!("{GENERATOR_MODEL_VARIABLE} is not a model's ID: ignored")
-                        }
-                    }
+                eprintln!("the key of the model from {}", path.display());
+                for key in &config.ignored {
+                    eprintln!("{}", ignored_note(key, path));
                 }
-                eprintln!("model {} from {}", config.model, path.display());
+                config.model = model_from(MODEL_VARIABLE);
+                if let Some(model) = &config.model {
+                    eprintln!("{MODEL_VARIABLE}: model {model}, in place of the setting");
+                }
+                config.generator_model = model_from(GENERATOR_MODEL_VARIABLE);
                 if let Some(model) = &config.generator_model {
-                    eprintln!("model {model} generates apps");
+                    eprintln!("{GENERATOR_MODEL_VARIABLE}: model {model} generates apps");
                 }
                 config.trace = std::env::var_os(TRACE_VARIABLE).is_some_and(|value| value == "1");
                 if config.trace {
@@ -151,15 +167,14 @@ impl ModelConfig {
             }
         })?;
         if let Some(key) = table.keys().find(|key| {
-            !matches!(
-                key.as_str(),
-                "api_key" | "model" | "base_url" | "generator_model"
-            )
+            !matches!(key.as_str(), "api_key" | "base_url") && !IGNORED_KEYS.contains(&key.as_str())
         }) {
-            return Err(format!(
-                "unknown key {key}: api_key, model, generator_model, and base_url are known"
-            ));
+            return Err(format!("unknown key {key}: api_key and base_url are known"));
         }
+        let ignored = IGNORED_KEYS
+            .into_iter()
+            .filter(|key| table.contains_key(*key))
+            .collect();
         let text_of = |key: &str| match table.get(key) {
             None => Ok(None),
             Some(toml::Value::String(value)) => Ok(Some(value.clone())),
@@ -172,22 +187,6 @@ impl ModelConfig {
         {
             return Err("api_key is not a key".to_owned());
         }
-        let model = text_of("model")?.ok_or("no model")?;
-        if !model_ok(&model) {
-            return Err(
-                "model is not a model's ID, such as anthropic/claude-sonnet-5.6".to_owned(),
-            );
-        }
-        let generator_model = text_of("generator_model")?;
-        if generator_model
-            .as_deref()
-            .is_some_and(|model| !model_ok(model))
-        {
-            return Err(
-                "generator_model is not a model's ID, such as anthropic/claude-sonnet-5.6"
-                    .to_owned(),
-            );
-        }
         let base_url = text_of("base_url")?;
         if let Some(url) = &base_url {
             let scheme_ok = url.starts_with("https://") || url.starts_with("http://");
@@ -197,17 +196,32 @@ impl ModelConfig {
         }
         Ok(ModelConfig {
             api_key: ApiKey(api_key),
-            model,
             base_url,
             trace: false,
-            generator_model,
+            model: None,
+            generator_model: None,
+            ignored,
         })
     }
+}
 
-    /// The model that generates apps.
-    pub fn generator(&self) -> &str {
-        self.generator_model.as_deref().unwrap_or(&self.model)
+/// What the log says of `key`, in the file at `path`, which is ignored.
+fn ignored_note(key: &str, path: &Path) -> String {
+    format!(
+        "{key} in {} is ignored: the model is chosen in the Settings app, under System",
+        path.display()
+    )
+}
+
+/// The model's ID that the variable `name` holds, if it holds one; one
+/// that is not an ID is said in the log, and ignored.
+fn model_from(name: &str) -> Option<String> {
+    let value = std::env::var_os(name)?;
+    let model = value.to_str().filter(|model| model_ok(model));
+    if model.is_none() {
+        eprintln!("{name} is not a model's ID: ignored");
     }
+    model.map(str::to_owned)
 }
 
 /// Whether `model` is a model's ID as OpenRouter writes them.
@@ -256,19 +270,20 @@ mod tests {
     }
 
     #[test]
-    fn a_private_file_gives_the_key_and_the_model() {
-        let text = format!("# mine\napi_key = \"{KEY}\"\nmodel = 'anthropic/claude-sonnet-5.6'\n");
+    fn a_private_file_gives_the_key() {
+        let text = format!("# mine\napi_key = \"{KEY}\"\n");
         let path = written("private", &text, 0o600);
         let config = ModelConfig::read(&path).unwrap();
         std::fs::remove_file(&path).unwrap();
         assert_eq!(config.api_key.expose(), KEY);
-        assert_eq!(config.model, "anthropic/claude-sonnet-5.6");
         assert_eq!(config.base_url, None);
+        assert_eq!(config.model, None);
+        assert!(config.ignored.is_empty());
     }
 
     #[test]
     fn a_file_others_can_read_is_refused() {
-        let text = format!("api_key = \"{KEY}\"\nmodel = \"a/b\"\n");
+        let text = format!("api_key = \"{KEY}\"\n");
         for mode in [0o644, 0o640, 0o604, 0o620] {
             let path = written(&format!("open-{mode:o}"), &text, mode);
             let error = ModelConfig::read(&path).unwrap_err();
@@ -294,29 +309,14 @@ mod tests {
         let cases = [
             (format!("api_key = \"{KEY}"), "not TOML, at line 1"),
             (
-                format!("model = \"a/b\"\napi_key = {KEY}"),
+                format!("base_url = \"http://x\"\napi_key = {KEY}"),
                 "not TOML, at line 2",
             ),
             ("model = \"a/b\"".to_owned(), "no api_key"),
-            (format!("api_key = \"{KEY}\""), "no model"),
+            (format!("api_key = \"{KEY} x\""), "api_key is not a key"),
+            (format!("api_key = \"{KEY}\"\nkey = 1"), "unknown key key"),
             (
-                format!("api_key = \"{KEY}\"\nmodel = 1"),
-                "model is not a string",
-            ),
-            (
-                format!("api_key = \"{KEY}\"\nmodel = \"a b\""),
-                "model is not",
-            ),
-            (
-                format!("api_key = \"{KEY} x\"\nmodel = \"a/b\""),
-                "api_key is not a key",
-            ),
-            (
-                format!("api_key = \"{KEY}\"\nmodel = \"a/b\"\nkey = 1"),
-                "unknown key key",
-            ),
-            (
-                format!("api_key = \"{KEY}\"\nmodel = \"a/b\"\nbase_url = \"file:///\""),
+                format!("api_key = \"{KEY}\"\nbase_url = \"file:///\""),
                 "base_url is not",
             ),
         ];
@@ -329,9 +329,7 @@ mod tests {
 
     #[test]
     fn the_key_is_not_shown_in_debug() {
-        let text = format!(
-            "api_key = \"{KEY}\"\nmodel = \"a/b\"\nbase_url = \"http://127.0.0.1:9/api/v1\""
-        );
+        let text = format!("api_key = \"{KEY}\"\nbase_url = \"http://127.0.0.1:9/api/v1\"");
         let config = ModelConfig::parse(&text).unwrap();
         assert_eq!(
             config.base_url.as_deref(),
@@ -363,17 +361,20 @@ mod tests {
     }
 
     #[test]
-    fn the_model_that_generates_apps_is_the_files_or_else_the_model() {
-        let text = format!("api_key = \"{KEY}\"\nmodel = \"a/b\"");
-        assert_eq!(ModelConfig::parse(&text).unwrap().generator(), "a/b");
-        let text = format!("{text}\ngenerator_model = \"deepseek/deepseek-v4.1-flash-1214\"");
+    fn a_model_left_in_an_older_file_is_ignored_and_said() {
+        let text = format!(
+            "api_key = \"{KEY}\"\nmodel = \"deepseek/deepseek-v4.1-flash-1214\"\n\
+             generator_model = 1\n"
+        );
         let config = ModelConfig::parse(&text).unwrap();
-        assert_eq!(config.generator(), "deepseek/deepseek-v4.1-flash-1214");
-        let bad = format!("api_key = \"{KEY}\"\nmodel = \"a/b\"\ngenerator_model = \"a b\"");
-        assert!(
-            ModelConfig::parse(&bad)
-                .unwrap_err()
-                .contains("generator_model is not")
+        assert_eq!(config.ignored, ["model", "generator_model"]);
+        assert_eq!(config.model, None);
+        assert_eq!(config.generator_model, None);
+        let note = ignored_note("model", Path::new("/a/openrouter.toml"));
+        assert_eq!(
+            note,
+            "model in /a/openrouter.toml is ignored: \
+             the model is chosen in the Settings app, under System"
         );
     }
 

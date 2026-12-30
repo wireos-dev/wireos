@@ -15,6 +15,7 @@ use viewwire_sdk::SceneProxy;
 use super::generate::{GENERATOR_APP_NAME, GENERATOR_COLOR};
 use super::{GENERATOR, HOME_PROMPT_HEIGHT, PROMPT_HEIGHT, PROMPT_KEY, Service};
 use crate::generator::tools::PREFIX as GENERATOR_ID;
+use crate::settings::{MODEL, SYSTEM, system_declaration};
 use crate::system_channel::{INVALID_PARAMS, system_ui};
 
 /// How many of the agent's messages are taken in one pass.
@@ -22,13 +23,35 @@ const MAX_AGENT_MESSAGES_PER_PASS: usize = 64;
 
 impl Service {
     /// The model to ask for a prompt under the app at `index`, or of the
-    /// home screen's field with [`GENERATOR`]; none without a model.
+    /// home screen's field with [`GENERATOR`]: the system's setting,
+    /// read as each prompt is sent, unless a variable of experiments
+    /// names another (design decision 36); none without a key.
     pub(super) fn model_of(&self, index: usize) -> Option<String> {
         let config = self.model.as_ref()?;
-        Some(match index {
-            GENERATOR => config.generator().to_owned(),
-            _ => config.model.clone(),
-        })
+        let generator = (index == GENERATOR)
+            .then(|| config.generator_model.clone())
+            .flatten();
+        Some(
+            generator
+                .or_else(|| config.model.clone())
+                .unwrap_or_else(|| self.chosen_model()),
+        )
+    }
+
+    /// The model the user chose in the Settings app, or the
+    /// declaration's default where the settings have no system's.
+    fn chosen_model(&self) -> String {
+        let declared = || {
+            system_declaration()
+                .setting(MODEL)
+                .map(|s| s.default.clone())
+        };
+        let value = self.settings.value(SYSTEM, MODEL).or_else(declared);
+        value
+            .as_ref()
+            .and_then(Value::as_str)
+            .unwrap_or_default()
+            .to_owned()
     }
 
     /// Sends `text`, which the user typed under the open app, to the

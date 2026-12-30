@@ -28,10 +28,13 @@ grid of icons that opens the apps, or orchestrator, whose cards show
 fake data and open no app.
 
 WIREOS_MODEL_CONFIG names the file of the model's settings, TOML with
-the OpenRouter key, api_key, and the model, model: an app with tools
-then has a prompt field under it, which an agent, started from the
-program agent in the directory of apps, answers. The file must be this
-user's, and readable by this user alone; otherwise there is no model.
+the OpenRouter key, api_key: an app with tools then has a prompt field
+under it, which an agent, started from the program agent in the
+directory of apps, answers. The file must be this user's, and readable
+by this user alone; otherwise there is no model. Which model is asked
+is a setting of the system's, chosen in the Settings app. For
+experiments, WIREOS_MODEL names another, and WIREOS_GENERATOR_MODEL
+the one that writes apps, as OpenRouter's IDs.
 
 WIREOS_DEMO=1 says the system runs as a public demo: as it starts, it
 shows that no app's data is kept once the page is closed.

@@ -901,10 +901,7 @@ fn a_prompt_under_the_built_calendar_makes_an_event_through_the_built_agent_once
         ),
         Scripted::Text("Created 'Lunch with Amy'."),
     ]);
-    let config = format!(
-        "api_key = \"sk-or-v1-fake\"\nmodel = \"anthropic/claude-sonnet-5.6\"\nbase_url = \"{}\"",
-        fake.url
-    );
+    let config = format!("api_key = \"sk-or-v1-fake\"\nbase_url = \"{}\"", fake.url);
     live.service.model = Some(crate::agent::ModelConfig::parse(&config).unwrap());
     live.tap_icon(calendar);
     // The calendar's, not the home screen's field that generates apps,
@@ -933,6 +930,8 @@ fn a_prompt_under_the_built_calendar_makes_an_event_through_the_built_agent_once
     });
     let asked = fake.asked.lock().unwrap();
     assert_eq!(asked.len(), 2);
+    // The model the system's setting names, which the file does not.
+    assert_eq!(asked[0]["model"], "openai/gpt-6-luna");
     // The model saw the calendar's tools alone, without its name.
     let tools: Vec<&str> = asked[0]["tools"]
         .as_array()
