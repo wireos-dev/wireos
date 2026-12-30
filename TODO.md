@@ -93,31 +93,6 @@ Priorities: `(P1)` next, `(P2)` later, `(P3)` only if time allows,
   ([open question 12](docs/open-questions.md#12-what-of-the-llm-integration-is-not-decided)). (P2)
 - [ ] Ask the user before a change in an app that is called while
   hidden. (P3)
-- [x] Apps generated from a description typed on the home screen,
-  built offline and run without a JIT, with the internet through the
-  system
-  ([design decision 35](docs/design-decisions.md#35-a-model-writes-an-app-from-a-description-which-is-built-offline-and-runs-as-an-untrusted-app-without-a-jit)). (P1)
-- [ ] Our own coding harness for writing AI-generated apps, in place of
-  the loop in agent/src/generate/. Its first step does what the loop
-  does now, a plain loop of tool calls with the model's reasoning kept
-  across rounds, but is built to grow: planning, subagents, other tools,
-  evaluating an app. Whether it is written in TypeScript or Rust is not
-  decided; the owner leans to TypeScript, since it may also have to
-  solve problems that are not coding, where TypeScript may be the more
-  expressive. Asked by the owner on 2026-12-30. (P1)
-- [ ] A field under an AI-generated app, for the user to keep changing
-  it: a new request, such as "make the background yellow", goes to the
-  model, which edits the app's source, builds, tries, and puts the new
-  version in the old one's place. Unlike the prompt field under a
-  native app, which has the model operate the app through its tools,
-  this one changes the app itself. (P1)
-- [ ] Decide the security proposals for AI-generated apps
-  ([open question 13](docs/open-questions.md#13-what-of-ai-generated-apps-is-not-decided)). (P1)
-- [ ] Refuse writable and executable memory to an AI-generated app with a
-  seccomp filter, on top of the JIT being off. (P2)
-- [ ] The user's real location for AI-generated apps, instead of SFO. (P2)
-- [x] Copy the generator's kit, `out/generator`, into an installation. (P2)
-- [ ] Mark an AI-generated app's icon as such. (P3)
 - [x] More models in Settings › System: Claude Sonnet 5.6, Opus 5.6,
   and Fable 5.2, and GPT-6.2 Sol and GPT-6.3 Astra, of like cost. A
   public demo offers GPT-6 Luna alone, and shows the others grayed out,
@@ -160,19 +135,9 @@ Priorities: `(P1)` next, `(P2)` later, `(P3)` only if time allows,
 - [x] Ask a step above the model's default reasoning effort for an
   AI-generated app and a step below for a prompt under an app, along
   the efforts each model takes. Asked by the owner on 2026-12-30. (P1)
-- [ ] Fold AI-generated apps into cards at the left, as the
-  orchestrator does; they are ephemeral by default. Asked by the owner
-  on 2026-12-30. (P2)
-- [x] Compare DeepSeek V4.1 Flash and GPT-6 Luna on AI-generated apps
-  and the agent's CUJs, with reasoning kept across rounds, and record
-  it: [the agent's models, and its cache](docs/experiments/agent-models-and-cache.md). (P1)
 - [ ] The system on an iPhone's small screen: the bar, the prompt
   field, the system menu, and the apps laid out for a narrow viewport.
   Asked by the owner on 2026-12-30. (P2)
-- [x] Use one term throughout the documents: "AI-generated app", not
-  "generated app" or "an app a model writes". Identifiers and file
-  names, such as `generative-apps.md` and `Kind::Generated`, keep
-  theirs. (P2)
 - [x] A light look for the List demo, with a switch under the list, to
   judge a fade over a light app; the scene `list-light`. Asked by the
   owner on 2026-12-30. (P2)
@@ -214,6 +179,57 @@ Priorities: `(P1)` next, `(P2)` later, `(P3)` only if time allows,
   filter of egress, such as nftables in the app's network namespace or
   a proxy with an allowlist, and is not to be offered by a public
   demo. (P3)
+
+## AI-generated apps
+
+Apps a model writes from a description typed on the home screen
+([design decision 35](docs/design-decisions.md#35-a-model-writes-an-app-from-a-description-which-is-built-offline-and-runs-as-an-untrusted-app-without-a-jit),
+[AI-generated apps](docs/generative-apps.md)).
+
+- [x] Apps generated from a description typed on the home screen,
+  built offline and run without a JIT, with the internet through the
+  system
+  ([design decision 35](docs/design-decisions.md#35-a-model-writes-an-app-from-a-description-which-is-built-offline-and-runs-as-an-untrusted-app-without-a-jit)). (P1)
+- [ ] Our own coding harness for writing AI-generated apps, in place of
+  the loop in agent/src/generate/. Its first step does what the loop
+  does now, a plain loop of tool calls with the model's reasoning kept
+  across rounds, but is built to grow: planning, subagents, other tools,
+  evaluating an app. Whether it is written in TypeScript or Rust is not
+  decided; the owner leans to TypeScript, since it may also have to
+  solve problems that are not coding, where TypeScript may be the more
+  expressive. Asked by the owner on 2026-12-30. (P1)
+- [ ] A field under an AI-generated app, for the user to keep changing
+  it: a new request, such as "make the background yellow", goes to the
+  model, which edits the app's source, builds, tries, and puts the new
+  version in the old one's place. Unlike the prompt field under a
+  native app, which has the model operate the app through its tools,
+  this one changes the app itself. (P1)
+- [ ] Keep an AI-generated app's data across a new version of it. Each
+  app keeps one simple JSON value (or a few), and the model is told to
+  keep what the new version saves compatible with what the old one
+  saved, as Honu's change prompt does; the trial loads the old data
+  into the new version before it replaces the old one, and a version
+  that cannot read it is refused. (P1)
+- [ ] Go back to the version of an AI-generated app before a change:
+  keep each version's source and bundle, and an undo beside the field
+  that changes the app. (P1)
+- [ ] Decide the security proposals for AI-generated apps
+  ([open question 13](docs/open-questions.md#13-what-of-ai-generated-apps-is-not-decided)). (P1)
+- [ ] Refuse writable and executable memory to an AI-generated app with a
+  seccomp filter, on top of the JIT being off. (P2)
+- [ ] The user's real location for AI-generated apps, instead of SFO. (P2)
+- [x] Copy the generator's kit, `out/generator`, into an installation. (P2)
+- [ ] Mark an AI-generated app's icon as such. (P3)
+- [ ] Fold AI-generated apps into cards at the left, as the
+  orchestrator does; they are ephemeral by default. Asked by the owner
+  on 2026-12-30. (P2)
+- [x] Compare DeepSeek V4.1 Flash and GPT-6 Luna on AI-generated apps
+  and the agent's CUJs, with reasoning kept across rounds, and record
+  it: [the agent's models, and its cache](docs/experiments/agent-models-and-cache.md). (P1)
+- [x] Use one term throughout the documents: "AI-generated app", not
+  "generated app" or "an app a model writes". Identifiers and file
+  names, such as `generative-apps.md` and `Kind::Generated`, keep
+  theirs. (P2)
 
 ## Ports
 
