@@ -251,6 +251,93 @@ things are not protected yet; [Security](docs/security.md) lists what is
 in place, what is not, and
 [what comes next](docs/security.md#the-sandbox-step-by-step).
 
+### An AI-generated app
+
+An app that a model wrote is untrusted code that nobody has read. The
+diagram shows the layers around it, from the systemd unit outside to
+its sandbox inside, and every path it has out of them.
+
+```mermaid
+%%{init: {"flowchart": {"wrappingWidth": 420}}}%%
+flowchart TB
+    model("Model, through OpenRouter")
+
+    subgraph unit["systemd unit: no capability, NoNewPrivileges, read-only system, a filter for system calls"]
+        direction TB
+        subgraph making["Making the app"]
+            direction LR
+            agent("Agent<br/>holds the model's key")
+            tools("Generator's tools<br/>write_file, edit_file, build_and_try, finish<br/>source only: 12 files in src/ at most")
+            build("Build sandbox<br/>tsc, then bun build<br/>no network, the kit read-only,<br/>writes only the bundle")
+        end
+
+        service("Launcher service<br/>checks every message;<br/>answers only the permission net")
+
+        subgraph cgroup["cgroup: limits of memory, tasks, and CPU time"]
+            subgraph sandbox["bubblewrap sandbox"]
+                direction LR
+                app("AI-generated app<br/>Bun with its JIT off:<br/>no writable and executable memory")
+                walls("Namespaces of its own: only loopback,<br/>no other process, host name wireos<br/>Bun, its libraries, and the bundle, read-only:<br/>no /usr, no shell, no setuid file<br/>no_new_privs, no capability")
+            end
+        end
+
+        fetcher("Fetcher<br/>GET over HTTPS, public addresses only,<br/>each redirect checked,<br/>pictures re-encoded as PNG")
+    end
+
+    display("Display in the browser<br/>draws a scene graph, data:<br/>none of the app's code runs there")
+    internet("Public hosts")
+    stopped("Stopped: sockets, DNS, and UDP;<br/>other hosts and the machine's sockets;<br/>shells, sudo, and FFI")
+
+    model <-- "tool calls" --> agent
+    agent -- "source" --> tools
+    tools --> build
+    build -- "one bundle" --> app
+    app <-- "ViewWire stream and<br/>system channel: one socket" --> service
+    service -- "validated layers" --> display
+    service -- "net.fetch: https, port 443,<br/>a host the app declared<br/>and the user allowed,<br/>4 at once, 60 a minute" --> fetcher
+    fetcher <-- "HTTPS" --> internet
+    fetcher -. "pictures, by a random token" .-> display
+    app -. "anything else" .-x stopped
+
+    linkStyle 9 stroke:#dc2626,stroke-width:3px
+    style unit fill:#f8fafc,stroke:#94a3b8,stroke-width:2px,color:#111827
+    style making fill:#f1f5f9,stroke:#64748b,stroke-width:2px,color:#111827
+    style cgroup fill:#ffedd5,stroke:#ea580c,stroke-width:3px,color:#111827
+    style sandbox fill:#fef3c7,stroke:#d97706,stroke-width:3px,color:#111827
+    style model fill:#e0e7ff,stroke:#4f46e5,stroke-width:3px,color:#111827
+    style agent fill:#e0e7ff,stroke:#4f46e5,stroke-width:3px,color:#111827
+    style tools fill:#d1fae5,stroke:#059669,stroke-width:3px,color:#111827
+    style build fill:#fef3c7,stroke:#d97706,stroke-width:3px,color:#111827
+    style service fill:#d1fae5,stroke:#059669,stroke-width:3px,color:#111827
+    style app fill:#cffafe,stroke:#0891b2,stroke-width:3px,color:#111827
+    style walls fill:#fffbeb,stroke:#d97706,stroke-width:1px,color:#111827
+    style fetcher fill:#e0e7ff,stroke:#4f46e5,stroke-width:3px,color:#111827
+    style display fill:#fee2e2,stroke:#dc2626,stroke-width:3px,color:#111827
+    style internet fill:#f1f5f9,stroke:#64748b,stroke-width:2px,color:#111827
+    style stopped fill:#fecaca,stroke:#dc2626,stroke-width:3px,stroke-dasharray:6 4,color:#111827
+```
+
+The model writes only source, in TypeScript, through the generator's
+tools, and the build runs in a sandbox with no network. The
+app then runs in a sandbox of its own, which holds Bun, the libraries
+Bun loads, and the bundle, read-only, and nothing else of the machine
+([design decision 37](docs/design-decisions.md#37-an-ai-generated-app-sees-its-runtimes-libraries-and-nothing-else-of-usr)):
+no shell, no setuid program, and with the JIT off, no memory that is
+both writable and executable
+([design decision 35](docs/design-decisions.md#35-a-model-writes-an-app-from-a-description-which-is-built-offline-and-runs-as-an-untrusted-app-without-a-jit)).
+It has no network interface but loopback, so `fetch`, a socket, and a DNS
+lookup all fail. Its one channel is the socket
+to the launcher service, which checks every message: the display gets a
+scene graph as data, never HTML or JavaScript, and the one request
+answered is `net.fetch`, which the fetcher makes for it from the hosts
+it declared and the user allowed.
+
+The tests try each of those ways out from inside the sandbox, and each
+must fail; [Security](docs/security.md#an-ai-generated-app) lists them,
+and [AI-generated apps](docs/generative-apps.md#security) gives the
+design. A seccomp filter for each app is not in place yet: only the
+systemd unit's filter, beneath every app, limits system calls.
+
 ## Building and running
 
 The system is five repositories. This one holds the server, the

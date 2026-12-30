@@ -198,6 +198,85 @@ container image，並且可以寫入自己的家目錄，每次啟動時家目�
 更多強化（hardening），也有些東西目前尚未受到保護；[安全性](../../security.md)列出了
 哪些已經就位、哪些還沒有，以及[接下來要做什麼](../../security.md#the-sandbox-step-by-step)。
 
+### AI 生成的 app
+
+模型寫出的 app 是沒有人讀過的不受信任程式碼。下圖由外而內畫出包住它的每一層，從外側的
+systemd unit 到內側它自己的沙箱，以及它能離開這些層的每一條路徑。
+
+```mermaid
+%%{init: {"flowchart": {"wrappingWidth": 420}}}%%
+flowchart TB
+    model("Model, through OpenRouter")
+
+    subgraph unit["systemd unit: no capability, NoNewPrivileges, read-only system, a filter for system calls"]
+        direction TB
+        subgraph making["Making the app"]
+            direction LR
+            agent("Agent<br/>holds the model's key")
+            tools("Generator's tools<br/>write_file, edit_file, build_and_try, finish<br/>source only: 12 files in src/ at most")
+            build("Build sandbox<br/>tsc, then bun build<br/>no network, the kit read-only,<br/>writes only the bundle")
+        end
+
+        service("Launcher service<br/>checks every message;<br/>answers only the permission net")
+
+        subgraph cgroup["cgroup: limits of memory, tasks, and CPU time"]
+            subgraph sandbox["bubblewrap sandbox"]
+                direction LR
+                app("AI-generated app<br/>Bun with its JIT off:<br/>no writable and executable memory")
+                walls("Namespaces of its own: only loopback,<br/>no other process, host name wireos<br/>Bun, its libraries, and the bundle, read-only:<br/>no /usr, no shell, no setuid file<br/>no_new_privs, no capability")
+            end
+        end
+
+        fetcher("Fetcher<br/>GET over HTTPS, public addresses only,<br/>each redirect checked,<br/>pictures re-encoded as PNG")
+    end
+
+    display("Display in the browser<br/>draws a scene graph, data:<br/>none of the app's code runs there")
+    internet("Public hosts")
+    stopped("Stopped: sockets, DNS, and UDP;<br/>other hosts and the machine's sockets;<br/>shells, sudo, and FFI")
+
+    model <-- "tool calls" --> agent
+    agent -- "source" --> tools
+    tools --> build
+    build -- "one bundle" --> app
+    app <-- "ViewWire stream and<br/>system channel: one socket" --> service
+    service -- "validated layers" --> display
+    service -- "net.fetch: https, port 443,<br/>a host the app declared<br/>and the user allowed,<br/>4 at once, 60 a minute" --> fetcher
+    fetcher <-- "HTTPS" --> internet
+    fetcher -. "pictures, by a random token" .-> display
+    app -. "anything else" .-x stopped
+
+    linkStyle 9 stroke:#dc2626,stroke-width:3px
+    style unit fill:#f8fafc,stroke:#94a3b8,stroke-width:2px,color:#111827
+    style making fill:#f1f5f9,stroke:#64748b,stroke-width:2px,color:#111827
+    style cgroup fill:#ffedd5,stroke:#ea580c,stroke-width:3px,color:#111827
+    style sandbox fill:#fef3c7,stroke:#d97706,stroke-width:3px,color:#111827
+    style model fill:#e0e7ff,stroke:#4f46e5,stroke-width:3px,color:#111827
+    style agent fill:#e0e7ff,stroke:#4f46e5,stroke-width:3px,color:#111827
+    style tools fill:#d1fae5,stroke:#059669,stroke-width:3px,color:#111827
+    style build fill:#fef3c7,stroke:#d97706,stroke-width:3px,color:#111827
+    style service fill:#d1fae5,stroke:#059669,stroke-width:3px,color:#111827
+    style app fill:#cffafe,stroke:#0891b2,stroke-width:3px,color:#111827
+    style walls fill:#fffbeb,stroke:#d97706,stroke-width:1px,color:#111827
+    style fetcher fill:#e0e7ff,stroke:#4f46e5,stroke-width:3px,color:#111827
+    style display fill:#fee2e2,stroke:#dc2626,stroke-width:3px,color:#111827
+    style internet fill:#f1f5f9,stroke:#64748b,stroke-width:2px,color:#111827
+    style stopped fill:#fecaca,stroke:#dc2626,stroke-width:3px,stroke-dasharray:6 4,color:#111827
+```
+
+模型只能透過 generator 的工具寫 TypeScript 原始碼，建置則在沒有網路的沙箱裡
+進行。之後 app 跑在自己的沙箱裡，裡面只有以唯讀方式掛載的 Bun、Bun 載入的函式庫和 bundle，
+機器上的其他東西一概沒有（[設計決策 37](../../design-decisions.md#37-an-ai-generated-app-sees-its-runtimes-libraries-and-nothing-else-of-usr)）：沒有 shell、
+沒有 setuid 程式；JIT 關閉，所以沒有同時可寫又可執行的記憶體
+（[設計決策 35](../../design-decisions.md#35-a-model-writes-an-app-from-a-description-which-is-built-offline-and-runs-as-an-untrusted-app-without-a-jit)）。
+它除了 loopback 之外沒有任何網路介面，所以 `fetch`、socket 和 DNS 查詢
+都會失敗。它唯一的通道是通往 launcher service 的 socket，service 會檢查每一則訊息：display
+收到的是以資料表示的 scene graph，絕不是 HTML 或 JavaScript；唯一會被回應的 request 是
+`net.fetch`，由 fetcher 代它向它宣告過、使用者也允許的主機抓取。
+
+測試會從沙箱內部逐一嘗試這些出路，每一條都必須失敗；[安全性](../../security.md#an-ai-generated-app)
+列出了這些測試，[AI 生成的 app](../../generative-apps.md#security) 說明了設計。每個 app 各自的
+seccomp filter 尚未就位：目前只有位於所有 app 之下的 systemd unit 的 filter 在限制 system call。
+
 ## 建置與執行
 
 整個系統分成五個 repository。這一個放的是伺服器、launcher service、launcher
