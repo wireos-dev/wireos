@@ -243,6 +243,19 @@ mod tests {
         drop(app);
     }
 
+    /// As on the ViewWire stream: the kernel closes a descriptor that an
+    /// app attaches to a request, and the request is read.
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn a_descriptor_an_app_sends_is_not_kept() {
+        use crate::descriptors::testing::{send_with_descriptor, write_end_is_held};
+        let (mut link, app, viewwire) = link();
+        let pipe = send_with_descriptor(&app, b"\x02\0\0\0{}");
+        assert_eq!(link.receive().unwrap(), b"{}");
+        assert!(!link.is_closed() && !is_shut_down(&viewwire));
+        assert!(!write_end_is_held(&pipe), "the service kept the descriptor");
+    }
+
     #[test]
     fn an_app_that_closes_its_channel_is_stopped() {
         let (mut link, app, viewwire) = link();

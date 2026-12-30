@@ -406,6 +406,25 @@ mod tests {
         drop(link);
     }
 
+    /// An app's one channel is its socket: a descriptor it attaches to a
+    /// message, to hand the service a socket or a file of its own, is
+    /// closed by the kernel as the message is read, since the service
+    /// reads with no room for one, and the message itself is taken.
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn a_descriptor_a_child_sends_is_not_kept() {
+        use crate::descriptors::testing::{send_with_descriptor, write_end_is_held};
+        let (ours, theirs) = UnixStream::pair().unwrap();
+        ours.set_nonblocking(true).unwrap();
+        let child = Command::new("sleep").arg("60").spawn().unwrap();
+        let mut link = ProcessLink::new(child, ours, None);
+        let empty = AppToDisplay::default().encode_to_vec();
+        let pipe = send_with_descriptor(&theirs, &frame(&empty).unwrap());
+        assert_eq!(wait(&mut link), Some(empty));
+        assert!(!link.is_closed());
+        assert!(!write_end_is_held(&pipe), "the service kept the descriptor");
+    }
+
     #[test]
     fn a_child_that_sends_what_the_display_would_reject_is_stopped() {
         let mut link = echo();

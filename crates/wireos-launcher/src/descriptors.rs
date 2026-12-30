@@ -207,6 +207,66 @@ pub(crate) mod testing {
         assert_eq!(high, HIGH, "descriptor {HIGH} was taken");
         true
     }
+
+    /// Sends `bytes` over `socket` with the write end of a new pipe
+    /// attached, as `SCM_RIGHTS`, as an app could try to hand the
+    /// service a descriptor, and closes this process's copy of it.
+    /// Returns the pipe's read end, for [`write_end_is_held`].
+    pub fn send_with_descriptor(
+        socket: &std::os::unix::net::UnixStream,
+        bytes: &[u8],
+    ) -> std::io::PipeReader {
+        use std::os::fd::AsRawFd;
+
+        let (reader, writer) = std::io::pipe().unwrap();
+        let fd = writer.as_raw_fd();
+        let mut space = [0u64; 8];
+        let mut iov = libc::iovec {
+            iov_base: bytes.as_ptr().cast_mut().cast(),
+            iov_len: bytes.len(),
+        };
+        // SAFETY: the header points at `iov` and `space`, which outlive
+        // the call; `space` holds a control message for one descriptor,
+        // which the CMSG macros fill within the length they computed.
+        let sent = unsafe {
+            let mut header: libc::msghdr = std::mem::zeroed();
+            header.msg_iov = &mut iov;
+            header.msg_iovlen = 1;
+            header.msg_control = space.as_mut_ptr().cast();
+            header.msg_controllen = libc::CMSG_SPACE(size_of::<i32>() as u32) as usize;
+            let control = libc::CMSG_FIRSTHDR(&header);
+            (*control).cmsg_level = libc::SOL_SOCKET;
+            (*control).cmsg_type = libc::SCM_RIGHTS;
+            (*control).cmsg_len = libc::CMSG_LEN(size_of::<i32>() as u32) as usize;
+            libc::CMSG_DATA(control).cast::<i32>().write_unaligned(fd);
+            libc::sendmsg(socket.as_raw_fd(), &header, 0)
+        };
+        assert_eq!(
+            sent,
+            bytes.len() as isize,
+            "{}",
+            std::io::Error::last_os_error()
+        );
+        drop(writer);
+        reader
+    }
+
+    /// Whether any process still holds the write end of the pipe that
+    /// `reader` reads: a read that would wait says one does, the end of
+    /// the pipe that none does.
+    pub fn write_end_is_held(reader: &std::io::PipeReader) -> bool {
+        use std::io::Read;
+        use std::os::fd::AsRawFd;
+
+        // SAFETY: `fcntl` takes integers only, on a descriptor `reader`
+        // owns.
+        unsafe { libc::fcntl(reader.as_raw_fd(), libc::F_SETFL, libc::O_NONBLOCK) };
+        match (&*reader).read(&mut [0; 1]) {
+            Ok(0) => false,
+            Err(error) if error.kind() == std::io::ErrorKind::WouldBlock => true,
+            other => panic!("the pipe said {other:?}"),
+        }
+    }
 }
 
 #[cfg(all(test, target_os = "linux"))]
