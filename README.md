@@ -14,7 +14,7 @@
 in two ways. Under Calendar, Reminders, and Notes, native WireOS apps,
 is a prompt field: say what to do, such as "Lunch with Amy on Friday
 at noon", and the agent does it with that app's tools. On the home
-screen, describe an app in one sentence, and the agent writes it,
+screen, describe an app you want in one line, and the agent writes it,
 builds it, and runs it in a sandbox. The demo also has a fully
 functional terminal, Ghostty, ported from the Linux world; a
 calculator; and a few demo apps with live animations.

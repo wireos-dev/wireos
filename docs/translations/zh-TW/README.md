@@ -13,7 +13,7 @@
 
 **試試 demo：<https://demo.wireos.dev>**。AI agent 在裡面有兩種用法。WireOS 原生 app
 Calendar、Reminders 和 Notes 底下各有一個提示欄：說出要做什麼，例如「星期五中午和 Amy
-吃午餐」，agent 就會用這個 app 的工具去做。在主畫面上用一句話描述一個 app，agent 就會
+吃午餐」，agent 就會用這個 app 的工具去做。在主畫面上用一行字描述你想要的 app，agent 就會
 寫出它、建置它，並在沙箱裡執行。demo 裡還有功能完整的終端機 Ghostty，移植自 Linux
 世界；計算機；以及幾個有即時動畫的 demo app。
 
