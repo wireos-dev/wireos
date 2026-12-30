@@ -28,6 +28,11 @@ one-line summary.
 
 ### Added
 
+- The Terminal can be typed into on an iPad or a phone without a
+  physical keyboard: a tap on it brings up the on-screen keyboard, and
+  what is typed, dictated, or composed with an IME reaches the shell
+  as keys. A tap on the bar puts the keyboard away.
+  `scripts/test-onscreen-keyboard.py` checks it in Chromium as an iPad.
 - The line under a prompt field says, every second while the agent
   works, the time since the prompt began and the tokens so far, such
   as "42 s · ~12,345 tokens", those of the request that streams
