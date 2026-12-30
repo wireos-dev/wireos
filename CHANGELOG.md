@@ -221,6 +221,10 @@ one-line summary.
 
 ### Fixed
 
+- On an iPhone, the page no longer stays zoomed in, clipped on every
+  side, after the home screen's "Create an app for me…" field or any
+  other text field had the focus and the keyboard was dismissed: ViewWire's
+  web display keeps Safari from zooming in on a field.
 - Settings lists the apps with their names at the left of each row,
   as a list reads, and no longer centered.
 
