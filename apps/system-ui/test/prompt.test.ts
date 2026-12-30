@@ -185,6 +185,49 @@ test("the cost says the share of the prompts' tokens read from the cache", () =>
   );
 });
 
+/** The color of the first text equal to `text`, as `0xrrggbb`. */
+function colorOf(harness: Harness, text: string): number {
+  const drawn = harness.bench
+    .draw()
+    .find((one) => one.kind === "text" && one.text === text);
+  const [r, g, b] = drawn?.color ?? [0, 0, 0];
+  return (
+    (Math.round(r * 255) << 16) |
+    (Math.round(g * 255) << 8) |
+    Math.round(b * 255)
+  );
+}
+
+test("a cache share under 80% is said in red, and the rest of the line as before", () => {
+  const harness = new Harness();
+  const low = { ...USAGE, promptTokens: 1000, cachedTokens: 790 };
+  show(harness, view("idle", [], low));
+  expect(harness.texts()).toEqual([
+    "Claude Sonnet 5.6 \u00b7 1,240 tokens \u00b7 ",
+    "79% cached",
+    " \u00b7 $0.0040",
+  ]);
+  const red = colorOf(harness, "79% cached");
+  const dim = colorOf(harness, " \u00b7 $0.0040");
+  expect(red).toBe(0xff5f57);
+  expect(dim).not.toBe(red);
+  // The three pieces read as one line, left to right.
+  const [x1, y1, w1] = harness.bench.rectOf("79% cached");
+  const [x2, y2] = harness.bench.rectOf(" \u00b7 $0.0040");
+  expect(x2).toBeGreaterThanOrEqual(x1 + w1 - 1);
+  expect(y2).toBe(y1);
+  // At 80% it is one line in one color.
+  show(harness, view("idle", [], { ...low, cachedTokens: 800 }));
+  expect(harness.texts()).toEqual([
+    "Claude Sonnet 5.6 \u00b7 1,240 tokens \u00b7 80% cached \u00b7 $0.0040",
+  ]);
+  // On the home screen as well, centered.
+  show(harness, { ...view("idle", [], low), place: "home", height: 96 });
+  expect(colorOf(harness, "79% cached")).toBe(0xff5f57);
+  const [x, , width] = harness.bench.rectOf("79% cached");
+  expect(Math.abs(x + width / 2 - 400)).toBeLessThan(200);
+});
+
 test("a question of the model asks for a reply in the same field", () => {
   const harness = new Harness();
   show(

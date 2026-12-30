@@ -83,6 +83,8 @@ export const HOME_PLACEHOLDER = "Create an app for me\u2026";
 const TEXT = hex(0xe6e9ef);
 const DIM = hex(0x8b93a1);
 const FAILED = hex(0xff8a80);
+/** The cache share in the line under the field, when it is low. */
+const CACHE_LOW = hex(0xff5f57);
 const STRIP = rgba(0.12, 0.13, 0.16, 0.92);
 const CARD = rgba(0.16, 0.18, 0.22, 0.9);
 const FIELD = rgba(1, 1, 1, 0.1);
@@ -105,6 +107,36 @@ export const CONVERSATION = ScrollId.create();
 /** The field, to give it the focus. */
 export const FIELD_ID = FieldId.create();
 
+/** The share of the prompts' tokens read from the cache, in percent,
+ * below which the line under the field says it in red: most of a
+ * conversation's prompt is the same from one request to the next, and a
+ * lower share means the cache is being missed and paid for. */
+export const CACHE_LOW_PERCENT = 80;
+
+/** The words of `usage`'s cache share, "72% cached", and its percent;
+ * nothing if no prompt tokens were counted. */
+function cacheShare(
+  usage: PromptUsage,
+): { readonly text: string; readonly percent: number } | undefined {
+  if (usage.promptTokens <= 0) {
+    return undefined;
+  }
+  const share = Math.min(usage.cachedTokens / usage.promptTokens, 1);
+  const percent = Math.round(share * 100);
+  return { text: `${percent}% cached`, percent };
+}
+
+/** The words of `usage`'s cache share if it is low enough to be said in
+ * red. */
+export function lowCacheText(
+  usage: PromptUsage | undefined,
+): string | undefined {
+  const share = usage === undefined ? undefined : cacheShare(usage);
+  return share !== undefined && share.percent < CACHE_LOW_PERCENT
+    ? share.text
+    : undefined;
+}
+
 /** What a prompt cost, as the line under the field says it: the model,
  * the tokens, the share of the prompts' tokens that the provider read
  * from its cache, the dollars, and the connection's total when there
@@ -117,9 +149,9 @@ export function costText(
     `$${cost < 0.01 ? cost.toFixed(4) : cost.toFixed(3)}`;
   const tokens = usage.tokens.toLocaleString("en-US");
   const parts = [usage.model, `${tokens} tokens`];
-  if (usage.promptTokens > 0) {
-    const share = Math.min(usage.cachedTokens / usage.promptTokens, 1);
-    parts.push(`${Math.round(share * 100)}% cached`);
+  const share = cacheShare(usage);
+  if (share !== undefined) {
+    parts.push(share.text);
   }
   parts.push(dollars(usage.cost));
   if (total.cost > usage.cost + 1e-9) {
@@ -269,6 +301,49 @@ export class PromptArea {
         }
         return cost === "" ? view.model : cost;
     }
+  }
+
+  /** The line under the field, `line`, in one label, or in three when
+   * it ends with a low cache share, which is drawn in red. */
+  private statusLine<Msg>(
+    view: PromptView,
+    line: string,
+    centered: boolean,
+  ): View<Msg> {
+    const label = (text: string, color: Line["color"], fill: boolean) =>
+      element<Msg>(
+        new Label(text, {
+          font: { size: STATUS_SIZE },
+          color,
+          ...(centered ? { alignment: HorizontalAlignment.CENTER } : {}),
+        }),
+        {
+          sizing: { width: fill ? "fill" : "fit", height: "fit" },
+          style: { pointerTransparent: true },
+        },
+      );
+    const low = view.keyMissing === true ? undefined : lowCacheText(view.usage);
+    // The cost is at the end of the line, so the last match is its own,
+    // and not words of the reply before it.
+    const at = low === undefined ? -1 : line.lastIndexOf(low);
+    if (low === undefined || at < 0) {
+      return label(line, DIM, true);
+    }
+    const before = line.slice(0, at);
+    const after = line.slice(at + low.length);
+    const parts = [
+      ...(before === "" ? [] : [label(before, DIM, false)]),
+      label(low, CACHE_LOW, false),
+      ...(after === "" ? [] : [label(after, DIM, false)]),
+    ];
+    return element<Msg>(
+      new Row({ horizontal: centered ? "center" : "start" }),
+      {
+        sizing: { width: "fill", height: "fit" },
+        style: { pointerTransparent: true },
+        children: parts,
+      },
+    );
   }
 
   /** The conversation over the app, above the field. */
@@ -475,17 +550,7 @@ export class PromptArea {
           width: pillWidth,
           height: view.height - PILL_HEIGHT - 2 * MARGIN,
         },
-        children: element<Msg>(
-          new Label(line ?? "", {
-            font: { size: STATUS_SIZE },
-            color: DIM,
-            alignment: HorizontalAlignment.CENTER,
-          }),
-          {
-            sizing: { width: "fill", height: "fit" },
-            style: { pointerTransparent: true },
-          },
-        ),
+        children: this.statusLine<Msg>(view, line ?? "", true),
       },
     );
     const pill = element<Msg>(new Stack(), {
@@ -549,13 +614,7 @@ export class PromptArea {
           width: "fill",
           height: view.height - FIELD_HEIGHT - (3 * MARGIN) / 2,
         },
-        children: element<Msg>(
-          new Label(line ?? "", { font: { size: STATUS_SIZE }, color: DIM }),
-          {
-            sizing: { width: "fill", height: "fit" },
-            style: { pointerTransparent: true },
-          },
-        ),
+        children: this.statusLine<Msg>(view, line ?? "", false),
       },
     );
     const strip = element<Msg>(

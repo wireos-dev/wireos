@@ -204,7 +204,10 @@ from its cache over all the prompt tokens sent, as OpenRouter reports
 them (`prompt_tokens_details.cached_tokens` of `prompt_tokens`, which
 counts them), summed over the requests: the part of what was sent that
 was billed at the cache's price, a tenth or so of the rest, and so how
-much of the cost the cache saved. The service's log line of each
+much of the cost the cache saved. Under 80% the share is drawn in
+red, the rest of the line as it is: most of what is sent is the same
+from one request to the next, so a lower share says the cache is being
+missed and paid for. The service's log line of each
 prompt says the same tokens. The model's
 name is OpenRouter's, without the provider before the colon. A user who
 pays for the key sees what each request costs; a request that cost

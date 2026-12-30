@@ -41,8 +41,8 @@ one-line summary.
 - The line under the prompt field, and under the home screen's field
   while an app is generated, says the share of the prompts' tokens that
   the provider read from its cache, "· 72% cached", as OpenRouter
-  reports it; the agent's trace and the service's log line of each
-  prompt have the counts.
+  reports it, in red when it is under 80%; the agent's trace and the
+  service's log line of each prompt have the counts.
 - A prompt field under an app with tools, Calendar, Reminders, and
   Notes, when a model is set: the user says what to do in that app, in
   words, and a model, through OpenRouter, does it with that app's tools
