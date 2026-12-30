@@ -97,6 +97,12 @@ Priorities: `(P1)` next, `(P2)` later, `(P3)` only if time allows,
   built offline and run without a JIT, with the internet through the
   system
   ([design decision 35](docs/design-decisions.md#35-a-model-writes-an-app-from-a-description-which-is-built-offline-and-runs-as-an-untrusted-app-without-a-jit)). (P1)
+- [ ] Our own coding harness for writing AI-generated apps, in place of
+  the loop in agent/src/generate/. Its first step does what the loop
+  does now, a plain loop of tool calls with the model's reasoning kept
+  across rounds, but is built to grow: planning, subagents, other tools,
+  evaluating an app. Whether it is written in TypeScript or Rust is not
+  decided. Asked by the owner on 2026-12-30. (P1)
 - [ ] Decide the security proposals for AI-generated apps
   ([open question 13](docs/open-questions.md#13-what-of-ai-generated-apps-is-not-decided)). (P1)
 - [ ] Refuse writable and executable memory to an AI-generated app with a
