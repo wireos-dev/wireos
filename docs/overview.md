@@ -18,7 +18,7 @@
   description typed on the home screen, built offline and run as
   untrusted apps without a JIT, with the internet through the system;
   a large section on security, mostly proposals (0.9.0)
-- [Running WireOS on the user's device](on-device.md): what macOS,
+- [Running WireOS on the user's device](server-on-device.md): what macOS,
   Windows, Android, iOS, and iPadOS allow for running the server on the
   device, and the tentative decision to offer it on macOS and Windows
   only, in a Linux VM

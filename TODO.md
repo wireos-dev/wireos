@@ -46,7 +46,7 @@ Priorities: `(P1)` next, `(P2)` later, `(P3)` only if time allows.
   Mac with no server of one's own, and then one for Windows; the
   server runs in a small Linux VM in each. Android, iOS, and iPadOS
   stay displays. Why, platform by platform:
-  [Running WireOS on the user's device](docs/on-device.md). Asked by
+  [Running WireOS on the user's device](docs/server-on-device.md). Asked by
   the owner on 2026-12-30. (P3)
 
 ## Apps
@@ -373,7 +373,7 @@ and run on Bun, each built into one executable
   runtime, and an installed version takes 2.4 GB. One Bun bound
   read-only into every sandbox, as AI-generated apps already run, is
   shared code as `/usr` already is; each app keeps its own bundle and
-  sandbox. (P3)
+  sandbox. (P1)
 
 ## Isolation
 

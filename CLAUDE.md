@@ -366,6 +366,15 @@ back to Sun Microsystems' Project Looking Glass.
   service's data, not the installation's. A reverse proxy such as Caddy
   is configured by the machine's administrator, not by the installation.
 
+## Failures are said, not hidden
+
+When something cannot work, say so where the user looks, and never
+take it away silently: a user may try a feature once, and a missing
+control reads as no such feature. A prompt field without an OpenRouter
+API key stays, grayed out, and says that the key is missing; a failed
+step says what failed and what to do. The log says it too, but the log
+is for the administrator, not instead of the screen.
+
 ## Language
 
 All documentation and all code comments must be written in English. This
