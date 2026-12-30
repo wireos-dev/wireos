@@ -50,7 +50,7 @@ the command it runs. `--demo` starts the system as a public demo runs
 it, with the launcher app as the home screen and no model; later it is
 also to leave out registration and login.
 
-With `.config/openrouter.toml` in the checkout, the model's key and ID
+With `.config/openrouter.toml` in the checkout, the model's key
 ([.config/README.md](../.config/README.md)), the script passes its path
 as `WIREOS_MODEL_CONFIG`, and an app with tools has a prompt field
 under it ([LLM integration](llm-integration.md)). `--demo` sets no

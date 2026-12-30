@@ -55,8 +55,9 @@ sequenceDiagram
 ```
 
 1. **The agent** gets a prompt of the kind `generate`. It asks the
-   generator's model, `generator_model` in `.config/openrouter.toml`,
-   or `WIREOS_GENERATOR_MODEL`, or else `model`. Its system prompt is
+   model the prompt names: the system's setting of the model, chosen
+   in the Settings app, the same as under an app, or
+   `WIREOS_OPENROUTER_MODEL` in an experiment. Its system prompt is
    what an app is, how to work, the user's time and time zone, the
    user's location ([below](#location)), and
    [the reference](../agent/src/generate/reference.md): the API of

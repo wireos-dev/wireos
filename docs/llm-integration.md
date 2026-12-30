@@ -256,12 +256,22 @@ the open app, so the app called is the one on the screen.
 
 ## Where the settings are
 
-One file, TOML, with the key and the model:
+One file, TOML, with the key:
 
 ```toml
 api_key = "sk-or-v1-..."
-model = "anthropic/claude-sonnet-5.6"
 ```
+
+Which model is asked is not in it: it is the system's setting Model,
+under System in the Settings app
+([design decision 36](design-decisions.md#36-the-model-is-a-setting-of-the-system-and-the-file-keeps-only-the-key)),
+whose one choice for now is GPT-6 Luna, `openai/gpt-6-luna`. The service
+reads it as it sends each prompt, which names the model to the agent,
+so a change takes effect with the next prompt. A `model` or
+`generator_model` line in an older file is ignored, and the log says
+so. For experiments, `WIREOS_OPENROUTER_MODEL` in the server's
+environment names another of OpenRouter's IDs in place of the setting,
+for the field under an app and for writing apps alike.
 
 The launcher service reads it as it starts, refuses one that others can
 read, a mode other than 600 or owned by another user, and then runs with
@@ -345,7 +355,8 @@ every child inherits an environment.
 
 The same agent writes an app from a description typed in the home
 screen's field, with the launcher service's tools of the generator and
-the model `generator_model`; [Generated apps](generative-apps.md) has
+the same model;
+[Generated apps](generative-apps.md) has
 the design.
 
 ## Where 0.9.0 differs from the draft

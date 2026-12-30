@@ -7,7 +7,7 @@ here is ignored, so nothing added here is committed or pushed, and
 
 | File | What it holds |
 | --- | --- |
-| `openrouter.toml` | The OpenRouter API key, `api_key`, the model to ask, `model`, and the model that writes apps, `generator_model`, if another. Must be mode 600 |
+| `openrouter.toml` | The OpenRouter API key, `api_key`. Must be mode 600 |
 
 ## openrouter.toml
 
@@ -17,21 +17,38 @@ it:
 ```sh
 cp .config/openrouter.toml.example .config/openrouter.toml
 chmod 600 .config/openrouter.toml
-# then edit api_key and model in .config/openrouter.toml
+# then edit api_key in .config/openrouter.toml
 ```
 
 ```toml
 api_key = "sk-or-v1-..."
-model = "anthropic/claude-sonnet-5.6"
 ```
 
 A file that others can read, a mode other than 600, is refused: the
 system then runs without a model, and says why in its log.
 
-`model` is one of OpenRouter's model IDs, such as:
+Which model is asked is not in this file: it is chosen in the Settings
+app, Model under System
+([design decision 36](../docs/design-decisions.md#36-the-model-is-a-setting-of-the-system-and-the-file-keeps-only-the-key)).
+A `model` or `generator_model` line left in an older file is ignored,
+and the log says so; delete it.
+
+For experiments, `WIREOS_OPENROUTER_MODEL` in the server's environment
+names another of OpenRouter's model IDs in place of the setting, for
+the prompt field under an app and for writing apps from the home screen
+([Generated apps](../docs/generative-apps.md)) alike. For example:
+
+```sh
+WIREOS_OPENROUTER_MODEL=anthropic/claude-sonnet-5.6 scripts/start-world.sh --listen 127.0.0.1:8081
+WIREOS_OPENROUTER_MODEL=deepseek/deepseek-v4.1-flash-1214 \
+    uv run --with playwright scripts/test-generated-apps.py --no-build
+```
+
+Some of the IDs that were tried:
 
 | Model | ID |
 | --- | --- |
+| GPT-6 Luna | `openai/gpt-6-luna` |
 | Claude Opus 5.6 | `anthropic/claude-opus-5.6` |
 | Claude Sonnet 5.6 | `anthropic/claude-sonnet-5.6` |
 | DeepSeek V4.1 Flash, of 2026-12-14 | `deepseek/deepseek-v4.1-flash-1214` |
@@ -39,15 +56,3 @@ system then runs without a model, and says why in its log.
 An ID with a date, as DeepSeek's here, names one release, which does
 not change under you; `deepseek/deepseek-v4.1-flash` follows the
 newest. <https://openrouter.ai/models> lists them all.
-
-`generator_model`, optional, is the model that writes an app from what
-the user types on the home screen
-([Generated apps](../docs/generative-apps.md)); without it, `model` does.
-`WIREOS_GENERATOR_MODEL` in the server's environment names another for
-a run, without editing the file. DeepSeek V4.1 Flash writes the apps of
-the examples for about a cent each; Claude Sonnet for about 15 cents.
-
-```toml
-generator_model = "deepseek/deepseek-v4.1-flash-1214"
-```
-

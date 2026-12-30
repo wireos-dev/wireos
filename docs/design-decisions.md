@@ -1406,7 +1406,9 @@ left open: where the agent runs, and what the user approves.
   `_meta`, and its calls are given 5 minutes.
 - **The cost of each request**, as OpenRouter reports it, is shown under
   the field.
-- **The settings are one TOML file**, `api_key` and `model`, mode 600:
+- **The settings are one TOML file**, `api_key`, mode 600 (the model
+  was in it too, until
+  [design decision 36](#36-the-model-is-a-setting-of-the-system-and-the-file-keeps-only-the-key)):
   `.config/openrouter.toml` in a checkout, and in an installation
   `/opt/wireos/config/openrouter.toml`, root's, which systemd gives the
   service with `LoadCredential=`. A public demo has none unless
@@ -1458,9 +1460,10 @@ model writes it; [Generated apps](generative-apps.md) has the design.
   question the service draws itself, over the bar; the fetcher, a
   process of the system's with a network, fetches from public addresses
   only, and a picture is served on the WireOS origin.
-- **The model is configurable apart**: `generator_model`, or
-  `WIREOS_GENERATOR_MODEL`, or else `model`. A budget of $2 and 40
-  rounds a prompt.
+- **The model is the system's setting**, the same as under an app
+  ([design decision 36](#36-the-model-is-a-setting-of-the-system-and-the-file-keeps-only-the-key));
+  until then it was configurable apart, `generator_model` in the file
+  or `WIREOS_GENERATOR_MODEL`. A budget of $2 and 40 rounds a prompt.
 - **The user's location is SFO** until there is a real one.
 
 | Alternative | Why not |
@@ -1472,3 +1475,47 @@ model writes it; [Generated apps](generative-apps.md) has the design.
 | A generated app with its own network | It could reach the server's network and send what it has anywhere; the fetcher refuses private addresses, and the user sees each host |
 | A fetch of any host, without a question | A prompt-injected app could send its data anywhere |
 | The JIT on, for speed | A JIT is the most common way from a bug in the engine to code execution, and the apps are untrusted; a UI does not need the speed |
+
+## 36. The model is a setting of the system, and the file keeps only the key
+
+**Decided:** 2026-12-30, for 0.9.0
+
+Which model the agent asks is the user's choice, made in the Settings
+app, Model under System, and not a line of `.config/openrouter.toml`.
+
+- **A choice among models that were tried**: an `enum` of OpenRouter's
+  IDs in the system's declaration, `crates/wireos-launcher/src/settings/system.json`,
+  each with its title. The one choice for now is GPT-6 Luna,
+  `openai/gpt-6-luna`; another is a line in `enum` and one in
+  `enumTitles`, added once an experiment
+  ([docs/experiments](experiments)) finds it good enough at the agent's
+  CUJs and at writing apps. A model chosen under a declaration that
+  later dropped it reads as the default, as any choice does
+  ([design decision 31](#31-every-apps-settings-are-app-key-value-in-one-store-that-the-system-keeps)).
+- **One model for both fields**, the one under an app and the one that
+  writes apps: two settings would ask the user a question that only
+  experiments answer.
+- **Named with each prompt**: the service reads the setting as it sends
+  `agent.prompt`, which carries the model; `agent.start` carries the
+  key alone. A change takes effect with the next prompt, in the agent
+  that runs, and the field names the new model at once.
+- **The file keeps what is secret or of the installation**: `api_key`,
+  and `base_url` for another server of the API. A `model` or
+  `generator_model` line in an older file is ignored, and the log says
+  that the model is chosen in the Settings app.
+- **A variable for experiments**: `WIREOS_OPENROUTER_MODEL` names a
+  model in place of the setting, for both fields, so that
+  `scripts/test-agent-cujs.py` and `scripts/test-generated-apps.py` can
+  try a model that is not yet a choice. It replaces
+  `WIREOS_GENERATOR_MODEL`, which was for writing apps alone. It is for
+  development, not for an installation.
+- **A choice of one is shown as its value**, at the end of its row,
+  with nothing to tap.
+
+| Alternative | Why not |
+|---|---|
+| Keep the model in the file | The owner edits a file that holds the key to change a choice that is the user's, and restarts the server for it to take effect |
+| The file's `model` as an override of the setting | Two places that say which model, and the one in the file silently wins; the variables of experiments do that job and are named as such |
+| A free text field for any of OpenRouter's IDs | A model that cannot call tools, or that does the CUJs badly, is one typo away; the choices are the models that experiments found good |
+| A setting for each field | Twice the experiments before either can be chosen |
+| Tell the agent the model as it starts, and start it again on a change | The conversations under the apps are lost, and the agent knows more than it needs |

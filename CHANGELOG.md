@@ -32,12 +32,24 @@ one-line summary.
   calling, keeps one conversation for each app, stops after 8 rounds
   with the model for a prompt, and is the MCP client of the launcher
   service, which scopes each prompt to its app.
-- The model's settings, `api_key` and `model`, in one TOML file, mode
-  600: `.config/openrouter.toml` in a checkout, which `start-world.sh`
+- The model's key, `api_key`, in one TOML file, mode 600:
+  `.config/openrouter.toml` in a checkout, which `start-world.sh`
   passes as `WIREOS_MODEL_CONFIG`; installed, a copy in
   `/opt/wireos/config`, root's, which the unit loads with
   `LoadCredential=`. A demo has no model unless `--with-model` is
   given.
+- The model, a setting of the system's, Model under System in the
+  Settings app, for the field under an app and the one that writes
+  apps alike; its one choice for now is GPT-6 Luna, and others are
+  added as experiments find them good enough
+  ([design decision 36](docs/design-decisions.md#36-the-model-is-a-setting-of-the-system-and-the-file-keeps-only-the-key)). The service names it with each prompt, so
+  a change takes effect with the next. A `model` or `generator_model`
+  line in `openrouter.toml` is ignored, and the log says so.
+  `WIREOS_OPENROUTER_MODEL` names another model, for experiments, for
+  both fields: it replaces `WIREOS_GENERATOR_MODEL`, which was for
+  writing apps alone.
+- The Settings app shows a choice of one as its value, with nothing to
+  tap.
 - `WIREOS_AGENT_TRACE=1`, for development: the agent writes each
   request to the model and its response, and each call of a tool and
   its result, to the log as JSON lines, never the key
@@ -57,8 +69,8 @@ one-line summary.
   puts it on the home screen for the session
   ([design decision 35](docs/design-decisions.md#35-a-model-writes-an-app-from-a-description-which-is-built-offline-and-runs-as-an-untrusted-app-without-a-jit),
   [Generated apps](docs/generative-apps.md)). A generated app runs as
-  an untrusted app, without a JIT. `generator_model` in
-  `openrouter.toml`, or `WIREOS_GENERATOR_MODEL`, names its model.
+  an untrusted app, without a JIT. The system's setting of the model,
+  or `WIREOS_OPENROUTER_MODEL` for experiments, names its model.
 - The area `net` of the system channel, and `Net` in the `wireos`
   package: an app with the permission fetches text and pictures
   through the system, from hosts it declared and the user allowed in a

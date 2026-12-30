@@ -21,8 +21,9 @@ uv run --with playwright --with pillow scripts/test-agent-cujs.py --no-build -k 
 uv run --with playwright --with pillow scripts/test-agent-cujs.py --list
 ```
 
-- **It costs money**: it asks the model that `.config/openrouter.toml`
-  sets, or the file `WIREOS_MODEL_CONFIG` names, with that key, about
+- **It costs money**: it asks the model of the system's setting, or the
+  one `WIREOS_OPENROUTER_MODEL` names for an experiment, with the key of
+  `.config/openrouter.toml`, or of the file `WIREOS_MODEL_CONFIG` names, about
   $0.01 to $0.03 a journey with Claude Sonnet 5.6, more as an app's
   conversation grows, and prints the cost at the end. So it is not part
   of `scripts/check.sh` or CI, which have no key.
