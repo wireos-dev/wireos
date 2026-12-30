@@ -364,21 +364,25 @@ has the design. Not decided:
 - **Agents that run on their own**, on a schedule, and how the user
   sees and stops one.
 - **More than one provider**: a local model, or a provider's own API.
-- **Which models are offered, and on what evidence**: design decision
-  36 meant a model to be added after an experiment found it good
-  enough, but GPT-6.2 Sol, Claude Opus 5.6, Claude Fable 5.2, and
-  GPT-6.3 Astra were added at the owner's request before any; only GPT-6
-  Luna and DeepSeek V4.1 Flash were measured
-  ([the experiment](experiments/agent-models-and-cache.md)). Whether a
-  model that does worse is taken out, and who decides.
-- **The user's own key beyond the connection**: it is kept in the
-  launcher service's memory and gone with the page. Once users log in,
-  whether it is stored, encrypted, for the user, and whether ViewWire's
-  text field gets a secret kind so that the display does not keep it
-  as typed text.
-- **What a demo spends**: the server's key pays for the two cheapest
-  models for every visitor, bounded only per prompt; a budget per day,
-  per connection, or per address.
+- ~~**Which models are offered, and on what evidence**~~: answered by
+  the owner on 2026-12-30. The dearer models, GPT-6.2 Sol, Claude Sonnet
+  5.6, Claude Opus 5.6, Claude Fable 5.2, and GPT-6.3 Astra, added at
+  the owner's request before any experiment, stay offered; the
+  experiment that measures them is still to be made, for the record
+  ([design decision 36](design-decisions.md#36-the-model-is-a-setting-of-the-system-and-the-file-keeps-only-the-key)).
+- **The user's own key beyond the connection**: answered in part by
+  the owner on 2026-12-30. Once users log in, it is stored for the
+  user, encrypted at rest; until then it is kept in the launcher
+  service's memory and gone with the page
+  ([LLM integration](llm-integration.md#the-users-own-key)). Not decided:
+  how it is encrypted and where its key is kept, and whether ViewWire's
+  text field gets a secret kind so that the display does not keep it as
+  typed text.
+- ~~**What a demo spends**~~: answered by the owner on 2026-12-30. A
+  demo on the server's key has no spending cap: it pays for GPT-6 Luna
+  and DeepSeek V4.1 Flash, the two cheapest, for every visitor, bounded
+  only per prompt, and its administrator gives it a key with little
+  money on it.
 - **Telling that the model asks**: v0.9.0 takes a reply that ends in a
   question mark as a question; a tool the model calls to ask, or a
   structured answer, would not depend on punctuation.

@@ -471,6 +471,10 @@ no key at all.
 - **It unlocks every model on a demo.** With it the user pays, so the
   dearer models can be chosen there too. Taken back, a model the demo
   does not offer on the server's key is reset to the default.
+- **Once users log in, it is stored**, for the user, encrypted at rest,
+  so that it is not typed again on each connection: the owner decided
+  so on 2026-12-30. How it is encrypted, and where the key that
+  encrypts it is kept, is decided with the logins ([TODO](../TODO.md)).
 
 A key that OpenRouter refuses, with 401, is said in the field's line:
 that it was refused, and where to give another.
@@ -509,7 +513,8 @@ that it was refused, and where to give another.
   read the service's memory as it could the server's key.
 - **A public demo spends its operator's key**: every visitor can, on
   GPT-6 Luna and DeepSeek V4.1 Flash alone, the cheapest of the
-  choices. So
+  choices, with no cap but the bound of a prompt, as the owner decided
+  on 2026-12-30. So
   `start-world.sh --demo` sets no model, even when
   `.config/openrouter.toml` is there, unless `--with-model` is given
   too, and an installation, a demo's too, has the key that its

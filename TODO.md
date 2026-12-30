@@ -114,8 +114,10 @@ Priorities: `(P1)` next, `(P2)` later, `(P3)` only if time allows,
 - [ ] Try the dearer models added on 2026-12-30, Claude Sonnet 5.6,
   Opus 5.6, and Fable 5.2, GPT-6.2 Sol, and GPT-6.3 Astra, at the
   agent's CUJs and at AI-generated apps, and record it beside
-  [the agent's models, and its cache](docs/experiments/agent-models-and-cache.md),
-  as design decision 36 asks before a model is offered. (P1)
+  [the agent's models, and its cache](docs/experiments/agent-models-and-cache.md).
+  They stay offered meanwhile, the owner decided on 2026-12-30. (P1)
+- [x] Decide whether a demo on the server's key has a spending cap: it
+  has none but the bound of a prompt, the owner decided on 2026-12-30. (P2)
 - [x] Decide whether Settings › System › Model offers DeepSeek V4.1
   Flash: it does, the owner decided on 2026-12-30. (P2)
 - [x] "Use my own OpenRouter API key" in Settings › System: kept in
@@ -419,6 +421,11 @@ and run on Bun, each built into one executable
 
 - [ ] Let users register and sign in. A goal of v1.0, set by the owner
   on 2026-12-30. (P1)
+- [ ] Store the user's own OpenRouter API key for the user once they
+  sign in, encrypted at rest, so that it is not typed on each
+  connection; how it is encrypted and where that key is kept are
+  decided then. Decided by the owner on 2026-12-30, with v1.0's
+  logins. (P1)
 - [x] Step 1: start each app in namespaces of its own, with bubblewrap:
   no files but its own program and the system's libraries, no other
   process, no network

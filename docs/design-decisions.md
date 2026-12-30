@@ -1529,14 +1529,20 @@ app, Model under System, and not a line of `.config/openrouter.toml`.
   [the agent's models, and its cache](experiments/agent-models-and-cache.md)
   compared the two, once each: Luna made the same five apps for a third
   of DeepSeek's cost and passed 17 of 20 journeys against 15. The
-  dearer models are not measured yet.
+  dearer models are not measured yet, and stay offered: the owner
+  decided so on 2026-12-30, answering
+  [open question 12](open-questions.md#12-what-of-the-llm-integration-is-not-decided).
 - **A public demo offers GPT-6 Luna and DeepSeek V4.1 Flash** on the
   server's key, which every visitor spends, the two cheapest: the others
   are shown grayed out, "(unavailable in demo mode)", and the service refuses them, whatever the Settings
-  app shows. With the user's own OpenRouter API key, which the Settings
+  app shows. There is no cap on what a demo spends beyond the bound of
+  a prompt, the owner decided on 2026-12-30; its key is to be one with
+  little money on it. With the user's own OpenRouter API key, which the Settings
   app gives for the connection and the service keeps in memory alone
   ([LLM integration](llm-integration.md#the-users-own-key)), every
-  model can be chosen there too. A model chosen under a declaration that
+  model can be chosen there too. Once users log in, that key is stored
+  for the user, encrypted at rest, the owner decided on 2026-12-30; how
+  is decided with the logins. A model chosen under a declaration that
   later dropped it reads as the default, as any choice does
   ([design decision 31](#31-every-apps-settings-are-app-key-value-in-one-store-that-the-system-keeps)).
 - **One model for both fields**, the one under an app and the one that

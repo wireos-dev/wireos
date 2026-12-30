@@ -355,9 +355,11 @@ the key is missing, until the user gives their own in Settings ›
 System. An installed one has the key its administrator put in
 `/opt/wireos/etc/openrouter.toml`, which is to be one with little
 money on it, and generates apps with the kit that `install-world.sh`
-copies into each version. A demo with a model would let anyone
-spend the owner's money and run code on the server: proposed to keep it
-off, and to need its own budget if it is ever on.
+copies into each version, on GPT-6 Luna or DeepSeek V4.1 Flash, the
+two models a demo offers on the server's key. A demo with a model lets
+anyone spend the owner's money and run code on the server. It has no
+spending cap but the bound of a prompt: the owner decided so on
+2026-12-30, and the key is to be one with little money on it.
 
 ### Open questions
 
