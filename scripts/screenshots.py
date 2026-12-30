@@ -390,6 +390,9 @@ SCENES = {
     ],
     "reminders": [Wait(500), *open_app("Reminders"), Wait(1500)],
     "notes": [Wait(500), *open_app("Notes"), Wait(1500)],
+    # The Settings app as it opens, at the system's own settings, with
+    # the model, a choice of one.
+    "settings-system": [Wait(500), *open_app("Settings"), Idle(1.5), Wait(1500)],
     # The Settings app at Notes, and the Terminal's themes, a grid of
     # cards, each with the preview the port drew.
     "settings": [
@@ -522,14 +525,15 @@ class FakeModel(http.server.BaseHTTPRequestHandler):
     not is asked which day; a tool's result is answered with what was
     done."""
 
-    MODEL = "anthropic/claude-sonnet-5.6"
+    # The system's setting of the model names it: the one choice for now.
+    MODEL = "openai/gpt-6-luna"
 
     def log_message(self, *args):
         pass
 
     def do_GET(self):
         if self.path.endswith("/models"):
-            listed = {"id": self.MODEL, "name": "Anthropic: Claude Sonnet 5.6", "supported_parameters": ["tools"]}
+            listed = {"id": self.MODEL, "name": "OpenAI: GPT-6 Luna", "supported_parameters": ["tools"]}
             self.reply("application/json", json.dumps({"data": [listed]}))
         else:
             self.send_error(404)
@@ -574,7 +578,7 @@ def fake_model():
     with tempfile.TemporaryDirectory() as directory:
         config = Path(directory) / "openrouter.toml"
         url = f"http://127.0.0.1:{httpd.server_address[1]}/api/v1"
-        config.write_text(f'api_key = "sk-or-v1-fake"\nmodel = "{FakeModel.MODEL}"\nbase_url = "{url}"\n')
+        config.write_text(f'api_key = "sk-or-v1-fake"\nbase_url = "{url}"\n')
         config.chmod(0o600)
         try:
             yield {"WIREOS_MODEL_CONFIG": str(config)}

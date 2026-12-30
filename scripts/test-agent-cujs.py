@@ -15,10 +15,12 @@ The journeys of one app run in order in one page, since the apps keep
 their data in memory for the connection: later ones use what earlier
 ones made.
 
-**It costs money.** It asks the model that .config/openrouter.toml, or
-the file WIREOS_MODEL_CONFIG names, sets, with that key, and prints the
-cost at the end: about $0.01 a journey with Claude Sonnet 5.6. It is
-not part of scripts/check.sh or CI, which have no key.
+**It costs money.** It asks the model of the system's setting, chosen
+in the Settings app, or for an experiment the one WIREOS_OPENROUTER_MODEL names,
+with the key of .config/openrouter.toml or of the file
+WIREOS_MODEL_CONFIG names, and prints the cost at the end: about $0.01
+a journey with Claude Sonnet 5.6. It is not part of scripts/check.sh
+or CI, which have no key.
 
 The trace of each journey, as JSON lines, and a screenshot of its end
 and of each question are written to out/agent-cujs/. The trace holds
@@ -27,6 +29,7 @@ the prompts and the apps' data, never the key.
     uv run --with playwright --with pillow scripts/test-agent-cujs.py --no-build
     uv run --with playwright --with pillow scripts/test-agent-cujs.py --no-build --app reminders
     uv run --with playwright --with pillow scripts/test-agent-cujs.py --no-build -k R1 -k R2
+    WIREOS_OPENROUTER_MODEL=anthropic/claude-sonnet-5.6 uv run --with playwright --with pillow scripts/test-agent-cujs.py --no-build
 
 The exit status is 1 if a journey fails. Chromium draws in software
 here, and a frame of the field's animations takes long: a journey

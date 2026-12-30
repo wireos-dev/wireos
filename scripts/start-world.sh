@@ -24,9 +24,10 @@
 # is also to leave out what a public demo must not offer, such as
 # registration and login.
 #
-# WIREOS_GENERATOR_MODEL names the model that writes an app from what
-# the user types in the home screen's field (docs/generative-apps.md),
-# instead of the file's generator_model, or its model. It reaches the
+# The model is chosen in the Settings app, under System. For
+# experiments, WIREOS_OPENROUTER_MODEL names another, as OpenRouter's
+# ID, for the prompt field under an app and for writing apps from the
+# home screen's field (docs/generative-apps.md) alike. It reaches the
 # server as the other variables do; a demo with no model generates
 # nothing.
 #

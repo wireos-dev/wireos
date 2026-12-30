@@ -10,15 +10,15 @@ it after each tap the idea lists. Whether an app works and looks right
 is for a person to judge from the screenshots; the script says whether
 an app was made, what the model said, and what it cost.
 
-**It costs money.** It asks the model that WIREOS_GENERATOR_MODEL names,
-or else the generator_model or model of .config/openrouter.toml (or of
-the file WIREOS_MODEL_CONFIG names), with that file's key, and prints
+**It costs money.** It asks the model that WIREOS_OPENROUTER_MODEL names,
+or else the system's setting, with the key of
+.config/openrouter.toml (or of the file WIREOS_MODEL_CONFIG names), and prints
 the cost of each app: from a few cents with DeepSeek to a dollar or more
 with Claude. It is not part of scripts/check.sh or CI.
 
     uv run --with playwright scripts/test-generated-apps.py --no-build
     uv run --with playwright scripts/test-generated-apps.py --no-build -k tip -k pomodoro
-    WIREOS_GENERATOR_MODEL=anthropic/claude-sonnet-5.6 uv run --with playwright scripts/test-generated-apps.py --no-build
+    WIREOS_OPENROUTER_MODEL=anthropic/claude-sonnet-5.6 uv run --with playwright scripts/test-generated-apps.py --no-build
 
 Traces, logs, and screenshots go to out/generated-apps/, under the
 model's name. Each idea runs on a connection of its own, so its app is
@@ -213,7 +213,7 @@ def main():
         raise SystemExit("no idea matches")
     if not args.no_build:
         subprocess.run(["./scripts/make-world.sh", "--without-ports", "--local"], cwd=ROOT, check=True)
-    model = os.environ.get("WIREOS_GENERATOR_MODEL", "default")
+    model = os.environ.get("WIREOS_OPENROUTER_MODEL", "default")
     out = args.out / model.replace("/", "_")
     out.mkdir(parents=True, exist_ok=True)
     log_path = out / "server.log"
