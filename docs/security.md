@@ -339,6 +339,227 @@ missing capabilities still bound what that code can do. Turning it on
 for the apps that are not in TypeScript alone would need the sandbox to
 set it for each app, not the unit for all.
 
+## What the tests check
+
+Every security check that the test suite makes, by process and
+sandbox, with the test or group that makes it. `./scripts/check.sh`
+runs all of them; a test that needs bubblewrap, the generator's kit,
+a port's image, or a delegated cgroup skips itself, with a note, where
+it is missing. Add a line here with each new security test. Paths are
+under `crates/wireos-launcher/src/` unless they say otherwise.
+
+### Every app's sandbox
+
+- `sandbox::inside::it_sees_none_of_the_machines_files`: an app sees
+  only its program and the system's libraries, read-only.
+- `sandbox::inside::it_cannot_write_anywhere`: the root, `/dev`, and
+  `/app` are read-only.
+- `sandbox::inside::it_sees_no_other_process`: a PID namespace of its own.
+- `sandbox::inside::it_has_no_network_and_no_environment`: loopback
+  alone, and none of the launcher's variables.
+- `sandbox::inside::it_does_not_see_the_machines_host_name`: the host
+  name is `wireos`.
+- `sandbox::inside::it_cannot_make_namespaces_of_its_own`:
+  `--disable-userns`, and no capability.
+- `sandbox::inside::its_standard_input_is_still_the_socket` and
+  `killing_bubblewrap_ends_the_program`: the link survives the sandbox,
+  and the app dies with it.
+- `sandbox::tests::the_agent_has_the_network_and_what_finds_hosts_and_an_app_has_neither`:
+  only the agent's sandbox shares the network and binds `/etc/resolv.conf`.
+- `sandbox::tests::without_a_sandbox_the_program_is_started_as_it_is`,
+  `the_variable_names_the_sandbox`: `WIREOS_SANDBOX` takes `bwrap` or
+  `none` and nothing else.
+
+### An app from a container image
+
+- `sandbox::inside_image::it_sees_the_image_and_none_of_the_machines_files`.
+- `sandbox::inside_image::it_is_the_user_of_the_image_on_a_host_of_the_sandbox`.
+- `sandbox::inside_image::it_can_write_its_home_directory_and_nothing_else`
+  and `its_home_directory_holds_no_more_than_its_limit`.
+- `sandbox::inside_image::it_has_no_network_no_environment_and_no_other_process`.
+- `sandbox::tests::an_image_is_started_with_its_root_its_user_and_a_home_in_memory`,
+  `a_settings_file_is_bound_read_only_into_the_home_directory_and_nowhere_else`,
+  `an_image_cannot_be_started_without_a_sandbox`: the exact arguments,
+  and no file of the machine.
+- `image::tests`: a manifest whose program or home directory could leave
+  the image, whose user is root, or that is a symbolic link, is refused.
+- `settings::tests::a_directory_of_choices_that_is_or_passes_through_a_link_is_refused`,
+  `at_most_4096_choices_are_read_from_a_directory`.
+
+### An AI-generated app
+
+- `generated_files_tests::it_sees_only_the_runtimes_libraries_and_the_loaders_cache`:
+  a bundle walks the whole file system and finds exactly Bun's
+  interpreter and libraries and `/etc/ld.so.cache`
+  ([design decision 37](design-decisions.md#37-an-ai-generated-app-sees-its-runtimes-libraries-and-nothing-else-of-usr)).
+- `generated_files_tests::it_has_no_shell_no_interpreter_and_no_other_program`:
+  no `sh`, `bash`, `python3`, `perl`, `curl`, `sudo`, `su`, `mount`, or
+  `unshare`.
+- `generated_files_tests::it_has_no_setuid_or_setgid_file_and_no_symbolic_link`.
+- `generated_files_tests::it_formats_dates_in_time_zones` and
+  `it_talks_to_the_launcher_over_its_standard_input`: the narrowed
+  sandbox still runs an app.
+- `runtime_files::tests`: the interpreter is read from the ELF header,
+  each library from the loader's list, and a missing library or a
+  relative path is refused.
+- `sandbox::tests::a_generated_app_runs_without_a_jit_with_its_bundle_and_bun_alone`:
+  `BUN_JSC_useJIT=0`, the two files of the kit, no network, no
+  `node_modules`, and never without a sandbox.
+- `sandbox::tests::a_generated_app_has_no_writable_and_executable_memory`:
+  after a hot loop, no `rwx` mapping.
+- `generated_network_tests`, each a group of attempts from inside the
+  sandbox, all of which must fail:
+  - `it_cannot_fetch_by_address_or_by_name`: `fetch` over HTTP and HTTPS.
+  - `it_cannot_open_a_websocket`.
+  - `it_cannot_connect_over_tcp_with_bun_or_node`: `Bun.connect`, `node:net`.
+  - `it_cannot_send_udp_or_look_up_a_name`: `Bun.udpSocket`,
+    `node:dgram`, `node:dns`.
+  - `it_cannot_reach_ipv6`.
+  - `its_loopback_is_not_the_hosts`: a server on the host's loopback.
+  - `it_cannot_reach_the_hosts_abstract_unix_sockets`, also not in
+    `/proc/net/unix`.
+  - `it_sees_none_of_the_hosts_unix_socket_files`: the test's own, D-Bus,
+    systemd, `resolved`, the journal, Docker, Podman, and the user's
+    runtime directory.
+  - `it_cannot_make_raw_sockets_or_change_its_network`: raw, packet, and
+    netlink sockets, `ip`, `unshare`.
+  - `the_programs_it_starts_have_no_network_either`: `curl`, `wget`.
+  - `it_cannot_load_native_code_with_ffi`: `bun:ffi`.
+  - `it_holds_no_socket_but_its_standard_input`.
+  - `it_is_in_neither_the_hosts_network_namespace_nor_the_fetchers`.
+  - `it_sees_only_loopback`: `/proc/net/dev` and `/sys/class/net`.
+  - `the_probe_reaches_the_hosts_listeners_from_outside_the_sandbox`:
+    the control, so that a probe that reaches nothing cannot pass.
+- `generator::tests::a_generated_entry_has_no_permission_but_the_network_through_the_system`.
+- `generator::tests::a_spec_is_checked_before_it_is_on_the_home_screen`:
+  a name of the system's or of a registered app is refused.
+- `generator::tests::a_host_is_a_name_and_never_an_address`.
+- `generator::tests::the_work_directory_is_private_and_goes_with_the_generator`.
+- `generator::files::tests::a_path_is_one_name_in_src`,
+  `the_sources_stay_within_their_bounds`: what the model writes stays in
+  `src`, within its limits.
+
+### The build of an AI-generated app
+
+- `sandbox::tests::a_build_has_no_network_and_sees_the_kit_read_only_and_writes_only_out`.
+- `generator::build::tests::what_a_step_prints_is_cut`.
+
+### The network an app is given: `net.fetch` and the fetcher
+
+- `net::tests::only_https_urls_of_host_names_on_port_443_are_taken`.
+- `net::tests::a_refused_host_stays_refused_and_an_undeclared_one_is_never_asked_about`.
+- `net::tests::a_host_is_asked_about_once_and_the_answer_is_kept_for_the_session`.
+- `net::tests::fetches_are_limited_at_once_and_in_a_minute`.
+- `net::tests::an_app_replaced_at_its_place_loses_what_it_was_allowed`.
+- `service::net_tests`: the user is asked by the service; a host not
+  allowed or not declared, or an app without `net`, is refused; closing
+  the app refuses what waited.
+- `sandbox::tests::the_fetcher_has_the_network_and_writes_only_the_sessions_pictures`.
+- `wireos-fetcher`'s `address::tests`: private, loopback, link-local,
+  CGNAT, and metadata addresses are refused.
+- `wireos-fetcher`'s `fetch::tests`: those hosts and plain HTTP are
+  refused, every redirect is checked, a body over the limit is refused,
+  a picture is re-encoded as PNG, and what is not one is refused.
+- `wireos-server`'s `session_files::tests`: only a PNG of a running
+  session is served, under a long random token.
+
+### Descriptors and the links to apps
+
+- `descriptors::tests::a_child_gets_no_descriptor_this_process_was_started_with`.
+- `process::tests::a_child_has_its_stream_and_its_system_channel_and_no_other_descriptor`.
+- `process::tests::a_descriptor_a_child_sends_is_not_kept` and
+  `system_channel::link::tests::a_descriptor_an_app_sends_is_not_kept`:
+  `SCM_RIGHTS` is dropped.
+- `process::tests`: a child that sends what the display would reject, a
+  message too long, too much, or does not read, is stopped.
+- `system_channel::link::tests`: the longest message is taken and a
+  longer one stops the app; one that asks too often or does not read is
+  stopped.
+
+### The system channel and permissions
+
+- `service::channel_tests::an_app_without_the_permission_is_refused_as_if_there_were_no_such_method`
+  and `an_app_without_the_permission_gets_no_event_of_the_area`.
+- `system_channel::apps::tests::a_method_that_does_not_exist_and_one_not_permitted_are_not_told_apart`,
+  `parameters_of_the_wrong_type_or_out_of_range_are_refused`,
+  `garbage_is_answered_and_changes_nothing`, `opening_apps_too_often_is_refused`.
+- `service::channel_tests`: a launcher app that sends too long a
+  message or asks too often is stopped and started again.
+- `system_channel::tests`: what is not JSON-RPC is refused.
+- `registry::tests`: only the system UI has `systemUi`, the orchestrator
+  has no permission, and each app has only what the registry says.
+- `system_channel::menu::tests`, `service::menu_tests`: a menu beyond the
+  limits is refused, only an enabled item can be picked, the service
+  checks a pick, and only the system UI draws a menu.
+- `system_channel::system_ui::tests::an_item_of_the_menu_that_is_open_can_be_picked_and_nothing_else`.
+- `service::tools_tests::an_app_cannot_call_the_area_tools`,
+  `a_response_to_nothing_stops_the_app_and_the_agent_is_answered_for_it`.
+- `system_channel::tools::tests::a_response_is_told_from_a_request_and_checked`,
+  `what_is_not_a_request_or_names_no_app_is_refused`.
+- `service::key_tests`: only the open app that asks gets the keys, and a
+  key that names a layer of the service is dropped.
+- `service::report_tests::a_text_size_of_a_layer_of_the_service_or_a_removed_app_is_dropped`.
+
+### Settings and `settingsEditor`
+
+- `system_channel::settings::tests::an_app_reaches_no_other_apps_settings_whatever_it_names`:
+  nor the system's, nor the methods of `settingsEditor`, which the
+  Settings app alone has.
+- `system_channel::settings::tests::a_value_the_declaration_does_not_admit_is_refused_with_why`.
+- `service::settings_tests::a_kept_app_hears_what_the_settings_app_changes_and_no_other_app_does`.
+- `settings::declaration_tests`, `settings::preview_tests`: every bound
+  of a declaration and a preview, and no control character.
+- `settings::reconcile_tests::a_value_out_of_bounds_or_of_another_type_is_refused_when_set`,
+  `a_string_with_a_newline_or_a_control_character_is_refused_when_set`.
+- `settings::adapter::tests::a_string_is_quoted_and_escaped_and_never_ends_a_line`:
+  a value cannot add a line to a port's settings file.
+
+### The model's key
+
+- `agent::config::tests`: a key file that others can read, or of another
+  user, is refused; a systemd credential is private; the key is not in
+  `Debug`; an error does not quote the file.
+- `agent::config::tests::a_users_key_is_checked_and_replaces_the_servers_alone`.
+- `agent::process::tests::the_key_is_the_first_message_on_standard_input_without_the_model`.
+- `system_channel::settings::tests::the_users_own_key_goes_to_the_service_and_is_never_said_back`.
+- `service::prompt_tests::the_users_own_key_is_the_agents_and_a_new_one_starts_it_again`.
+- `service::prompt_tests::a_demo_asks_the_cheapest_model_on_the_servers_key_whatever_is_stored`
+  and `system_channel::settings::tests::a_demo_on_the_servers_key_offers_the_cheapest_models_alone_and_says_why`.
+- `service::prompt_tests::a_prompt_reaches_the_agent_with_its_app_and_the_agent_only_that_apps_tools`.
+- `agent/test/openrouter.test.ts`, "a refusal says OpenRouter's reason
+  and never the key"; `agent/test/agent.test.ts`, "with tracing on, …
+  without the key".
+- `scripts/test-scripts.sh`: `check-tracked.sh` refuses a key in
+  `.config`; `install-world.sh` never copies the checkout's key.
+
+### Resource limits
+
+- `limits_tests`: an app starts in its cgroup with its rlimits; a fork
+  bomb stops at the limit of tasks; an app over its memory is killed
+  whole and its link closes; closing an app kills what it left; an
+  image's home directory counts against its memory.
+- `limits::tests::a_cgroup_that_is_not_delegated_is_refused_with_what_to_do`.
+
+### The server and the installed service
+
+- `wireos-server`'s `origin::tests`: a WebSocket from another origin is
+  refused.
+- `scripts/test-scripts.sh`: `systemd-analyze verify` passes on the
+  hardened unit, as it is and as a demo; `install-world.sh` and
+  `uninstall-world.sh` refuse to run but as root.
+- `scripts/test-install-world.sh`, a real installation in a user
+  namespace: the key's directory is root's alone, mode 700, and made so
+  again; the key is mode 600 and kept across upgrades and rollbacks;
+  the version's files are read-only to others.
+
+### Elsewhere
+
+- ViewWire tests what the display and the SDK validate: see its
+  repository.
+- `linux-ports`'s `scripts/check.sh --images` tests the images of the
+  ports, and `service::process_tests` starts the Terminal from its
+  image.
+
 ## What is not protected yet
 
 - **There is no authentication.** Anyone who can reach the server gets

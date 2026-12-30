@@ -23,7 +23,10 @@ draws itself. See
 [docs/philosophy.md](docs/philosophy.md) for the principles and
 [docs/multiprocess-sandbox.md](docs/multiprocess-sandbox.md) for the
 processes, and [docs/security.md](docs/security.md) for what is
-protected; read them before making design decisions. Decisions already
+protected; read them before making design decisions. Every security
+test is listed, one line each, under
+[What the tests check](docs/security.md#what-the-tests-check): list a
+new one there. Decisions already
 made are recorded in [docs/design-decisions.md](docs/design-decisions.md);
 add new ones there. Questions that are raised but not yet decided go in
 [docs/open-questions.md](docs/open-questions.md). What was measured for a
