@@ -728,16 +728,22 @@ fn report_text(steps: &[StepResult], report: &Report) -> String {
 }
 
 /// The result of `tools/call` that the service gives once the app is on
-/// the home screen.
+/// the home screen: new, or in place of the one it replaced, which the
+/// user sees open when it was changed from the field under it.
 pub fn finished_result(spec: &AppSpec, replaced: bool) -> Value {
-    let verb = if replaced { "replaced" } else { "put" };
-    tools::result(
-        &format!(
-            "{} is {verb} on the home screen. Tell the user in one short sentence, and stop.",
+    let text = if replaced {
+        format!(
+            "The new version of {} runs in place of the old one. Tell the user in one short \
+             sentence what changed, and stop.",
             spec.name
-        ),
-        false,
-    )
+        )
+    } else {
+        format!(
+            "{} is put on the home screen. Tell the user in one short sentence, and stop.",
+            spec.name
+        )
+    };
+    tools::result(&text, false)
 }
 
 /// The JSON-RPC response to request `id` with `result`.

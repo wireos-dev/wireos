@@ -185,12 +185,8 @@ fn the_field_under_an_ai_generated_app_changes_it_in_place_and_a_change_can_be_u
     assert_eq!(refused["isError"], true);
     let started = changing.harness.start.of("generated-1").len();
     let finished = changing.make(&change, "v2", "Counter", json!(["a.example.com"]));
-    assert!(
-        finished["content"][0]["text"]
-            .as_str()
-            .unwrap()
-            .contains("replaced")
-    );
+    let said = finished["content"][0]["text"].as_str().unwrap();
+    assert!(said.contains("new version of Counter runs"), "{said}");
     changing.answer(&change, "The background is yellow.");
 
     // The new version is in the old one's place, open, started anew.
