@@ -23,6 +23,14 @@ rm -rf "$kit"
 mkdir -p "$kit/bin" "$kit/node_modules/@types" "$kit/node_modules/@bufbuild" "$kit/src" "$kit/out"
 
 cp "$(command -v bun)" "$kit/bin/bun"
+# The compiler and the declarations come from the packages the agent and
+# ts check with, which scripts/check.sh installs but make-world.sh does
+# not: installed here exactly as bun.lock names them, without running
+# any package's install script, so that a fresh checkout, as CI's, has
+# them.
+for package in agent ts; do
+    (cd "$package" && bun install --frozen-lockfile --ignore-scripts --silent)
+done
 tsc_dir=agent/node_modules/@typescript/typescript-$(uname -s | tr 'A-Z' 'a-z')-$(uname -m | sed 's/x86_64/x64/;s/aarch64/arm64/')/lib
 cp "$tsc_dir"/tsc "$tsc_dir"/*.d.ts "$kit/bin/"
 
