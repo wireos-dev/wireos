@@ -20,6 +20,14 @@ with Claude. It is not part of scripts/check.sh or CI.
     uv run --with playwright scripts/test-generated-apps.py --no-build -k tip -k pomodoro
     WIREOS_OPENROUTER_MODEL=anthropic/claude-sonnet-5.6 uv run --with playwright scripts/test-generated-apps.py --no-build
 
+An idea may also be judged by the script: the moon idea's phases are
+compared with the true ones (scripts/moon.py), read from the texts that
+the app's scene graph carries to the display, which the script takes
+from the WebSocket's frames. `--repeat N` generates each idea N times,
+to see how often a model gets it right.
+
+    uv run --with playwright scripts/test-generated-apps.py --no-build -k moon --repeat 3
+
 Traces, logs, and screenshots go to out/generated-apps/, under the
 model's name. Each idea runs on a connection of its own, so its app is
 the first one generated there, at the first free place of the home
@@ -28,6 +36,7 @@ screen.
 
 import argparse
 import contextlib
+import datetime
 import json
 import os
 import re
@@ -36,10 +45,13 @@ import subprocess
 import sys
 import time
 import urllib.request
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 from playwright.sync_api import sync_playwright
+
+import moon
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -51,12 +63,13 @@ LOCALE = "en-US"
 BROWSER_FLAGS = ["--use-angle=swiftshader", "--ignore-gpu-blocklist", "--enable-unsafe-swiftshader"]
 
 # The home screen's field, and the place of the first app generated:
-# after the six items of the registry, in the second row.
+# after the six items of the registry, the second of the second row, as
+# scripts/screenshots.py's icon() places the seventh.
 HOME_FIELD = (350, 469)
 # The service's question whether an app may reach a host: its Allow
 # button, in the middle of the screen.
 ALLOW = (439, 322)
-FIRST_GENERATED_ICON = (396, 257)
+FIRST_GENERATED_ICON = (218, 249)
 TRACE = "agent trace: "
 TIMEOUT_S = 1800
 
@@ -66,10 +79,31 @@ class Idea:
     id: str
     text: str
     # Taps in the app, in CSS pixels of the page, each followed by a
-    # screenshot; or text to type, as ("type", "text").
+    # screenshot; or text to type, as ("type", "text"); or a scroll
+    # down by a number of CSS pixels, as ("scroll", 300).
     taps: list = field(default_factory=list)
     # How many hosts the app is expected to ask for, each allowed.
     hosts: int = 0
+    # Judges the app from the texts of its scene graph: returns whether
+    # it is right, and lines that say why.
+    judge: object = None
+
+
+def judge_moon(texts):
+    """Whether the app shows the next 7 days' phases: at least 6 of the
+    days it names right by name, and by percent if it says percents, as
+    the day is in the browser's time zone or in UTC, which an app in a
+    sandbox may take for its own."""
+    zones = [ZoneInfo(TIME_ZONE), datetime.timezone.utc]
+    today = datetime.datetime.now(zones[0]).date()
+    verdict = moon.judge(texts, today, zones)
+    right = verdict["names"] >= 6 and (verdict["percents"] >= 6 or verdict["said_percents"] == 0)
+    lines = [
+        f"names {verdict['names']}/7 right of {verdict['said_names']} said, "
+        f"percents {verdict['percents']}/7 right of {verdict['said_percents']} said",
+        *verdict["lines"],
+    ]
+    return right, lines
 
 
 IDEAS = [
@@ -78,7 +112,18 @@ IDEAS = [
     Idea("habits", "a habit tracker with a list I can add to and check off"),
     Idea("bounce", "a bouncing-ball toy with 3D cards", taps=[(350, 280)]),
     Idea("clouds", "the satellite cloud imagery near me", hosts=2),
+    # GPT-6 Luna once drew this with phases that were not the Moon's.
+    Idea("moon", "moon phase of the next 7 days", taps=[("scroll", 300), ("scroll", 300)], judge=judge_moon),
 ]
+
+
+def texts_of(frame):
+    """The texts in a frame of the protocol: the runs of printable
+    UTF-8 that Protocol Buffers carries strings as, emoji included."""
+    if isinstance(frame, str):
+        frame = frame.encode()
+    runs = re.findall(rb"(?:[\x20-\x7e]|[\xc2-\xf4][\x80-\xbf]+){3,}", frame)
+    return [run.decode("utf-8", errors="ignore") for run in runs]
 
 
 def free_port():
@@ -143,6 +188,8 @@ def generate(browser, url, log_path, idea, out):
         viewport=VIEWPORT, device_scale_factor=DEVICE_SCALE, timezone_id=TIME_ZONE, locale=LOCALE
     )
     page = context.new_page()
+    frames = []
+    page.on("websocket", lambda socket: socket.on("framereceived", frames.append))
     page.goto(url + "/?renderer=webgl")
     time.sleep(6)
     page.evaluate("document.getElementById('viewwire-debug')?.style.setProperty('display', 'none')")
@@ -153,8 +200,13 @@ def generate(browser, url, log_path, idea, out):
     page.keyboard.type(idea.text, delay=15)
     page.keyboard.press("Enter")
     done = None
+    working_shot = False
     while time.monotonic() - started < TIMEOUT_S:
         time.sleep(2)
+        if not working_shot and time.monotonic() - started > 25:
+            # What the field says while the model works.
+            working_shot = True
+            page.screenshot(timeout=180_000, path=out / f"{idea.id}-working.png")
         text = read_from(log_path, offset)
         done = re.search(r"^prompt \d+: .*$|^agent: a prompt in \S+ failed.*$", text, re.M)
         if done:
@@ -177,7 +229,9 @@ def generate(browser, url, log_path, idea, out):
     finished = any(name.endswith(".finish") for name in calls) and "is on the home screen" in text
     time.sleep(2)
     page.screenshot(timeout=180_000, path=out / f"{idea.id}-home.png")
+    verdict = None
     if finished or "generated-1" in text:
+        opened = len(frames)
         page.mouse.click(*FIRST_GENERATED_ICON)
         time.sleep(5)
         for number in range(1, idea.hosts + 1):
@@ -188,6 +242,9 @@ def generate(browser, url, log_path, idea, out):
         for number, tap in enumerate(idea.taps, 1):
             if isinstance(tap, str) and tap.startswith("wait "):
                 time.sleep(float(tap.split()[1]))
+            elif isinstance(tap, tuple) and tap[0] == "scroll":
+                page.mouse.move(VIEWPORT["width"] / 2, VIEWPORT["height"] / 2)
+                page.mouse.wheel(0, tap[1])
             elif isinstance(tap, tuple) and tap[0] == "type":
                 page.keyboard.type(tap[1], delay=20)
                 page.keyboard.press("Enter")
@@ -197,8 +254,12 @@ def generate(browser, url, log_path, idea, out):
             page.screenshot(timeout=180_000, path=out / f"{idea.id}-app-{number}.png")
         app_log = read_from(log_path, offset)[len(text) :]
         (out / f"{idea.id}-app.log").write_text(app_log)
+        texts = [text for frame in frames[opened:] for text in texts_of(frame)]
+        (out / f"{idea.id}-texts.txt").write_text("\n".join(texts) + "\n")
+        if idea.judge is not None:
+            verdict = idea.judge(texts)
     context.close()
-    return cost, reply, finished, elapsed, len(responses), calls, (done.group(0) if done else "")
+    return cost, reply, finished, elapsed, len(responses), calls, (done.group(0) if done else ""), verdict
 
 
 def main():
@@ -206,11 +267,14 @@ def main():
     parser.add_argument("-k", dest="match", action="append", help="run only the idea with this ID (repeatable)")
     parser.add_argument("--idea", help="generate this description instead, under the ID custom")
     parser.add_argument("--no-build", action="store_true", help="use the existing build in out/")
+    parser.add_argument("--repeat", type=int, default=1, help="generate each idea this many times")
     parser.add_argument("--out", type=Path, default=ROOT / "out" / "generated-apps")
     args = parser.parse_args()
     ideas = [Idea("custom", args.idea)] if args.idea else [i for i in IDEAS if not args.match or i.id in args.match]
     if not ideas:
         raise SystemExit("no idea matches")
+    if args.repeat > 1:
+        ideas = [replace(i, id=f"{i.id}-{n}") for i in ideas for n in range(1, args.repeat + 1)]
     if not args.no_build:
         subprocess.run(["./scripts/make-world.sh", "--without-ports", "--local"], cwd=ROOT, check=True)
     model = os.environ.get("WIREOS_OPENROUTER_MODEL", "default")
@@ -222,12 +286,15 @@ def main():
         browser = playwright.chromium.launch(args=BROWSER_FLAGS)
         for idea in ideas:
             print(f"==> {idea.id}: {idea.text}", flush=True)
-            cost, reply, finished, elapsed, requests, calls, line = generate(browser, url, log_path, idea, out)
+            cost, reply, finished, elapsed, requests, calls, line, verdict = generate(browser, url, log_path, idea, out)
             total += cost
             builds = sum(1 for name in calls if name.endswith("build_and_try"))
             print(f"    {'made' if finished else 'NOT MADE'} in {elapsed / 60:.1f} min, {requests} requests, {builds} builds, ${cost:.4f}")
             print(f"    {line}")
             print(f"    reply: {reply}", flush=True)
+            if verdict is not None:
+                right, lines = verdict
+                print(f"    {'RIGHT' if right else 'WRONG'}: " + "\n      ".join(lines), flush=True)
         browser.close()
     print(f"\n${total:.4f} in all. Screenshots and traces are in {out}.")
 
