@@ -322,6 +322,16 @@ def key(label):
 PROMPT_FIELD = (VIEWPORT["width"] / 2, VIEWPORT["height"] - 26)
 # Calendar's Add, in the question it asks before an agent's change.
 CALENDAR_ADD = (434, 300)
+# The home screen's field that writes an app, and where the app it
+# writes first goes: the place after the last item of HOME.
+HOME_FIELD = (VIEWPORT["width"] / 2, 469)
+FIRST_GENERATED = (
+    round(HOME_FIRST[0] + len(HOME) % HOME_COLUMNS * ICON_PITCH),
+    round(HOME_FIRST[1] + len(HOME) // HOME_COLUMNS * ROW_PITCH),
+)
+# How long, in real time, the fake model's app takes to be written,
+# built with tsc and bun build, tried, and put on the home screen.
+GENERATE_S = 25.0
 
 
 # The demo's notice's OK, in the middle of its panel, which is centered:
@@ -523,6 +533,40 @@ SCENES = {
         Idle(2.0),
         Wait(1000),
     ],
+    # An AI-generated app, which the fake model writes, built and tried
+    # for real, with the field under it that changes it.
+    "prompt-change": [
+        Wait(500),
+        Click(*HOME_FIELD),
+        Idle(0.3),
+        Type("a counter"),
+        Key("Enter"),
+        Idle(GENERATE_S),
+        Wait(1000),
+        Click(*FIRST_GENERATED),
+        Idle(1.5),
+        Wait(1500),
+    ],
+    # The fake model made its background yellow: the new version in the
+    # old one's place, the conversation, and Undo beside the field.
+    "prompt-change-done": [
+        Wait(500),
+        Click(*HOME_FIELD),
+        Idle(0.3),
+        Type("a counter"),
+        Key("Enter"),
+        Idle(GENERATE_S),
+        Wait(1000),
+        Click(*FIRST_GENERATED),
+        Idle(1.5),
+        Wait(1500),
+        Click(*PROMPT_FIELD),
+        Idle(0.3),
+        Type("make the background yellow"),
+        Key("Enter"),
+        Idle(GENERATE_S),
+        Wait(1500),
+    ],
     # Calendar on a server with no OpenRouter API key: the prompt field
     # is there, grayed out, and says that the key is missing.
     "key-missing": [Wait(500), *open_app("Calendar"), Wait(1500)],
@@ -574,13 +618,43 @@ DEMO = {name for name in SCENES if name.startswith("demo-")}
 WITH_MODEL = {name for name in SCENES if name.startswith("prompt")} | DEMO
 
 
+# The app the fake model writes, in the colors of its background and its
+# text: a count, and a button that adds one.
+COUNTER_APP = """import { type App, Button, Column, Label, Stack, type View, element, hex, serveOnStdin } from "viewwire";
+
+class Counter implements App<"add"> {
+  private count = 0;
+
+  update(): void {
+    this.count += 1;
+  }
+
+  view(): View<"add"> {
+    return element<"add">(new Stack(), {
+      style: { backgroundColor: hex(BACKGROUND) },
+      children: element<"add">(new Column({ gap: 16 }), {
+        children: [
+          new Label(String(this.count), { font: { size: 72, weight: 700 }, color: hex(TEXT) }),
+          new Button("Add one", { background: hex(0x5b4bdb), pressedBackground: hex(0x3f31b0), text: hex(0xffffff) }, { onTap: "add" }),
+        ],
+      }),
+    });
+  }
+}
+
+await serveOnStdin(new Counter());
+"""
+
+
 class FakeModel(http.server.BaseHTTPRequestHandler):
     """A fake OpenRouter on loopback, for the scenes with a model, so
     that they need no key and no network and cost nothing: it lists one
     model, and answers a completion by what it was asked. A prompt that
     names a day makes the event the next Friday at noon; one that does
     not is asked which day; a tool's result is answered with what was
-    done."""
+    done. Asked to write an app, it writes COUNTER_APP, builds and tries
+    it, and finishes; asked to change it, it writes it with a yellow
+    background."""
 
     # The system's setting of the model names it: the default.
     MODEL = "openai/gpt-6-luna"
@@ -598,8 +672,11 @@ class FakeModel(http.server.BaseHTTPRequestHandler):
     def do_POST(self):
         length = int(self.headers.get("Content-Length", "0"))
         asked = json.loads(self.rfile.read(length) or b"{}")
-        last = (asked.get("messages") or [{}])[-1]
-        if last.get("role") == "tool":
+        messages = asked.get("messages") or [{}]
+        last = messages[-1]
+        if "You write apps for WireOS" in json.dumps(messages[0]):
+            delta = self.generation(messages)
+        elif last.get("role") == "tool":
             delta = {"content": "Added Lunch with Amy on Friday at 12:00."}
         elif "friday" in str(last.get("content", "")).lower():
             # Noon in the page's time zone, which is the machine's.
@@ -616,6 +693,30 @@ class FakeModel(http.server.BaseHTTPRequestHandler):
         ]
         body = "".join(f"data: {json.dumps(chunk)}\n\n" for chunk in chunks) + "data: [DONE]\n\n"
         self.reply("text/event-stream", body)
+
+    @staticmethod
+    def generation(messages):
+        """What the fake model does next while it writes an app."""
+        last = messages[-1]
+        asked = [str(m.get("content", "")) for m in messages if m.get("role") == "user"]
+        yellow = "yellow" in asked[-1]
+
+        def call(name, arguments):
+            return {"tool_calls": [{"index": 0, "id": f"call_{len(messages)}", "type": "function",
+                                    "function": {"name": name, "arguments": json.dumps(arguments)}}]}
+
+        if last.get("role") != "tool":
+            colors = ("0xf5d547", "0x1b1d22") if yellow else ("0x14161c", "0xffffff")
+            source = COUNTER_APP.replace("BACKGROUND", colors[0]).replace("TEXT", colors[1])
+            return call("write_file", {"path": "src/main.ts", "content": source})
+        result = str(last.get("content", ""))
+        if result.startswith("wrote "):
+            return call("build_and_try", {"actions": []})
+        if "The app started and ran" in result:
+            return call("finish", {"name": "Counter", "icon": "+", "color": "#3a3f9e"})
+        if result.startswith("Error"):
+            return {"content": "I could not make it work."}
+        return {"content": "The background is yellow now." if yellow else "Counter is on the home screen."}
 
     def reply(self, kind, body):
         data = body.encode()
