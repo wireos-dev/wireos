@@ -98,6 +98,17 @@ test("a tool call goes to the service under the app's name, and its result back"
   expect(progress).toContainEqual({
     text: "",
     doing: "Create an event: asking you in Calendar",
+    tokens: 100,
+    approximate: false,
+    seconds: 0,
+  });
+  // The second request's tokens are estimated from what streams, a
+  // token for every 4 characters, until OpenRouter reports them.
+  expect(progress.at(-1)).toEqual({
+    text: "Created 'Lunch'.",
+    tokens: 104,
+    approximate: true,
+    seconds: 0,
   });
   // The model sees the tools without the app's name, and the result.
   const first = fake?.asked[0]?.body;
@@ -481,4 +492,36 @@ test("a change starts from the app's files as they are, in a conversation of the
   await home.prompt({ ...prompt("a timer"), app: GENERATOR, kind: "generate" });
   const fresh = fake?.asked[0]?.body["messages"] as { content: unknown }[];
   expect(JSON.stringify(fresh)).not.toContain("Change the app");
+});
+
+test("the progress is sent every tick while a step takes long, with the step and the tokens", async () => {
+  const service = fakeService(async () => {
+    await Bun.sleep(120);
+    return { content: [{ type: "text", text: "[]" }], isError: false };
+  });
+  fake = fakeOpenRouter([
+    {
+      calls: [{ name: "list_events", arguments: "{}" }],
+      tokens: 1500,
+    },
+    { text: ["Nothing today."], tokens: 1700 },
+  ]);
+  const openrouter = new OpenRouter({ apiKey: KEY, baseUrl: fake.url });
+  const run = new Agent(openrouter, service, {
+    now: () => NOW,
+    progressTickMs: 20,
+  });
+  const progress: { doing?: string; tokens: number; approximate: boolean }[] =
+    [];
+  await run.prompt(prompt("Anything today?"), (p) => progress.push(p));
+  // While the slow call runs, nothing new comes, and the ticks say
+  // again what is being done, with the first request's tokens.
+  const ticks = progress.filter(
+    (p) => p.doing === "List events" && p.tokens === 1500 && !p.approximate,
+  );
+  expect(ticks.length).toBeGreaterThanOrEqual(3);
+  // No tick comes after the prompt is done.
+  const count = progress.length;
+  await Bun.sleep(60);
+  expect(progress.length).toBe(count);
 });

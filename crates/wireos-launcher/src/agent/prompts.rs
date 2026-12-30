@@ -32,6 +32,8 @@ pub struct Exchange {
     pub reply: String,
     /// What is being done now, while the agent works.
     pub doing: Option<String>,
+    /// How far the agent is, while it works.
+    pub working: Option<Working>,
     /// The titles of the tools that changed something.
     pub done: Vec<String>,
     /// Whether the prompt failed; the reply then says why.
@@ -39,6 +41,15 @@ pub struct Exchange {
     /// What the system adds after the reply, such as that another model
     /// may do better.
     pub hint: Option<String>,
+}
+
+/// How far the agent is with a prompt, as it says once a second: the
+/// tokens so far, of which some may be estimated, and the time.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Working {
+    pub tokens: u64,
+    pub approximate: bool,
+    pub seconds: u64,
 }
 
 /// Where an app's conversation stands.
@@ -198,6 +209,14 @@ impl Prompts {
             exchange.reply = cut(text, MAX_TEXT);
         }
         exchange.doing = doing.map(|doing| cut(doing, 200));
+        let count = |key: &str| params.get(key).and_then(Value::as_u64);
+        if let (Some(tokens), Some(seconds)) = (count("tokens"), count("seconds")) {
+            exchange.working = Some(Working {
+                tokens,
+                approximate: params.get("approximate") == Some(&Value::Bool(true)),
+                seconds,
+            });
+        }
         self.revision += 1;
     }
 
@@ -215,6 +234,7 @@ impl Prompts {
             return;
         };
         exchange.doing = None;
+        exchange.working = None;
         match answer {
             Ok(result) => {
                 let text = result.get("text").and_then(Value::as_str).unwrap_or("");
@@ -319,6 +339,13 @@ impl Prompts {
             if let Some(doing) = &exchange.doing {
                 shown["doing"] = json!(doing);
             }
+            if let Some(working) = &exchange.working {
+                shown["working"] = json!({
+                    "tokens": working.tokens,
+                    "approximate": working.approximate,
+                    "seconds": working.seconds,
+                });
+            }
             if let Some(hint) = &exchange.hint {
                 shown["hint"] = json!(hint);
             }
@@ -359,6 +386,19 @@ mod tests {
         assert_eq!(shown["state"], "working");
         assert_eq!(shown["exchanges"][0]["reply"], "Let me");
         assert_eq!(shown["exchanges"][0]["doing"], "Create an event");
+        // Without the agent's count, no count is shown.
+        assert!(shown["exchanges"][0].get("working").is_none());
+        // The agent's tick: the tokens and the time so far.
+        prompts.progress(&json!({
+            "prompt": prompt, "text": "Let me", "doing": "Create an event",
+            "tokens": 12345, "approximate": true, "seconds": 42,
+        }));
+        let shown = prompts.shown(3);
+        assert_eq!(
+            shown["exchanges"][0]["working"],
+            json!({"tokens": 12345, "approximate": true, "seconds": 42})
+        );
+        assert_eq!(shown["exchanges"][0]["doing"], "Create an event");
         let answer = json!({
             "text": "Created 'Lunch'.", "asks": false, "done": ["Create an event"],
             "model": "Claude Sonnet 5.6", "tokens": 1240, "cost": 0.004, "requests": 2,
@@ -370,6 +410,7 @@ mod tests {
         assert_eq!(shown["exchanges"][0]["reply"], "Created 'Lunch'.");
         assert_eq!(shown["exchanges"][0]["done"], json!(["Create an event"]));
         assert!(shown["exchanges"][0].get("doing").is_none());
+        assert!(shown["exchanges"][0].get("working").is_none());
         assert_eq!(shown["usage"]["tokens"], 1240);
         assert_eq!(shown["usage"]["promptTokens"], 1000);
         assert_eq!(shown["usage"]["cachedTokens"], 720);

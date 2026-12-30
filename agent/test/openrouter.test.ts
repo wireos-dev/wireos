@@ -5,6 +5,7 @@ import {
   OpenRouter,
   OpenRouterError,
   retryWait,
+  streamedChars,
   usageOf,
   withBreakpoints,
 } from "../src/openrouter.ts";
@@ -51,6 +52,7 @@ test("a completion streams its text, its tool calls, and its usage", async () =>
     },
   ]);
   const seen: string[] = [];
+  const streamed: number[] = [];
   const tool = {
     type: "function" as const,
     function: { name: "list_events", description: "d", parameters: {} },
@@ -60,8 +62,11 @@ test("a completion streams its text, its tool calls, and its usage", async () =>
     [{ role: "user", content: "hi" }],
     [tool],
     (text) => seen.push(text),
+    { onStreamed: (chars) => streamed.push(chars) },
   );
   expect(seen).toEqual(["Let me ", "Let me look."]);
+  // The text, then the call's name and arguments, in two pieces.
+  expect(streamed).toEqual([7, 12, 12 + 11 + 10, 12 + 11 + 21]);
   expect(completion).toEqual({
     text: "Let me look.",
     toolCalls: [
@@ -337,4 +342,27 @@ test("the reasoning's streamed pieces are put together, and asked for", async ()
   expect(seen).toEqual(["Done."]);
   expect(completion.text).toBe("Done.");
   expect(fake?.asked[0]?.body["reasoning"]).toEqual({ effort: "medium" });
+});
+
+test("what streams is counted from the text, the readable reasoning, and the calls", () => {
+  expect(streamedChars({ content: "abcd" })).toBe(4);
+  expect(streamedChars({ reasoning: "think" })).toBe(5);
+  // The details, when there are, and not the same reasoning again as
+  // text; an encrypted piece is not counted.
+  expect(
+    streamedChars({
+      reasoning: "think",
+      reasoning_details: [
+        { type: "reasoning.text", text: "think" },
+        { type: "reasoning.summary", summary: "ab" },
+        { type: "reasoning.encrypted", data: "x".repeat(500) },
+      ],
+    }),
+  ).toBe(7);
+  expect(
+    streamedChars({
+      tool_calls: [{ index: 0, function: { name: "f", arguments: '{"a"' } }],
+    }),
+  ).toBe(5);
+  expect(streamedChars({ content: 5, tool_calls: "no" })).toBe(0);
 });

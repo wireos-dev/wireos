@@ -311,7 +311,9 @@ export class OpenRouter {
   }
 
   /** Asks `model` to complete `messages`, with `tools`, streamed:
-   * `onText` is called with the text so far as it grows. */
+   * `onText` is called with the text so far as it grows, and
+   * `options.onStreamed` with how many characters have streamed so far,
+   * of text, reasoning, and tool calls' arguments. */
   async complete(
     model: string,
     messages: readonly ChatMessage[],
@@ -339,6 +341,7 @@ export class OpenRouter {
     const calls: { id: string; name: string; arguments: string }[] = [];
     let usage: Usage = NO_USAGE;
     const reasoning = new ReasoningPieces();
+    let streamed = 0;
     for await (const event of events(response.body)) {
       if (!isObject(event)) {
         continue;
@@ -365,6 +368,11 @@ export class OpenRouter {
         continue;
       }
       reasoning.add(delta);
+      const more = streamedChars(delta);
+      if (more > 0) {
+        streamed += more;
+        options.onStreamed?.(streamed);
+      }
       const content = delta["content"];
       if (typeof content === "string" && content !== "") {
         said = (said + content).slice(0, MAX_TEXT);
@@ -396,6 +404,40 @@ export interface CompleteOptions {
   /** The request's `reasoning`, for a model that reasons
    * (reasoning.ts). */
   readonly reasoning?: object;
+  /** Called as the completion streams, with how many characters have
+   * come so far: OpenRouter reports the tokens only at the end, and
+   * these say that the model is at work before then. */
+  readonly onStreamed?: (chars: number) => void;
+}
+
+/** The characters of a streamed delta that the model wrote: its text,
+ * its reasoning, as text or as the readable pieces of its details (an
+ * encrypted piece is not counted: its length says little of its
+ * tokens), and its tool calls' names and arguments. */
+export function streamedChars(delta: Record<string, unknown>): number {
+  const length = (value: unknown) =>
+    typeof value === "string" ? value.length : 0;
+  let chars = length(delta["content"]);
+  const details = delta["reasoning_details"];
+  if (Array.isArray(details) && details.length > 0) {
+    for (const piece of details) {
+      if (isObject(piece)) {
+        chars += length(piece["text"]) + length(piece["summary"]);
+      }
+    }
+  } else {
+    chars += length(delta["reasoning"]);
+  }
+  const calls = delta["tool_calls"];
+  if (Array.isArray(calls)) {
+    for (const call of calls) {
+      const fn = isObject(call) ? call["function"] : undefined;
+      if (isObject(fn)) {
+        chars += length(fn["name"]) + length(fn["arguments"]);
+      }
+    }
+  }
+  return chars;
 }
 
 /** How many messages of the end of a conversation are marked, at most:

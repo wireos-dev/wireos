@@ -54,7 +54,8 @@ channel.onEvent((method, params) => {
 });
 
 /** Sends what the agent has done so far for `prompt`, no more often than
- * every `PROGRESS_MS`. */
+ * every `PROGRESS_MS`, but for a new step, and for the agent's tick of
+ * the tokens and time, once a second (agent.ts). */
 function progressOf(prompt: Prompt): (progress: Progress) => void {
   let last = 0;
   return (progress) => {
@@ -66,6 +67,9 @@ function progressOf(prompt: Prompt): (progress: Progress) => void {
     channel.notify("agent.progress", {
       prompt: prompt.prompt,
       text: progress.text.slice(-4096),
+      tokens: progress.tokens,
+      approximate: progress.approximate,
+      seconds: progress.seconds,
       ...(progress.doing === undefined ? {} : { doing: progress.doing }),
     });
   };

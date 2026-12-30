@@ -107,7 +107,24 @@ export interface Progress {
   readonly text: string;
   /** What is being done, such as "Create an event". */
   readonly doing?: string;
+  /** The tokens of the prompt so far: those OpenRouter reported for
+   * each finished request, and an estimate of those of the request
+   * that streams, which it reports only at its end. */
+  readonly tokens: number;
+  /** Whether `tokens` holds an estimate. */
+  readonly approximate: boolean;
+  /** The whole seconds since the prompt began. */
+  readonly seconds: number;
 }
+
+/** How often the progress is sent while the agent works, even when
+ * nothing new came: a model may think for a minute before it writes,
+ * and a line that does not move looks broken. */
+export const PROGRESS_TICK_MS = 1000;
+
+/** The characters of a streamed completion that make a token, about:
+ * an estimate of its tokens until OpenRouter reports them. */
+export const CHARS_PER_TOKEN = 4;
 
 export interface Answer {
   readonly text: string;
@@ -275,6 +292,9 @@ export interface AgentOptions {
   /** What one prompt that generates an app may cost, in dollars. */
   readonly generateBudget?: number;
   readonly now?: () => Date;
+  /** How often the progress is sent: {@link PROGRESS_TICK_MS}, or a
+   * test's. */
+  readonly progressTickMs?: number;
   /** Given each request to the model and its response, and each MCP
    * call and its result, when tracing is on (docs/llm-integration.md,
    * "Tracing"). It never sees the key, which only the client of
@@ -292,6 +312,7 @@ export class Agent {
   private readonly maxRounds: number;
   private readonly generateBudget: number;
   private readonly now: () => Date;
+  private readonly progressTickMs: number;
   private readonly trace: (entry: TraceEntry) => void;
 
   constructor(
@@ -302,6 +323,7 @@ export class Agent {
     this.maxRounds = options.maxRounds ?? MAX_ROUNDS;
     this.generateBudget = options.generateBudget ?? GENERATE_BUDGET;
     this.now = options.now ?? (() => new Date());
+    this.progressTickMs = options.progressTickMs ?? PROGRESS_TICK_MS;
     this.trace = options.trace ?? (() => {});
   }
 
@@ -394,6 +416,25 @@ export class Agent {
     let finished = false;
     let overBudget = false;
     let nudges = 0;
+    // What the line under the field shows, sent as it changes and again
+    // every tick with the tokens and the time so far.
+    const began = performance.now();
+    let streamed = 0;
+    let shown: { text: string; doing?: string } = { text: "" };
+    const report = () => {
+      const estimate = Math.round(streamed / CHARS_PER_TOKEN);
+      onProgress({
+        ...shown,
+        tokens: tokens + estimate,
+        approximate: estimate > 0,
+        seconds: Math.floor((performance.now() - began) / 1000),
+      });
+    };
+    const show = (next: { text: string; doing?: string }) => {
+      shown = next;
+      report();
+    };
+    const ticker = setInterval(report, this.progressTickMs);
     try {
       while (requests < maxRounds) {
         if (generating && cost >= this.generateBudget) {
@@ -406,6 +447,8 @@ export class Agent {
           ...(generating ? compacted(history) : history),
         ];
         requests += 1;
+        streamed = 0;
+        shown = { text: shown.text };
         const offered = tools.map((tool) => tool.function);
         this.trace({
           prompt: prompt.prompt,
@@ -419,10 +462,15 @@ export class Agent {
           model.id,
           messages,
           offered,
-          (so_far) => onProgress({ text: so_far }),
-          generating
-            ? { maxTokens: GENERATE_MAX_TOKENS, ...reasoning }
-            : reasoning,
+          (so_far) => show({ text: so_far }),
+          {
+            ...(generating
+              ? { maxTokens: GENERATE_MAX_TOKENS, ...reasoning }
+              : reasoning),
+            onStreamed: (chars) => {
+              streamed = chars;
+            },
+          },
         );
         this.trace({
           prompt: prompt.prompt,
@@ -444,6 +492,7 @@ export class Agent {
               }),
         });
         tokens += completion.usage.tokens;
+        streamed = 0;
         cost += completion.usage.cost;
         promptTokens += completion.usage.promptTokens;
         cachedTokens += completion.usage.cachedTokens;
@@ -489,7 +538,7 @@ export class Agent {
           break;
         }
         for (const call of calls) {
-          const result = await this.call(prompt, tools, call, onProgress, text);
+          const result = await this.call(prompt, tools, call, show, text);
           if (result.changed) {
             done.push(result.title);
           }
@@ -501,6 +550,7 @@ export class Agent {
         }
       }
     } finally {
+      clearInterval(ticker);
       this.conversations.set(conversation, boundedReasoning(trimmed(history)));
     }
     if (overBudget) {
@@ -551,7 +601,7 @@ export class Agent {
     prompt: Prompt,
     tools: readonly AppTool[],
     call: ToolCall,
-    onProgress: (progress: Progress) => void,
+    show: (shown: { text: string; doing?: string }) => void,
     text: string,
   ): Promise<{ text: string; title: string; changed: boolean }> {
     const tool = tools.find(
@@ -574,7 +624,7 @@ export class Agent {
         changed: false,
       };
     }
-    onProgress({
+    show({
       text,
       doing: tool.asksUser
         ? `${tool.title}: asking you in ${prompt.app.name}`
