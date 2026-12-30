@@ -63,13 +63,32 @@ one-line summary.
   answer streams and its question is answered in the same field, and a
   line that says what each prompt cost. A sheen moves along the field
   while the model works, and it glows slowly while the model waits for
-  a reply.
+  a reply. Without an OpenRouter API key it is shown grayed out, with
+  nothing to type in, and says "Missing OpenRouter API key" and where
+  to give one; a key that OpenRouter refuses says where to give
+  another. While the app asks the user, the conversation is closed and
+  the line under the field says where, and each step is listed once,
+  under its prompt and before the reply, with a count.
 - The agent, `out/bin/agent`, a process of the system's in TypeScript,
   in a sandbox with a network: it holds the key, calls OpenRouter's chat
   completions with tool calling, streamed, refuses a model without tool
   calling, keeps one conversation for each app, stops after 8 rounds
   with the model for a prompt, and is the MCP client of the launcher
-  service, which scopes each prompt to its app.
+  service, which scopes each prompt to its app. What it sends is kept
+  cacheable ([caching](docs/llm-integration.md#caching)): the system
+  prompt is the same for every prompt, with the time in the user's
+  message; a conversation is trimmed in one step, from 80 messages to
+  40; and for Anthropic's models it marks the system prompt, the end of
+  the conversation, and the end of the request before. An error that
+  OpenRouter documents is said in words the user can act on, with
+  OpenRouter's own: an account out of credits (402), an invalid key,
+  moderation, a timeout, too many requests, or a model that is down,
+  whether the request is refused or fails mid-answer; too many
+  requests (429), or a provider down or busy (502, 503), is tried again
+  up to three times, after about 1, 2, and 4 seconds with jitter, or as
+  `Retry-After` asks. Its system prompt has the model write offsets in
+  a tool's arguments only, and end a finished answer with no question,
+  which would leave the field waiting for a reply.
 - The model's key, `api_key`, in one TOML file, mode 600:
   `.config/openrouter.toml` in a checkout, which `start-world.sh`
   passes as `WIREOS_MODEL_CONFIG`, and where a demo started with
@@ -81,12 +100,11 @@ one-line summary.
   is not there. The installation no longer copies the checkout's key,
   and `install-world.sh --with-model` is no longer needed.
 - `install-world.sh` copies the generator's kit, `out/generator`, into
-  each version, so an installed system generates apps; a version is
+  each version, so an installed system writes AI-generated apps; a version is
   about 200 MB larger.
 - The model, a setting of the system's, Model under System in the
   Settings app, for the field under an app and the one that writes
-  apps alike; its one choice for now is GPT-6 Luna, and others are
-  added as experiments find them good enough
+  apps alike, GPT-6 Luna by default, among the models listed above
   ([design decision 36](docs/design-decisions.md#36-the-model-is-a-setting-of-the-system-and-the-file-keeps-only-the-key)). The service names it with each prompt, so
   a change takes effect with the next. A `model` or `generator_model`
   line in `openrouter.toml` is ignored, and the log says so.
@@ -107,15 +125,17 @@ one-line summary.
   service gives its calls 5 minutes, not 30 seconds.
 - `SystemChannel.notify` in the `wireos` package, and the system UI's
   `prompt` and its `prompt` event.
-
-- Apps generated from a description: a field at the bottom of the home
+- AI-generated apps, from a description: a field at the bottom of the home
   screen, "Create an app for me…", where a model, through the agent, writes
   an app in TypeScript, builds it offline in a sandbox, tries it, and
   puts it on the home screen for the session
   ([design decision 35](docs/design-decisions.md#35-a-model-writes-an-app-from-a-description-which-is-built-offline-and-runs-as-an-untrusted-app-without-a-jit),
-  [Generated apps](docs/generative-apps.md)). A generated app runs as
-  an untrusted app, without a JIT. The system's setting of the model,
-  or `WIREOS_OPENROUTER_MODEL` for experiments, names its model.
+  [AI-generated apps](docs/generative-apps.md)). An AI-generated app
+  runs as an untrusted app, without a JIT. The system's setting of the
+  model, or `WIREOS_OPENROUTER_MODEL` for experiments, names its model.
+  Without a key the field is grayed out, as the prompt field is. Old
+  files and trials are cut from what is sent in steps, 6 writes and 4
+  trials at once, so that most rounds are read from the cache.
 - The area `net` of the system channel, and `Net` in the `wireos`
   package: an app with the permission fetches text and pictures
   through the system, from hosts it declared and the user allowed in a
@@ -125,7 +145,7 @@ one-line summary.
   connection.
 - The event `apps.changed`, which tells the launcher app that the list
   of apps changed.
-- `scripts/test-generated-apps.py`, which generates apps through the UI
+- `scripts/test-generated-apps.py`, which writes AI-generated apps through the UI
   with a real model and takes screenshots of them.
 - A system menu taller than the screen fades at each edge beyond which
   there are more rows to scroll to, with ViewWire's `scrollFades`; and
@@ -142,32 +162,6 @@ one-line summary.
   edges at least half an icon apart, and rows closer, so that the icons
   are no longer small for the space between them. 700 logical pixels
   wide fit five columns, not four.
-- Without an OpenRouter API key, the prompt field under an app and the
-  home screen's field are shown grayed out, with nothing to type in,
-  and say "Missing OpenRouter API key" and where to give one, instead
-  of not being shown. A key that OpenRouter refuses says where to give
-  another.
-- Generation cuts old files and trials from what it sends in steps, 6
-  writes and 4 trials at once, not one each round, which changed what
-  was sent before with every round, so that it is read from the cache
-  in most rounds.
-- The time, which changes every minute, is in the user's message to the
-  model, not in the system prompt, which is now the same from one
-  prompt to the next, and an app's conversation is trimmed in one large
-  step, from 80 messages to 40, not an exchange at a time; so that what
-  was sent before is read from the provider's cache.
-- The agent marks the end of the conversation for Anthropic's models
-  to cache, and the end of the request before, besides the system
-  prompt, in the prompt field's conversations as in generation, so
-  that each request reads what the one before wrote
-  ([caching](docs/llm-integration.md#caching)).
-- An error that OpenRouter documents is said in words the user can act
-  on, with OpenRouter's own: an account out of credits (402), an
-  invalid key, moderation, a timeout, too many requests, or a model
-  that is down, whether the request is refused or fails mid-answer.
-  Too many requests (429), or a provider down or busy (502, 503), is
-  tried again up to three times, after about 1, 2, and 4 seconds with
-  jitter, or as `Retry-After` asks.
 - Notes' system menu leaves the text's format, style, and lists to the
   toolbar, and keeps the note's commands and undo and redo: one system
   menu holds what a Mac spreads over the menus of its menu bar, and
@@ -179,10 +173,6 @@ one-line summary.
 - An event the service sends an app before the app listens, as the
   system UI's first, is kept for the app's first handler instead of
   being dropped.
-- The agent's system prompt has the model write offsets in a tool's
-  arguments only, and say days and times to the user without them, and
-  end a finished answer with no question, which would leave the field
-  waiting for a reply.
 - Reminders and Calendar say the year of a day in another year, in the
   question asked before an agent's change and in Reminders' list, so
   that a reminder for "next year" made a year off is seen.
@@ -191,16 +181,6 @@ one-line summary.
 
 ### Fixed
 
-- The prompt field's conversation covered the app's dialog while a
-  tool asked the user, as Notes' "Add this folder?", whose buttons
-  showed only their top edge. It is closed while the app asks, the line
-  under the field says where, and it opens again after if it was open.
-  It also no longer opens again, after ✕, with each step of the same
-  work.
-- A step of the agent's was said twice while the conversation was
-  open, in the conversation and in the line under the field, and a step
-  done twice was listed twice; each is listed once now, under its
-  prompt and before the reply, with a count.
 - A system menu taller than the screen, such as Notes', scrolls under
   the app's name in the system UI. Its rows were squeezed to fit the
   panel: Notes' "Strikethrough" was cut off, and its Lists and Edit
