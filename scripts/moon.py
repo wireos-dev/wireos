@@ -11,6 +11,7 @@ known to the minute:
     python3 scripts/moon.py
 """
 
+import contextlib
 import math
 import re
 from datetime import datetime, timedelta, timezone
@@ -137,54 +138,91 @@ NAME = re.compile(
 PERCENT = re.compile(r"(?<![\d.])(\d{1,3}(?:\.\d+)?)\s?%")
 
 
-def said(texts):
-    """The phases and percents in an app's texts, in their order: each
-    phase as a name of PHASES, from words or an emoji."""
-    names, percents = [], []
+MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"]
+DATE = re.compile(r"\b(today|tomorrow|(?:" + "|".join(MONTHS) + r")[a-z]*\.? (\d{1,2}))\b", re.I)
+TOKEN = re.compile(DATE.pattern + "|" + NAME.pattern + "|" + PERCENT.pattern + "|[" + EMOJI + "]", re.I)
+
+
+def _date_of(match, today):
+    """The date a match of DATE names, in the year nearest `today`."""
+    word = match.lower()
+    if word == "today":
+        return today
+    if word == "tomorrow":
+        return today + timedelta(days=1)
+    month = MONTHS.index(word[:3]) + 1
+    day = int(re.search(r"\d+", word).group(0))
+    candidates = []
+    for year in (today.year - 1, today.year, today.year + 1):
+        with contextlib.suppress(ValueError):
+            candidates.append(datetime(year, month, day).date())
+    return min(candidates, key=lambda date: abs(date - today)) if candidates else None
+
+
+def per_day(texts, today):
+    """What the texts say of each date they name: the first phase and the
+    first percent after each mention of it, before the next date. A date
+    named again, such as today's in a header and in the list, keeps what
+    its last mention with something after it says."""
+    said = {}
+    date, current = None, {}
     for text in texts:
-        for match in re.finditer(NAME.pattern + "|[" + EMOJI + "]", text, re.I):
+        for match in TOKEN.finditer(text):
             word = match.group(0)
-            if word in EMOJI:
-                names.append(PHASES[EMOJI.index(word)])
+            if DATE.fullmatch(word):
+                if date is not None and current:
+                    said[date] = current
+                date, current = _date_of(word, today), {}
+            elif date is None:
+                continue
+            elif PERCENT.fullmatch(word):
+                current.setdefault("percent", float(PERCENT.fullmatch(word).group(1)))
+            elif word in EMOJI:
+                current.setdefault("name", PHASES[EMOJI.index(word)])
             else:
-                word = word.title().replace("Third", "Last")
-                names.append(word)
-        percents += [float(p) for p in PERCENT.findall(text)]
-    return names, percents
+                current.setdefault("name", word.title().replace("Third", "Last"))
+    if date is not None and current:
+        said[date] = current
+    return said
 
 
-def judge(texts, truth, tolerance=4):
-    """How many of the days in `truth` the texts got right, by name and
-    by percent, in the best window of consecutive values; and a line for
-    each day. An app may say today's phase first and then the week's, so
-    every window is tried."""
-    names, percents = said(texts)
-
-    def best(values, right):
-        scores = []
-        for at in range(max(len(values) - len(truth) + 1, 1)):
-            window = values[at : at + len(truth)]
-            marks = [right(v, day) for v, day in zip(window, truth)]
-            scores.append((sum(marks), at, window, marks))
-        return max(scores, key=lambda s: (s[0], -s[1])) if values else (0, 0, [], [])
-
-    by_name = best(names, lambda v, day: v in day["names"])
-    by_percent = best(percents, lambda v, day: day["low"] - tolerance <= v <= day["high"] + tolerance)
+def judge(texts, today, zones, count=7, tolerance=3):
+    """How many of the `count` days from `today` the texts got right, by
+    the dates they name: a day's phase is right if it is one of the names
+    a correct app may give it in any of `zones`, and its percent if it is
+    within `tolerance` of the day's in any of them. An app may compute a
+    day's phase at any hour of it, in its own time zone."""
+    said = per_day(texts, today)
+    truths = [{day["date"]: day for day in days(today, count, zone)} for zone in zones]
+    names = percents = said_percents = said_names = 0
     lines = []
-    for number, day in enumerate(truth):
-        name = by_name[2][number] if number < len(by_name[2]) else "-"
-        percent = by_percent[2][number] if number < len(by_percent[2]) else None
+    for number in range(count):
+        date = today + timedelta(days=number)
+        of_day = [truth[date] for truth in truths]
+        app = said.get(date, {})
+        name, percent = app.get("name"), app.get("percent")
+        name_right = name is not None and any(name in day["names"] for day in of_day)
+        percent_right = percent is not None and any(
+            day["low"] - tolerance <= percent <= day["high"] + tolerance for day in of_day
+        )
+        names += name_right
+        percents += percent_right
+        said_names += name is not None
+        said_percents += percent is not None
+        low = min(day["low"] for day in of_day)
+        high = max(day["high"] for day in of_day)
+        true_names = " or ".join(sorted(set().union(*(day["names"] for day in of_day))))
         lines.append(
-            f"{day['date']}: true {day['name']} {day['percent']:.0f}% ({day['low']:.0f}-{day['high']:.0f}); "
-            f"app {name}{'' if number >= len(by_name[3]) or by_name[3][number] else ' (wrong)'}, "
+            f"{date}: true {true_names}, {low:.0f}-{high:.0f}%; app {name or '-'}"
+            f"{'' if name is None or name_right else ' (wrong)'}, "
             f"{'-' if percent is None else f'{percent:g}%'}"
-            f"{'' if number >= len(by_percent[3]) or by_percent[3][number] else ' (wrong)'}"
+            f"{'' if percent is None or percent_right else ' (wrong)'}"
         )
     return {
-        "names": by_name[0],
-        "percents": by_percent[0],
-        "said_names": len(names),
-        "said_percents": len(percents),
+        "names": names,
+        "percents": percents,
+        "said_names": said_names,
+        "said_percents": said_percents,
         "lines": lines,
     }
 
@@ -207,12 +245,19 @@ def _check():
     # A week after the full moon, the Moon is about half lit and waning.
     week = datetime(2025, 3, 22, 11, 0, tzinfo=utc)
     assert octant_name(week) in ("Waning Gibbous", "Waning Crescent")
-    truth = [
-        {"date": None, "names": {"Full Moon"}, "name": "Full Moon", "percent": 99, "low": 98, "high": 100},
-        {"date": None, "names": {"Waning Gibbous"}, "name": "Waning Gibbous", "percent": 96, "low": 95, "high": 97},
+    texts = [
+        "Full Moon",
+        "99% lit",
+        "Today \U0001f315 99%",
+        "Mar 15 \u00b7 Waning gibbous",
+        "96.4%",
+        "Mar 16",
+        "Waning Crescent",
+        "50%",
     ]
-    verdict = judge(["Today", "\U0001f315 99%", "Waning gibbous", "96.4%"], truth)
+    verdict = judge(texts, datetime(2025, 3, 14).date(), [utc], count=3)
     assert (verdict["names"], verdict["percents"]) == (2, 2), verdict
+    assert verdict["said_names"] == 3 and "(wrong)" in verdict["lines"][2], verdict
     print("moon.py: ok")
 
 
