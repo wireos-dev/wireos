@@ -13,7 +13,7 @@
     {
       "key": "model",
       "title": "Model",
-      "description": "The model that answers the prompt field under an app and writes new apps. Others are added as experiments find them good enough.",
+      "description": "The model that answers the prompt field and writes new apps.",
       "type": "string",
       "enum": ["openai/gpt-6-luna"],
       "enumTitles": ["GPT-6 Luna"],

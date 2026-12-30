@@ -33,8 +33,8 @@ under it, which an agent, started from the program agent in the
 directory of apps, answers. The file must be this user's, and readable
 by this user alone; otherwise there is no model. Which model is asked
 is a setting of the system's, chosen in the Settings app. For
-experiments, WIREOS_MODEL names another, and WIREOS_GENERATOR_MODEL
-the one that writes apps, as OpenRouter's IDs.
+experiments, WIREOS_OPENROUTER_MODEL names another, as OpenRouter's ID,
+for the prompt field under an app and for writing apps alike.
 
 WIREOS_DEMO=1 says the system runs as a public demo: as it starts, it
 shows that no app's data is kept once the page is closed.

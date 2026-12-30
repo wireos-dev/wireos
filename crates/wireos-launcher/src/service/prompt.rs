@@ -22,20 +22,13 @@ use crate::system_channel::{INVALID_PARAMS, system_ui};
 const MAX_AGENT_MESSAGES_PER_PASS: usize = 64;
 
 impl Service {
-    /// The model to ask for a prompt under the app at `index`, or of the
-    /// home screen's field with [`GENERATOR`]: the system's setting,
-    /// read as each prompt is sent, unless a variable of experiments
-    /// names another (design decision 36); none without a key.
-    pub(super) fn model_of(&self, index: usize) -> Option<String> {
+    /// The model to ask, for a prompt under an app and for one that
+    /// writes an app alike: the system's setting, read as each prompt is
+    /// sent, unless the variable of experiments names another (design
+    /// decision 36); none without a key.
+    pub(super) fn model_to_ask(&self) -> Option<String> {
         let config = self.model.as_ref()?;
-        let generator = (index == GENERATOR)
-            .then(|| config.generator_model.clone())
-            .flatten();
-        Some(
-            generator
-                .or_else(|| config.model.clone())
-                .unwrap_or_else(|| self.chosen_model()),
-        )
+        Some(config.model.clone().unwrap_or_else(|| self.chosen_model()))
     }
 
     /// The model the user chose in the Settings app, or the
@@ -60,7 +53,7 @@ impl Service {
         let Some(index) = self.prompt_app() else {
             return;
         };
-        let (Some(config), Some(model)) = (self.model.clone(), self.model_of(index)) else {
+        let (Some(config), Some(model)) = (self.model.clone(), self.model_to_ask()) else {
             return;
         };
         if index == GENERATOR && self.generator().is_none() {
@@ -211,11 +204,7 @@ impl Service {
     pub(super) fn update_prompt(&mut self, ui: &mut SceneProxy) {
         let index = self.prompt_app();
         let registry = self.registry;
-        let model = match index {
-            Some(index) => self.model_of(index),
-            // No field, but whether there is a model still counts.
-            None => self.model.as_ref().map(|_| String::new()),
-        };
+        let model = self.model_to_ask();
         let shown = index.map(|index| self.prompts.shown(index));
         let revision = self.prompts.revision();
         let screen = self.screen.as_mut().expect("started");

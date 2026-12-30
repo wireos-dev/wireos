@@ -313,40 +313,20 @@ fn the_next_prompt_asks_the_model_the_setting_names_now_in_the_same_agent() {
 
 #[test]
 fn a_variable_of_experiments_names_the_model_in_place_of_the_setting() {
+    let experiment = "deepseek/deepseek-v4.1-flash-1214";
     let config = ModelConfig {
-        model: Some("deepseek/deepseek-v4.1-flash-1214".to_owned()),
+        model: Some(experiment.to_owned()),
         ..model()
     };
-    let prompting = Prompting::with(Some(config.clone()), two_models());
-    let service = &prompting.harness.service;
-    assert_eq!(
-        service.model_of(0).as_deref(),
-        Some("deepseek/deepseek-v4.1-flash-1214")
-    );
-    assert_eq!(
-        service.model_of(GENERATOR).as_deref(),
-        Some("deepseek/deepseek-v4.1-flash-1214")
-    );
-    // The generator's own variable wins for generating apps alone.
-    let config = ModelConfig {
-        generator_model: Some("anthropic/claude-sonnet-5.6".to_owned()),
-        ..config
-    };
-    let prompting = Prompting::with(Some(config), two_models());
-    let service = &prompting.harness.service;
-    assert_eq!(
-        service.model_of(GENERATOR).as_deref(),
-        Some("anthropic/claude-sonnet-5.6")
-    );
-    assert_eq!(
-        service.model_of(0).as_deref(),
-        Some("deepseek/deepseek-v4.1-flash-1214")
-    );
-    // Without either, the setting names it for both.
+    let mut prompting = Prompting::with(Some(config), two_models());
+    prompting.harness.open("calendar");
+    assert_eq!(prompting.told().unwrap()["model"], experiment);
+    prompting.prompt("Lunch");
+    let mut agent = prompting.harness.start.agent();
+    let first = arrived(&mut prompting.harness, &mut agent);
+    assert_eq!(first[1]["params"]["model"], experiment);
+    // Without it, the setting names the model.
     let prompting = Prompting::with(Some(model()), two_models());
     let service = &prompting.harness.service;
-    assert_eq!(
-        service.model_of(GENERATOR).as_deref(),
-        Some("openai/gpt-6-luna")
-    );
+    assert_eq!(service.model_to_ask().as_deref(), Some("openai/gpt-6-luna"));
 }

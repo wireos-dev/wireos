@@ -26,15 +26,11 @@ pub const MODEL_CONFIG_VARIABLE: &str = "WIREOS_MODEL_CONFIG";
 /// user's prompts and the apps' data.
 pub const TRACE_VARIABLE: &str = "WIREOS_AGENT_TRACE";
 
-/// The variable that names the model to ask, in place of the system's
-/// setting: for experiments, such as a run of the agent's CUJs with a
-/// model that is not yet among the setting's choices.
-pub const MODEL_VARIABLE: &str = "WIREOS_MODEL";
-
-/// The variable that names the model that generates apps, in place of
-/// the setting and of [`MODEL_VARIABLE`] (design decision 35): for
-/// trying one model after another at writing apps.
-pub const GENERATOR_MODEL_VARIABLE: &str = "WIREOS_GENERATOR_MODEL";
+/// The variable that names the model to ask, for the field under an app
+/// and for writing apps alike, in place of the system's setting: for
+/// experiments, such as a run of the agent's CUJs or of generated apps
+/// with a model that is not yet among the setting's choices.
+pub const OPENROUTER_MODEL_VARIABLE: &str = "WIREOS_OPENROUTER_MODEL";
 
 /// The keys an older file had, which are read no more: the model is
 /// chosen in the Settings app.
@@ -76,11 +72,9 @@ pub struct ModelConfig {
     /// [`TRACE_VARIABLE`], not from the file.
     pub trace: bool,
     /// The model to ask in place of the system's setting, OpenRouter's
-    /// ID such as `anthropic/claude-sonnet-5.6`: from [`MODEL_VARIABLE`].
+    /// ID such as `anthropic/claude-sonnet-5.6`: from
+    /// [`OPENROUTER_MODEL_VARIABLE`].
     pub model: Option<String>,
-    /// The model that generates apps in place of the setting and of
-    /// `model`: from [`GENERATOR_MODEL_VARIABLE`].
-    pub generator_model: Option<String>,
     /// The keys of [`IGNORED_KEYS`] that the file has.
     pub ignored: Vec<&'static str>,
 }
@@ -101,13 +95,11 @@ impl ModelConfig {
                 for key in &config.ignored {
                     eprintln!("{}", ignored_note(key, path));
                 }
-                config.model = model_from(MODEL_VARIABLE);
+                config.model = model_from(OPENROUTER_MODEL_VARIABLE);
                 if let Some(model) = &config.model {
-                    eprintln!("{MODEL_VARIABLE}: model {model}, in place of the setting");
-                }
-                config.generator_model = model_from(GENERATOR_MODEL_VARIABLE);
-                if let Some(model) = &config.generator_model {
-                    eprintln!("{GENERATOR_MODEL_VARIABLE}: model {model} generates apps");
+                    eprintln!(
+                        "{OPENROUTER_MODEL_VARIABLE}: model {model}, in place of the setting"
+                    );
                 }
                 config.trace = std::env::var_os(TRACE_VARIABLE).is_some_and(|value| value == "1");
                 if config.trace {
@@ -199,7 +191,6 @@ impl ModelConfig {
             base_url,
             trace: false,
             model: None,
-            generator_model: None,
             ignored,
         })
     }
@@ -369,7 +360,6 @@ mod tests {
         let config = ModelConfig::parse(&text).unwrap();
         assert_eq!(config.ignored, ["model", "generator_model"]);
         assert_eq!(config.model, None);
-        assert_eq!(config.generator_model, None);
         let note = ignored_note("model", Path::new("/a/openrouter.toml"));
         assert_eq!(
             note,
