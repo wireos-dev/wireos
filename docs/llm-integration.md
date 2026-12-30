@@ -145,8 +145,8 @@ launcher service at the other end:
 
 | Message | From | What it carries |
 |---|---|---|
-| `agent.start`, an event | the service, first | `apiKey`, `model`, `baseUrl` if the file names one, and `trace` if tracing is on |
-| `agent.prompt`, a request | the service | the prompt's number, the app's ID and name, the text, and the display's time zone; answered when the prompt is done, with the reply, whether it asks, what was done, the model, the tokens, and the cost |
+| `agent.start`, an event | the service, first | `apiKey`, `baseUrl` if the file names one, and `trace` if tracing is on |
+| `agent.prompt`, a request | the service | the prompt's number, the app's ID and name, the text, the model to ask, and the display's time zone; answered when the prompt is done, with the reply, whether it asks, what was done, the model, the tokens, and the cost |
 | `agent.progress`, a notification | the agent | the reply so far, and the tool being called, at most ten times a second |
 | `tools/list`, `tools/call` | the agent | MCP, revision 2026-07-28, with the prompt's number in `_meta["dev.wireos/prompt"]` |
 

@@ -21,13 +21,23 @@ use crate::system_channel::{INVALID_PARAMS, system_ui};
 const MAX_AGENT_MESSAGES_PER_PASS: usize = 64;
 
 impl Service {
+    /// The model to ask for a prompt under the app at `index`, or of the
+    /// home screen's field with [`GENERATOR`]; none without a model.
+    pub(super) fn model_of(&self, index: usize) -> Option<String> {
+        let config = self.model.as_ref()?;
+        Some(match index {
+            GENERATOR => config.generator().to_owned(),
+            _ => config.model.clone(),
+        })
+    }
+
     /// Sends `text`, which the user typed under the open app, to the
     /// agent, which is started first if it does not run.
     pub(super) fn send_prompt(&mut self, ui: &mut SceneProxy, text: &str) {
         let Some(index) = self.prompt_app() else {
             return;
         };
-        let Some(model) = self.model.clone() else {
+        let (Some(config), Some(model)) = (self.model.clone(), self.model_of(index)) else {
             return;
         };
         if index == GENERATOR && self.generator().is_none() {
@@ -38,7 +48,7 @@ impl Service {
         };
         if self.agent.as_mut().is_none_or(|agent| agent.is_closed()) {
             self.agent = None;
-            match self.start.start_agent(&model) {
+            match self.start.start_agent(&config) {
                 Ok(agent) => self.agent = Some(agent),
                 Err(error) => {
                     eprintln!("cannot start the agent: {error}");
@@ -54,6 +64,7 @@ impl Service {
                 "kind": "generate",
                 "app": {"id": GENERATOR_ID, "name": GENERATOR_APP_NAME},
                 "text": text,
+                "model": model,
             })
         } else {
             let entry = &self.registry[index];
@@ -61,6 +72,7 @@ impl Service {
                 "prompt": prompt,
                 "app": {"id": entry.program, "name": entry.name},
                 "text": text,
+                "model": model,
             })
         };
         if let Some(zone) = ui.capabilities().and_then(|c| c.time_zone.clone()) {
@@ -176,17 +188,23 @@ impl Service {
     pub(super) fn update_prompt(&mut self, ui: &mut SceneProxy) {
         let index = self.prompt_app();
         let registry = self.registry;
-        let model = self.model.as_ref().map(|model| match index {
-            Some(GENERATOR) => model.generator().to_owned(),
-            _ => model.model.clone(),
-        });
+        let model = match index {
+            Some(index) => self.model_of(index),
+            // No field, but whether there is a model still counts.
+            None => self.model.as_ref().map(|_| String::new()),
+        };
         let shown = index.map(|index| self.prompts.shown(index));
         let revision = self.prompts.revision();
         let screen = self.screen.as_mut().expect("started");
         let has_system = screen.system_ui.has_system();
-        let told = (revision, screen.system_ui.generation(), index);
+        let told = (
+            revision,
+            screen.system_ui.generation(),
+            index,
+            model.clone().unwrap_or_default(),
+        );
         // Without a model there is never a field, and nothing to tell.
-        if has_system && model.is_some() && self.prompt_told != Some(told) {
+        if has_system && model.is_some() && self.prompt_told.as_ref() != Some(&told) {
             let event = match (index, model, shown) {
                 (Some(GENERATOR), Some(model), Some(mut shown)) => {
                     shown["place"] = json!("home");

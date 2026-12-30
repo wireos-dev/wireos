@@ -3,7 +3,9 @@
 //!
 //! The first message is `agent.start`, with the key: the key reaches the
 //! agent there and nowhere else, not in its environment, its arguments,
-//! or a file. What the agent writes to its standard output goes to its
+//! or a file. The model is not in it: each `agent.prompt` names the
+//! model to ask, so that a change of the setting takes effect with the
+//! next prompt. What the agent writes to its standard output goes to its
 //! standard error, the log.
 
 use std::io;
@@ -29,8 +31,7 @@ pub struct AgentLink {
 
 impl AgentLink {
     /// Starts `command`, in `cgroup` if there is one, with a socket as
-    /// its standard input, and tells it the key and the model of
-    /// `config`.
+    /// its standard input, and tells it the key of `config`.
     pub fn spawn(
         command: &mut Command,
         cgroup: Option<Cgroup>,
@@ -56,7 +57,7 @@ impl AgentLink {
     }
 
     /// A channel over `stream` to an agent that some other code runs,
-    /// as a test's, which is told the key and the model of `config`.
+    /// as a test's, which is told the key of `config`.
     pub fn over(stream: UnixStream, config: &ModelConfig) -> io::Result<AgentLink> {
         let mut agent = AgentLink {
             link: SystemLink::new(stream.try_clone()?, stream)?,
@@ -68,18 +69,12 @@ impl AgentLink {
     }
 
     fn start(&mut self, config: &ModelConfig) {
-        let mut params = json!({
-            "apiKey": config.api_key.expose(),
-            "model": config.model,
-        });
+        let mut params = json!({"apiKey": config.api_key.expose()});
         if let Some(url) = &config.base_url {
             params["baseUrl"] = json!(url);
         }
         if config.trace {
             params["trace"] = json!(true);
-        }
-        if let Some(model) = &config.generator_model {
-            params["generatorModel"] = json!(model);
         }
         let message = json!({"jsonrpc": "2.0", "method": "agent.start", "params": params});
         self.link.send(message.to_string().as_bytes());
@@ -154,7 +149,7 @@ mod tests {
     }
 
     #[test]
-    fn the_key_and_the_model_are_the_first_message_on_standard_input() {
+    fn the_key_is_the_first_message_on_standard_input_without_the_model() {
         // A child that sends back what it reads.
         let mut command = Command::new("sh");
         command.args(["-c", "exec cat >&0"]);
@@ -163,7 +158,7 @@ mod tests {
         assert_eq!(start["method"], "agent.start");
         assert_eq!(
             start["params"],
-            json!({"apiKey": "sk-test", "model": "a/b", "baseUrl": "http://x"})
+            json!({"apiKey": "sk-test", "baseUrl": "http://x"})
         );
         agent.send(br#"{"jsonrpc":"2.0","method":"x"}"#);
         assert_eq!(wait(&mut agent).unwrap()["method"], "x");

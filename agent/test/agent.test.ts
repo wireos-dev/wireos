@@ -21,15 +21,16 @@ afterEach(() => fake?.stop());
 const CALENDAR = { id: "calendar", name: "Calendar" };
 const NOW = new Date("2026-12-29T04:00:00Z");
 
+const SONNET = "anthropic/claude-sonnet-5.6";
+
 function agent(
   scripts: readonly Scripted[],
   service = fakeService(),
-  model = "anthropic/claude-sonnet-5.6",
   trace?: (entry: TraceEntry) => void,
 ): Agent {
   fake = fakeOpenRouter(scripts);
   const openrouter = new OpenRouter({ apiKey: KEY, baseUrl: fake.url });
-  return new Agent(openrouter, model, service, {
+  return new Agent(openrouter, service, {
     now: () => NOW,
     ...(trace === undefined ? {} : { trace }),
   });
@@ -37,8 +38,14 @@ function agent(
 
 const KEY = "sk-or-v1-secret";
 
-function prompt(text: string, number = 1) {
-  return { prompt: number, app: CALENDAR, text, timeZone: "Asia/Taipei" };
+function prompt(text: string, number = 1, model = SONNET) {
+  return {
+    prompt: number,
+    app: CALENDAR,
+    text,
+    model,
+    timeZone: "Asia/Taipei",
+  };
 }
 
 test("a tool call goes to the service under the app's name, and its result back", async () => {
@@ -142,9 +149,25 @@ test("a prompt stops after the last round, and says so", async () => {
   expect(fake?.asked.length).toBe(MAX_ROUNDS);
 });
 
+test("each prompt asks the model it names, in the same conversation", async () => {
+  const run = agent([{ text: ["One."] }, { text: ["Two."] }]);
+  const first = await run.prompt(prompt("Lunch"));
+  const second = await run.prompt(prompt("Friday", 2, "openai/gpt-6-luna"));
+  expect(fake?.asked.map((asked) => asked.body["model"])).toEqual([
+    SONNET,
+    "openai/gpt-6-luna",
+  ]);
+  expect([first.model, second.model]).toEqual([
+    "Claude Sonnet 5.6",
+    "GPT-6 Luna",
+  ]);
+  const messages = fake?.asked[1]?.body["messages"] as unknown[];
+  expect(JSON.stringify(messages)).toContain("Lunch");
+});
+
 test("a model that cannot call tools is refused, with the reason", async () => {
-  const run = agent([], fakeService(), "old/no-tools");
-  await expect(run.prompt(prompt("hi"))).rejects.toThrow(
+  const run = agent([]);
+  await expect(run.prompt(prompt("hi", 1, "old/no-tools"))).rejects.toThrow(
     "the model old/no-tools does not support tool calling",
   );
   expect(fake?.asked.length).toBe(0);
@@ -201,7 +224,6 @@ test("with tracing on, each request, response, call, and result is traced, witho
       { text: ["Created 'Lunch'."], tokens: 300, cost: 0.002 },
     ],
     fakeService(),
-    undefined,
     (entry) => entries.push(entry),
   );
   await run.prompt(prompt("Lunch at noon"));

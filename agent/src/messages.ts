@@ -6,12 +6,9 @@ import type { Prompt } from "./agent.ts";
 
 export interface Start {
   readonly apiKey: string;
-  readonly model: string;
   readonly baseUrl?: string;
   /** Whether the agent writes its trace to standard error. */
   readonly trace: boolean;
-  /** The model that generates apps, if not `model`. */
-  readonly generatorModel?: string;
 }
 
 function isObject(value: unknown): value is Record<string, unknown> {
@@ -27,11 +24,8 @@ export function parseStart(params: unknown): Start | undefined {
   if (!isObject(params)) {
     return undefined;
   }
-  const { apiKey, model, baseUrl, trace, generatorModel } = params;
-  if (!isText(apiKey, 512) || !isText(model, 128)) {
-    return undefined;
-  }
-  if (generatorModel !== undefined && !isText(generatorModel, 128)) {
+  const { apiKey, baseUrl, trace } = params;
+  if (!isText(apiKey, 512)) {
     return undefined;
   }
   if (baseUrl !== undefined && !isText(baseUrl, 256)) {
@@ -42,10 +36,8 @@ export function parseStart(params: unknown): Start | undefined {
   }
   return {
     apiKey,
-    model,
     ...(baseUrl === undefined ? {} : { baseUrl }),
     trace: trace === true,
-    ...(generatorModel === undefined ? {} : { generatorModel }),
   };
 }
 
@@ -54,13 +46,14 @@ export function parsePrompt(params: unknown): Prompt | undefined {
   if (!isObject(params) || !isObject(params["app"])) {
     return undefined;
   }
-  const { prompt, text, timeZone, kind } = params;
+  const { prompt, text, timeZone, kind, model } = params;
   const { id, name } = params["app"];
   if (
     !Number.isSafeInteger(prompt) ||
     !isText(id, 64) ||
     !isText(name, 200) ||
     !isText(text, 4096) ||
+    !isText(model, 128) ||
     (timeZone !== undefined && !isText(timeZone, 64)) ||
     (kind !== undefined && kind !== "generate")
   ) {
@@ -70,6 +63,7 @@ export function parsePrompt(params: unknown): Prompt | undefined {
     prompt: prompt as number,
     app: { id, name },
     text,
+    model,
     ...(timeZone === undefined ? {} : { timeZone }),
     ...(kind === undefined ? {} : { kind }),
   };

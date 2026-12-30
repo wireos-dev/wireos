@@ -28,6 +28,11 @@ export const MODELS = {
       supported_parameters: ["tools", "tool_choice", "temperature"],
     },
     {
+      id: "openai/gpt-6-luna",
+      name: "OpenAI: GPT-6 Luna",
+      supported_parameters: ["tools", "tool_choice", "temperature"],
+    },
+    {
       id: "old/no-tools",
       name: "Old: No Tools",
       supported_parameters: ["temperature"],

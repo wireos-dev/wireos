@@ -271,9 +271,9 @@ pub struct Service {
     /// works on.
     prompts: Prompts,
     /// What the system UI was last told of the prompt field: the
-    /// revision of the prompts, the system UI's generation, and the
-    /// app the field was under.
-    prompt_told: Option<(u64, usize, Option<usize>)>,
+    /// revision of the prompts, the system UI's generation, the app
+    /// the field was under, and the model it named.
+    prompt_told: Option<(u64, usize, Option<usize>, String)>,
     /// Whether the system UI's slot is shown.
     system_ui_shown: bool,
     /// The generator of apps, once a prompt asked for one.

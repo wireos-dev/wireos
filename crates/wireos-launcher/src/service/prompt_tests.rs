@@ -154,7 +154,10 @@ fn a_prompt_reaches_the_agent_with_its_app_and_the_agent_only_that_apps_tools() 
     let first = arrived(&mut prompting.harness, &mut agent);
     assert_eq!(first[0]["method"], "agent.start");
     assert_eq!(first[0]["params"]["apiKey"], KEY);
+    // The model is named with each prompt, not once as the agent starts.
+    assert!(first[0]["params"].get("model").is_none());
     assert_eq!(first[1]["method"], "agent.prompt");
+    assert_eq!(first[1]["params"]["model"], "anthropic/claude-sonnet-5.6");
     let prompt = first[1]["params"]["prompt"].as_u64().unwrap();
     assert_eq!(first[1]["id"], prompt);
     assert_eq!(

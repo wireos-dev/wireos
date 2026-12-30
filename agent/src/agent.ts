@@ -67,6 +67,9 @@ export interface Prompt {
    * for an app to be written with the generator's tools (design
    * decision 35); else a prompt in the app. */
   readonly kind?: "generate";
+  /** OpenRouter's ID of the model to ask, which the service takes from
+   * the system's setting with each prompt. */
+  readonly model: string;
 }
 
 /** What the line under the field shows while the agent works. */
@@ -215,8 +218,6 @@ export type TraceEntry = Readonly<Record<string, unknown>>;
 
 export interface AgentOptions {
   readonly maxRounds?: number;
-  /** The model that generates apps, if not the agent's model. */
-  readonly generatorModel?: string;
   /** What one prompt that generates an app may cost, in dollars. */
   readonly generateBudget?: number;
   readonly now?: () => Date;
@@ -232,19 +233,16 @@ export class Agent {
   private readonly conversations = new Map<string, ChatMessage[]>();
   private readonly checked = new Map<string, ModelInfo>();
   private readonly maxRounds: number;
-  private readonly generatorModel: string;
   private readonly generateBudget: number;
   private readonly now: () => Date;
   private readonly trace: (entry: TraceEntry) => void;
 
   constructor(
     private readonly openrouter: OpenRouter,
-    readonly model: string,
     private readonly mcp: Mcp,
     options: AgentOptions = {},
   ) {
     this.maxRounds = options.maxRounds ?? MAX_ROUNDS;
-    this.generatorModel = options.generatorModel ?? model;
     this.generateBudget = options.generateBudget ?? GENERATE_BUDGET;
     this.now = options.now ?? (() => new Date());
     this.trace = options.trace ?? (() => {});
@@ -254,7 +252,7 @@ export class Agent {
    * tools. Throws, with the reason, for a model that does not, or that
    * OpenRouter does not have; asked again on the next prompt if
    * OpenRouter could not be asked. */
-  async check(id: string = this.model): Promise<ModelInfo> {
+  async check(id: string): Promise<ModelInfo> {
     const known = this.checked.get(id);
     if (known) {
       return known;
@@ -284,9 +282,7 @@ export class Agent {
     onProgress: (progress: Progress) => void = () => {},
   ): Promise<Answer> {
     const generating = prompt.kind === "generate";
-    const model = await this.check(
-      generating ? this.generatorModel : this.model,
-    );
+    const model = await this.check(prompt.model);
     const maxRounds = generating ? MAX_GENERATE_ROUNDS : this.maxRounds;
     const listed = await this.mcp.request("tools/list", {
       _meta: this.meta(prompt),

@@ -2,9 +2,9 @@
 // standard input: a socket that carries JSON-RPC, framed as the system
 // channel is (docs/llm-integration.md, "The agent's channel").
 //
-// The service's first message, `agent.start`, carries the key and the
-// model; the key is never in the environment, the arguments, or a file.
-// Then the service sends `agent.prompt` requests, which are answered
+// The service's first message, `agent.start`, carries the key, which is
+// never in the environment, the arguments, or a file. Then the service
+// sends `agent.prompt` requests, each with the model to ask, answered
 // when the model is done, with `agent.progress` notifications on the
 // way; and the agent sends the service MCP requests for the app of each
 // prompt.
@@ -44,21 +44,12 @@ channel.onEvent((method, params) => {
     apiKey: start.apiKey,
     ...(start.baseUrl === undefined ? {} : { baseUrl: start.baseUrl }),
   });
-  agent = new Agent(openrouter, start.model, channel, {
-    ...(start.trace ? { trace } : {}),
-    ...(start.generatorModel === undefined
-      ? {}
-      : { generatorModel: start.generatorModel }),
-  });
+  agent = new Agent(openrouter, channel, start.trace ? { trace } : {});
   if (start.trace) {
     console.error(
       "agent: tracing is on: the log gets the user's prompts and the apps' data",
     );
   }
-  agent.check().then(
-    (model) => console.error(`agent: the model is ${model.name} (${model.id})`),
-    (error: unknown) => console.error(`agent: ${String(error)}`),
-  );
   resolveStarted(agent);
 });
 
