@@ -166,7 +166,7 @@ launcher service at the other end:
 | Message | From | What it carries |
 |---|---|---|
 | `agent.start`, an event | the service, first | `apiKey`, `baseUrl` if the file names one, and `trace` if tracing is on |
-| `agent.prompt`, a request | the service | the prompt's number, the app's ID and name, the text, the model to ask, the display's time zone, and `kind: "generate"` for a prompt from the home screen's field, which writes an app; answered when the prompt is done, with the reply, whether it asks, what was done, the model, the tokens, the prompt tokens and those read from the cache, and the cost |
+| `agent.prompt`, a request | the service | the prompt's number, the app's ID and name, the text, the model to ask, the display's time zone, and `kind: "generate"` for a prompt from the home screen's field, which writes an app, or `kind: "change"` with `change`, the AI-generated app's ID, icon, color, and hosts, for one from the field under that app, which changes it; answered when the prompt is done, with the reply, whether it asks, what was done, the model, the tokens, the prompt tokens and those read from the cache, and the cost |
 | `agent.progress`, a notification | the agent | the reply so far, and the tool being called, at most ten times a second |
 | `tools/list`, `tools/call` | the agent | MCP, revision 2026-07-28, with the prompt's number in `_meta["dev.wireos/prompt"]` |
 
@@ -527,7 +527,12 @@ The same agent writes an app from a description typed in the home
 screen's field, with the launcher service's tools of the generator and
 the same model;
 [AI-generated apps](generative-apps.md) has
-the design.
+the design. The field under an AI-generated app changes it in the same
+way, from its files as they are, in a conversation of that app's own
+apart from its conversation as a field under an app with tools would
+be ([design decision 38](design-decisions.md#38-a-field-under-an-ai-generated-app-changes-it-from-its-files-as-they-are-through-the-same-tools)):
+the agent keys it by the generator's ID and the app's, and gives the
+model the system prompt of a generation, which the cache shares.
 
 ## Where v0.9.0 differs from the draft
 

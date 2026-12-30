@@ -28,6 +28,12 @@ which this builds on.
   the next free place, and the launcher app is told the list of apps
   changed (`apps.changed`). A second prompt in the same conversation
   changes the app in place, unless the model starts a new one.
+- **The field under the app.** An open AI-generated app has a field
+  under it, "Change this app…", where the user asks for a change, such
+  as "make the background yellow"; the model changes the app, and the
+  new version takes the old one's place, open
+  ([below](#changing-an-app)). An Undo button beside it goes back to
+  the version before.
 - **The question.** The first time an AI-generated app fetches from a host,
   the launcher service asks, over everything, the bar included:
   "‹App› wants to reach api.open-meteo.com — Don't allow / Allow".
@@ -103,6 +109,75 @@ sequenceDiagram
    each time. The model's [reasoning](llm-integration.md#reasoning) is
    given back to it in each round after, and dropped with the files and
    trials before the newest cut.
+
+## Changing an app
+
+[Design decision 38](design-decisions.md#38-a-field-under-an-ai-generated-app-changes-it-from-its-files-as-they-are-through-the-same-tools)
+records what was decided.
+
+```mermaid
+sequenceDiagram
+    participant U as System UI (field under the app)
+    participant S as Launcher service
+    participant A as Agent
+    participant M as Model (OpenRouter)
+    U->>S: systemUi.prompt "make the background yellow"
+    S->>S: the field's files become those of the version that runs
+    S->>A: agent.prompt {kind: "change", change: {program, icon, color, hosts}}
+    A->>S: generator.list_files, generator.read_file
+    A->>M: the generation's system prompt, the app's files, the request
+    loop as when an app is made
+        M-->>A: edit_file / build_and_try / finish
+        A->>S: tools/call generator.*
+    end
+    S->>S: the new version in the old one's place, the open app started again
+    S-->>U: the reply, the cost, canUndo
+```
+
+1. **The source is kept by the service.** For each AI-generated app,
+   the generator keeps the files and the bundle of its last 8
+   versions, the one that runs last, in memory and in its private work
+   directory, until the connection ends, as the app is.
+2. **A change starts from the version that runs.** Each field has
+   files of its own; a prompt in the field under an app resets them to
+   those of the version that runs, whatever a change that failed or was
+   undone left there. When a version is finished, or undone, the other
+   field that works on the app, the home screen's that made it, follows.
+3. **The model is given the app as it is.** The prompt is of the kind
+   `change`, with the app's name, icon, color, and hosts; the agent
+   reads its files with `list_files` and `read_file`, for that prompt,
+   and gives them whole in the user's message, before the request and
+   its time. The system prompt is a generation's, one line of which
+   says what to do with a change: keep the rest, build and try, and
+   finish with the same name, icon, color, and hosts unless the change
+   needs others. So the system prompt and the reference are read from
+   the cache for either field. Each app's changes are a conversation of
+   their own in the agent, with the model's reasoning kept across them,
+   cut as a generation's is.
+4. **The same tools, build, and trial**, at the size the app has above
+   its field. `start_new_app` is refused there, and `finish` may keep
+   the app's own name, which no other app may take.
+5. **The new version takes the old one's place**: the same ID and place
+   on the home screen. The open app is stopped and started again in its
+   slot, and fades in; a copy kept running while closed is stopped. If
+   the model stops without finishing, the old version runs on, and the
+   conversation says "‹App› is unchanged", and where another model is
+   chosen.
+6. **Hosts**: the user's answer about a host stays for the new version
+   while it still declares the host; a host it newly declares is asked
+   about again, on its first fetch.
+7. **Undo**, beside the field while no change is made and there is a
+   version before: `systemUi.undo` puts that version back as a change
+   would, and the conversation shows "Undo the last change".
+8. **One build at a time**, for both fields: a change is refused while
+   another app is being written.
+
+**Data across versions.** An AI-generated app keeps its data in its
+process's memory and has no way to save: it has no settings, no files,
+and no storage API. A new version is a new process, and starts empty.
+Keeping data across versions needs a storage API first, such as one JSON
+value an app keeps, which the model would be told to keep compatible,
+as Honu's change prompt does; it is in the [TODO](../TODO.md).
 
 ## The internet
 
@@ -342,8 +417,9 @@ the user is told the cost before a model that costs more is used.
 ### Persistence and sharing (proposal)
 
 An app is kept in memory, in the registry the service copies, and its
-bundle in a temporary directory, both until the connection ends; it is
-not shared with other users. Open: keeping an app once users log in,
+bundle in a temporary directory, with the files and bundles of its last
+8 versions, all until the connection ends; it is not shared with other
+users. Open: keeping an app once users log in,
 sharing it, and whether a shared app keeps the hosts it was allowed (it
 should not: each user decides).
 

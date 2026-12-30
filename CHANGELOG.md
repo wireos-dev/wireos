@@ -15,6 +15,14 @@ one-line summary.
 
 ### Added
 
+- A field under an open AI-generated app, "Change this app…": the model
+  changes the app from its files as they are, builds and tries it, and
+  the new version takes the old one's place, open; if it fails, the old
+  one runs on and the conversation says so. An Undo button beside the
+  field goes back a version, of the last 8 kept. A new version keeps the
+  user's answer about a host only while it still declares it
+  ([design decision 38](docs/design-decisions.md#38-a-field-under-an-ai-generated-app-changes-it-from-its-files-as-they-are-through-the-same-tools)).
+
 - An AI-generated app's sandbox has nothing of the machine's `/usr`
   but its runtime's ELF interpreter and the libraries Bun loads, which
   the interpreter lists on the machine that runs it: no shell, no
@@ -199,6 +207,8 @@ one-line summary.
 
 ### Fixed
 
+- A second `finish` in the home screen's field, which replaces the app
+  it made, may keep that app's name, which it refused as another app's.
 - A system menu taller than the screen, such as Notes', scrolls under
   the app's name in the system UI. Its rows were squeezed to fit the
   panel: Notes' "Strikethrough" was cut off, and its Lists and Edit

@@ -1622,3 +1622,68 @@ of a model's has no use for.
 | A list of paths in the code | Distributions put the loader and libc in different places |
 | Parse `ld.so.cache` and resolve the libraries in Rust | Reimplements the loader's search, and can disagree with it |
 | A static Bun, or an image of its own | Bun is released linked to glibc; an image is the general plan for every app, not done yet |
+
+## 38. A field under an AI-generated app changes it, from its files as they are, through the same tools
+
+**Decided:** 2026-12-30, for v0.9.0
+
+Under an open AI-generated app the system UI draws a field, "Change
+this app…", where the user asks for the app to be changed, such as
+"make the background yellow". Unlike the field under an app with
+tools, where the model operates the app, here the model changes the
+app itself; [AI-generated apps](generative-apps.md#changing-an-app) has
+the design. The owner asked for it after Honu, an experiment two months
+earlier, where it worked well.
+
+- **The service keeps each app's source**: the generator keeps, for
+  each AI-generated app it made, the files and the bundle of its last 8
+  versions, the one that runs last, in memory and in its private work
+  directory, for as long as the connection. Nothing of it outlives the
+  connection, as the app does not.
+- **A change starts from the version that runs**: the field's
+  conversation has files of its own, which each prompt there resets to
+  those of the version that runs, whatever a change that failed or was
+  undone left. The prompt goes to the agent as a prompt of the kind
+  `change`, with the app's name, icon, color, and hosts; the agent
+  reads its files with the generator's `list_files` and `read_file`
+  and gives them whole in the user's message, with the request. A
+  message of the agent's channel is 64 KiB at most and an app's files
+  128 KiB, so they are not carried in `agent.prompt` itself.
+- **The same tools, build, and trial**: the generator's tools, the build
+  with no network, the trial in the app's sandbox, and the same checks
+  of the name, icon, color, and hosts at `finish`, but for the app's
+  own name, which it may keep; `start_new_app` is refused there. The
+  system prompt is a generation's, so that the reference in it is read
+  from the provider's cache for both fields; each app's changes are one
+  conversation in the agent, apart from the home screen's, with the
+  model's reasoning kept across its prompts.
+- **The new version takes the old one's place**: the same ID, place on
+  the home screen, and permission `net` alone; the open app is stopped
+  and started again in its slot, as the new version, and fades in. If
+  the model does not finish, the old version runs on, and the
+  conversation says "‹App› is unchanged", and that another model may do
+  better, as for an app not written.
+- **Hosts are asked about again unless still declared**: the user's
+  answer about a host, allowed or refused, stays for the new version
+  only if it still declares that host; a host it newly declares is asked
+  about on its first fetch, as for a new app. A host is what the app
+  may send its data to, so a change does not widen it unseen.
+- **Undo**: an Undo button beside the field, while no change is made and
+  there is a version before, asks `systemUi.undo`; the service puts that
+  version back, by the same rules, and the conversation says so.
+- **One build at a time**: a change is refused while another app is
+  being written, "another app is being written: wait until it is done".
+- **Data across versions is not kept**: an AI-generated app has no way
+  to save, but its memory, which the old process takes with it. Keeping
+  it needs a storage API first: [TODO](../TODO.md), "Keep an
+  AI-generated app's data across a new version of it".
+
+| Alternative | Why not |
+|---|---|
+| The home screen's field changes apps, as its second prompt already did | The user has to go home and name the app; the field under the app knows which it is |
+| A change starts from what the conversation left | A change that failed or was undone leaves files that do not run, and the model would build on them |
+| The files in `agent.prompt` | Over 64 KiB they do not fit in a message |
+| A system prompt of its own for changes | Another prefix to cache: the reference is most of what is sent |
+| Keep every grant of the old version | A change could add a host and send the app's data there without the user being asked |
+| Ask about every host again | A change of color would ask again for the weather API the user allowed |
+| The open app closes, and the user opens the new version | The user asked for a change of what they see |

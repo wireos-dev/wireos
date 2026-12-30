@@ -198,21 +198,24 @@ Apps a model writes from a description typed on the home screen
   decided; the owner leans to TypeScript, since it may also have to
   solve problems that are not coding, where TypeScript may be the more
   expressive. Asked by the owner on 2026-12-30. (P1)
-- [ ] A field under an AI-generated app, for the user to keep changing
+- [x] A field under an AI-generated app, for the user to keep changing
   it: a new request, such as "make the background yellow", goes to the
   model, which edits the app's source, builds, tries, and puts the new
   version in the old one's place. Unlike the prompt field under a
   native app, which has the model operate the app through its tools,
-  this one changes the app itself. (P1)
-- [ ] Keep an AI-generated app's data across a new version of it. Each
-  app keeps one simple JSON value (or a few), and the model is told to
-  keep what the new version saves compatible with what the old one
-  saved, as Honu's change prompt does; the trial loads the old data
+  this one changes the app itself
+  ([design decision 38](docs/design-decisions.md#38-a-field-under-an-ai-generated-app-changes-it-from-its-files-as-they-are-through-the-same-tools)). (P1)
+- [ ] Keep an AI-generated app's data across a new version of it. It
+  needs a storage API first: an AI-generated app has none today, and
+  keeps its data in its process's memory, which a new version does not
+  have. Each app keeps one simple JSON value (or a few), and the model
+  is told to keep what the new version saves compatible with what the
+  old one saved, as Honu's change prompt does; the trial loads the old data
   into the new version before it replaces the old one, and a version
   that cannot read it is refused. (P1)
-- [ ] Go back to the version of an AI-generated app before a change:
-  keep each version's source and bundle, and an undo beside the field
-  that changes the app. (P1)
+- [x] Go back to the version of an AI-generated app before a change:
+  keep each version's source and bundle, the last 8, and an undo beside
+  the field that changes the app. (P1)
 - [ ] Decide the security proposals for AI-generated apps
   ([open question 13](docs/open-questions.md#13-what-of-ai-generated-apps-is-not-decided)). (P1)
 - [ ] Refuse writable and executable memory to an AI-generated app with a

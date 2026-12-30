@@ -435,6 +435,12 @@ under `crates/wireos-launcher/src/` unless they say otherwise.
   a name of the system's or of a registered app is refused.
 - `generator::tests::a_host_is_a_name_and_never_an_address`.
 - `generator::tests::the_work_directory_is_private_and_goes_with_the_generator`.
+- `generator::tests::a_change_starts_from_the_version_that_runs_replaces_it_and_can_be_undone`:
+  a change of an AI-generated app is built and tried before it replaces
+  the app, from the files of the version that runs, and cannot make
+  another app; `service::change_tests` checks that it goes through the
+  generator's tools of that prompt alone, and that a change not finished
+  leaves the old version running.
 - `generator::files::tests::a_path_is_one_name_in_src`,
   `the_sources_stay_within_their_bounds`: what the model writes stays in
   `src`, within its limits.
@@ -450,7 +456,12 @@ under `crates/wireos-launcher/src/` unless they say otherwise.
 - `net::tests::a_refused_host_stays_refused_and_an_undeclared_one_is_never_asked_about`.
 - `net::tests::a_host_is_asked_about_once_and_the_answer_is_kept_for_the_session`.
 - `net::tests::fetches_are_limited_at_once_and_in_a_minute`.
-- `net::tests::an_app_replaced_at_its_place_loses_what_it_was_allowed`.
+- `net::tests::a_new_version_keeps_the_answers_about_the_hosts_it_still_declares_and_no_others`
+  and `another_app_at_the_place_loses_what_the_one_before_was_allowed`:
+  a change of an AI-generated app keeps the user's answer about a host
+  only while the new version still declares it, and a host it newly
+  declares is asked about again
+  ([design decision 38](design-decisions.md#38-a-field-under-an-ai-generated-app-changes-it-from-its-files-as-they-are-through-the-same-tools)).
 - `service::net_tests`: the user is asked by the service; a host not
   allowed or not declared, or an app without `net`, is refused; closing
   the app refuses what waited.
