@@ -157,6 +157,10 @@ one-line summary.
 
 ### Changed
 
+- In the Settings app, a list of choices, such as Settings › System ›
+  Model, is a rounded group of rows as in iOS's Settings: each choice's
+  title at the start, a check at the end of the chosen one, and under
+  the title of one that cannot be chosen now why, grayed out.
 - The launcher app's home screen has the proportions of iOS's: its
   columns are spread evenly over the screen's width, the icons and the
   edges at least half an icon apart, and rows closer, so that the icons

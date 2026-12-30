@@ -106,8 +106,9 @@ test("a model a demo does not offer is grayed out until the user gives a key", a
   const { bench, editor } = await open();
   bench.tapText("System");
   await settle(bench);
-  const grayed = "    Claude Opus 5.6 (unavailable in demo mode)";
+  const grayed = "Claude Opus 5.6";
   expect(bench.texts()).toContain(grayed);
+  expect(bench.texts()).toContain("unavailable in demo mode");
   bench.tapText(grayed);
   await settle(bench);
   expect(editor.asked).toEqual([]);
@@ -130,7 +131,8 @@ test("a model a demo does not offer is grayed out until the user gives a key", a
   expect(bench.texts()).toContain("Remove");
   expect(bench.texts().join("\n")).not.toContain("sk-or-v1-mine");
   // Every model can be chosen now.
-  bench.tapText("    Claude Opus 5.6");
+  expect(bench.texts()).not.toContain("unavailable in demo mode");
+  bench.tapText("Claude Opus 5.6");
   await settle(bench);
   expect(editor.asked.at(-1)).toBe(
     'setFor system model "anthropic/claude-opus-5.6"',
@@ -139,6 +141,23 @@ test("a model a demo does not offer is grayed out until the user gives a key", a
   await settle(bench);
   expect(editor.asked.at(-1)).toBe("clearApiKey");
   expect(editor.ownKey).toBeUndefined();
+});
+
+test("a list of choices is a group of rows, the chosen one checked at the end", async () => {
+  const { bench } = await open();
+  bench.tapText("System");
+  await settle(bench);
+  const [titleX, titleY] = bench.rectOf("GPT-6 Luna");
+  const [checkX, checkY, checkWidth] = bench.rectOf("\u2713");
+  const [descriptionX] = bench.rectOf("Model");
+  // The title starts at the start of the group, not in its middle.
+  expect(titleX).toBeLessThan(descriptionX + 20);
+  // The check is at the end of the chosen row, in the panel centered on
+  // the screen.
+  const end = (900 + PANEL_WIDTH) / 2;
+  expect(checkX + checkWidth).toBeGreaterThan(end - 50);
+  expect(Math.abs(checkY - titleY)).toBeLessThan(10);
+  expect(bench.texts().filter((text) => text === "\u2713").length).toBe(1);
 });
 
 test("what the system refuses is said", async () => {
@@ -174,7 +193,7 @@ test("a choice among many is searched and picked from a list", async () => {
   bench.typeInto(search.layer, "theme 12");
   await settle(bench);
   expect(bench.texts()).toContain("10 choices");
-  bench.tapText("    Theme 120");
+  bench.tapText("Theme 120");
   await settle(bench);
   expect(editor.asked).toEqual([
     'setFor linux-ports/ghostty theme "Theme 120"',

@@ -106,7 +106,6 @@ const PLAIN = {
 const DANGER = { ...PLAIN, text: RED };
 const ROW = { background: SIDEBAR, pressedBackground: SEPARATOR, text: TEXT };
 const ROW_SELECTED = { ...ROW, background: SELECTED };
-const CHOICE = { background: WHITE, pressedBackground: FIELD, text: TEXT };
 const UNAVAILABLE = {
   background: WHITE,
   pressedBackground: WHITE,
@@ -147,6 +146,13 @@ function onlyChoice(setting: SettingInfo): boolean {
   return setting.enum?.length === 1 && setting.enumPreviews === undefined;
 }
 const CHECK = "\u2713";
+/** A list of choices: a rounded group of rows, as in iOS's Settings,
+ * each this far from the group's edges, with a hairline between two
+ * that starts where their text does. */
+const GROUP = { backgroundColor: SIDEBAR, cornerRadius: 10 } as const;
+const GROUP_ROW_PADDING = Insets.symmetric(14, 10);
+const GROUP_SEPARATOR = hex(0xd8d8de);
+const CHECK_FONT = { size: 17, weight: 600 } as const;
 /** The padding of the settings' pane, on each side. */
 const PANE_PADDING = 16;
 /** The cards of choices with previews: none narrower than this, this
@@ -636,11 +642,7 @@ export class SettingsAppView implements App<Msg> {
       );
     }
     if (setting.enum !== undefined && setting.enum.length <= LISTED_CHOICES) {
-      return (
-        <Column sizing={FILL_WIDTH} gap={2}>
-          {setting.enum.map((choice) => this.choiceRow(setting, choice))}
-        </Column>
-      );
+      return this.choiceGroup(setting, setting.enum);
     }
     if (setting.enum !== undefined || setting.choiceCount !== undefined) {
       return (
@@ -812,27 +814,81 @@ export class SettingsAppView implements App<Msg> {
     );
   }
 
-  /** A choice of a setting, checked if it is the value; grayed out,
-   * with why, and nothing to tap, if it cannot be chosen now. */
-  private choiceRow(setting: SettingInfo, choice: string): View<Msg> {
-    const checked = setting.value === choice;
-    if (setting.unavailable?.includes(choice) === true && !checked) {
-      const why = setting.unavailableNote ?? "unavailable";
-      return (
-        <Button colors={UNAVAILABLE} font={ROW_FONT} sizing={FILL_WIDTH}>
-          {`    ${shown(setting, choice)} (${why})`}
-        </Button>
-      );
+  /** The choices of a setting as a rounded group of rows. */
+  private choiceGroup(
+    setting: SettingInfo,
+    choices: readonly string[],
+  ): View<Msg> {
+    const rows: View<Msg>[] = [];
+    for (const [index, choice] of choices.entries()) {
+      if (index > 0) {
+        rows.push(
+          <Row
+            sizing={FILL_WIDTH}
+            padding={{
+              left: GROUP_ROW_PADDING.left,
+              top: 0,
+              right: 0,
+              bottom: 0,
+            }}
+          >
+            <Stack
+              sizing={{ width: "fill", height: 1 }}
+              style={{ backgroundColor: GROUP_SEPARATOR }}
+            />
+          </Row>,
+        );
+      }
+      rows.push(this.choiceRow(setting, choice));
     }
     return (
-      <Button
-        colors={CHOICE}
-        font={ROW_FONT}
-        onTap={{ kind: "set", key: setting.key, value: choice }}
+      <Column sizing={FILL_WIDTH} style={GROUP}>
+        {rows}
+      </Column>
+    );
+  }
+
+  /** A choice of a setting: its title at the start, and a check at the
+   * end if it is the value; grayed out, with why under the title, and
+   * nothing to tap, if it cannot be chosen now. */
+  private choiceRow(setting: SettingInfo, choice: string): View<Msg> {
+    const checked = setting.value === choice;
+    const unavailable =
+      setting.unavailable?.includes(choice) === true && !checked;
+    const row = (
+      <Row
+        sizing={FILL_WIDTH}
+        gap={8}
+        vertical="center"
+        padding={GROUP_ROW_PADDING}
+      >
+        <Column sizing={FILL_WIDTH} gap={2} horizontal="start">
+          <Label font={ROW_FONT} color={unavailable ? SECONDARY : TEXT}>
+            {shown(setting, choice)}
+          </Label>
+          {unavailable && (
+            <Label font={SMALL_FONT} color={SECONDARY}>
+              {setting.unavailableNote ?? "unavailable"}
+            </Label>
+          )}
+        </Column>
+        {checked && (
+          <Label font={CHECK_FONT} color={ACCENT}>
+            {CHECK}
+          </Label>
+        )}
+      </Row>
+    );
+    if (unavailable) {
+      return row;
+    }
+    return (
+      <Widget
+        widget={new Tap<Msg>({ kind: "set", key: setting.key, value: choice })}
         sizing={FILL_WIDTH}
       >
-        {`${checked ? CHECK : "  "}  ${shown(setting, choice)}`}
-      </Button>
+        {row}
+      </Widget>
     );
   }
 
@@ -862,8 +918,8 @@ export class SettingsAppView implements App<Msg> {
           {total === 1 ? "1 choice" : `${total} choices`}
         </Label>
         <Scroll sizing={FILL}>
-          <Column sizing={FILL_WIDTH} gap={2}>
-            {choices.map((choice) => this.choiceRow(setting, choice))}
+          <Column sizing={FILL_WIDTH} gap={8}>
+            {this.choiceGroup(setting, choices)}
             {choices.length < total && (
               <Button colors={PLAIN} onTap={{ kind: "more" }}>
                 {`Show More (${total - choices.length})`}
