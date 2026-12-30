@@ -172,8 +172,9 @@ RED_KNOB = (308, 253)
 RED_END = (420, 253)
 INVERT_TOGGLE = (480, 393)
 LIST_ICON = icon("List")
-# Over the list's rows.
-LIST_ROWS = (350, 500)
+# Over the list's rows, and the switch to its light look, under them.
+LIST_ROWS = (350, 300)
+LIST_LIGHT_SWITCH = (504, 485)
 # Where the orchestrator puts its minimized cards, from the top.
 MINIMIZED_CARDS = [(76, 73), (76, 199), (76, 326), (76, 452)]
 
@@ -443,6 +444,19 @@ SCENES = {
         Wait(500),
         *open_app("List"),
         Wait(1500),
+        Move(*LIST_ROWS),
+        Wheel(0, 250),
+        Idle(0.5),
+        Wait(500),
+    ],
+    # The same in the List's light look: the fades are of its light
+    # background.
+    "list-light": [
+        Wait(500),
+        *open_app("List"),
+        Wait(1500),
+        Click(*LIST_LIGHT_SWITCH),
+        Wait(500),
         Move(*LIST_ROWS),
         Wheel(0, 250),
         Idle(0.5),

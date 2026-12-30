@@ -105,6 +105,10 @@ one-line summary.
 - A system menu taller than the screen fades at each edge beyond which
   there are more rows to scroll to, with ViewWire's `scrollFades`; and
   the List demo's rows, at the edges of the list.
+- The List demo has a switch under the list between a dark and a light
+  look, whose fades are of the light background, to judge how a fade
+  looks over a light app; `screenshots.py` draws it as the scene
+  `list-light`.
 
 ### Changed
 
