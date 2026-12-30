@@ -93,6 +93,10 @@ one-line summary.
 
 ### Changed
 
+- Generation cuts old files and trials from what it sends in steps, 6
+  writes and 4 trials at once, not one each round, which changed what
+  was sent before with every round, so that it is read from the cache
+  in most rounds.
 - The time, which changes every minute, is in the user's message to the
   model, not in the system prompt, which is now the same from one
   prompt to the next, and an app's conversation is trimmed in one large

@@ -93,9 +93,12 @@ sequenceDiagram
 6. **The cost** of each request, as OpenRouter reports it, is added up;
    past $2 for one prompt the agent stops and says so. What is sent is
    kept cacheable as the [LLM integration](llm-integration.md#caching)
-   says; the files written before the last few rounds,
-   and the screens of trials before the last two, are cut from what is
-   sent, since `read_file` gives a file again.
+   says. The contents of files written before the last 6 writes, which
+   `read_file` gives again, and the screens of trials before the last
+   2, are cut from what is sent, in steps: 6 writes at once and 4
+   trials at once, so that what was sent before changes only every few
+   rounds and is read from the cache in the others, and the same way
+   each time.
 
 ## The internet
 

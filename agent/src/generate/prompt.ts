@@ -29,11 +29,33 @@ export const GENERATE_BUDGET = 2;
 /** The most tokens of one completion while generating: a file. */
 export const GENERATE_MAX_TOKENS = 16_000;
 
-/** How many results of `build_and_try` are kept whole; the earlier are
- * cut, as are the files written before the last few rounds, which
- * `read_file` gives again. */
+/** How many results of `build_and_try` are kept whole, at least, and
+ * how many of the earlier are cut at once; and the same of the files
+ * written, which `read_file` gives again.
+ *
+ * What is cut is cut in steps, and not one result at a time, for the
+ * provider's cache. Each request sends the history again, and what it
+ * shares with the request before, from the start, is read from the
+ * cache at a tenth or so of the price. A cut changes a message in the
+ * middle, and from there on nothing can be read from the cache, once:
+ * cutting one result each round would pay full price for everything
+ * after the third-newest result every round. Keeping everything whole
+ * would pay a tenth for each old result in every round after, and make
+ * the context long for the model. Cutting several at once pays for the
+ * cut once in several rounds, and keeps at most `KEPT_* + CUT_* - 1`
+ * whole. What is cut is cut the same way each time, so the history up
+ * to the newest cut is the same from round to round. */
 const KEPT_RESULTS = 2;
+const CUT_RESULTS = 4;
 const KEPT_WRITES = 6;
+const CUT_WRITES = 6;
+
+/** How many of `count` things to cut, the oldest first: none until
+ * `kept + step` of them, then a multiple of `step`, keeping `kept` at
+ * least. */
+export function cutCount(count: number, kept: number, step: number): number {
+  return count < kept + step ? 0 : Math.floor((count - kept) / step) * step;
+}
 
 /** The system's prompt for a prompt that generates an app: the same for
  * every one, so that it, and the reference in it, is read from the
@@ -54,9 +76,9 @@ export function generatorPrompt(): string {
   ].join("\n");
 }
 
-/** `history` with the bulk that the model no longer needs cut: all but
- * the last results of `build_and_try`, and the contents of files
- * written before the last few writes. The history itself is kept whole;
+/** `history` with the bulk that the model no longer needs cut: the
+ * results of `build_and_try` but the last few, and the contents of files
+ * written before the last few writes, in steps. The history itself is kept whole;
  * only what is sent is cut. */
 export function compacted(history: readonly ChatMessage[]): ChatMessage[] {
   const tryCalls = new Set<string>();
@@ -80,8 +102,13 @@ export function compacted(history: readonly ChatMessage[]): ChatMessage[] {
         message.role === "tool" && tryCalls.has(message.tool_call_id),
     )
     .map(({ at }) => at);
-  const cutResults = new Set(results.slice(0, -KEPT_RESULTS));
-  const cutWrites = writes.slice(0, -KEPT_WRITES);
+  const cutResults = new Set(
+    results.slice(0, cutCount(results.length, KEPT_RESULTS, CUT_RESULTS)),
+  );
+  const cutWrites = writes.slice(
+    0,
+    cutCount(writes.length, KEPT_WRITES, CUT_WRITES),
+  );
   return history.map((message, at): ChatMessage => {
     if (message.role === "tool" && cutResults.has(at)) {
       const head = message.content.slice(0, 300);
