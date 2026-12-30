@@ -321,7 +321,7 @@ with no reasoning before them, stops reasoning after the first round.
   not null, which Alibaba's endpoint refuses; DeepSeek V4.1 Flash
   through Cohere, DeepInfra, Wafer, and Alibaba, and GPT-6 Luna with
   its encrypted reasoning, all took such a message and went on from it
-  ([the measurement](experiments/agent-models-and-cache.md#cut-off-rounds)),
+  ([the measurement](experiments/cut-off-rounds.md)),
   so the reasoning is not copied into the text, as arc-agi-kaggle does.
   A round of writing an app is capped at 32,000 tokens, or what the
   model's provider takes if less (`GENERATE_MAX_TOKENS`); the request

@@ -179,7 +179,7 @@ export class ReasoningPieces {
     // time, each piece with its type, format, and index again, which
     // counted whole came to seven times the reasoning itself, and threw
     // away the reasoning of every long completion
-    // (docs/experiments/agent-models-and-cache.md, "Cut off rounds").
+    // (docs/experiments/cut-off-rounds.md).
     this.size +=
       earlier === undefined
         ? JSON.stringify(piece).length
