@@ -25,6 +25,10 @@ journeys are few.
   and cuts made in steps, raised the share read from the cache to above
   90%, and lowered the cost by 15% for generation and by half for
   Reminders' journeys.
+- **Only DeepSeek got the moon's phase right**, an app that needs real
+  arithmetic: 2 of its 3 apps against none of Luna's 3, which all
+  started from an average month and ran a day behind. DeepSeek
+  finished only 3 of 5 tries. The owner made it the default for now.
 
 ## Conditions
 
@@ -110,6 +114,37 @@ opened; whether it is good was judged from the screenshots.
 | a bouncing-ball toy with 3D cards | Claude Sonnet 5.6 | yes | 5 | 3 | 1.3 min | $0.244 | Good: lit 3D cards that flip, a ball, Kick, Float, Reset |
 | the satellite cloud imagery near me | DeepSeek V4.1 Flash 1214 | yes | 19 | 7 | 1.6 min | $0.023 | Good: NASA true color around SFO two days ago, temperature and cloud cover from Open-Meteo, two hosts allowed |
 | the satellite cloud imagery near me | Claude Sonnet 5.6 | yes | 9 | 5 | 1.6 min | $0.442 | Richer controls, but the picture came out black but for the coastline: a layer and time GIBS had no imagery for, which the model could not see, since a trial fetches nothing |
+
+## The moon's phase: an app that needs real arithmetic
+
+The description "moon phase of the next 7 days", 3 runs with each
+model on 2026-12-30, through the home screen's field, with
+`scripts/test-generated-apps.py -k moon --repeat 3`. The script
+reads the texts the app draws from the WebSocket frames and judges each
+day by the date the app names, against `scripts/moon.py`, Meeus's
+low-precision phase angle, which agrees with the `ephem` package within
+0.5%: Last Quarter on December 30 at 18:59 UTC, then 50, 39, 30, 21, 14,
+8, and 4% lit at 20:00 UTC on the days after. The generator's system
+prompt and its reference were not changed for this description: a
+harness is improved in general, never for one app.
+
+| Model | Apps made | Phases right | How it was drawn | Cost |
+| --- | --- | --- | --- | --- |
+| GPT-6 Luna | 3 of 3 | 0 of 3: each started from the new moon of 2000-01-06 and a month of 29.53 days, and ran a day behind, 62, 51, 40% for 50, 39, 30; two called 3 days Last Quarter | The emoji 🌑 to 🌘 in a label, which the web display draws in one color: every day a white disk, as a full moon | $0.026 |
+| DeepSeek V4.1 Flash | 3 of 5 | 2 of 3: a lunar ephemeris with the perturbation terms, 50, 39, 30, 21, 14, 8, 4%; the third used the average month and was a day behind | Layers: a half disk and a squashed ellipse for the terminator | $0.17 |
+
+Of the two DeepSeek tries that made no app, one request ran past the
+agent's 120 seconds, and the other answered with nothing three times,
+even when told to go on.
+
+What it shows of the harness, in general:
+
+- Text is drawn as a mask in one color, so an emoji is a flat
+  silhouette; the reference says so of an icon, not of a label.
+- The model never sees its app: a screenshot from the trial would have
+  shown it seven full moons.
+- The 120 seconds bound a whole streamed request, so a slow model is
+  cut off while it is still answering.
 
 ## Not measured
 
