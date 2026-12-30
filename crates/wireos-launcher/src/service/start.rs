@@ -17,6 +17,7 @@ use crate::registry::{
     settings_beside,
 };
 use crate::sandbox::{BuildStep, Sandbox};
+use crate::seccomp::Profile;
 use crate::settings::{self, Declaration, load};
 use crate::system_channel::SystemLink;
 
@@ -130,11 +131,14 @@ pub struct Processes {
 }
 
 /// A directory of this value's own, which only its user can enter, for
-/// the files given to apps. It is removed with the value.
+/// the files given to apps, and the seccomp filters that bubblewrap
+/// reads. It is removed with the value.
 struct GivenDir {
     path: PathBuf,
     /// How many files were written.
     written: u64,
+    /// The file of the filter of the ports, once it is written.
+    filter: Option<PathBuf>,
 }
 
 impl GivenDir {
@@ -152,7 +156,11 @@ impl GivenDir {
             std::fs::remove_dir_all(&path)?;
         }
         std::fs::DirBuilder::new().mode(0o700).create(&path)?;
-        Ok(GivenDir { path, written: 0 })
+        Ok(GivenDir {
+            path,
+            written: 0,
+            filter: None,
+        })
     }
 
     /// Writes `file` under a name of its own, which the app keeps open
@@ -168,6 +176,18 @@ impl GivenDir {
             .open(&path)?;
         std::io::Write::write_all(&mut written, file.contents.as_bytes())?;
         Ok(path)
+    }
+}
+
+impl GivenDir {
+    /// The file of `profile`'s filter, written the first time it is
+    /// asked for: it is the same for every app.
+    fn filter(&mut self, profile: Profile) -> io::Result<PathBuf> {
+        let Profile::Port = profile;
+        match &self.filter {
+            Some(path) => Ok(path.clone()),
+            None => Ok(self.filter.insert(profile.write(&self.path)?).clone()),
+        }
     }
 }
 
@@ -238,15 +258,16 @@ impl Processes {
                 .generated_command(&self.generator.join(GENERATED_RUNTIME), Path::new(bundle)),
             Kind::Image { port } => {
                 let image = Image::find(&self.images, port)?;
+                let given = match &mut self.given {
+                    Some(given) => given,
+                    None => self.given.insert(GivenDir::new()?),
+                };
                 let mut bound = Vec::with_capacity(files.len());
                 for file in files {
-                    let given = match &mut self.given {
-                        Some(given) => given,
-                        None => self.given.insert(GivenDir::new()?),
-                    };
                     bound.push((given.write(file)?, file.inside.clone()));
                 }
-                self.sandbox.image_command(&image, &bound)
+                let filter = given.filter(Profile::Port)?;
+                self.sandbox.image_command(&image, &bound, &filter)
             }
         }
     }

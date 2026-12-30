@@ -157,11 +157,23 @@ impl Sandbox {
     /// directory, bound read-only to that path: a port's settings file,
     /// which its adapter wrote.
     ///
+    /// bubblewrap installs `filter`, the file of the seccomp filter of
+    /// [`Profile::Port`] that [`Profile::write`] wrote, just before the
+    /// program starts (design decision 40).
+    ///
+    /// [`Profile::Port`]: crate::seccomp::Profile::Port
+    /// [`Profile::write`]: crate::seccomp::Profile::write
+    ///
     /// Without a sandbox there is no such command: the program is linked
     /// against the image's libraries, not the machine's, and the root of
     /// a process cannot be changed without the namespaces that bubblewrap
     /// makes.
-    pub fn image_command(self, image: &Image, files: &[(PathBuf, String)]) -> io::Result<Command> {
+    pub fn image_command(
+        self,
+        image: &Image,
+        files: &[(PathBuf, String)],
+        filter: &Path,
+    ) -> io::Result<Command> {
         match self {
             Sandbox::None => Err(io::Error::new(
                 io::ErrorKind::Unsupported,
@@ -170,7 +182,7 @@ impl Sandbox {
                      sandbox: it needs bubblewrap, and {SANDBOX_VARIABLE}=bwrap"
                 ),
             )),
-            Sandbox::Bubblewrap => bubblewrap_image(image, files),
+            Sandbox::Bubblewrap => Ok(with_filter(&bubblewrap_image(image, files)?, filter)),
         }
     }
 
@@ -413,6 +425,28 @@ fn isolated() -> Command {
     command
 }
 
+/// The descriptor bubblewrap reads a seccomp filter from: the highest a
+/// shell's redirection can name, since a POSIX shell takes one digit
+/// there, and above the 0 to 3 an app is started with.
+const FILTER_FD: &str = "9";
+
+/// `bwrap`, a command of bubblewrap with `--seccomp` [`FILTER_FD`], with
+/// `filter` open as that descriptor. The standard library can give a
+/// child the descriptors 0, 1, and 2 only, and marks every other to
+/// close as the program starts, so a shell opens the file and becomes
+/// bubblewrap, with `exec`: no process is added, and bubblewrap closes
+/// the descriptor once it has read the filter. The path and the command
+/// are passed as arguments, not as part of the script.
+fn with_filter(bwrap: &Command, filter: &Path) -> Command {
+    let mut shell = Command::new("/bin/sh");
+    shell
+        .args(["-c", &format!(r#"exec "$@" {FILTER_FD}<"$0""#)])
+        .arg(filter)
+        .arg(bwrap.get_program())
+        .args(bwrap.get_args());
+    shell
+}
+
 /// The arguments are the contract of `docs/images.md` in the
 /// `linux-ports` repository, whose `tests/run-image.sh` starts an image
 /// the same way: change the three together.
@@ -434,6 +468,8 @@ fn bubblewrap_image(image: &Image, files: &[(PathBuf, String)]) -> io::Result<Co
     }
     let mut command = isolated();
     command
+        // The seccomp filter, from the descriptor `with_filter` opens.
+        .args(["--seccomp", FILTER_FD])
         // The user of the image's own /etc/passwd, on every machine,
         // whoever runs the launcher service.
         .args(["--uid", &manifest.uid.to_string()])
@@ -482,16 +518,30 @@ mod tests {
 
     #[test]
     fn an_image_is_started_with_its_root_its_user_and_a_home_in_memory() {
-        let command = Sandbox::Bubblewrap.image_command(&image(), &[]).unwrap();
-        assert_eq!(command.get_program(), "bwrap");
+        let filter = Path::new("/run/wireos/seccomp-port.bpf");
+        let command = Sandbox::Bubblewrap
+            .image_command(&image(), &[], filter)
+            .unwrap();
+        // A shell opens the filter as descriptor 9 and becomes bwrap.
+        assert_eq!(command.get_program(), "/bin/sh");
         let arguments: Vec<&str> = command
             .get_args()
             .map(|argument| argument.to_str().unwrap())
             .collect();
-        // As tests/run-image.sh of linux-ports has them.
+        assert_eq!(
+            arguments[..4],
+            [
+                "-c",
+                r#"exec "$@" 9<"$0""#,
+                "/run/wireos/seccomp-port.bpf",
+                "bwrap"
+            ]
+        );
+        let arguments = &arguments[4..];
+        // As tests/run-image.sh of linux-ports has them, and the filter.
         let expected = "--unshare-all --unshare-user --hostname wireos \
             --disable-userns --cap-drop ALL --die-with-parent --new-session \
-            --clearenv --uid 1000 --gid 1001 --ro-bind /images/st/rootfs / \
+            --clearenv --seccomp 9 --uid 1000 --gid 1001 --ro-bind /images/st/rootfs / \
             --proc /proc --dev /dev --remount-ro /dev \
             --size 33554432 --tmpfs /home/app --chdir / -- /usr/bin/st";
         assert_eq!(arguments.join(" "), expected);
@@ -506,7 +556,7 @@ mod tests {
             "/home/app/.config/ghostty/config".to_owned(),
         );
         let command = Sandbox::Bubblewrap
-            .image_command(&image(), std::slice::from_ref(&file))
+            .image_command(&image(), std::slice::from_ref(&file), Path::new("/f"))
             .unwrap();
         let arguments: Vec<&str> = command
             .get_args()
@@ -527,7 +577,7 @@ mod tests {
         ] {
             let file = (file.0.clone(), inside.to_owned());
             let error = Sandbox::Bubblewrap
-                .image_command(&image(), &[file])
+                .image_command(&image(), &[file], Path::new("/f"))
                 .unwrap_err();
             assert_eq!(error.kind(), io::ErrorKind::InvalidInput, "{inside}");
         }
@@ -535,7 +585,9 @@ mod tests {
 
     #[test]
     fn an_image_cannot_be_started_without_a_sandbox() {
-        let error = Sandbox::None.image_command(&image(), &[]).unwrap_err();
+        let error = Sandbox::None
+            .image_command(&image(), &[], Path::new("/f"))
+            .unwrap_err();
         assert_eq!(error.kind(), io::ErrorKind::Unsupported);
         let said = error.to_string();
         assert!(
@@ -891,7 +943,10 @@ mod inside_image {
         let program = std::mem::replace(&mut image.manifest.program, "/bin/sh".to_owned());
         let script = script.replace("$PROGRAM", &program);
         let script = script.as_str();
-        let mut command = Sandbox::Bubblewrap.image_command(&image, &[]).unwrap();
+        let filter = crate::seccomp::test_file(crate::seccomp::Profile::Port);
+        let mut command = Sandbox::Bubblewrap
+            .image_command(&image, &[], &filter)
+            .unwrap();
         let output = command
             .args(["-c", script])
             .stdin(Stdio::null())

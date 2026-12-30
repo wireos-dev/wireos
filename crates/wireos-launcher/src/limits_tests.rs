@@ -209,7 +209,10 @@ fn the_home_directory_of_an_image_counts_against_the_apps_memory() {
     image.manifest.program = "/bin/sh".to_owned();
     let cgroup = cgroups.create_app("app-1").unwrap();
     let written = crate::sandbox::IMAGE_HOME_BYTES - 1024 * 1024;
-    let mut command = Sandbox::Bubblewrap.image_command(&image, &[]).unwrap();
+    let filter = crate::seccomp::test_file(crate::seccomp::Profile::Port);
+    let mut command = Sandbox::Bubblewrap
+        .image_command(&image, &[], &filter)
+        .unwrap();
     command.args([
         "-c",
         &format!("head -c {written} /dev/zero >/home/app/x && echo written && exec sleep 60"),

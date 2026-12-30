@@ -380,7 +380,15 @@ under `crates/wireos-launcher/src/` unless they say otherwise.
 - `sandbox::tests::an_image_is_started_with_its_root_its_user_and_a_home_in_memory`,
   `a_settings_file_is_bound_read_only_into_the_home_directory_and_nowhere_else`,
   `an_image_cannot_be_started_without_a_sandbox`: the exact arguments,
-  and no file of the machine.
+  `--seccomp 9` with the filter's file opened as descriptor 9 among
+  them, and no file of the machine.
+- `seccomp::tests::what_is_denied_fails_with_its_error_number`,
+  `what_a_program_uses_is_allowed`, `a_call_of_another_architecture_kills`,
+  `the_program_is_laid_out_as_the_kernel_reads_it`: the filter of the
+  ports, run instruction by instruction as the kernel would, denies
+  each call of its list, `clone` with a namespace's flag, and
+  `personality` but for its five values, kills a call of i386, 32-bit
+  Arm, or x32, and allows the rest.
 - `image::tests`: a manifest whose program or home directory could leave
   the image, whose user is root, or that is a symbolic link, is refused.
 - `settings::tests::a_directory_of_choices_that_is_or_passes_through_a_link_is_refused`,

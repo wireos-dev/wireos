@@ -235,7 +235,10 @@ fn an_app_of_an_image_cannot_gain_a_privilege() {
     if !bubblewrap() {
         return;
     }
-    let mut command = Sandbox::Bubblewrap.image_command(&image, &[]).unwrap();
+    let filter = crate::seccomp::test_file(crate::seccomp::Profile::Port);
+    let mut command = Sandbox::Bubblewrap
+        .image_command(&image, &[], &filter)
+        .unwrap();
     command.args(["-c", SCRIPT]);
     let said = output(command);
     assert!(said.contains(" /home/app "), "{said}");

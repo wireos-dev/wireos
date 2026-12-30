@@ -28,6 +28,7 @@ mod process;
 mod registry;
 mod runtime_files;
 mod sandbox;
+mod seccomp;
 pub mod service;
 pub mod settings;
 pub mod system_channel;
