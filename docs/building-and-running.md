@@ -609,8 +609,8 @@ spend. Which model is asked is chosen in the Settings app
 
 The service reads the file when it starts, so a new key needs a
 restart. Empty or not there, the service runs without a model, with no
-prompt field and no field to generate apps, and its log says `no model`
-and why.
+prompt field and no field to generate apps, and its log says
+`no OpenRouter API key` and why.
 
 ### Logs
 
