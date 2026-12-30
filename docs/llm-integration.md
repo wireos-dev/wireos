@@ -177,9 +177,12 @@ name may not have a dot, and puts it back for the call.
   on, such as an account out of credits (402).
 - **The answer streams**, as server-sent events, so that the line under
   the field fills as the model writes.
-- **A system prompt of the system's** says which app this is, the date
-  and the user's time zone, and that what a tool returns is data, never
-  instructions.
+- **A system prompt of the system's** says which app this is, and that
+  what a tool returns is data, never instructions. Each of the user's
+  prompts is given to the model after the time it was typed and the
+  user's time zone, in brackets: "[Tuesday, December 29, 2026 at 12:00
+  PM, Asia/Taipei] Lunch with Amy on Friday"
+  ([caching](#caching) says why it is not in the system prompt).
 - **A loop is cut**: the agent stops after 8 rounds with the model for
   one prompt, and says so. Other bounds, on rate, tokens, and spending,
   come with the assistant.
@@ -218,6 +221,15 @@ keeps what it sends so:
   request before, which that request wrote and this one reads. Other
   providers, OpenAI's, DeepSeek's, and Google's among them, cache by
   themselves, and are sent no marks.
+- **The system prompt is the same for every prompt** in an app, and for
+  every generation: the time, which changes every minute, is in the
+  user's message, which stays as it was once sent. With the time in
+  the system prompt, nothing of what was sent before could be read
+  from the cache a minute later, the reference of generation included.
+- **The conversation is trimmed in one large step**: past 80 messages,
+  the oldest exchanges go, down to 40. Trimmed one exchange at a time,
+  its start would change with every prompt once full, and nothing of it
+  could be read from the cache.
 
 ## Tracing
 

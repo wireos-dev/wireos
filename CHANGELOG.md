@@ -93,6 +93,11 @@ one-line summary.
 
 ### Changed
 
+- The time, which changes every minute, is in the user's message to the
+  model, not in the system prompt, which is now the same from one
+  prompt to the next, and an app's conversation is trimmed in one large
+  step, from 80 messages to 40, not an exchange at a time; so that what
+  was sent before is read from the provider's cache.
 - The agent marks the end of the conversation for Anthropic's models
   to cache, and the end of the request before, besides the system
   prompt, in the prompt field's conversations as in generation, so

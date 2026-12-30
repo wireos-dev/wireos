@@ -58,11 +58,12 @@ sequenceDiagram
    model the prompt names: the system's setting of the model, chosen
    in the Settings app, the same as under an app, or
    `WIREOS_OPENROUTER_MODEL` in an experiment. Its system prompt is
-   what an app is, how to work, the user's time and time zone, the
-   user's location ([below](#location)), and
+   what an app is, how to work, the user's location
+   ([below](#location)), and
    [the reference](../agent/src/generate/reference.md): the API of
    ViewWire's widgets and of the `wireos` package, compact, with six
-   complete apps. A test type-checks every example in it against the
+   complete apps. The user's time and time zone are before the
+   description, in the user's message. A test type-checks every example in it against the
    libraries, with the settings an app is built with, so it cannot
    drift from them.
 2. **The tools** are the launcher service's, under the name

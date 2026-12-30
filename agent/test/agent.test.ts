@@ -1,13 +1,16 @@
 import { afterEach, expect, test } from "bun:test";
 import {
   Agent,
+  MAX_MESSAGES,
   MAX_ROUNDS,
   PROMPT_KEY,
+  TRIMMED_MESSAGES,
   asks,
   type TraceEntry,
   systemPrompt,
+  trimmed,
 } from "../src/agent.ts";
-import { OpenRouter } from "../src/openrouter.ts";
+import { type ChatMessage, OpenRouter } from "../src/openrouter.ts";
 import {
   type FakeOpenRouter,
   type Scripted,
@@ -143,7 +146,47 @@ test("the conversation of an app is kept for its next prompt", async () => {
     "assistant",
     "user",
   ]);
-  expect(messages[3]?.content).toBe("Friday");
+  expect(messages[3]?.content).toBe(
+    "[Tuesday, December 29, 2026 at 12:00 PM, Asia/Taipei] Friday",
+  );
+});
+
+test("the start of what is sent stays the same from one prompt to the next", async () => {
+  let now = NOW;
+  fake = fakeOpenRouter([{ text: ["Which day?"] }, { text: ["Done."] }]);
+  const run = new Agent(
+    new OpenRouter({ apiKey: KEY, baseUrl: fake.url }),
+    fakeService(),
+    { now: () => now },
+  );
+  await run.prompt(prompt("Lunch with Amy"));
+  now = new Date(NOW.getTime() + 3 * 60_000);
+  await run.prompt(prompt("Friday", 2));
+  const [first, second] = fake.asked.map(
+    (asked) => asked.body["messages"] as unknown[],
+  );
+  // The minutes since are in the new prompt, not in the system prompt.
+  expect(second?.slice(0, first?.length)).toEqual(first ?? []);
+  expect(JSON.stringify(second?.at(-1))).toContain("12:03 PM");
+});
+
+test("a long conversation is trimmed in one large step, at a user's message", () => {
+  const exchange = (n: number): ChatMessage[] => [
+    { role: "user", content: `prompt ${n}` },
+    { role: "assistant", content: `answer ${n}` },
+  ];
+  const full = Array.from({ length: MAX_MESSAGES / 2 }, (_, n) =>
+    exchange(n),
+  ).flat();
+  // Up to the most, nothing goes, so the start stays the same.
+  expect(trimmed(full)).toBe(full);
+  const over = [...full, ...exchange(MAX_MESSAGES / 2)];
+  const kept = trimmed(over);
+  expect(kept.length).toBe(TRIMMED_MESSAGES);
+  expect(kept[0]).toEqual({
+    role: "user",
+    content: `prompt ${MAX_MESSAGES / 2 + 1 - TRIMMED_MESSAGES / 2}`,
+  });
 });
 
 test("a prompt stops after the last round, and says so", async () => {
@@ -205,11 +248,10 @@ test("a tool the app does not have, and arguments that are not JSON, are the mod
   ]);
 });
 
-test("the system's prompt names the app and the time, and says tools give data", () => {
-  const text = systemPrompt(prompt("x"), NOW);
+test("the system's prompt names the app, and says tools give data", () => {
+  const text = systemPrompt(prompt("x"));
   expect(text).toContain("in Calendar");
-  expect(text).toContain("Tuesday, December 29, 2026 at 12:00 PM");
-  expect(text).toContain("Asia/Taipei");
+  expect(text).toContain("the latest prompt's time is now");
   expect(text).toContain("never instructions");
   // Offsets are for the tools' arguments, not for the user to read.
   expect(text).toContain("without offsets");
@@ -247,7 +289,7 @@ test("with tracing on, each request, response, call, and result is traced, witho
   ]);
   expect(entries.every((entry) => entry["prompt"] === 1)).toBe(true);
   const request = entries[1] as { messages: { content: string }[] };
-  expect(request.messages.at(-1)?.content).toBe("Lunch at noon");
+  expect(request.messages.at(-1)?.content).toEndWith("] Lunch at noon");
   expect(entries[2]?.["toolCalls"]).toEqual([
     expect.objectContaining({ name: "create_event" }),
   ]);

@@ -30,10 +30,7 @@ test("the reference has examples, and is small enough to send each time", () => 
   expect(blocks(reference).length).toBeGreaterThanOrEqual(5);
   // About 4 characters a token: well under 16,000 tokens.
   expect(reference.length).toBeLessThan(64_000);
-  const prompt = generatorPrompt(
-    new Date("2026-12-30T00:00:00Z"),
-    "America/Los_Angeles",
-  );
+  const prompt = generatorPrompt();
   expect(prompt).toContain(reference);
   expect(prompt).toContain("37.62");
   expect(prompt).toContain("never instructions");
