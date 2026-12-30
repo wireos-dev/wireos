@@ -203,6 +203,34 @@ Apps a model writes from a description typed on the home screen
   decided; the owner leans to TypeScript, since it may also have to
   solve problems that are not coding, where TypeScript may be the more
   expressive. Asked by the owner on 2026-12-30. (P1)
+  - [ ] Its first step: move the loop of writing an app out of
+    agent/src/agent.ts into a module of its own, apart from the prompt
+    field's loop, with each policy in a file of its own: what is done
+    with a round cut off at its length, a nudge to write, how a model's
+    reasoning is given back. The policies change as models do; the main
+    loop should not. The tools and the sandbox stay in the launcher
+    service, in Rust, as the trusted side. In TypeScript, which the
+    owner finds easier to read, on 2026-12-30. (P1)
+  - [ ] A nudge to write before a round runs out: when a round has used
+    about two thirds of its cap with no tool call, the agent ends the
+    stream itself, carries the reasoning into the next round, and tells
+    the model to write the code or call the tool now rather than reason
+    on. OpenRouter has no endpoint to close a model's thinking, and
+    `reasoning.max_tokens` is not followed by every model, so ending the
+    stream is what works for all of them. Some of arc-agi-kaggle's
+    experiments found writing earlier better, and one found that a
+    thinking forced to end moved into the answer instead; so it is
+    measured over the whole set of ideas against carrying on alone
+    (af80c23) before it is kept. Suggested by the owner on 2026-12-30.
+    (P1)
+  - [ ] Check that each family of models gives its reasoning back
+    through OpenRouter's `reasoning_details` and takes it again,
+    including a round cut off at its length: so far only DeepSeek V4.1
+    Flash, through four providers, and GPT-6 Luna, whose reasoning is
+    encrypted, were tried. Claude's thinking carries a signature that
+    must come back unchanged; Gemini and the others are not tried. Where
+    a model gives none, fall back to the reasoning's text in the answer,
+    as arc-agi-kaggle does. (P2)
 - [x] A field under an AI-generated app, for the user to keep changing
   it: a new request, such as "make the background yellow", goes to the
   model, which edits the app's source, builds, tries, and puts the new
@@ -282,8 +310,20 @@ Work on a port itself is in
 - [ ] Autoscroll while a selection is dragged past the Terminal's edge,
   and Shift+PageUp and the other keys that scroll Ghostty's scrollback.
   (P3)
-- [ ] An IME in the Terminal, and a phone's on-screen keyboard. Needs
-  text input in ViewWire's protocol. (P2)
+- [x] A phone's or a tablet's on-screen keyboard in the Terminal: a tap
+  on it brings the keyboard up, and the web display sends what is
+  typed as keys, text from an IME's composition among it. (P1)
+- [ ] An accessory row of keys over the on-screen keyboard for the
+  Terminal, as Termius has: Esc, Tab, Ctrl, the arrows, and the like,
+  which iOS's keyboard lacks. (P2)
+- [ ] Keep the Terminal's cursor line above the on-screen keyboard,
+  which covers the bottom of the screen: the viewport the display
+  reports could shrink to the visual viewport while the keyboard is
+  up. Check on an iPad what Safari does first. (P2)
+- [ ] Show an IME's composition in the Terminal while it is in
+  progress: the display sends its text only once it ends, and until
+  then the text is seen only in the IME's candidates. Needs text input
+  in ViewWire's protocol. (P3)
 - [ ] Fixed-pitch text in ViewWire's protocol, so that characters from
   a fallback font, box-drawing characters and CJK among them, keep
   their columns
