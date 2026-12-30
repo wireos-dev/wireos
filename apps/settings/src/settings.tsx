@@ -4,7 +4,7 @@
 // control: a toggle for a boolean, − and + and a slider for a number, a
 // list of choices for a choice among few, a searchable list for a choice
 // among many, a grid of cards for a choice whose choices have previews,
-// and a field for a string. A setting the user set has
+// the value alone for a choice of one, and a field for a string. A setting the user set has
 // Reset, and each app's page ends with Restore Defaults.
 //
 // The app holds nothing of its own: it asks the system for each page,
@@ -120,6 +120,12 @@ export const NARROW = 640;
  * a list with a search field. */
 const SEGMENTED_CHOICES = 4;
 const LISTED_CHOICES = 8;
+
+/** Whether `setting` is a choice of one, which has nothing to pick: it
+ * shows its value, as the system's model does until others are tried. */
+function onlyChoice(setting: SettingInfo): boolean {
+  return setting.enum?.length === 1 && setting.enumPreviews === undefined;
+}
 const CHECK = "\u2713";
 /** The padding of the settings' pane, on each side. */
 const PANE_PADDING = 16;
@@ -515,7 +521,7 @@ export class SettingsAppView implements App<Msg> {
         </Row>
       );
     }
-    if (setting.enumPreviews !== undefined) {
+    if (setting.enumPreviews !== undefined || onlyChoice(setting)) {
       return (
         <Label font={ROW_FONT} color={SECONDARY}>
           {shown(setting, value)}
@@ -552,7 +558,7 @@ export class SettingsAppView implements App<Msg> {
         )
       );
     }
-    if (setting.type !== "string") {
+    if (setting.type !== "string" || onlyChoice(setting)) {
       return false;
     }
     if (setting.enum !== undefined && setting.enumPreviews !== undefined) {

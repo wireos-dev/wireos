@@ -24,6 +24,10 @@ pub use store::{SqliteStore, Store};
 /// app starts with.
 pub const SYSTEM: &str = "system";
 
+/// The key of the system's setting of the model, OpenRouter's ID of
+/// the one the agent asks (design decision 36).
+pub const MODEL: &str = "model";
+
 /// The system's declaration, which comes with the launcher service.
 const SYSTEM_DECLARATION: &str = include_str!("system.json");
 

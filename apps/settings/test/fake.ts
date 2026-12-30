@@ -107,8 +107,29 @@ function declared(): Map<string, SettingInfo[]> {
         },
       ],
     ],
+    [
+      "system",
+      [
+        {
+          key: "model",
+          title: "Model",
+          type: "string",
+          enum: ["openai/gpt-6-luna"],
+          enumTitles: ["GPT-6 Luna"],
+          default: "openai/gpt-6-luna",
+          value: "openai/gpt-6-luna",
+          isSet: false,
+        },
+      ],
+    ],
   ]);
 }
+
+const NAMES: Record<string, string> = {
+  notes: "Notes",
+  "linux-ports/ghostty": "Terminal",
+  system: "System",
+};
 
 export class FakeEditor implements SettingsEditorArea {
   readonly settings = declared();
@@ -119,6 +140,7 @@ export class FakeEditor implements SettingsEditorArea {
     return [
       { app: "notes", name: "Notes", color: "#e0a400" },
       { app: "linux-ports/ghostty", name: "Terminal", color: "#3b4252" },
+      { app: "system", name: "System", color: "#8e8e93" },
     ];
   }
 
@@ -127,7 +149,7 @@ export class FakeEditor implements SettingsEditorArea {
     if (settings === undefined) {
       throw new Error(`${app} has no settings`);
     }
-    const name = app === "notes" ? "Notes" : "Terminal";
+    const name = NAMES[app] ?? app;
     return {
       app,
       name,

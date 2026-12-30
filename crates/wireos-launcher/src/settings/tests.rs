@@ -7,7 +7,7 @@ use std::path::PathBuf;
 use serde_json::json;
 
 use super::load::{self, IMAGE_DECLARATION};
-use super::{Kind, SYSTEM, system_declaration};
+use super::{Kind, MODEL, SYSTEM, Store, system_declaration};
 
 /// A directory that is removed with the value.
 struct Dir(PathBuf);
@@ -180,4 +180,32 @@ fn the_system_declares_the_text_size_that_apps_start_with() {
     assert_eq!(system.app, SYSTEM);
     let size = system.setting("textSize").unwrap();
     assert_eq!(size.default, json!(16));
+}
+
+#[test]
+fn the_system_declares_the_model_each_choice_an_openrouter_id_with_a_title() {
+    let system = system_declaration();
+    let model = system.setting(MODEL).unwrap();
+    assert_eq!(model.default, json!("openai/gpt-6-luna"));
+    let Kind::Choice { values, titles, .. } = &model.kind else {
+        panic!("the model is a choice: {:?}", model.kind);
+    };
+    assert_eq!(values, &["openai/gpt-6-luna"]);
+    assert_eq!(titles.as_deref(), Some(&["GPT-6 Luna".to_owned()][..]));
+}
+
+#[test]
+fn a_model_that_is_no_longer_a_choice_reads_as_the_default() {
+    // A model the user chose under an earlier declaration, which a later
+    // one dropped, as one tried in an experiment may be.
+    let mut store = super::SqliteStore::in_memory().unwrap();
+    store
+        .set(SYSTEM, MODEL, &json!("deepseek/deepseek-v4.1-flash-1214"))
+        .unwrap();
+    let settings = super::Settings::new(vec![system_declaration()], Box::new(store));
+    assert_eq!(
+        settings.value(SYSTEM, MODEL),
+        Some(json!("openai/gpt-6-luna"))
+    );
+    assert!(!settings.is_set(SYSTEM, MODEL));
 }

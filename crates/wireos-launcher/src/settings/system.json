@@ -9,6 +9,15 @@
       "minimum": 12,
       "maximum": 24,
       "default": 16
+    },
+    {
+      "key": "model",
+      "title": "Model",
+      "description": "The model that answers the prompt field under an app and writes new apps. Others are added as experiments find them good enough.",
+      "type": "string",
+      "enum": ["openai/gpt-6-luna"],
+      "enumTitles": ["GPT-6 Luna"],
+      "default": "openai/gpt-6-luna"
     }
   ]
 }

@@ -78,6 +78,18 @@ test("a boolean is a toggle, and a string a field that is set on Enter", async (
   expect(editor.asked.at(-1)).toBe('setFor notes signature "Ann"');
 });
 
+test("a choice of one shows its value, with nothing to tap", async () => {
+  const { bench, editor } = await open();
+  bench.tapText("System");
+  await settle(bench);
+  const texts = bench.texts();
+  expect(texts).toContain("Model");
+  expect(texts.filter((text) => text === "GPT-6 Luna").length).toBe(1);
+  bench.tapText("GPT-6 Luna");
+  await settle(bench);
+  expect(editor.asked).toEqual([]);
+});
+
 test("what the system refuses is said", async () => {
   const { bench, editor } = await open();
   const fontSize = editor.settings.get("notes")?.[0];
