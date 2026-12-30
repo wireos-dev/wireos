@@ -137,7 +137,12 @@ Priorities: `(P1)` next, `(P2)` later, `(P3)` only if time allows,
   the efforts each model takes. Asked by the owner on 2026-12-30. (P1)
 - [ ] The system on an iPhone's small screen: the bar, the prompt
   field, the system menu, and the apps laid out for a narrow viewport.
-  Asked by the owner on 2026-12-30. (P2)
+  Asked by the owner on 2026-12-30. Found at scale 3, 390 points wide:
+  the launcher app shows 2 columns of 88-point icons, where iOS shows
+  4 of 60, so its icons should shrink with the width; Calendar's
+  toolbar does not fit, and "›" and "+" are cut off; the bottom strip
+  leaves no room for the home indicator, so a home-screen web app
+  needs `viewport-fit=cover` and the safe-area insets. (P2)
 - [x] A light look for the List demo, with a switch under the list, to
   judge a fade over a light app; the scene `list-light`. Asked by the
   owner on 2026-12-30. (P2)
