@@ -47,3 +47,14 @@ cp -RL ts/node_modules/bun-types ts/node_modules/undici-types "$kit/node_modules
 
 cp agent/generate/tsconfig.json "$kit/tsconfig.json"
 echo '{"type":"module"}' > "$kit/package.json"
+
+# Nothing in the kit asks for a privilege: a setuid or setgid file here
+# would be bound into every build and every generated app. The sandbox
+# sets no_new_privs and mounts nosuid, so the bit could give nothing,
+# but a kit that has one was not built as this script builds it.
+setuid=$(find "$kit" -perm /6000)
+if [ -n "$setuid" ]; then
+    echo "kit.sh: the kit holds setuid or setgid files:" >&2
+    echo "$setuid" >&2
+    exit 1
+fi

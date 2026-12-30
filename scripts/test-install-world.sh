@@ -44,6 +44,11 @@ printf '#!/bin/sh\n' >"$tree/out/bin/wireos-server"
 chmod 755 "$tree/out/bin/wireos-server"
 printf 'bun\n' >"$tree/out/generator/bin/bun"
 chmod 755 "$tree/out/generator/bin/bun"
+# A setuid and a setgid file, which the installation must not keep.
+printf '#!/bin/sh\n' >"$tree/out/bin/setuid"
+chmod 4755 "$tree/out/bin/setuid"
+printf 'x\n' >"$tree/out/generator/setgid"
+chmod 2755 "$tree/out/generator/setgid"
 echo v0.9.0 >"$tree/out/version.txt"
 
 # The fakes: systemctl writes what it is asked to a log.
@@ -79,6 +84,8 @@ expect "the generator's kit is copied into the version" \
     "$(stat -c '%a' $w/versions/$v1/generator/bin/bun)" 755
 expect "the version's files are read-only to others" \
     "$(find $w/versions/$v1 $w/system -perm /022 | wc -l)" 0
+expect "no installed file is setuid or setgid" \
+    "$(find $w -perm /6000 | wc -l)" 0
 expect "the unit loads the key from etc" \
     "$(grep -c '^LoadCredential=openrouter.toml:/opt/wireos/etc/openrouter.toml$' $w/system/wireos.service)" 1
 expect "with no key, the installation says so" \
