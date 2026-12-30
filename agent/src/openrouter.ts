@@ -17,7 +17,14 @@ import { events } from "./sse.ts";
 /** Where OpenRouter's API is. */
 export const OPENROUTER_URL = "https://openrouter.ai/api/v1";
 
-/** How long one request may take, streaming included. */
+/** How long a request may go without a byte from OpenRouter: before
+ * its answer begins, and between two pieces of it. Not how long the
+ * whole may take: a round that writes an app streams up to
+ * `GENERATE_MAX_TOKENS`, 32,000 tokens, and DeepSeek V4.1 Flash
+ * streamed 16,000 in 62 seconds through Cohere, slower providers at a
+ * quarter of that speed (docs/experiments/agent-models-and-cache.md,
+ * "Cut off rounds"). While a model thinks without showing it,
+ * OpenRouter sends comments, which count as bytes. */
 export const REQUEST_TIMEOUT_MS = 120_000;
 
 /** How long to wait before each retry of a request that OpenRouter
@@ -143,6 +150,12 @@ export interface Completion {
   readonly text: string;
   readonly toolCalls: readonly ToolCall[];
   readonly usage: Usage;
+  /** Why it ended, as OpenRouter normalizes it: `stop`, `tool_calls`,
+   * or `length` for a completion cut off at `max_tokens`; and as the
+   * provider said it, and which provider OpenRouter sent it to. */
+  readonly finishReason?: string;
+  readonly nativeFinishReason?: string;
+  readonly provider?: string;
   /** The model's reasoning, to give back to it, never to show: its
    * details as they came, or its text if it had none. */
   readonly reasoningDetails?: readonly ReasoningDetail[];
@@ -158,6 +171,14 @@ export interface ModelInfo {
   readonly tools: boolean;
   /** What it says of its reasoning, if it reasons. */
   readonly reasoning?: ReasoningInfo;
+  /** The most tokens of one completion that its main provider takes,
+   * if OpenRouter says. */
+  readonly maxCompletionTokens?: number;
+}
+
+/** Whether `completion` was cut off at the request's `max_tokens`. */
+export function cutOff(completion: Completion): boolean {
+  return completion.finishReason === "length";
 }
 
 /** OpenRouter refused a request, or the request failed. */
@@ -225,6 +246,8 @@ export interface OpenRouterOptions {
   readonly fetch?: typeof fetch;
   /** The waits before retries: {@link RETRY_DELAYS_MS}, or a test's. */
   readonly retryDelaysMs?: readonly number[];
+  /** {@link REQUEST_TIMEOUT_MS}, or a test's. */
+  readonly timeoutMs?: number;
 }
 
 /** A client of OpenRouter, with one key. */
@@ -233,12 +256,14 @@ export class OpenRouter {
   private readonly baseUrl: string;
   private readonly fetch: typeof fetch;
   private readonly retryDelaysMs: readonly number[];
+  private readonly timeoutMs: number;
 
   constructor(options: OpenRouterOptions) {
     this.apiKey = options.apiKey;
     this.baseUrl = (options.baseUrl ?? OPENROUTER_URL).replace(/\/$/, "");
     this.fetch = options.fetch ?? fetch;
     this.retryDelaysMs = options.retryDelaysMs ?? RETRY_DELAYS_MS;
+    this.timeoutMs = options.timeoutMs ?? REQUEST_TIMEOUT_MS;
   }
 
   /** Sends a request, and again after a wait while OpenRouter refuses
@@ -267,6 +292,12 @@ export class OpenRouter {
   }
 
   private async sendOnce(path: string, body?: object): Promise<Response> {
+    const controller = new AbortController();
+    let timer = setTimeout(() => controller.abort(), this.timeoutMs);
+    const touch = () => {
+      clearTimeout(timer);
+      timer = setTimeout(() => controller.abort(), this.timeoutMs);
+    };
     const init: RequestInit = {
       method: body === undefined ? "GET" : "POST",
       headers: {
@@ -276,17 +307,39 @@ export class OpenRouter {
         "HTTP-Referer": "https://github.com/wireos-dev/wireos",
         "X-Title": "WireOS",
       },
-      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+      signal: controller.signal,
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
     };
     let response: Response;
     try {
       response = await this.fetch(`${this.baseUrl}${path}`, init);
     } catch (error) {
+      clearTimeout(timer);
       const why = error instanceof Error ? error.message : String(error);
       throw new OpenRouterError(`OpenRouter cannot be reached: ${why}`);
     }
-    return response;
+    if (!response.body) {
+      clearTimeout(timer);
+      return response;
+    }
+    // The timer starts again with every chunk of the body, and stops
+    // at its end.
+    const watched = response.body.pipeThrough(
+      new TransformStream<Uint8Array, Uint8Array>({
+        transform(chunk, out) {
+          touch();
+          out.enqueue(chunk);
+        },
+        flush() {
+          clearTimeout(timer);
+        },
+      }),
+    );
+    return new Response(watched, {
+      status: response.status,
+      statusText: response.statusText,
+      headers: response.headers,
+    });
   }
 
   /** What OpenRouter says of the model `id`. Throws if it has none. */
@@ -302,11 +355,16 @@ export class OpenRouter {
     const name = text(found["name"]) ?? id;
     const parameters = found["supported_parameters"];
     const reasoning = reasoningInfo(found);
+    const top = isObject(found["top_provider"]) ? found["top_provider"] : {};
+    const most = top["max_completion_tokens"];
     return {
       id,
       name: name.includes(": ") ? name.slice(name.indexOf(": ") + 2) : name,
       tools: Array.isArray(parameters) && parameters.includes("tools"),
       ...(reasoning === undefined ? {} : { reasoning }),
+      ...(typeof most === "number" && Number.isInteger(most) && most > 0
+        ? { maxCompletionTokens: most }
+        : {}),
     };
   }
 
@@ -342,54 +400,73 @@ export class OpenRouter {
     let usage: Usage = NO_USAGE;
     const reasoning = new ReasoningPieces();
     let streamed = 0;
-    for await (const event of events(response.body)) {
-      if (!isObject(event)) {
-        continue;
-      }
-      if (isObject(event["error"])) {
-        // An error after the request was taken, such as credits running
-        // out mid-answer, which comes with a code as a refusal does.
-        const code = event["error"]["code"];
-        const why = text(event["error"]["message"]);
-        throw new OpenRouterError(
-          `the model failed: ${explained(typeof code === "number" ? code : undefined, why)}`,
-        );
-      }
-      const reported = event["usage"];
-      if (isObject(reported)) {
-        usage = usageOf(reported);
-      }
-      const choices = event["choices"];
-      const delta =
-        Array.isArray(choices) && isObject(choices[0])
-          ? choices[0]["delta"]
-          : undefined;
-      if (!isObject(delta)) {
-        continue;
-      }
-      reasoning.add(delta);
-      const more = streamedChars(delta);
-      if (more > 0) {
-        streamed += more;
-        options.onStreamed?.(streamed);
-      }
-      const content = delta["content"];
-      if (typeof content === "string" && content !== "") {
-        said = (said + content).slice(0, MAX_TEXT);
-        onText(said);
-      }
-      const deltas = delta["tool_calls"];
-      if (Array.isArray(deltas)) {
-        for (const part of deltas) {
-          addCall(calls, part);
+    let finishReason: string | undefined;
+    let nativeFinishReason: string | undefined;
+    let provider: string | undefined;
+    try {
+      for await (const event of events(response.body)) {
+        if (!isObject(event)) {
+          continue;
+        }
+        provider = text(event["provider"], 64) ?? provider;
+        if (isObject(event["error"])) {
+          // An error after the request was taken, such as credits running
+          // out mid-answer, which comes with a code as a refusal does.
+          const code = event["error"]["code"];
+          const why = text(event["error"]["message"]);
+          throw new OpenRouterError(
+            `the model failed: ${explained(typeof code === "number" ? code : undefined, why)}`,
+          );
+        }
+        const reported = event["usage"];
+        if (isObject(reported)) {
+          usage = usageOf(reported);
+        }
+        const choices = event["choices"];
+        const choice =
+          Array.isArray(choices) && isObject(choices[0]) ? choices[0] : {};
+        finishReason = text(choice["finish_reason"], 64) ?? finishReason;
+        nativeFinishReason =
+          text(choice["native_finish_reason"], 64) ?? nativeFinishReason;
+        const delta = choice["delta"];
+        if (!isObject(delta)) {
+          continue;
+        }
+        reasoning.add(delta);
+        const more = streamedChars(delta);
+        if (more > 0) {
+          streamed += more;
+          options.onStreamed?.(streamed);
+        }
+        const content = delta["content"];
+        if (typeof content === "string" && content !== "") {
+          said = (said + content).slice(0, MAX_TEXT);
+          onText(said);
+        }
+        const deltas = delta["tool_calls"];
+        if (Array.isArray(deltas)) {
+          for (const part of deltas) {
+            addCall(calls, part);
+          }
         }
       }
+    } catch (error) {
+      if (error instanceof OpenRouterError) {
+        throw error;
+      }
+      const why = error instanceof Error ? error.message : String(error);
+      throw new OpenRouterError(
+        `the model's answer broke off, or fell silent for ${Math.round(this.timeoutMs / 1000)} seconds: ${why}`,
+      );
     }
     const thought = reasoning.done();
     return {
       text: said,
       toolCalls: calls.filter((call) => call.name !== ""),
       usage,
+      ...(finishReason === undefined ? {} : { finishReason }),
+      ...(nativeFinishReason === undefined ? {} : { nativeFinishReason }),
+      ...(provider === undefined ? {} : { provider }),
       ...(thought.details === undefined
         ? {}
         : { reasoningDetails: thought.details }),

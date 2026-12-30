@@ -1,5 +1,6 @@
 import { afterEach, expect, test } from "bun:test";
 import {
+  cutOff,
   explained,
   NO_USAGE,
   OpenRouter,
@@ -35,6 +36,9 @@ test("a model is found with its name and whether it calls tools", async () => {
   });
   expect((await openrouter.model("old/no-tools")).tools).toBe(false);
   expect((await openrouter.model("plain/tools")).reasoning).toBeUndefined();
+  expect((await openrouter.model("small/output")).maxCompletionTokens).toBe(
+    8192,
+  );
   await expect(openrouter.model("no/such")).rejects.toThrow(
     "has no model no/such",
   );
@@ -69,6 +73,7 @@ test("a completion streams its text, its tool calls, and its usage", async () =>
   expect(streamed).toEqual([7, 12, 12 + 11 + 10, 12 + 11 + 21]);
   expect(completion).toEqual({
     text: "Let me look.",
+    finishReason: "tool_calls",
     toolCalls: [
       { id: "call_0", name: "list_events", arguments: '{"from":"2026-12-30"}' },
     ],
@@ -232,6 +237,67 @@ test("the wait before a retry has jitter, and heeds Retry-After", () => {
   expect(retryWait(1000, "0", 1)).toBe(1000);
   expect(retryWait(1000, "a date", 0)).toBe(500);
   expect(retryWait(1000, "31", 0)).toBeUndefined();
+});
+
+test("a completion cut off says so, with the provider's reason and name", async () => {
+  const openrouter = client([
+    { text: ["Let"], finish: "length", provider: "Cohere" },
+  ]);
+  const completion = await openrouter.complete("m/x", [], []);
+  expect(completion).toMatchObject({
+    finishReason: "length",
+    nativeFinishReason: "native_length",
+    provider: "Cohere",
+  });
+  expect(cutOff(completion)).toBe(true);
+});
+
+/** A server that streams `chunks` of a completion, each after `gapMs`. */
+function slowServer(chunks: readonly string[], gapMs: number) {
+  return Bun.serve({
+    hostname: "127.0.0.1",
+    port: 0,
+    fetch() {
+      const stream = new ReadableStream<Uint8Array>({
+        async start(out) {
+          for (const chunk of chunks) {
+            await Bun.sleep(gapMs);
+            out.enqueue(new TextEncoder().encode(chunk));
+          }
+          out.close();
+        },
+      });
+      return new Response(stream, {
+        headers: { "Content-Type": "text/event-stream" },
+      });
+    },
+  });
+}
+
+test("a completion may stream longer than the timeout, but not fall silent for it", async () => {
+  const piece = (text: string) =>
+    `data: ${JSON.stringify({ choices: [{ delta: { content: text } }] })}\n\n`;
+  const chunks = ["a", "b", "c", "d", "e"].map(piece);
+  // Five gaps of 40 ms, under a timeout of 100 ms each, 200 ms in all.
+  const steady = slowServer([...chunks, "data: [DONE]\n\n"], 40);
+  const silent = slowServer([piece("a")], 300);
+  try {
+    const fine = new OpenRouter({
+      apiKey: KEY,
+      baseUrl: `http://127.0.0.1:${steady.port}`,
+      timeoutMs: 100,
+    });
+    expect((await fine.complete("m/x", [], [])).text).toBe("abcde");
+    const stuck = new OpenRouter({
+      apiKey: KEY,
+      baseUrl: `http://127.0.0.1:${silent.port}`,
+      timeoutMs: 100,
+    });
+    await expect(stuck.complete("m/x", [], [])).rejects.toThrow("fell silent");
+  } finally {
+    steady.stop(true);
+    silent.stop(true);
+  }
 });
 
 test("a server that cannot be reached is said", async () => {

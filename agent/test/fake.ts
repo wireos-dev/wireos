@@ -17,6 +17,11 @@ export interface Scripted {
   /** The tokens of the prompt, and of those read from the cache. */
   readonly prompt?: number;
   readonly cached?: number;
+  /** The `finish_reason`, `length` for a completion cut off at the
+   * request's `max_tokens`; by default `tool_calls` or `stop`. */
+  readonly finish?: string;
+  /** The provider OpenRouter names in each event. */
+  readonly provider?: string;
 }
 
 export interface FakeOpenRouter {
@@ -53,6 +58,12 @@ export const MODELS = {
       id: "plain/tools",
       name: "Plain: Tools",
       supported_parameters: ["tools", "temperature"],
+    },
+    {
+      id: "small/output",
+      name: "Small: Output",
+      supported_parameters: ["tools"],
+      top_provider: { max_completion_tokens: 8192 },
     },
     {
       id: "old/no-tools",
@@ -105,7 +116,13 @@ function sse(script: Scripted): string {
   });
   events.push({
     choices: [
-      { delta: {}, finish_reason: script.calls ? "tool_calls" : "stop" },
+      {
+        delta: {},
+        finish_reason: script.finish ?? (script.calls ? "tool_calls" : "stop"),
+        ...(script.finish === undefined
+          ? {}
+          : { native_finish_reason: `native_${script.finish}` }),
+      },
     ],
     usage: {
       prompt_tokens: script.prompt ?? 1,
@@ -115,8 +132,13 @@ function sse(script: Scripted): string {
       prompt_tokens_details: { cached_tokens: script.cached ?? 0 },
     },
   });
+  const provider =
+    script.provider === undefined ? {} : { provider: script.provider };
   return `: OPENROUTER PROCESSING\n\n${events
-    .map((event) => `data: ${JSON.stringify(event)}\n\n`)
+    .map(
+      (event) =>
+        `data: ${JSON.stringify({ ...provider, ...(event as object) })}\n\n`,
+    )
     .join("")}data: [DONE]\n\n`;
 }
 
