@@ -70,4 +70,49 @@ rounds cut off: 41% at 3,000 tokens a round, 19% at 8,000, 13.2% at
 
 ## Results
 
-To be measured.
+With the three faults fixed and the cap at 32,000, on 2026-12-30 late in
+the evening in America/Los_Angeles, through the home screen's field
+with `scripts/test-generated-apps.py --no-build`: the six ideas of the
+script once with each model, and the day length 3 times with DeepSeek
+V4.1 Flash (`--idea … --repeat 3`), with the trace on. The models
+through OpenRouter, named with `WIREOS_OPENROUTER_MODEL`, each at the
+generation's effort: `max` for DeepSeek, `high` for GPT-6 Luna. "Cut"
+is the rounds cut off at the cap; "cached", the share of the prompt
+tokens read from the provider's cache. Traces and screenshots are in
+`out/cutoff-*`, which is not committed. One run each: a direction, not
+a proof.
+
+| Idea | Model | Made | Time | Rounds | Cut | Cached | Cost | Judged from the screenshots |
+|---|---|---|---|---|---|---|---|---|
+| a tip calculator | DeepSeek V4.1 Flash | yes | 1.9 min | 9 | 0 | 95% | $0.0077 | Presets, a slider, split; the bill the script typed is not shown, in every tip calculator of these runs |
+| a pomodoro timer | DeepSeek V4.1 Flash | yes | 1.3 min | 17 | 0 | 88% | $0.022 | Focus, short, long, Start, Reset, Skip; still 25:00 after the script's tap and 3 seconds |
+| a habit tracker | DeepSeek V4.1 Flash | yes | 1.7 min | 11 | 0 | 85% | $0.020 | Good: check off, add, remove |
+| a bouncing ball, 3D cards | DeepSeek V4.1 Flash | yes | 9.2 min | 29 | 1 | 91% | $0.056 | Lit cards that flip, but a flipped card shows its text mirrored |
+| satellite clouds | DeepSeek V4.1 Flash | yes | 3.2 min | 24 | 0 | 91% | $0.054 | Good: NASA imagery around SFO, the day and the width to choose |
+| the moon's phase | DeepSeek V4.1 Flash | yes | 5.9 min | 24 | 1 | 99% | $0.067 | The script judged it right: names 7 of 7, percents 6 of 7 |
+| the day length | DeepSeek V4.1 Flash | yes | 5.1 min | 18 | 1 | 95% | $0.042 | Right: today 9 h 36 min, sunrise 7:24, sunset 5:00, shortest 9 h 34 min on December 21, longest 14 h 46 min on June 21; bars with today in gold |
+| the day length | DeepSeek V4.1 Flash | yes | 4.7 min | 30 | 1 | 95% | $0.107 | Right, the same numbers, "28 s longer than yesterday"; a curve with a small mark for today; two cards cut off their text at the right edge |
+| the day length | DeepSeek V4.1 Flash | yes | 4.5 min | 30 | 1 | 95% | $0.065 | Right: 9 h 35 min, sunrise 7:25; a filled area, today a thin white line, hard to see |
+| a tip calculator | GPT-6 Luna | yes | 2.0 min | 27 | 0 | 96% | $0.012 | Presets, split |
+| a pomodoro timer | GPT-6 Luna | yes | 1.2 min | 9 | 0 | 94% | $0.0037 | Good |
+| a habit tracker | GPT-6 Luna | yes | 2.0 min | 17 | 0 | 93% | $0.012 | Good |
+| a bouncing ball, 3D cards | GPT-6 Luna | yes | 3.1 min | 35 | 0 | 96% | $0.023 | A ball to tap, three cards to flip |
+| satellite clouds | GPT-6 Luna | yes | 0.9 min | 8 | 0 | 93% | $0.0045 | Good: imagery around SFO |
+| the moon's phase | GPT-6 Luna | yes | 1.9 min | 26 | 0 | 96% | $0.014 | The script judged it wrong: percents 7 of 7 right, but it named a phase for 2 days alone; every moon drawn as a white disk |
+
+In all, DeepSeek V4.1 Flash made 9 of 9, for $0.44, against 0 of 3 for
+the day length and 3 of 5 for the moon before; GPT-6 Luna made 6 of 6,
+as before, for $0.069. Of DeepSeek's 192 rounds, 5 were cut off, each
+the first round of its app, after 32,000 tokens of reasoning, about
+100,000 to 114,000 characters of it. In every one the next round went
+on from it ("Let me carry on: I was designing the app. Let me write the
+file now", "I was deep in reasoning about moon rendering. Let me settle
+on a pragmatic approach") and wrote the whole file, in 5,000 to 26,000
+tokens. No tool call was cut in its arguments, and no run reached the
+40 rounds or the $2. DeepSeek read 93% to 95% of its prompts from the
+cache, GPT-6 Luna 95%: the reasoning carried over goes at the end of
+what is sent, and the prefix stays the same. GPT-6 Luna was never cut
+off.
+
+The build of these runs had changes of others in the checkout, to
+ViewWire's revision, which touch neither the agent nor its prompts.

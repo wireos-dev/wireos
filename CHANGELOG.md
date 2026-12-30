@@ -15,6 +15,14 @@ one-line summary.
 
 ### Changed
 
+- A round of writing an app is capped at 32,000 tokens, from 16,000,
+  or at what the model's provider takes if less. A round cut off at
+  its cap while the model still thought is carried into the next, its
+  reasoning kept, and the model told to carry on and not start over,
+  as many times as the 40 rounds and the $2 allow; a tool call cut off
+  in its arguments is not made, and the model is told so. The agent's
+  trace says why each response ended and which provider sent it
+  ([the experiment](docs/experiments/cut-off-rounds.md)).
 - On a phone held upright, the home screen has four icons to a row, as
   iOS's has, each sized to fit the width: 60 points on a screen 390
   wide, with labels of 12. The launcher app tells a phone held upright
@@ -28,6 +36,10 @@ one-line summary.
 
 ### Added
 
+- `WIREOS_AGENT_WRITE_NUDGE=1`, an experiment: a round of writing an
+  app that has reasoned for two thirds of its cap with nothing written
+  is ended, and the model told to write the code now
+  ([the experiment](docs/experiments/write-nudge.md)). Off by default.
 - The Terminal can be typed into on an iPad or a phone without a
   physical keyboard: a tap on it brings up the on-screen keyboard, and
   what is typed, dictated, or composed with an IME reaches the shell
@@ -244,6 +256,14 @@ one-line summary.
 
 ### Fixed
 
+- DeepSeek V4.1 Flash writes apps again: it made 9 of 9, the day
+  length 3 of 3, against none of 3 before. Its reasoning, streamed a
+  few characters at a time, was counted piece by piece and thrown away
+  past 256 KiB, so every round after a cut-off one started from
+  nothing; a round cut off at its cap counted as an empty answer, and
+  the agent gave up after two; and a request timed out after 120
+  seconds in all, which a long round passes. It now times out only
+  after 120 seconds with nothing from OpenRouter.
 - An AI-generated app opened right after it was made no longer shows
   an empty conversation above its field, left open from the home
   screen's.
