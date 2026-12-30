@@ -115,10 +115,15 @@ automatically solve security. But it makes it more approachable:
 
 ### AI across apps
 
-These are first thoughts. The direction is making AI work across
-apps.
+The direction is making AI work across apps. The first steps are
+built: Calendar, Reminders, and Notes are Model Context Protocol (MCP)
+servers, and a model reaches the open app's tools from a prompt field
+under it ([LLM integration](llm-integration.md)); and a model writes an
+app from a description typed on the home screen
+([AI-generated apps](generative-apps.md)). An assistant that reaches
+every app is not built yet.
 
-Suppose every app is also a Model Context Protocol (MCP) server, so
+Suppose every app is also an MCP server, so
 that an assistant can interact with it. On a phone, two apps for
 booking hotels are two separate programs from two companies: each
 needs a server of its own in the cloud, or must be installed before an
@@ -128,7 +133,8 @@ the system can reach
 ([principle 2](#2-app-sandboxing-and-isolation)).
 
 And an app's screen is described as data, widgets for a state, which is
-what a model can generate.
+what a model can generate: an AI-generated app is such widgets, in
+TypeScript, that a model wrote.
 
 ### The same session everywhere
 
@@ -165,7 +171,10 @@ only the allowed system resources.
 
 Apps do not share memory or files. When one app uses another, it does
 so through a protocol that the system can see, limit, and log. MCP is
-the intended one.
+that protocol: an app with tools is an MCP server on its system channel,
+and the agent reaches it only through the launcher service
+([design decision 30](design-decisions.md#30-mcp-travels-on-the-system-channel-and-the-launcher-service-merges-the-apps-tools)).
+One app calling another's tools is not built yet.
 
 ### 3. Everything is built from source
 
@@ -195,6 +204,13 @@ there should be ports of Android apps is open
 > the system image an app uses, not part of WireOS itself: the port's
 > own source, and everything in WireOS, is still built from source.
 
+> **Exception: an AI-generated app.** It has no repository: a model
+> writes its source during a session, and the launcher service builds
+> it from that source, in a sandbox with no network, with the kit that
+> `make-world.sh` built. It is known to the system by that session's
+> registry, not by a repository, and is gone when the session ends
+> ([design decision 35](design-decisions.md#35-a-model-writes-an-app-from-a-description-which-is-built-offline-and-runs-as-an-untrusted-app-without-a-jit)).
+
 ### 4. Apps from any platform, a small core in Rust (TBD)
 
 The core of WireOS is written in Rust. Apps need not be: the protocols
@@ -208,12 +224,12 @@ own:
 
 - **Native.** An app written for WireOS is written in TypeScript, on
   ViewWire's widgets, and runs on Node.js's APIs; it is built today
-  with Bun, which provides them. This is the only platform today.
+  with Bun, which provides them.
 - **Linux.** Existing software written for X11 or GTK, brought over as
   ports: the upstream source at a named commit, with patches that make
   it send a scene graph. The ports are in the
   [linux-ports](https://github.com/wireos-dev/linux-ports) repository,
-  which has no port yet.
+  whose port of Ghostty's terminal core is the Terminal.
 - **Android.** Apps in Kotlin and Java. Not started
   ([open question 8](open-questions.md#8-does-wireos-need-ports-and-ports-of-android-apps)).
 
