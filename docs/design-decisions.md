@@ -1456,8 +1456,8 @@ The user types what app they want in a field on the home screen, and a
 model writes it; [Generated apps](generative-apps.md) has the design.
 
 - **The field is the system UI's**, a pill near the bottom of the home
-  screen, as a phone's search bar, whenever a model is set and the
-  generator's kit is built. The service tells the system UI to draw it
+  screen, as a phone's search bar, whenever the generator's kit is
+  built; without a key it is grayed out and says so. The service tells the system UI to draw it
   with `place: "home"`, and the prompt goes to the agent as a prompt of
   the kind `generate`. The launcher app knows nothing of it.
 - **The model works through the launcher service's tools**, under the
@@ -1503,13 +1503,25 @@ model writes it; [Generated apps](generative-apps.md) has the design.
 Which model the agent asks is the user's choice, made in the Settings
 app, Model under System, and not a line of `.config/openrouter.toml`.
 
-- **A choice among models that were tried**: an `enum` of OpenRouter's
-  IDs in the system's declaration, `crates/wireos-launcher/src/settings/system.json`,
-  each with its title. The one choice for now is GPT-6 Luna,
-  `openai/gpt-6-luna`; another is a line in `enum` and one in
-  `enumTitles`, added once an experiment
-  ([docs/experiments](experiments)) finds it good enough at the agent's
-  CUJs and at writing apps. A model chosen under a declaration that
+- **A choice among models**: an `enum` of OpenRouter's IDs in the
+  system's declaration, `crates/wireos-launcher/src/settings/system.json`,
+  each with its title. GPT-6 Luna, `openai/gpt-6-luna`, the cheapest, is
+  the default. A model was to be added once an experiment
+  ([docs/experiments](experiments)) found it good enough at the agent's
+  CUJs and at writing apps; on 2026-12-30 the owner asked for Claude
+  Sonnet 5.6, Claude Opus 5.6, and Claude Fable 5.2, and OpenAI's models
+  of like price, GPT-6.2 Sol (as Sonnet, $2 and $10 a million tokens)
+  and GPT-6.3 Astra (as Fable, $8 and $40; OpenAI has none at Opus's $4
+  and $20), the newest of each line on OpenRouter. They were added
+  then, and still need that experiment ([TODO](../TODO.md)). Whether
+  DeepSeek V4.1 Flash is offered is not decided.
+- **A public demo offers GPT-6 Luna alone** on the server's key, which
+  every visitor spends: the others are shown grayed out, "(unavailable
+  in demo mode)", and the service refuses them, whatever the Settings
+  app shows. With the user's own OpenRouter API key, which the Settings
+  app gives for the connection and the service keeps in memory alone
+  ([LLM integration](llm-integration.md#the-users-own-key)), every
+  model can be chosen there too. A model chosen under a declaration that
   later dropped it reads as the default, as any choice does
   ([design decision 31](#31-every-apps-settings-are-app-key-value-in-one-store-that-the-system-keeps)).
 - **One model for both fields**, the one under an app and the one that
@@ -1531,6 +1543,10 @@ app, Model under System, and not a line of `.config/openrouter.toml`.
   development, not for an installation.
 - **A choice of one is shown as its value**, at the end of its row,
   with nothing to tap.
+- **Writing an app that fails is followed by a hint** at choosing
+  another model in Settings › System; the system never retries with a
+  stronger model by itself, which would spend more of the user's money
+  than they chose.
 
 | Alternative | Why not |
 |---|---|

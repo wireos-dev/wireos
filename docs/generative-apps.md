@@ -14,8 +14,10 @@ which this builds on.
 
 - **The field.** On the home screen, a wide pill near the bottom,
   centered, with margins, as a phone's search bar on its home screen:
-  a mark (✦), and "Describe an app…". It shows whenever a model is set
-  and the generator's kit is built, and no app is open. The system UI
+  a mark (✦), and "Create an app for me…". It shows whenever the
+  generator's kit is built and no app is open; without an OpenRouter
+  API key it is grayed out, with nothing to type in, and says "Missing
+  OpenRouter API key" and where to give one. The system UI
   draws it, as it draws the prompt field under an app
   ([design decision 34](design-decisions.md#34-a-model-is-reached-by-an-agent-process-of-the-systems-and-acts-only-through-the-launcher-services-tools)),
   with the same sheen while the model works and the same glow while it
@@ -321,9 +323,10 @@ should not: each user decides).
 
 ### Demo mode
 
-A public demo started from a checkout has no model unless
-`--with-model` asks for one, so it has no field to generate apps
-either. An installed one has the key its administrator put in
+A public demo started from a checkout has no key unless
+`--with-model` asks for one, so its field to generate apps says that
+the key is missing, until the user gives their own in Settings ›
+System. An installed one has the key its administrator put in
 `/opt/wireos/etc/openrouter.toml`, which is to be one with little
 money on it, and generates apps with the kit that `install-world.sh`
 copies into each version. A demo with a model would let anyone

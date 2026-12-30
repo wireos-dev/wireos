@@ -357,6 +357,21 @@ has no way yet to open an app at a place in it
   Settings app shows and sets it, but no app follows it yet: which
   system settings apps follow is
   [open](open-questions.md#11-what-of-unified-settings-is-not-decided).
+- **System, Model:** the model that answers the prompt fields and
+  writes AI-generated apps, one of six of OpenRouter's IDs, GPT-6 Luna
+  by default, listed as choices
+  ([design decision 36](design-decisions.md#36-the-model-is-a-setting-of-the-system-and-the-file-keeps-only-the-key)).
+  On a public demo on the server's key, `settings.app` names all but
+  GPT-6 Luna in `unavailable`, with `unavailableNote`, "unavailable in
+  demo mode": the Settings app shows them grayed out with the note and
+  nothing to tap, and `settings.setFor` refuses them.
+- **System, Use My Own OpenRouter API Key:** not a setting, and not in
+  the store: the key is given with `settings.setApiKey {apiKey}` and
+  taken back with `settings.clearApiKey`, and the launcher service keeps
+  it in memory for the connection alone. `settings.app` for the system
+  says only `apiKey: {own, server}`, whose key is used. The field shows
+  a mark for each character typed, so the key is never in the Settings
+  app's view ([LLM integration](llm-integration.md#the-users-own-key)).
 
 ## Security
 
@@ -378,6 +393,9 @@ has no way yet to open an app at a place in it
 - A declaration that `enumFrom` names a directory of the image is read
   by the service, outside the sandbox, from an image it did not build:
   only names are read, of regular files, with no link followed.
+- The user's own OpenRouter API key is never a value of the store, so
+  nothing that reads settings, the Settings app included, can read it
+  back.
 - An agent reaching apps through MCP
   ([design decision 30](design-decisions.md#30-mcp-travels-on-the-system-channel-and-the-launcher-service-merges-the-apps-tools))
   gets no tool for settings yet: what an agent may change for the user

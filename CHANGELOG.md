@@ -15,6 +15,22 @@ one-line summary.
 
 ### Added
 
+- More models in Settings › System › Model, at the owner's request and
+  before the experiment that is to try them: Claude Sonnet 5.6, GPT-6.2
+  Sol, Claude Opus 5.6, Claude Fable 5.2, and GPT-6.3 Astra, beside
+  GPT-6 Luna, the default. A public demo on the server's key offers
+  GPT-6 Luna alone, shows the others grayed out, "(unavailable in demo
+  mode)", and the service refuses them
+  ([design decision 36](docs/design-decisions.md#36-the-model-is-a-setting-of-the-system-and-the-file-keeps-only-the-key)).
+- "Use My Own OpenRouter API Key" in Settings › System: a field that
+  shows marks for what is typed, whose key the launcher service keeps in
+  memory for the connection alone, never stored, logged, or said back,
+  and gives the agent, which it starts again for it. With it every
+  model can be chosen on a demo too
+  ([LLM integration](docs/llm-integration.md#the-users-own-key)).
+- When writing an AI-generated app fails, the conversation ends with a
+  hint at choosing another model in Settings › System; no model is
+  chosen for the user.
 - The agent asks a model that reasons for its reasoning, at the model's
   default effort, and gives it back to the model, unchanged, in every
   request after, between a prompt's tool calls and across the prompts
@@ -83,7 +99,7 @@ one-line summary.
   `prompt` and its `prompt` event.
 
 - Apps generated from a description: a field at the bottom of the home
-  screen, "Describe an app…", where a model, through the agent, writes
+  screen, "Create an app for me…", where a model, through the agent, writes
   an app in TypeScript, builds it offline in a sandbox, tries it, and
   puts it on the home screen for the session
   ([design decision 35](docs/design-decisions.md#35-a-model-writes-an-app-from-a-description-which-is-built-offline-and-runs-as-an-untrusted-app-without-a-jit),
@@ -111,6 +127,11 @@ one-line summary.
 
 ### Changed
 
+- Without an OpenRouter API key, the prompt field under an app and the
+  home screen's field are shown grayed out, with nothing to type in,
+  and say "Missing OpenRouter API key" and where to give one, instead
+  of not being shown. A key that OpenRouter refuses says where to give
+  another.
 - Generation cuts old files and trials from what it sends in steps, 6
   writes and 4 trials at once, not one each round, which changed what
   was sent before with every round, so that it is read from the cache
@@ -155,6 +176,10 @@ one-line summary.
 
 ### Fixed
 
+- A step of the agent's was said twice while the conversation was
+  open, in the conversation and in the line under the field, and a step
+  done twice was listed twice; each is listed once now, under its
+  prompt and before the reply, with a count.
 - A system menu taller than the screen, such as Notes', scrolls under
   the app's name in the system UI. Its rows were squeezed to fit the
   panel: Notes' "Strikethrough" was cut off, and its Lists and Edit

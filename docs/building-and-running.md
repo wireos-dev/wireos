@@ -52,10 +52,12 @@ also to leave out registration and login.
 
 With `.config/openrouter.toml` in the checkout, the model's key
 ([.config/README.md](../.config/README.md)), the script passes its path
-as `WIREOS_MODEL_CONFIG`, and an app with tools has a prompt field
-under it ([LLM integration](llm-integration.md)). `--demo` sets no
-model unless `--with-model` is given too, since every visitor would
-spend the key.
+as `WIREOS_MODEL_CONFIG`, and the prompt field under an app with tools
+takes prompts ([LLM integration](llm-integration.md)); without it the
+field is grayed out and says that the key is missing. `--demo` sets no
+key unless `--with-model` is given too, since every visitor would spend
+it, and then offers GPT-6 Luna alone; a visitor may give their own key
+in Settings › System.
 
 The script first prints the commit each repository is at. What it builds
 depends on how it is called:
@@ -608,9 +610,10 @@ spend. Which model is asked is chosen in the Settings app
 ([design decision 36](design-decisions.md#36-the-model-is-a-setting-of-the-system-and-the-file-keeps-only-the-key)).
 
 The service reads the file when it starts, so a new key needs a
-restart. Empty or not there, the service runs without a model, with no
-prompt field and no field to generate apps, and its log says
-`no OpenRouter API key` and why.
+restart. Empty or not there, the service runs without a key: the
+prompt fields and the field to generate apps are shown grayed out and
+say "Missing OpenRouter API key", until a user gives their own in
+Settings › System, and its log says `no OpenRouter API key` and why.
 
 ### Logs
 

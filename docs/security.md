@@ -17,7 +17,7 @@ principle behind both is
 | The orchestrator, the home screen with `WIREOS_HOME=orchestrator` | Nobody | It is sandboxed and validated like any app, and has no permission: it has no system channel, and cannot open an app. `WIREOS_HOME` chooses between it and the launcher app ([design decision 17](design-decisions.md#17-the-home-app-is-replaceable-and-the-orchestrator-is-the-default)) |
 | The system UI, which draws the system menu of the app in front | Nobody, with one exception | It is sandboxed and validated like any app, its slot is hidden unless the service shows it, and it never covers the bar. It has the `systemUi` permission: it is sent the system menu of the app in front, and may say which of its items the user picked, so it is trusted not to pick what the user did not. It is also sent the conversation of the prompt field, and sends the user's prompts, so it is trusted not to send what the user did not type; a prompt can only ask, since the app asks the user before a change. The service checks that the item is in that system menu and enabled ([design decision 23](design-decisions.md#23-an-apps-system-menu-is-data-and-the-system-ui-draws-it)) |
 | The Settings app, which shows and changes every app's settings | Nobody, with one exception | It is sandboxed and validated like any app. It has the `settingsEditor` permission, which no other app has: it reads every app's settings and sets them, so it is trusted not to change what the user did not ask it to. Every value it sets is checked against the app's declaration, as an app's own are, and it cannot read or change anything but settings ([design decision 31](design-decisions.md#31-every-apps-settings-are-app-key-value-in-one-store-that-the-system-keeps)) |
-| The agent, which calls the model | Nobody, with the key | It is a process of the system's, not an app, but runs in a sandbox and a cgroup as an app does, with a network and the files a resolver and TLS read, and nothing else of the machine. It holds the OpenRouter key, which it is given on its standard input, and reads what the model returns, which anyone who can put words in an event can steer. It can call only the tools of the app whose prompt runs, and each change asks the user in that app ([LLM integration](llm-integration.md#security)) |
+| The agent, which calls the model | Nobody, with the key | It is a process of the system's, not an app, but runs in a sandbox and a cgroup as an app does, with a network and the files a resolver and TLS read, and nothing else of the machine. It holds the OpenRouter key, the server's or the user's own, which it is given on its standard input, and reads what the model returns, which anyone who can put words in an event can steer. It can call only the tools of the app whose prompt runs, and each change asks the user in that app ([LLM integration](llm-integration.md#security)) |
 | An app a model generated | Nobody, less than an app | Its code was written by a model from a description anyone can type, and is untrusted: it is built offline in a sandbox, runs as an app does, without a JIT, with the permission `net` alone, through which the service lets it fetch only hosts it declared and the user allowed; the fetcher, a process of the system's with a network, reaches public addresses only ([Generated apps](generative-apps.md#security), mostly proposals) |
 | An app | Nobody | The launcher service validates what an app sends before the display sees it, and starts it in a sandbox, where it sees no files and no processes but its own. What the sandbox does not do yet is below |
 
@@ -338,6 +338,16 @@ set it for each app, not the unit for all.
   user is not otherwise warned. The system UI can pick any enabled
   item of the system menu that is open without a tap, which the service
   cannot tell from one that follows a tap.
+- **The user's own OpenRouter API key is in the launcher service's
+  memory** for the connection: it is never written to the settings
+  store, a file, or the log, and never sent to an app or the display;
+  only the Settings app, with `settingsEditor`, can give it or take it
+  back, and nothing says it back
+  ([LLM integration](llm-integration.md#the-users-own-key)). The display
+  has it as it is typed, in a text field with no secret kind, though
+  the Settings app shows marks in its place. An app that escaped its
+  sandbox could read the service's memory, as it could the server's
+  key.
 - **The agent reaches the whole internet**, where it should reach
   OpenRouter alone, and a public demo given a model spends its key for
   every visitor, with no limit on rate or spending but 8 rounds with

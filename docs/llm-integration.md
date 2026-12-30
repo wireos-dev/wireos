@@ -108,8 +108,13 @@ flowchart LR
   UI already draws the system menu for every app
   ([design decision 23](design-decisions.md#23-an-apps-system-menu-is-data-and-the-system-ui-draws-it)),
   and is made of widgets, with text fields: one field for every app,
-  and no app draws its own or knows of the model. It is shown only for
-  an app with the permission `tools`, and only when a model is set.
+  and no app draws its own or knows of the model. It is shown for
+  an app with the permission `tools`. Without an OpenRouter API key it
+  is shown all the same, grayed out, with nothing to type in: it says
+  "Missing OpenRouter API key", and its line says where to give one,
+  in Settings › System or in the server's key file. A field that is
+  not there would read as no such feature (CLAUDE.md, "Failures are
+  said, not hidden").
 - **The agent is a process of the system's, apart from the launcher
   service**, started by it when the first prompt is sent and kept until
   the service ends; one that ends fails the prompts it had, and is
@@ -339,7 +344,13 @@ api_key = "sk-or-v1-..."
 Which model is asked is not in it: it is the system's setting Model,
 under System in the Settings app
 ([design decision 36](design-decisions.md#36-the-model-is-a-setting-of-the-system-and-the-file-keeps-only-the-key)),
-whose one choice for now is GPT-6 Luna, `openai/gpt-6-luna`. The service
+whose choices are GPT-6 Luna, `openai/gpt-6-luna`, the default and the
+cheapest; Claude Sonnet 5.6 and GPT-6.2 Sol, at $2 and $10 a million
+tokens in and out; Claude Opus 5.6, at $4 and $20; and Claude Fable 5.2
+and GPT-6.3 Astra, at $8 and $40. A public demo on the server's key
+offers GPT-6 Luna alone: the others are shown grayed out, "(unavailable
+in demo mode)", and the service refuses them, whatever the Settings app
+shows. The service
 reads it as it sends each prompt, which names the model to the agent,
 so a change takes effect with the next prompt. A `model` or
 `generator_model` line in an older file is ignored, and the log says
@@ -348,8 +359,9 @@ environment names another of OpenRouter's IDs in place of the setting,
 for the field under an app and for writing apps alike.
 
 The launcher service reads it as it starts, refuses one that others can
-read, a mode other than 600 or owned by another user, and then runs with
-no model, with no prompt field, and says why in the log. It may also
+read, a mode other than 600 or owned by another user, and then runs
+without a key: the fields are shown grayed out and say that the key is
+missing, and the log says why. It may also
 name `base_url`, another server with OpenRouter's API, as the tests'
 fake one is. A file in the directory where systemd puts the service's
 credentials is taken as private as it is: systemd gives it to the
@@ -396,6 +408,42 @@ remove a file the administrator wrote. An environment variable with
 the key in the unit was not either: a unit file is world-readable, and
 every child inherits an environment.
 
+## The user's own key
+
+Settings › System has **Use My Own OpenRouter API Key**: a field where
+the user pastes a key of their own, which the model is then asked with
+for this connection, in place of the server's. It is for a public demo,
+where the server's key pays for GPT-6 Luna alone, and for a server with
+no key at all.
+
+- **It is kept in memory only**, in the launcher service of the
+  connection: never written to the settings store, SQLite, a file, or
+  the log, and gone when the connection ends, as when the page is
+  reloaded. It is no setting: the Settings app gives it with
+  `settings.setApiKey`, which only an app with the permission
+  `settingsEditor` has, and takes it back with `settings.clearApiKey`
+  ([system channel](system-channel.md#the-area-settings)).
+- **It is never said back.** `settings.app` for the system says only
+  whether the user's key or the server's is used, `apiKey: {own,
+  server}`. The field shows a mark for each character typed, and the
+  Settings app keeps what was typed in its own memory, so the key is
+  never in a view, and so never in the scene graph the display is sent.
+  The display has it as it is typed, being where it is typed. ViewWire's
+  text field has no secret kind yet ([TODO](../TODO.md)).
+- **It reaches the agent as the server's does**, in `agent.start` on
+  the agent's standard input. The agent holds the key it was started
+  with, so a new key, or the user's taken back, stops the agent of the
+  connection: the prompts it worked on fail, saying that the key
+  changed, its conversations are gone, and the next prompt starts an
+  agent with the key there is now. The server's `base_url` and the
+  variables of experiments still hold.
+- **It unlocks every model on a demo.** With it the user pays, so the
+  dearer models can be chosen there too. Taken back, a model the demo
+  does not offer on the server's key is reset to the default.
+
+A key that OpenRouter refuses, with 401, is said in the field's line:
+that it was refused, and where to give another.
+
 ## Security
 
 - **The key never reaches an app.** Apps are started with a cleared
@@ -424,7 +472,12 @@ every child inherits an environment.
   when the connection is; what is sent to OpenRouter, and from there to
   the model's provider, is the provider's to keep by its terms. The
   line under the field names the model.
-- **A public demo spends its operator's key**: every visitor can. So
+- **The user's own key is the connection's**: no app but the Settings
+  app can give it, none can read it, and it is never stored, logged, or
+  sent to an app or the display. An app that escaped its sandbox could
+  read the service's memory as it could the server's key.
+- **A public demo spends its operator's key**: every visitor can, on
+  GPT-6 Luna alone, the cheapest of the choices. So
   `start-world.sh --demo` sets no model, even when
   `.config/openrouter.toml` is there, unless `--with-model` is given
   too, and an installation, a demo's too, has the key that its

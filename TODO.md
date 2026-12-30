@@ -95,20 +95,30 @@ Priorities: `(P1)` next, `(P2)` later, `(P3)` only if time allows.
 - [ ] The user's real location for generated apps, instead of SFO. (P2)
 - [x] Copy the generator's kit, `out/generator`, into an installation. (P2)
 - [ ] Mark a generated app's icon as generated. (P3)
-- [ ] More models in Settings › System: Claude Sonnet, Opus, and Fable,
-  and OpenAI's models of like cost and quality, each tried first. A
+- [x] More models in Settings › System: Claude Sonnet 5.6, Opus 5.6,
+  and Fable 5.2, and GPT-6.2 Sol and GPT-6.3 Astra, of like cost. A
   public demo offers GPT-6 Luna alone, and shows the others grayed out,
-  "(unavailable in demo mode)"; whether it offers DeepSeek V4.1 Flash
-  is not decided. Asked by the owner on 2026-12-30. (P1)
-- [ ] "Use my own OpenRouter API key" in Settings › System: kept in
-  memory only on a public demo, gone when the page is reloaded, and
-  unlocking the dearer models there. Asked by the owner on
-  2026-12-30. (P1)
-- [ ] The home field's placeholder: "Create an app for me…". (P1)
-- [ ] When writing an app fails, hint at choosing another model in
+  "(unavailable in demo mode)". Asked by the owner on 2026-12-30. (P1)
+- [ ] Try the models added on 2026-12-30, Claude Sonnet 5.6, Opus 5.6,
+  and Fable 5.2, GPT-6.2 Sol, and GPT-6.3 Astra, at the agent's CUJs
+  and at AI-generated apps, and record it in
+  [docs/experiments](docs/experiments), as design decision 36 asks
+  before a model is offered. (P1)
+- [ ] Decide whether Settings › System › Model offers DeepSeek V4.1
+  Flash. (P2)
+- [x] "Use my own OpenRouter API key" in Settings › System: kept in
+  memory only, gone when the page is reloaded, and unlocking the
+  dearer models on a demo. Asked by the owner on 2026-12-30. (P1)
+- [ ] A secret kind of ViewWire's text field, drawn as marks by the
+  display, for the OpenRouter API key, which the Settings app now masks
+  itself, keeping what is typed in its own memory. (P2)
+- [x] The home field's placeholder: "Create an app for me…". (P1)
+- [x] When writing an app fails, hint at choosing another model in
   Settings, rather than retrying with a stronger one by itself. (P1)
-- [ ] Show "Replace a note" once: the conversation shows Notes'
+- [x] Show "Replace a note" once: the conversation shows Notes'
   confirmation twice. (P1)
+- [x] Without an OpenRouter API key, show the prompt fields grayed out
+  with "Missing OpenRouter API key", not hide them. (P1)
 - [ ] Keep a dialog that confirms an agent's change clear of the
   conversation, which now covers its buttons when either is tall: let
   the dialog's height follow its wrapped text, and lay the

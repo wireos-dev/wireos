@@ -25,7 +25,8 @@ api_key = "sk-or-v1-..."
 ```
 
 A file that others can read, a mode other than 600, is refused: the
-system then runs without a model, and says why in its log.
+system then runs without a key, its prompt fields grayed out and saying
+that the key is missing, and says why in its log.
 
 Which model is asked is not in this file: it is chosen in the Settings
 app, Model under System
