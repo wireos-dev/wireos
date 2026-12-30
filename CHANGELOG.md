@@ -268,6 +268,10 @@ one-line summary.
 
 ### Fixed
 
+- A text field in a scrolled or clipped view, such as Settings' fields,
+  takes a tap: on an iPad a tap on it brought up no on-screen keyboard,
+  and a long press offered no Paste, since the browser's control under
+  it could not be hit (ViewWire).
 - In Notes, what is typed right after a tool of the toolbar goes into
   the note again, and the tool applies where the caret or the selection
   was. The launcher service passes an app's request for the keyboard
