@@ -71,8 +71,10 @@ FIRST_NOTE = (300, 330)
 SECOND_NOTE = (300, 438)
 # Part of the toolbar's first row with no button, right of Redo.
 TOOLBAR_GAP = (1250, 150)
-# A place in the editor below its text, which puts the caret at the end.
-EDITOR_END = (1300, 560)
+# A place in the editor below its text, which puts the caret at the end:
+# above the prompt field under Notes, which stays there, grayed out,
+# when the server has no OpenRouter API key, and starts at 472.
+EDITOR_END = (1300, 440)
 TOOLS = {
     "title": (300, 150),
     "heading": (478, 150),
@@ -585,6 +587,26 @@ def _(e):
     e.press("Enter")
     e.type("World")
     e.expect("# Hello\nWorld")
+
+
+@scenario("no field's font is under 16 CSS pixels, so iOS Safari does not zoom", fresh=True)
+def _(e):
+    # iOS Safari zooms the page in on a field whose font is under 16 CSS
+    # pixels and stays zoomed; the display lays every control out at 16
+    # or more and scales it down. Where 16 comes from is said at
+    # LEAST_UNZOOMED_FONT in ViewWire's crates/viewwire-web/src/fields.rs.
+    e.type("Title")
+    e.press("Enter")
+    e.type("Code")
+    e.tool("monospaced")
+    e.expect("# Title\n```\nCode\n```")
+    small = e.page.evaluate(
+        """() => [...document.querySelectorAll('input, textarea, [contenteditable], [contenteditable] *')]
+            .map(el => [el.tagName, parseFloat(getComputedStyle(el).fontSize)])
+            .filter(([, size]) => !(size >= 16))"""
+    )
+    if small:
+        raise AssertionError(f"fonts under 16 CSS pixels: {small}")
 
 
 @scenario("body after a heading, at the caret", variants=("mouse", "touch", "slow"), fresh=True)
