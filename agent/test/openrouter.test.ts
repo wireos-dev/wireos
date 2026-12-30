@@ -27,8 +27,13 @@ test("a model is found with its name and whether it calls tools", async () => {
     id: "anthropic/claude-sonnet-5.6",
     name: "Claude Sonnet 5.6",
     tools: true,
+    reasoning: {
+      efforts: ["max", "xhigh", "high", "medium", "low"],
+      defaultEffort: "medium",
+    },
   });
   expect((await openrouter.model("old/no-tools")).tools).toBe(false);
+  expect((await openrouter.model("plain/tools")).reasoning).toBeUndefined();
   await expect(openrouter.model("no/such")).rejects.toThrow(
     "has no model no/such",
   );
@@ -283,4 +288,49 @@ test("Anthropic's models are sent breakpoints at the system prompt and the last 
   // Other providers cache by themselves, and are sent the messages as
   // they are.
   expect(withBreakpoints("openai/gpt-6-luna", messages)).toBe(messages);
+});
+
+test("the reasoning's streamed pieces are put together, and asked for", async () => {
+  const openrouter = client([
+    {
+      reasoning: [
+        { type: "reasoning.summary", summary: "**Plan**\nI", index: 0 },
+        { type: "reasoning.summary", summary: " look.", index: 0 },
+        {
+          type: "reasoning.encrypted",
+          data: "gAAA",
+          id: "rs_1",
+          format: "openai-responses-v1",
+          index: 1,
+        },
+        { type: "reasoning.text", text: "Think", index: 2 },
+        { type: "reasoning.text", text: "ing.", index: 2 },
+        { type: "reasoning.text", signature: "sig", index: 2 },
+      ],
+      text: ["Done."],
+    },
+  ]);
+  const seen: string[] = [];
+  const completion = await openrouter.complete(
+    "m/x",
+    [{ role: "user", content: "hi" }],
+    [],
+    (text) => seen.push(text),
+    { reasoning: { effort: "medium" } },
+  );
+  expect(completion.reasoningDetails).toEqual([
+    { type: "reasoning.summary", summary: "**Plan**\nI look.", index: 0 },
+    {
+      type: "reasoning.encrypted",
+      data: "gAAA",
+      id: "rs_1",
+      format: "openai-responses-v1",
+      index: 1,
+    },
+    { type: "reasoning.text", text: "Thinking.", signature: "sig", index: 2 },
+  ]);
+  // The reasoning is never part of the text that is shown.
+  expect(seen).toEqual(["Done."]);
+  expect(completion.text).toBe("Done.");
+  expect(fake?.asked[0]?.body["reasoning"]).toEqual({ effort: "medium" });
 });

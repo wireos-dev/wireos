@@ -6,6 +6,12 @@
 // What comes back is untrusted text from the network: every field is
 // checked for its type before it is used, and nothing here says the key.
 
+import {
+  type ReasoningDetail,
+  type ReasoningInfo,
+  ReasoningPieces,
+  reasoningInfo,
+} from "./reasoning.ts";
 import { events } from "./sse.ts";
 
 /** Where OpenRouter's API is. */
@@ -71,6 +77,10 @@ export type ChatMessage =
           readonly arguments: string;
         };
       }[];
+      /** The model's reasoning for this answer, given back unchanged
+       * (reasoning.ts). */
+      readonly reasoning_details?: readonly ReasoningDetail[];
+      readonly reasoning?: string;
     }
   | {
       readonly role: "tool";
@@ -133,6 +143,10 @@ export interface Completion {
   readonly text: string;
   readonly toolCalls: readonly ToolCall[];
   readonly usage: Usage;
+  /** The model's reasoning, to give back to it, never to show: its
+   * details as they came, or its text if it had none. */
+  readonly reasoningDetails?: readonly ReasoningDetail[];
+  readonly reasoning?: string;
 }
 
 export interface ModelInfo {
@@ -142,6 +156,8 @@ export interface ModelInfo {
   readonly name: string;
   /** Whether it takes tools. */
   readonly tools: boolean;
+  /** What it says of its reasoning, if it reasons. */
+  readonly reasoning?: ReasoningInfo;
 }
 
 /** OpenRouter refused a request, or the request failed. */
@@ -282,10 +298,12 @@ export class OpenRouter {
     }
     const name = text(found["name"]) ?? id;
     const parameters = found["supported_parameters"];
+    const reasoning = reasoningInfo(found);
     return {
       id,
       name: name.includes(": ") ? name.slice(name.indexOf(": ") + 2) : name,
       tools: Array.isArray(parameters) && parameters.includes("tools"),
+      ...(reasoning === undefined ? {} : { reasoning }),
     };
   }
 
@@ -305,6 +323,9 @@ export class OpenRouter {
       ...(options.maxTokens === undefined
         ? {}
         : { max_tokens: options.maxTokens }),
+      ...(options.reasoning === undefined
+        ? {}
+        : { reasoning: options.reasoning }),
       stream: true,
       usage: { include: true },
     });
@@ -314,6 +335,7 @@ export class OpenRouter {
     let said = "";
     const calls: { id: string; name: string; arguments: string }[] = [];
     let usage: Usage = NO_USAGE;
+    const reasoning = new ReasoningPieces();
     for await (const event of events(response.body)) {
       if (!isObject(event)) {
         continue;
@@ -339,6 +361,7 @@ export class OpenRouter {
       if (!isObject(delta)) {
         continue;
       }
+      reasoning.add(delta);
       const content = delta["content"];
       if (typeof content === "string" && content !== "") {
         said = (said + content).slice(0, MAX_TEXT);
@@ -351,10 +374,15 @@ export class OpenRouter {
         }
       }
     }
+    const thought = reasoning.done();
     return {
       text: said,
       toolCalls: calls.filter((call) => call.name !== ""),
       usage,
+      ...(thought.details === undefined
+        ? {}
+        : { reasoningDetails: thought.details }),
+      ...(thought.text === undefined ? {} : { reasoning: thought.text }),
     };
   }
 }
@@ -362,6 +390,9 @@ export class OpenRouter {
 export interface CompleteOptions {
   /** The most tokens the completion may have. */
   readonly maxTokens?: number;
+  /** The request's `reasoning`, for a model that reasons
+   * (reasoning.ts). */
+  readonly reasoning?: object;
 }
 
 /** How many messages of the end of a conversation are marked, at most:

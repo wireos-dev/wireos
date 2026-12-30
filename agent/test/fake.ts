@@ -11,6 +11,9 @@ export interface Scripted {
   readonly calls?: readonly { name: string; arguments: string }[];
   readonly tokens?: number;
   readonly cost?: number;
+  /** Pieces of `reasoning_details`, each streamed in a delta of its
+   * own before the text. */
+  readonly reasoning?: readonly Record<string, unknown>[];
   /** The tokens of the prompt, and of those read from the cache. */
   readonly prompt?: number;
   readonly cached?: number;
@@ -28,12 +31,28 @@ export const MODELS = {
     {
       id: "anthropic/claude-sonnet-5.6",
       name: "Anthropic: Claude Sonnet 5.6",
-      supported_parameters: ["tools", "tool_choice", "temperature"],
+      supported_parameters: ["tools", "tool_choice", "reasoning"],
+      reasoning: {
+        mandatory: true,
+        supported_efforts: ["max", "xhigh", "high", "medium", "low"],
+        default_effort: "medium",
+      },
     },
     {
       id: "openai/gpt-6-luna",
       name: "OpenAI: GPT-6 Luna",
-      supported_parameters: ["tools", "tool_choice", "temperature"],
+      supported_parameters: ["tools", "tool_choice", "reasoning"],
+      reasoning: {
+        mandatory: false,
+        default_enabled: true,
+        supported_efforts: ["max", "xhigh", "high", "medium", "low", "none"],
+        default_effort: "medium",
+      },
+    },
+    {
+      id: "plain/tools",
+      name: "Plain: Tools",
+      supported_parameters: ["tools", "temperature"],
     },
     {
       id: "old/no-tools",
@@ -45,6 +64,9 @@ export const MODELS = {
 
 function sse(script: Scripted): string {
   const events: unknown[] = [];
+  for (const piece of script.reasoning ?? []) {
+    events.push({ choices: [{ delta: { reasoning_details: [piece] } }] });
+  }
   for (const piece of script.text ?? []) {
     events.push({ choices: [{ delta: { content: piece } }] });
   }
