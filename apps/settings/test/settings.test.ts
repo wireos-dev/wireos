@@ -111,12 +111,8 @@ test("a model a demo does not offer is grayed out until the user gives a key", a
   bench.tapText(grayed);
   await settle(bench);
   expect(editor.asked).toEqual([]);
-  expect(bench.texts()).toContain(
-    "The server's key is in use.".concat(
-      " Your key is kept in memory for this connection only: it is never saved, and is gone when the page is reloaded.",
-      " With it, every model can be chosen.",
-    ),
-  );
+  expect(bench.texts()).toContain("The server's key is in use.");
+  expect(bench.texts()).toContain("With it, every model can be chosen.");
 
   // The key is typed into a field that shows marks alone.
   const field = bench.fields()[0];

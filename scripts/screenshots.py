@@ -304,6 +304,8 @@ AWAY = (100, 200)
 # In the Settings app: Notes and the Terminal in its list of apps.
 SETTINGS_NOTES = (110, 224)
 SETTINGS_TERMINAL = (110, 261)
+# Over the settings of the app selected, at the right.
+SETTINGS_PANE = (460, 300)
 
 
 def key(label):
@@ -315,6 +317,12 @@ def key(label):
 PROMPT_FIELD = (VIEWPORT["width"] / 2, VIEWPORT["height"] - 26)
 # Calendar's Add, in the question it asks before an agent's change.
 CALENDAR_ADD = (434, 300)
+
+
+# The demo's notice's OK, in the middle of its panel, which is centered:
+# PANEL_HEIGHT, MARGIN, and BUTTON_HEIGHT in
+# crates/wireos-launcher/src/service/notice.rs.
+DEMO_OK = (VIEWPORT["width"] / 2, (VIEWPORT["height"] + 168) / 2 - 16 - 20)
 
 
 def prompt(text):
@@ -392,7 +400,7 @@ SCENES = {
     "reminders": [Wait(500), *open_app("Reminders"), Wait(1500)],
     "notes": [Wait(500), *open_app("Notes"), Wait(1500)],
     # The Settings app as it opens, at the system's own settings, with
-    # the model, a choice of one.
+    # the models to choose, on a server with no key.
     "settings-system": [Wait(500), *open_app("Settings"), Idle(1.5), Wait(1500)],
     # The Settings app at Notes, and the Terminal's themes, a grid of
     # cards, each with the preview the port drew.
@@ -510,6 +518,34 @@ SCENES = {
         Idle(2.0),
         Wait(1000),
     ],
+    # Calendar on a server with no OpenRouter API key: the prompt field
+    # is there, grayed out, and says that the key is missing.
+    "key-missing": [Wait(500), *open_app("Calendar"), Wait(1500)],
+    # Settings at the system's page on a public demo on the server's
+    # key: only GPT-6 Luna can be chosen, the other models are grayed
+    # out, and the user may give their own key.
+    "demo-settings": [
+        Wait(500),
+        Click(*DEMO_OK),
+        Wait(500),
+        *open_app("Settings"),
+        Idle(1.5),
+        Wait(1500),
+    ],
+    # The same page scrolled to its end: the field for the user's own
+    # OpenRouter API key.
+    "demo-settings-key": [
+        Wait(500),
+        Click(*DEMO_OK),
+        Wait(500),
+        *open_app("Settings"),
+        Idle(1.5),
+        Wait(1500),
+        Move(*SETTINGS_PANE),
+        Wheel(0, 600),
+        Idle(0.5),
+        Wait(500),
+    ],
     # Must draw what "home" draws.
     "gpu-crash": [Wait(500), CrashGpu(), Wait(500)],
     # The orchestrator: one card maximized and four minimized.
@@ -528,7 +564,9 @@ ORCHESTRATOR = "orchestrator"
 HOME_APPS = {name: ORCHESTRATOR for name in SCENES if name.startswith(ORCHESTRATOR)}
 LAUNCHER = "launcher"
 # The scenes drawn with a model set, the fake one; the others have none.
-WITH_MODEL = {name for name in SCENES if name.startswith("prompt")}
+# Those of a public demo, WIREOS_DEMO=1, are drawn with it too.
+DEMO = {name for name in SCENES if name.startswith("demo-")}
+WITH_MODEL = {name for name in SCENES if name.startswith("prompt")} | DEMO
 
 
 class FakeModel(http.server.BaseHTTPRequestHandler):
@@ -539,7 +577,7 @@ class FakeModel(http.server.BaseHTTPRequestHandler):
     not is asked which day; a tool's result is answered with what was
     done."""
 
-    # The system's setting of the model names it: the one choice for now.
+    # The system's setting of the model names it: the default.
     MODEL = "openai/gpt-6-luna"
 
     def log_message(self, *args):
@@ -705,11 +743,11 @@ def shoot(tree, out, scenes):
     if out.exists():
         shutil.rmtree(out)
     for home in (LAUNCHER, ORCHESTRATOR):
-        for model in (False, True):
+        for model, demo in ((False, False), (True, False), (True, True)):
             of_home = {
                 name: steps
                 for name, steps in scenes.items()
-                if HOME_APPS.get(name, LAUNCHER) == home and (name in WITH_MODEL) == model
+                if HOME_APPS.get(name, LAUNCHER) == home and (name in WITH_MODEL) == model and (name in DEMO) == demo
             }
             # Those with a fixed clock, each on a server of its own.
             groups = [({k: v for k, v in of_home.items() if k not in FIXED_CLOCK}, None)]
@@ -718,6 +756,8 @@ def shoot(tree, out, scenes):
                 if not group:
                     continue
                 with fake_model() if model else contextlib.nullcontext({"WIREOS_MODEL_CONFIG": ""}) as environment:
+                    if demo:
+                        environment = {**environment, "WIREOS_DEMO": "1"}
                     with server(tree, home, environment, clock) as url:
                         asyncio.run(shoot_all(url, out, group, clock))
 

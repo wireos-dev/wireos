@@ -753,14 +753,17 @@ export class SettingsAppView implements App<Msg> {
     const locked = settings.some(
       (setting) => (setting.unavailable?.length ?? 0) > 0,
     );
-    const whose = state.own
-      ? "Your key is in use for this connection."
-      : state.server
-        ? "The server's key is in use."
-        : "There is no key: the prompt fields are off until you give one.";
-    const kept =
-      "Your key is kept in memory for this connection only: it is never saved, and is gone when the page is reloaded.";
-    const unlocks = locked ? " With it, every model can be chosen." : "";
+    // Short lines, each a label, since a label does not wrap.
+    const lines = [
+      state.own
+        ? "Your key is in use for this connection."
+        : state.server
+          ? "The server's key is in use."
+          : "There is no key: the prompt fields are off until you give one.",
+      "Yours is kept in memory for this connection only:",
+      "never saved, and gone when the page is reloaded.",
+      ...(locked && !state.own ? ["With it, every model can be chosen."] : []),
+    ];
     const draft = this.keyDraft;
     return (
       <Column
@@ -772,9 +775,11 @@ export class SettingsAppView implements App<Msg> {
         <Label font={ROW_FONT} color={TEXT} sizing={FILL_WIDTH}>
           Use My Own OpenRouter API Key
         </Label>
-        <Label font={SMALL_FONT} color={SECONDARY} sizing={FILL_WIDTH}>
-          {`${whose} ${kept}${state.own ? "" : unlocks}`}
-        </Label>
+        {lines.map((line) => (
+          <Label font={SMALL_FONT} color={SECONDARY} sizing={FILL_WIDTH}>
+            {line}
+          </Label>
+        ))}
         {state.own ? (
           <Row sizing={FILL_WIDTH} gap={6} vertical="center">
             <Label font={ROW_FONT} color={SECONDARY} sizing={FILL_WIDTH}>
