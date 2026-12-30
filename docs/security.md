@@ -15,10 +15,12 @@ principle behind both is
 | The server and the launcher service | The user, and every app | They are the system. The launcher service sees everything every app draws and all input, and is a user's only process that is not sandboxed |
 | The launcher app, the home screen | Nobody, with one exception | It is sandboxed and validated like any app, and draws below the other apps only. But it has the `apps` permission: it may request that the service open an app, so it is trusted not to open what the user did not ask for. It has no dependencies but ViewWire's library and WireOS's own ([design decision 15](design-decisions.md#15-the-launcher-is-a-service-and-an-app)) |
 | The orchestrator, the home screen with `WIREOS_HOME=orchestrator` | Nobody | It is sandboxed and validated like any app, and has no permission: it has no system channel, and cannot open an app. `WIREOS_HOME` chooses between it and the launcher app ([design decision 17](design-decisions.md#17-the-home-app-is-replaceable-and-the-orchestrator-is-the-default)) |
-| The system UI, which draws the system menu of the app in front | Nobody, with one exception | It is sandboxed and validated like any app, its slot is hidden unless the service shows it, and it never covers the bar. It has the `systemUi` permission: it is sent the system menu of the app in front, and may say which of its items the user picked, so it is trusted not to pick what the user did not. It is also sent the conversation of the prompt field, and sends the user's prompts, so it is trusted not to send what the user did not type; a prompt can only ask, since the app asks the user before a change. The service checks that the item is in that system menu and enabled ([design decision 23](design-decisions.md#23-an-apps-system-menu-is-data-and-the-system-ui-draws-it)) |
+| The system UI, which draws the system menu of the app in front | Nobody, with one exception | It is sandboxed and validated like any app, its slot is hidden unless the service shows it, and it never covers the bar. It has the `systemUi` permission: it is sent the system menu of the app in front, and may say which of its items the user picked, so it is trusted not to pick what the user did not. It is also sent the conversation of the prompt field, and sends the user's prompts, so it is trusted not to send what the user did not type; a prompt under an app can only ask, since the app asks the user before a change. A prompt from the home screen's field has the model write an app, which is built and run on the server and spends the key's money, bounded as an AI-generated app's prompt is. The service checks that the item is in that system menu and enabled ([design decision 23](design-decisions.md#23-an-apps-system-menu-is-data-and-the-system-ui-draws-it)) |
 | The Settings app, which shows and changes every app's settings | Nobody, with one exception | It is sandboxed and validated like any app. It has the `settingsEditor` permission, which no other app has: it reads every app's settings and sets them, so it is trusted not to change what the user did not ask it to. Every value it sets is checked against the app's declaration, as an app's own are, and it cannot read or change anything but settings ([design decision 31](design-decisions.md#31-every-apps-settings-are-app-key-value-in-one-store-that-the-system-keeps)) |
-| The agent, which calls the model | Nobody, with the key | It is a process of the system's, not an app, but runs in a sandbox and a cgroup as an app does, with a network and the files a resolver and TLS read, and nothing else of the machine. It holds the OpenRouter key, the server's or the user's own, which it is given on its standard input, and reads what the model returns, which anyone who can put words in an event can steer. It can call only the tools of the app whose prompt runs, and each change asks the user in that app ([LLM integration](llm-integration.md#security)) |
-| An app a model generated | Nobody, less than an app | Its code was written by a model from a description anyone can type, and is untrusted: it is built offline in a sandbox, runs as an app does, without a JIT, with the permission `net` alone, through which the service lets it fetch only hosts it declared and the user allowed; the fetcher, a process of the system's with a network, reaches public addresses only ([Generated apps](generative-apps.md#security), mostly proposals) |
+| The agent, which calls the model | Nobody, with the key | It is a process of the system's, not an app, but runs in a sandbox and a cgroup as an app does, with a network and the files a resolver and TLS read, and nothing else of the machine. It holds the OpenRouter key, the server's or the user's own, which it is given on its standard input, and reads what the model returns, which anyone who can put words in an event can steer. It can call only the tools of the app whose prompt runs, and each change asks the user in that app ([LLM integration](llm-integration.md#security)); for a prompt from the home screen's field, only the service's `generator` tools, which write the app's files, build them, and try the app, each in a sandbox of the service's, within 40 rounds and $2 a prompt ([AI-generated apps](generative-apps.md#security)) |
+| An AI-generated app | Nobody, less than an app | Its code was written by a model from a description anyone can type, and is untrusted: it is built offline in a sandbox, runs as an app does, without a JIT, with the permission `net` alone, through which the service lets it fetch only hosts it declared and the user allowed; the fetcher, a process of the system's with a network, reaches public addresses only ([AI-generated apps](generative-apps.md#security), mostly proposals) |
+| The fetcher, `wireos-fetcher`, which fetches for the area `net` | Nobody | A process of the system's, started on a connection's first fetch, in a sandbox with a network, as the agent is, and the session's directory of pictures. It sees only URLs that the service already allowed, refuses an address that is not public, and decodes each picture and writes it again as PNG, so that a decoder that is attacked runs in a process with no data ([AI-generated apps](generative-apps.md#the-internet)) |
+| The build and the trial of an AI-generated app | Nobody | The service runs `tsc` and `bun build` on what the model wrote in bubblewrap with no network, the kit and the sources read-only, 16 MiB of `/tmp` in memory, an app's cgroup, and 90 s; the trial runs the bundle as the app will run, in its sandbox, where every fetch fails ([AI-generated apps](generative-apps.md#how-an-app-is-made)) |
 | An app | Nobody | The launcher service validates what an app sends before the display sees it, and starts it in a sandbox, where it sees no files and no processes but its own. What the sandbox does not do yet is below |
 
 ## What is in place
@@ -92,10 +94,13 @@ principle behind both is
   are set by its registry entry. An app without a permission has no
   system channel at all: its file descriptor 3 is closed. The launcher
   app has one permission, `apps`; the system UI one, `systemUi`; the
-  Settings app one, `settingsEditor`; and the Terminal two, `menu`,
+  Settings app one, `settingsEditor`; the Terminal two, `menu`,
   which lets it set its system menu and be told what was picked in it,
   and `settings`, which lets it read and set its own font size and
-  theme and be told when they change, and nothing else. An app with
+  theme and be told when they change, and nothing else; Calendar and
+  Reminders `tools`, which makes them MCP servers for the agent, and
+  `settings`; Notes those and `menu`; and an AI-generated app `net`
+  alone. An app with
   `settings` reaches only its own settings, by its registry entry,
   never by a name it sends.
 - **A port's settings file is written by the service and bound
@@ -115,7 +120,10 @@ principle behind both is
   in its items, groups, and the length of its labels and ids, and a
   label may hold no control and no bidirectional formatting character;
   `systemUi.pick` takes only the id of an enabled item of the system menu that
-  is open. An app that sends a
+  is open. `net.fetch` takes only an `https` URL on port 443 of a host
+  name the app declared and the user allowed, with no user name or
+  password, at most 4 at once and 60 a minute for each app
+  ([system channel](system-channel.md#the-area-net)). An app that sends a
   message that is too long, or does not read its channel, is stopped.
 - **Requests are rate-limited.** The service answers at most 32
   requests each time it polls a system channel, and goes on to the
@@ -271,14 +279,24 @@ child inherits all of it, beneath the sandbox of each app:
 | `SystemCallFilter=@system-service @mount` and bubblewrap's calls | Every system call outside them, with `EPERM` |
 
 `/opt/wireos` is root's and read-only to `wireos`, and the service
-writes nothing to disk. Directives that would break bubblewrap or the
+writes only to its private `/tmp`: the settings files of ports, the
+sources and bundles of AI-generated apps, and the pictures fetched for
+a connection, each in a directory of mode 700 that is removed when the
+connection ends. Directives that would break bubblewrap or the
 delegated cgroups are left out, and the unit says what each breaks:
 `ProtectControlGroups`, `ProtectKernelTunables`, `ProtectKernelLogs`,
 `ProcSubset=pid`, `ProtectHostname`, and `RestrictSUIDSGID`.
 `MemoryDenyWriteExecute` is left out, and is to stay out: Bun's JIT
-needs memory that is both writable and executable, and without it the
-apps in TypeScript ran about 7 times slower. The owner judged the
-penalty too high. So a flaw in an app, or in the server, can write code
+needs memory that is both writable and executable, and with the
+directive an app in TypeScript runs without its JIT. When the unit was
+written, a loop measured 7 times slower so; which loop was not
+recorded. An AI-generated app runs without a JIT by choice, with
+`BUN_JSC_useJIT=0`, and there another hot loop took 436 ms instead of
+202 ms, 2.2 times slower
+([AI-generated apps](generative-apps.md#decided-no-jit)). The two are
+different loops, not one measured twice: how much slower code is
+without a JIT depends on the code. The owner judged the penalty too
+high for every app. So a flaw in an app, or in the server, can write code
 into memory and run it; the sandbox, the system call filter, and the
 missing capabilities still bound what that code can do. Turning it on
 for the apps that are not in TypeScript alone would need the sandbox to
@@ -320,8 +338,10 @@ set it for each app, not the unit for all.
   the launcher app, and the apps, with no quota for each. Step 2 below.
 - **Disk I/O is not limited.** An app can write only to memory, but
   can read its files as fast as the disk allows.
-- **An app has no network access at all**, where it should reach the
-  hosts it is allowed and no others. Step 4 below.
+- **An app has no network access of its own.** An AI-generated app
+  fetches through the area `net`, from hosts it declared and the user
+  allowed; no other app has that permission, and a port or an app that
+  needs a network of its own cannot have one. Step 4 below.
 - **An app can make any syscall** that a service can. The installed
   service's filter ([above](#the-installed-service)) leaves out the
   calls of debuggers, of modules, of the clock, and the like, and
@@ -349,9 +369,11 @@ set it for each app, not the unit for all.
   sandbox could read the service's memory, as it could the server's
   key.
 - **The agent reaches the whole internet**, where it should reach
-  OpenRouter alone, and a public demo given a model spends its key for
-  every visitor, with no limit on rate or spending but 8 rounds with
-  the model for a prompt. The model's words, shown in the system UI's
+  OpenRouter alone, and a public demo with a key spends it for every
+  visitor, on GPT-6 Luna alone, the cheapest choice, with no limit on
+  rate or spending but 8 rounds with the model for a prompt under an
+  app, and 40 rounds and $2 for one that writes an app, and 12
+  AI-generated apps a connection. The model's words, shown in the system UI's
   conversation area, are the model's, and can say anything
   ([open question 12](open-questions.md#12-what-of-the-llm-integration-is-not-decided)).
 - **An app can name any image path** on the server's origin, which the
@@ -369,13 +391,14 @@ Each step is added around the apps, without changing them
 | 1. Namespaces | An app sees only its own binary, the system libraries, and its own processes; it has no network and no writable filesystem | In place |
 | 2. Limits | Memory, process count, and CPU time of each app and of each user, with cgroups. Needs a delegated cgroup, as systemd gives a service | In place for each app ([above](#resource-limits)). Planned (P2) for each user |
 | 3. An image for each app | The app's rootfs comes from an image of its own, built from source, instead of the host's `/usr`: every app brings its libraries and its runtime, and sees no binary it did not bring ([design decision 7](design-decisions.md#7-containers-are-the-preferred-isolation), [open question 3](open-questions.md#3-how-are-apps-put-in-containers)) | In place for a port, the Terminal, whose image is Debian's packages and not built from source ([above](#an-app-from-a-container-image)). Planned (P2) for the other apps |
-| 4. Rules for the network | An app reaches the hosts listed in its registry entry, and no others; needs a proxy or a firewall for each app's network namespace. With it, per-user storage that an app may write | Planned (P2) |
+| 4. Rules for the network | An app reaches the hosts listed in its registry entry, and no others; needs a proxy or a firewall for each app's network namespace. With it, per-user storage that an app may write | In place, differently, for AI-generated apps: no network namespace of their own with a route out, and fetches that the service allows and the fetcher makes, through the area `net` ([design decision 35](design-decisions.md#35-a-model-writes-an-app-from-a-description-which-is-built-offline-and-runs-as-an-untrusted-app-without-a-jit)). Planned (P2) for the other apps, and per-user storage |
 | 5. A filter for system calls | With seccomp, an app can make only the syscalls an app needs | Planned (P2) |
 
 Steps 1 and 2 are what an app in TypeScript with third-party
 dependencies needs before it runs
 ([design decision 11](design-decisions.md#11-widgets-and-everything-above-them-are-written-in-typescript)).
-Until step 4, an app that needs the network cannot run in the sandbox.
+Until step 4, an app that needs the network cannot run in the sandbox,
+unless what it needs is what the area `net` gives.
 
 Most of what else is not protected is
 [open question 1](open-questions.md#1-where-is-the-security-boundary-around-an-embedded-app)
