@@ -58,7 +58,17 @@ answers in the same field**, with no dialog:
 - **When the work is done, or the user taps ✕**, the area closes to the
   one line under the field: the start of the answer and the cost. A
   tap on the line opens it again. An answer longer than that line keeps
-  the area open until ✕.
+  the area open until ✕. The area opens as the agent starts to work or
+  the model asks, and a step of the same work does not open it again
+  after ✕.
+- **While the app asks the user**, a call of a tool that asks the user
+  first waiting for the answer, such as Notes' "Add this folder?", the
+  area is closed, so that it never covers the app's dialog, and the
+  line under the field says where the user is asked: "Create a folder:
+  asking you in Notes". The launcher service knows, since it relays the
+  call, and says so with `appAsks` in `systemUi.promptChanged`. Once
+  the app has answered, the area opens again if it was open, or if the
+  user tapped the line meanwhile.
 - **The model's words appear only in the system UI's conversation area;
   an app's confirmation of a change appears only in the app.** A dialog
   for the model's question was not chosen: it would cover the app that

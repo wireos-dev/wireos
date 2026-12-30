@@ -185,6 +185,47 @@ test("the cost says the share of the prompts' tokens read from the cache", () =>
   );
 });
 
+test("while the app asks its user, the conversation is closed off its question, and opens after", () => {
+  const harness = new Harness();
+  const asking = exchange("Add a folder N7", "", {
+    doing: "Create a folder: asking you in Notes",
+  });
+  show(harness, view("working", [exchange("Add a folder N7", "")]));
+  expect(harness.texts()).toContain("\u2715");
+  show(harness, { ...view("working", [asking]), appAsks: true });
+  // Nothing over the app but the strip: its line says where the user is
+  // asked.
+  expect(harness.texts()).toEqual(["Create a folder: asking you in Notes"]);
+  expect(harness.bench.display.hitTest(400, 300, harness.bench.now)).toBe(0);
+  // Answered, it opens again, as it was.
+  show(harness, view("working", [exchange("Add a folder N7", "Added")]));
+  expect(harness.texts()).toContain("\u2715");
+  expect(harness.texts()).toContain("Added");
+});
+
+test("a conversation the user closed stays closed after the app asked, and they may open it while it asks", () => {
+  const harness = new Harness();
+  const asking = exchange("Add a folder", "", {
+    doing: "Create a folder: asking you in Notes",
+  });
+  show(harness, view("working", [exchange("Add a folder", "")]));
+  harness.bench.tapText("\u2715");
+  harness.bench.sync();
+  // A step of the same work does not open it again.
+  show(harness, view("working", [exchange("Add a folder", "Adding")]));
+  expect(harness.texts()).not.toContain("\u2715");
+  show(harness, { ...view("working", [asking]), appAsks: true });
+  show(harness, view("working", [exchange("Add a folder", "Added")]));
+  expect(harness.texts()).not.toContain("\u2715");
+  // While the app asks, a tap on the line opens it, and it stays open.
+  show(harness, { ...view("working", [asking]), appAsks: true });
+  harness.bench.tapText("Create a folder: asking you in Notes");
+  harness.bench.sync();
+  expect(harness.texts()).toContain("\u2715");
+  show(harness, { ...view("working", [asking]), appAsks: true });
+  expect(harness.texts()).toContain("\u2715");
+});
+
 /** The color of the first text equal to `text`, as `0xrrggbb`. */
 function colorOf(harness: Harness, text: string): number {
   const drawn = harness.bench

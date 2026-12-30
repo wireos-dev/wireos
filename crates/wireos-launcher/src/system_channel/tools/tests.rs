@@ -271,8 +271,13 @@ fn a_call_of_a_tool_that_asks_the_user_is_given_minutes() {
         let params = json!({"name": name});
         ask(relay, json!(id), "tools/call", params, now);
     };
-    call(&mut relay, 2, "calendar.create_event");
     call(&mut relay, 3, "calendar.list_events");
+    // A tool that only reads asks no one.
+    assert!(!relay.asks_user_in(CALENDAR.index));
+    call(&mut relay, 2, "calendar.create_event");
+    // While the call waits, the calendar asks its user, and no other app.
+    assert!(relay.asks_user_in(CALENDAR.index));
+    assert!(!relay.asks_user_in(NOTES.index));
     let expired = |relay: &mut Relay, at| -> Vec<Value> {
         relay
             .expire(at)
@@ -283,6 +288,31 @@ fn a_call_of_a_tool_that_asks_the_user_is_given_minutes() {
     assert_eq!(expired(&mut relay, now + ANSWER_WITHIN), [json!(3)]);
     assert!(expired(&mut relay, now + ANSWER_USER_WITHIN / 2).is_empty());
     assert_eq!(expired(&mut relay, now + ANSWER_USER_WITHIN), [json!(2)]);
+    assert!(!relay.asks_user_in(CALENDAR.index));
+}
+
+#[test]
+fn an_app_asks_its_user_until_the_call_is_answered() {
+    let mut relay = Relay::new();
+    let now = Instant::now();
+    let list = ask(&mut relay, json!(1), "tools/list", json!({}), now);
+    let tools = json!({"tools": [{"name": "add_folder", "_meta": {ASKS_USER_KEY: true}}]});
+    for to in &list.to_apps {
+        let id = parsed(&to.message)["id"].clone();
+        let _ = relay.response(to.index, answer(&id, tools.clone()));
+    }
+    let call = ask(
+        &mut relay,
+        json!(2),
+        "tools/call",
+        json!({"name": "notes.add_folder"}),
+        now,
+    );
+    assert!(relay.asks_user_in(NOTES.index));
+    let id = parsed(&call.to_apps[0].message)["id"].clone();
+    let response = relay.response(NOTES.index, answer(&id, json!({"content": []})));
+    assert!(response.unwrap().is_some());
+    assert!(!relay.asks_user_in(NOTES.index));
 }
 
 #[test]

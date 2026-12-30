@@ -43,6 +43,19 @@ test("the prompt field is told with its conversation and what it cost", () => {
   });
 });
 
+test("the field says when the app asks its user, and nothing else does", () => {
+  const event = systemUiEvent("systemUi.promptChanged", {
+    prompt: { ...PROMPT, appAsks: true },
+  });
+  expect(event).toMatchObject({ prompt: { appAsks: true } });
+  const other = systemUiEvent("systemUi.promptChanged", {
+    prompt: { ...PROMPT, appAsks: "yes" },
+  });
+  expect(other).toEqual(
+    systemUiEvent("systemUi.promptChanged", { prompt: PROMPT }),
+  );
+});
+
 test("a usage without the cache's counts counts none", () => {
   const usage = { model: "M", tokens: 10, cost: 0, requests: 1 };
   const event = systemUiEvent("systemUi.promptChanged", {

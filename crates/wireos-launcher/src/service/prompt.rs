@@ -275,6 +275,9 @@ impl Service {
         let model = self.model_to_ask();
         let shown = index.map(|index| self.prompts.shown(index));
         let revision = self.prompts.revision();
+        // While a tool that asks the user first waits for the answer, the
+        // app shows its question, which the conversation must not cover.
+        let app_asks = index.is_some_and(|index| self.relay.asks_user_in(index));
         let screen = self.screen.as_mut().expect("started");
         let has_system = screen.system_ui.has_system();
         let told = (
@@ -282,6 +285,7 @@ impl Service {
             screen.system_ui.generation(),
             index,
             model.clone().unwrap_or_default(),
+            app_asks,
         );
         // No field to take away from a system UI that shows none: one
         // that was told nothing yet, or of no field last.
@@ -313,6 +317,9 @@ impl Service {
                 (Some(index), Some(mut shown)) => {
                     let entry = &registry[index];
                     shown["keyMissing"] = json!(missing);
+                    if app_asks {
+                        shown["appAsks"] = json!(true);
+                    }
                     system_ui::prompt_changed(Some((
                         entry.name,
                         entry.color,

@@ -309,6 +309,41 @@ fn a_prompt_reaches_the_agent_with_its_app_and_the_agent_only_that_apps_tools() 
 }
 
 #[test]
+fn the_system_ui_is_told_while_the_app_asks_its_user() {
+    let mut prompting = Prompting::new(Some(model()));
+    prompting.harness.open("notes");
+    let mut notes = prompting.harness.start.channel_of("notes");
+    prompting.prompt("Add a folder");
+    let mut agent = prompting.harness.start.agent();
+    let first = arrived(&mut prompting.harness, &mut agent);
+    let prompt = first[1]["params"]["prompt"].as_u64().unwrap();
+    assert!(prompting.told().unwrap().get("appAsks").is_none());
+    let meta = json!({PROMPT_KEY: prompt, "io.modelcontextprotocol/clientCapabilities": {}});
+    let list =
+        json!({"jsonrpc": "2.0", "id": 7, "method": "tools/list", "params": {"_meta": meta}});
+    agent.send(list.to_string().as_bytes());
+    let asked = arrived(&mut prompting.harness, &mut notes);
+    let tools = json!({"tools": [{"name": "add_folder", "_meta": {tools::ASKS_USER_KEY: true}}]});
+    let answer = json!({"jsonrpc": "2.0", "id": asked[0]["id"], "result": tools});
+    notes.send(answer.to_string().as_bytes());
+    arrived(&mut prompting.harness, &mut agent);
+
+    // While the call waits for the user's answer in Notes, the system UI
+    // knows, and collapses the conversation off the app's question.
+    let call = json!({"jsonrpc": "2.0", "id": 8, "method": "tools/call",
+        "params": {"name": "notes.add_folder", "_meta": meta}});
+    agent.send(call.to_string().as_bytes());
+    let asked = arrived(&mut prompting.harness, &mut notes);
+    assert_eq!(asked[0]["method"], "tools/call");
+    assert_eq!(prompting.told().unwrap()["appAsks"], true);
+    // Answered, it is told so.
+    let answer = json!({"jsonrpc": "2.0", "id": asked[0]["id"], "result": {"content": []}});
+    notes.send(answer.to_string().as_bytes());
+    arrived(&mut prompting.harness, &mut agent);
+    assert!(prompting.told().unwrap().get("appAsks").is_none());
+}
+
+#[test]
 fn an_agent_that_stops_fails_its_prompts_and_is_started_again() {
     let mut prompting = Prompting::new(Some(model()));
     prompting.harness.open("calendar");

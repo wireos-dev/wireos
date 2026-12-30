@@ -10,6 +10,12 @@
 // are shown here and nowhere else; what an app asks before a change is
 // shown in the app and never here.
 //
+// While the app asks the user before a change, in its own UI, such as
+// a confirmation dialog, the conversation is closed, so that it never
+// covers the question; the line under the field says where the user is
+// asked, "Create a folder: asking you in Notes". Once answered, it
+// opens again if it was open.
+//
 // The field shows what the agent does without words: while it works, a
 // sheen of a few colors moves along the field; while the model waits
 // for the user's reply, the field glows slowly in the app's color. Both
@@ -217,10 +223,14 @@ export class PromptArea {
   draft = "";
   expanded = false;
   refusal: string | undefined;
+  /** Whether the conversation was open when the app began to ask its
+   * user, to open it again after. */
+  private openBeforeAsking = false;
 
   /** Takes what the service says of the field. The conversation opens
-   * while the agent works or waits for a reply, and closes when the
-   * work is done, unless the reply is longer than the one line. */
+   * as the agent starts to work or to wait for a reply, closes while the
+   * app asks the user, and closes when the work is done, unless the
+   * reply is longer than the one line. */
   follow(next: PromptView | undefined, width: number): void {
     const before = this.view;
     this.view = next;
@@ -228,12 +238,31 @@ export class PromptArea {
       this.expanded = false;
       return;
     }
-    if (before?.app.name !== next.app.name) {
+    const otherApp = before?.app.name !== next.app.name;
+    if (otherApp) {
       this.draft = "";
       this.refusal = undefined;
     }
+    const asks = next.appAsks === true;
+    const asked = !otherApp && before?.appAsks === true;
+    if (asks) {
+      if (!asked) {
+        this.openBeforeAsking = this.expanded;
+        this.expanded = false;
+      }
+      return;
+    }
+    if (asked) {
+      // Open again if it was, or if the user opened it meanwhile.
+      this.expanded ||= this.openBeforeAsking;
+      if (next.state !== "idle") {
+        return;
+      }
+    }
     if (next.state !== "idle") {
-      this.expanded = true;
+      if (otherApp || before?.state !== next.state) {
+        this.expanded = true;
+      }
     } else if (before?.state === "working") {
       // Open while the reply does not fit whole in the line, beside the
       // cost, so that no answer is only ever seen cut.

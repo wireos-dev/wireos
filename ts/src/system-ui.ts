@@ -111,6 +111,11 @@ export interface PromptView {
   /** Whether there is no OpenRouter API key: the field is then shown
    * grayed out, says so, and takes no prompt. */
   readonly keyMissing?: boolean;
+  /** Whether the app asks the user before a change, in its own UI, such
+   * as a confirmation dialog: a call of one of its tools that asks the
+   * user first waits for the answer. The conversation is then closed,
+   * so that it does not cover the question. */
+  readonly appAsks?: boolean;
 }
 
 /** The modifier that the shortcuts of the system menu are pressed with, the
@@ -334,6 +339,7 @@ function promptOf(value: unknown): PromptView | undefined {
     ...(usage === undefined ? {} : { usage }),
     total: { cost: total["cost"], requests: total["requests"] },
     ...(value["keyMissing"] === true ? { keyMissing: true } : {}),
+    ...(value["appAsks"] === true ? { appAsks: true } : {}),
   };
 }
 

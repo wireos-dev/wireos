@@ -154,6 +154,9 @@ struct Pending {
     waiting: Waiting,
     /// When the agent is answered whatever the apps have said.
     deadline: Instant,
+    /// The entry of the app whose user a call of a tool that asks the
+    /// user first waits for, while it waits.
+    asks_user_in: Option<usize>,
 }
 
 /// A request the service sent an app, and which agent's request it is
@@ -224,6 +227,15 @@ impl Relay {
         !self.pending.is_empty()
     }
 
+    /// Whether app `index` is asking its user before a change: a call of
+    /// one of its tools that asks the user first waits for its answer,
+    /// and the app shows its question, such as a confirmation dialog.
+    pub fn asks_user_in(&self, index: usize) -> bool {
+        self.pending
+            .values()
+            .any(|pending| pending.asks_user_in == Some(index))
+    }
+
     /// Takes one request from the agent, a message in JSON. `apps` are
     /// the apps that are MCP servers. A notification is answered with
     /// nothing; every tool answers at once, so there is nothing to
@@ -271,6 +283,7 @@ impl Relay {
             id,
             waiting,
             deadline,
+            asks_user_in: None,
         };
         self.pending.insert(request, pending);
         request
@@ -344,13 +357,17 @@ impl Relay {
         let Some((app, tool)) = found else {
             return Steps::respond(error(&id, INVALID_PARAMS, "unknown tool"));
         };
-        let within = if self.asking.contains(&(app.index, tool.clone())) {
+        let asks_user = self.asking.contains(&(app.index, tool.clone()));
+        let within = if asks_user {
             ANSWER_USER_WITHIN
         } else {
             ANSWER_WITHIN
         };
         params.insert("name".into(), Value::String(tool));
         let request = self.wait(id, Waiting::Call, now + within);
+        if asks_user && let Some(pending) = self.pending.get_mut(&request) {
+            pending.asks_user_in = Some(app.index);
+        }
         Steps {
             to_apps: vec![self.send(app, "tools/call", &params, request)],
             response: None,

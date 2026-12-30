@@ -191,6 +191,12 @@ one-line summary.
 
 ### Fixed
 
+- The prompt field's conversation covered the app's dialog while a
+  tool asked the user, as Notes' "Add this folder?", whose buttons
+  showed only their top edge. It is closed while the app asks, the line
+  under the field says where, and it opens again after if it was open.
+  It also no longer opens again, after ✕, with each step of the same
+  work.
 - A step of the agent's was said twice while the conversation was
   open, in the conversation and in the line under the field, and a step
   done twice was listed twice; each is listed once now, under its
