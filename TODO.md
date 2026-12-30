@@ -102,7 +102,15 @@ Priorities: `(P1)` next, `(P2)` later, `(P3)` only if time allows,
   does now, a plain loop of tool calls with the model's reasoning kept
   across rounds, but is built to grow: planning, subagents, other tools,
   evaluating an app. Whether it is written in TypeScript or Rust is not
-  decided. Asked by the owner on 2026-12-30. (P1)
+  decided; the owner leans to TypeScript, since it may also have to
+  solve problems that are not coding, where TypeScript may be the more
+  expressive. Asked by the owner on 2026-12-30. (P1)
+- [ ] A field under an AI-generated app, for the user to keep changing
+  it: a new request, such as "make the background yellow", goes to the
+  model, which edits the app's source, builds, tries, and puts the new
+  version in the old one's place. Unlike the prompt field under a
+  native app, which has the model operate the app through its tools,
+  this one changes the app itself. (P1)
 - [ ] Decide the security proposals for AI-generated apps
   ([open question 13](docs/open-questions.md#13-what-of-ai-generated-apps-is-not-decided)). (P1)
 - [ ] Refuse writable and executable memory to an AI-generated app with a
