@@ -271,6 +271,34 @@ Built: [as above](#the-internet). The choices to discuss:
 - **Rate and size** limits are guesses: 4 at once, 60 a minute, 48 KiB
   of text, 8 MiB of picture.
 
+### What the tests try
+
+`crates/wireos-launcher/src/generated_network_tests.rs` runs
+`generated_network_probe.js` as a generated app, through
+`Sandbox::generated_command`, on the kit's Bun with the JIT off, and
+asserts that each attempt to get out fails: `fetch`, `WebSocket`,
+`Bun.connect`, `Bun.udpSocket`, `node:net`, `node:dgram`, and
+`node:dns`, to addresses and names, over IPv4 and IPv6; the host's
+loopback, an abstract Unix socket, and a Unix socket file that the test
+listens on, which the same probe reaches from outside the sandbox; the
+sockets of D-Bus, systemd, Docker, and Podman; raw, packet, and netlink
+sockets, made through Python, `ip`, and `unshare`; `curl`, `wget`, and
+Bash's `/dev/tcp`; and `bun:ffi`, which this Bun refuses without the JIT. It
+checks too that `/proc/net` shows only loopback, that the network
+namespace is not the host's, where the fetcher runs, and that the app
+holds no socket but its own. The tests skip themselves where the kit is
+not built. What they cannot show: a bug in the kernel, bubblewrap, or
+Bun that opens a way out; what an app reaches through `net.fetch`,
+whose policy `net/tests.rs` and `service/net_tests.rs` test; and, on a
+host with no route out or without Python, as much of the internet and
+of raw sockets.
+
+They also show that an app can start any program of the machine's
+`/usr`, Python, Perl, and `curl` among them, in its own sandbox and
+with no network: a JavaScript engine without a JIT is not the only
+code it can run. That is one more reason for the seccomp filter and
+for binding less than all of `/usr` ([the sandbox](#the-sandbox-proposal)).
+
 ### Pictures (proposal)
 
 Built: re-encoded as PNG by the fetcher, in its sandbox, so the

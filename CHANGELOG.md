@@ -15,6 +15,13 @@ one-line summary.
 
 ### Added
 
+- Tests that try to get an AI-generated app out to a network from its
+  own sandbox, by the ways it could (`fetch`, WebSockets, TCP and UDP
+  with Bun and Node, DNS, IPv6, the host's loopback and Unix sockets,
+  raw and netlink sockets, other programs, `bun:ffi`) and assert that
+  each fails, and tests that a descriptor an app attaches to a message
+  is not kept by the service
+  ([security](docs/security.md#what-is-in-place)).
 - More models in Settings › System › Model, at the owner's request and
   before the experiment that is to try them: Claude Sonnet 5.6, GPT-6.2
   Sol, Claude Opus 5.6, Claude Fable 5.2, and GPT-6.3 Astra, beside

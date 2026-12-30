@@ -89,6 +89,34 @@ principle behind both is
   kernel print what is missing and exit: nothing is started without it.
   On other systems, which have no sandbox either, only what Rust itself
   opened is closed.
+- **No descriptor passes from an app to the service.** A descriptor
+  that an app attaches to a message, as `SCM_RIGHTS`, on its stream or
+  its system channel, is closed by the kernel as the service reads the
+  message, since the service reads with no room for one; the message
+  itself is taken. `process::tests::a_descriptor_a_child_sends_is_not_kept`
+  and `system_channel::link::tests::a_descriptor_an_app_sends_is_not_kept`
+  send one and check that no copy of it is left open.
+- **An AI-generated app's lack of a network is tested by trying.**
+  `generated_network_tests` runs a probe in the very sandbox such an app
+  gets, on the kit's Bun with the JIT off, and asserts that every way
+  out fails: `fetch` and `WebSocket` to addresses and names, over IPv4
+  and IPv6; TCP with `Bun.connect` and `node:net`; UDP with
+  `Bun.udpSocket` and `node:dgram`; `node:dns`; a TCP server on the
+  host's loopback, an abstract Unix socket, and a Unix socket file that
+  the test listens on; the sockets of D-Bus, systemd, `resolved`,
+  Docker, and Podman, none of which is visible; raw, packet, and
+  netlink sockets, made through Python, `ip`, and `unshare`; `curl`,
+  `wget`, and Bash's `/dev/tcp`; and `bun:ffi`, which refuses to load
+  without the JIT. It also checks that `/proc/net` shows loopback alone,
+  that the app's network namespace is not the host's, where the fetcher
+  runs, and that the app holds no socket but its own. The same probe,
+  run outside the sandbox, must reach the three listeners, so that a
+  probe that reaches nothing cannot pass. The tests skip themselves,
+  with a note, where the kit is not built. They cannot show the absence
+  of a bug in the kernel or in bubblewrap, nor what an app reaches
+  through the service's own requests, which the tests of `net.fetch`'s
+  policy cover; on a host with no route out, the attempts at the
+  internet show less.
 - **An app can make only the requests its permissions allow.** The
   requests an app may make over [the system channel](system-channel.md)
   are set by its registry entry. An app without a permission has no
