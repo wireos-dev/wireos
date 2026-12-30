@@ -213,7 +213,7 @@ turns off its baseline, DFG, FTL, and regular-expression JITs with it.
 
 | Threat | From | What stands in the way |
 |---|---|---|
-| The app escapes its sandbox | A bug in Bun, JavaScriptCore, or the kernel, reached by code the model wrote, or by code a prompt told it to write | The same bubblewrap as any app: its own namespaces, no capabilities, nothing of the machine but `/usr` read-only, no network; a cgroup with an app's limits; no JIT |
+| The app escapes its sandbox | A bug in Bun, JavaScriptCore, or the kernel, reached by code the model wrote, or by code a prompt told it to write | The same bubblewrap as any app: its own namespaces, no capabilities, nothing of the machine but its runtime's interpreter and libraries, read-only, and so no shell, other program, or setuid file ([design decision 37](design-decisions.md#37-an-ai-generated-app-sees-its-runtimes-libraries-and-nothing-else-of-usr)); no network; a cgroup with an app's limits; no JIT |
 | The app reaches the server's network | Fetches of internal addresses | No network in its sandbox; the fetcher refuses every address that is not public, checks redirects, and connects to the addresses it checked |
 | The app sends the user's data elsewhere | A prompt-injected app, or a description written to make one | It has no data of the user's: no permission to the apps' tools, settings, files, or other apps; only the hosts it declared, each allowed by the user |
 | The app pretends to be the system | A question of its own that looks like the system's, a name like Settings | It draws only in its slot, under the bar; the system's question is drawn by the service over the bar; names of the system and of registered apps are refused ([below](#what-an-app-may-claim-to-be)) |
@@ -227,8 +227,10 @@ turns off its baseline, DFG, FTL, and regular-expression JITs with it.
 What was built: the app's process is the bundle, one file, and the
 kit's Bun, one file, each bound read-only, and nothing else of the kit;
 the same isolation as a program's (`--unshare-all`, `--cap-drop ALL`,
-`--disable-userns`, `--clearenv`, `/usr` read-only, the root read-only,
-`/proc` and `/dev` of its own); the cgroup and rlimits of an app; and a
+`--disable-userns`, `--clearenv`, the root read-only, `/proc` and `/dev`
+of its own), with nothing of the machine's `/usr` but the interpreter
+and the libraries Bun loads, each bound read-only
+([design decision 37](design-decisions.md#37-an-ai-generated-app-sees-its-runtimes-libraries-and-nothing-else-of-usr)); the cgroup and rlimits of an app; and a
 system channel that answers `net` alone. Open for discussion:
 
 - **Run AI-generated apps as another user**, apart from the system's
@@ -282,22 +284,25 @@ asserts that each attempt to get out fails: `fetch`, `WebSocket`,
 loopback, an abstract Unix socket, and a Unix socket file that the test
 listens on, which the same probe reaches from outside the sandbox; the
 sockets of D-Bus, systemd, Docker, and Podman; raw, packet, and netlink
-sockets, made through Python, `ip`, and `unshare`; `curl`, `wget`, and
-Bash's `/dev/tcp`; and `bun:ffi`, which this Bun refuses without the JIT. It
+sockets, made through Python, `ip`, and `unshare`, and `curl`, `wget`,
+and Bash's `/dev/tcp`, none of which is in the sandbox any more; and `bun:ffi`, which this Bun refuses without the JIT. It
 checks too that `/proc/net` shows only loopback, that the network
 namespace is not the host's, where the fetcher runs, and that the app
 holds no socket but its own. The tests skip themselves where the kit is
 not built. What they cannot show: a bug in the kernel, bubblewrap, or
 Bun that opens a way out; what an app reaches through `net.fetch`,
 whose policy `net/tests.rs` and `service/net_tests.rs` test; and, on a
-host with no route out or without Python, as much of the internet and
-of raw sockets.
+host with no route out, as much of the internet.
 
-They also show that an app can start any program of the machine's
+They showed too that an app could start any program of the machine's
 `/usr`, Python, Perl, and `curl` among them, in its own sandbox and
-with no network: a JavaScript engine without a JIT is not the only
-code it can run. That is one more reason for the seccomp filter and
-for binding less than all of `/usr` ([the sandbox](#the-sandbox-proposal)).
+with no network. Since
+[design decision 37](design-decisions.md#37-an-ai-generated-app-sees-its-runtimes-libraries-and-nothing-else-of-usr)
+there is none to start: the attempts through programs find none, and
+stay in the probe so that one bound again fails a test there too, as
+`generated_files_tests` does directly. A JavaScript engine without a
+JIT is the only code it runs, which still leaves the seccomp filter to
+do ([the sandbox](#the-sandbox-proposal)).
 
 ### Pictures (proposal)
 

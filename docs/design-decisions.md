@@ -1570,3 +1570,49 @@ app, Model under System, and not a line of `.config/openrouter.toml`.
 | A free text field for any of OpenRouter's IDs | A model that cannot call tools, or that does the CUJs badly, is one typo away; the choices are the models that experiments found good |
 | A setting for each field | Twice the experiments before either can be chosen |
 | Tell the agent the model as it starts, and start it again on a change | The conversations under the apps are lost, and the agent knows more than it needs |
+
+## 37. An AI-generated app sees its runtime's libraries, and nothing else of `/usr`
+
+**Decided:** 2026-12-30, for v0.9.0
+
+An AI-generated app's sandbox binds, read-only and one file at a time,
+the kit's Bun, the bundle, the ELF interpreter and the shared libraries
+that Bun loads, and the loader's cache, `/etc/ld.so.cache`; not the
+machine's `/usr`, `/bin`, `/sbin`, `/lib`, or `/lib64`. On a glibc
+machine that is `ld-linux`, `libc`, `libm`, `libpthread`, and `libdl`:
+no shell, no other program, no setuid file, no library Bun does not
+load. Untrusted code is given as little of the machine as it can run
+with. The owner asked for it after a glibc bug, there for some twenty
+years, was found to let `sudo` give root: a setuid program, or a
+library that only some other program loads, is attack surface an app
+of a model's has no use for.
+
+- **The list is resolved on the machine that runs the app**, by
+  `crates/wireos-launcher/src/runtime_files.rs`: it reads Bun's
+  interpreter from its `PT_INTERP` header, asks that interpreter with
+  `--list`, as `ldd` does, with no environment, and keeps the answer
+  until the file changes. The loader is the one program that decides
+  what is loaded, so the list is what it loads, on any distribution,
+  with no path of the build machine recorded; the cache is bound so
+  that it finds each library where it listed it. A library that is not
+  found stops the app with that message.
+- **Time zones and locales need no file**: Bun carries ICU and its data,
+  and formats a date in any zone without `/usr/share/zoneinfo`. The app's
+  own zone is UTC, as it was, since `/etc/localtime` was never bound.
+- **Tests**: `generated_files_tests` runs a hand-written bundle in the
+  very sandbox and checks that it sees exactly those files, no program
+  and no setuid file, formats dates in time zones, and talks over its
+  socket; `runtime_files` tests the resolver.
+- **Other apps and the build keep `/usr`** for now: apps of the system
+  are trusted code, a port has its image, and the build runs `tsc` and
+  `bun build`, which are the kit's, on sources it does not run. An
+  image for each app ([open question 3](open-questions.md#3-how-are-apps-put-in-containers))
+  is the general answer.
+
+| Alternative | Why not |
+|---|---|
+| Keep `/usr` read-only | Python, Perl, `curl`, a shell, and every setuid program are code an escape needs no more than a `spawn` to run |
+| Record the list when the kit is built, with `ldd` | The kit is built on one machine and may run on another, whose libraries are elsewhere; a stale list fails at the start, or binds a path that holds something else |
+| A list of paths in the code | Distributions put the loader and libc in different places |
+| Parse `ld.so.cache` and resolve the libraries in Rust | Reimplements the loader's search, and can disagree with it |
+| A static Bun, or an image of its own | Bun is released linked to glibc; an image is the general plan for every app, not done yet |

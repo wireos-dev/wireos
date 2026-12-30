@@ -15,6 +15,12 @@ one-line summary.
 
 ### Added
 
+- An AI-generated app's sandbox has nothing of the machine's `/usr`
+  but its runtime's ELF interpreter and the libraries Bun loads, which
+  the interpreter lists on the machine that runs it: no shell, no
+  Python, no `curl`, no setuid file. Tests run a bundle there that sees
+  only those, and still formats dates in time zones
+  ([design decision 37](docs/design-decisions.md#37-an-ai-generated-app-sees-its-runtimes-libraries-and-nothing-else-of-usr)).
 - Tests that try to get an AI-generated app out to a network from its
   own sandbox, by the ways it could (`fetch`, WebSockets, TCP and UDP
   with Bun and Node, DNS, IPv6, the host's loopback and Unix sockets,

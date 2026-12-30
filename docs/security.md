@@ -18,7 +18,7 @@ principle behind both is
 | The system UI, which draws the system menu of the app in front | Nobody, with one exception | It is sandboxed and validated like any app, its slot is hidden unless the service shows it, and it never covers the bar. It has the `systemUi` permission: it is sent the system menu of the app in front, and may say which of its items the user picked, so it is trusted not to pick what the user did not. It is also sent the conversation of the prompt field, and sends the user's prompts, so it is trusted not to send what the user did not type; a prompt under an app can only ask, since the app asks the user before a change. A prompt from the home screen's field has the model write an app, which is built and run on the server and spends the key's money, bounded as an AI-generated app's prompt is. The service checks that the item is in that system menu and enabled ([design decision 23](design-decisions.md#23-an-apps-system-menu-is-data-and-the-system-ui-draws-it)) |
 | The Settings app, which shows and changes every app's settings | Nobody, with one exception | It is sandboxed and validated like any app. It has the `settingsEditor` permission, which no other app has: it reads every app's settings and sets them, so it is trusted not to change what the user did not ask it to. Every value it sets is checked against the app's declaration, as an app's own are, and it cannot read or change anything but settings ([design decision 31](design-decisions.md#31-every-apps-settings-are-app-key-value-in-one-store-that-the-system-keeps)) |
 | The agent, which calls the model | Nobody, with the key | It is a process of the system's, not an app, but runs in a sandbox and a cgroup as an app does, with a network and the files a resolver and TLS read, and nothing else of the machine. It holds the OpenRouter key, the server's or the user's own, which it is given on its standard input, and reads what the model returns, which anyone who can put words in an event can steer. It can call only the tools of the app whose prompt runs, and each change asks the user in that app ([LLM integration](llm-integration.md#security)); for a prompt from the home screen's field, only the service's `generator` tools, which write the app's files, build them, and try the app, each in a sandbox of the service's, within 40 rounds and $2 a prompt ([AI-generated apps](generative-apps.md#security)) |
-| An AI-generated app | Nobody, less than an app | Its code was written by a model from a description anyone can type, and is untrusted: it is built offline in a sandbox, runs as an app does, without a JIT, with the permission `net` alone, through which the service lets it fetch only hosts it declared and the user allowed; the fetcher, a process of the system's with a network, reaches public addresses only ([AI-generated apps](generative-apps.md#security), mostly proposals) |
+| An AI-generated app | Nobody, less than an app | Its code was written by a model from a description anyone can type, and is untrusted: it is built offline in a sandbox, runs as an app does, without a JIT, with nothing of the machine's `/usr` but its runtime's libraries, with the permission `net` alone, through which the service lets it fetch only hosts it declared and the user allowed; the fetcher, a process of the system's with a network, reaches public addresses only ([AI-generated apps](generative-apps.md#security), mostly proposals) |
 | The fetcher, `wireos-fetcher`, which fetches for the area `net` | Nobody | A process of the system's, started on a connection's first fetch, in a sandbox with a network, as the agent is, and the session's directory of pictures. It sees only URLs that the service already allowed, refuses an address that is not public, and decodes each picture and writes it again as PNG, so that a decoder that is attacked runs in a process with no data ([AI-generated apps](generative-apps.md#the-internet)) |
 | The build and the trial of an AI-generated app | Nobody | The service runs `tsc` and `bun build` on what the model wrote in bubblewrap with no network, the kit and the sources read-only, 16 MiB of `/tmp` in memory, an app's cgroup, and 90 s; the trial runs the bundle as the app will run, in its sandbox, where every fetch fails ([AI-generated apps](generative-apps.md#how-an-app-is-made)) |
 | An app | Nobody | The launcher service validates what an app sends before the display sees it, and starts it in a sandbox, where it sees no files and no processes but its own. What the sandbox does not do yet is below |
@@ -105,8 +105,8 @@ principle behind both is
   host's loopback, an abstract Unix socket, and a Unix socket file that
   the test listens on; the sockets of D-Bus, systemd, `resolved`,
   Docker, and Podman, none of which is visible; raw, packet, and
-  netlink sockets, made through Python, `ip`, and `unshare`; `curl`,
-  `wget`, and Bash's `/dev/tcp`; and `bun:ffi`, which refuses to load
+  netlink sockets, made through Python, `ip`, and `unshare`, and `curl`,
+  `wget`, and Bash's `/dev/tcp`, which find no such program; and `bun:ffi`, which refuses to load
   without the JIT. It also checks that `/proc/net` shows loopback alone,
   that the app's network namespace is not the host's, where the fetcher
   runs, and that the app holds no socket but its own. The same probe,
@@ -117,6 +117,15 @@ principle behind both is
   through the service's own requests, which the tests of `net.fetch`'s
   policy cover; on a host with no route out, the attempts at the
   internet show less.
+- **An AI-generated app sees its runtime's libraries and nothing else
+  of `/usr`.** Its sandbox binds Bun's ELF interpreter and the shared
+  libraries Bun loads, which the interpreter itself lists on the machine
+  that runs the app, one file at a time, with the loader's cache: no
+  shell, no other program, no setuid file
+  ([design decision 37](design-decisions.md#37-an-ai-generated-app-sees-its-runtimes-libraries-and-nothing-else-of-usr)).
+  `generated_files_tests` runs a bundle there that walks the whole file
+  system and checks that it sees exactly those files, and that it still
+  formats dates in time zones and talks over its socket.
 - **An app can make only the requests its permissions allow.** The
   requests an app may make over [the system channel](system-channel.md)
   are set by its registry entry. An app without a permission has no
