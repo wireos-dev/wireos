@@ -122,7 +122,7 @@ def texts_of(frame):
     UTF-8 that Protocol Buffers carries strings as, emoji included."""
     if isinstance(frame, str):
         frame = frame.encode()
-    runs = re.findall(rb"(?:[\x20-\x7e]|[\xc2-\xf4][\x80-\xbf]+){3,}", frame)
+    runs = re.findall(rb"(?:[\x20-\x7e]|[\xc2-\xf4][\x80-\xbf]+){2,}", frame)
     return [run.decode("utf-8", errors="ignore") for run in runs]
 
 
