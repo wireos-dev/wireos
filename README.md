@@ -283,7 +283,7 @@ installed as a service, which starts at boot, in two steps:
    ```sh
    sudo ./scripts/install-world.sh
    sudo ./scripts/install-world.sh --rollback   # back to the version before
-   ./scripts/install-world.sh --versions        # the versions kept
+   ./scripts/install-world.sh --versions        # list the versions kept
    sudo ./scripts/install-world.sh --rollback v0.8.0   # to one of them
    ```
 
