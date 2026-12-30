@@ -90,9 +90,9 @@ sequenceDiagram
    The bundle is copied out of the work directory and the app is put in
    the registry, with the permission `net` and nothing else.
 6. **The cost** of each request, as OpenRouter reports it, is added up;
-   past $2 for one prompt the agent stops and says so. The system
-   prompt is marked to be cached for Anthropic's models, which cache
-   only what is marked; the files written before the last few rounds,
+   past $2 for one prompt the agent stops and says so. What is sent is
+   kept cacheable as the [LLM integration](llm-integration.md#caching)
+   says; the files written before the last few rounds,
    and the screens of trials before the last two, are cut from what is
    sent, since `read_file` gives a file again.
 

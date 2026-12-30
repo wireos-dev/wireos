@@ -338,9 +338,7 @@ export class Agent {
           messages,
           offered,
           (so_far) => onProgress({ text: so_far }),
-          generating
-            ? { maxTokens: GENERATE_MAX_TOKENS, cacheSystem: true }
-            : {},
+          generating ? { maxTokens: GENERATE_MAX_TOKENS } : {},
         );
         this.trace({
           prompt: prompt.prompt,

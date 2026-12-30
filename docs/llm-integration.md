@@ -202,6 +202,23 @@ name is OpenRouter's, without the provider before the colon. A user who
 pays for the key sees what each request costs; a request that cost
 more than was thought is seen at once.
 
+## Caching
+
+Every request of a prompt sends the whole conversation again: the
+system prompt, the tools, and every message so far. Providers keep
+what they were sent in a cache for a few minutes, and a request that
+begins with what an earlier one sent, its prefix, is billed for that
+part at a tenth or so of the price, and is answered sooner. The agent
+keeps what it sends so:
+
+- **Anthropic's models cache only up to what is marked**, with
+  `cache_control`, at most four marks a request. The agent marks the
+  system prompt, which caches the tools before it, the end of the
+  conversation, for the next request to read, and the end of the
+  request before, which that request wrote and this one reads. Other
+  providers, OpenAI's, DeepSeek's, and Google's among them, cache by
+  themselves, and are sent no marks.
+
 ## Tracing
 
 To see what the model was asked and what it did, start the server with

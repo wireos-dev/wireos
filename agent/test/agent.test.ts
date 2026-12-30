@@ -22,6 +22,7 @@ const CALENDAR = { id: "calendar", name: "Calendar" };
 const NOW = new Date("2026-12-29T04:00:00Z");
 
 const SONNET = "anthropic/claude-sonnet-5.6";
+const LUNA = "openai/gpt-6-luna";
 
 function agent(
   scripts: readonly Scripted[],
@@ -38,7 +39,7 @@ function agent(
 
 const KEY = "sk-or-v1-secret";
 
-function prompt(text: string, number = 1, model = SONNET) {
+function prompt(text: string, number = 1, model = LUNA) {
   return {
     prompt: number,
     app: CALENDAR,
@@ -74,7 +75,7 @@ test("a tool call goes to the service under the app's name, and its result back"
     text: "Created 'Lunch'.",
     asks: false,
     done: ["Create an event"],
-    model: "Claude Sonnet 5.6",
+    model: "GPT-6 Luna",
     tokens: 400,
     cost: 0.003,
     promptTokens: 251,
@@ -159,8 +160,8 @@ test("a prompt stops after the last round, and says so", async () => {
 
 test("each prompt asks the model it names, in the same conversation", async () => {
   const run = agent([{ text: ["One."] }, { text: ["Two."] }]);
-  const first = await run.prompt(prompt("Lunch"));
-  const second = await run.prompt(prompt("Friday", 2, "openai/gpt-6-luna"));
+  const first = await run.prompt(prompt("Lunch", 1, SONNET));
+  const second = await run.prompt(prompt("Friday", 2, LUNA));
   expect(fake?.asked.map((asked) => asked.body["model"])).toEqual([
     SONNET,
     "openai/gpt-6-luna",
@@ -264,14 +265,19 @@ test("a model that stops writing an app with no word is told to go on", async ()
     { calls: [{ name: "list_events", arguments: "{}" }] },
     { text: ["Done."] },
   ]);
-  const answer = await run.prompt({ ...prompt("a timer"), kind: "generate" });
+  const answer = await run.prompt({
+    ...prompt("a timer", 1, SONNET),
+    kind: "generate",
+  });
   expect(answer.text).toBe("Done.");
   const messages = fake?.asked[1]?.body["messages"] as {
     role: string;
-    content: string;
+    content: unknown;
   }[];
   expect(messages.at(-1)?.role).toBe("user");
-  expect(messages.at(-1)?.content).toContain("Go on with the tools");
+  expect(JSON.stringify(messages.at(-1)?.content)).toContain(
+    "Go on with the tools",
+  );
   // The system prompt of a generation, with the reference, is cached.
   const system = (
     fake?.asked[0]?.body["messages"] as { content: unknown }[]

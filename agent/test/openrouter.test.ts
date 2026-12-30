@@ -6,7 +6,9 @@ import {
   OpenRouterError,
   retryWait,
   usageOf,
+  withBreakpoints,
 } from "../src/openrouter.ts";
+import type { ChatMessage } from "../src/openrouter.ts";
 import { type FakeOpenRouter, fakeOpenRouter } from "./fake.ts";
 
 const KEY = "sk-or-v1-fake";
@@ -244,4 +246,41 @@ test("usage counts the cache's tokens, and nothing that is not a count", () => {
   expect(
     usageOf({ total_tokens: "9", prompt_tokens: -1, prompt_tokens_details: 3 }),
   ).toEqual(NO_USAGE);
+});
+
+test("Anthropic's models are sent breakpoints at the system prompt and the last two ends", () => {
+  const messages: ChatMessage[] = [
+    { role: "system", content: "S" },
+    { role: "user", content: "first" },
+    { role: "assistant", content: "Which day?" },
+    { role: "user", content: "Friday" },
+    {
+      role: "assistant",
+      content: null,
+      tool_calls: [
+        { id: "c", type: "function", function: { name: "f", arguments: "{}" } },
+      ],
+    },
+    { role: "tool", tool_call_id: "c", content: "result" },
+  ];
+  const marked = (sent: readonly unknown[]) =>
+    sent.flatMap((message, at) =>
+      JSON.stringify(message).includes("cache_control") ? [at] : [],
+    );
+  const sent = withBreakpoints("anthropic/claude-haiku-5.5", messages);
+  expect(marked(sent)).toEqual([0, 3, 5]);
+  expect(sent[5]).toEqual({
+    role: "tool",
+    tool_call_id: "c",
+    content: [
+      { type: "text", text: "result", cache_control: { type: "ephemeral" } },
+    ],
+  });
+  // A conversation of one prompt marks its system prompt and its end.
+  expect(
+    marked(withBreakpoints("anthropic/claude-haiku-5.5", messages.slice(0, 2))),
+  ).toEqual([0, 1]);
+  // Other providers cache by themselves, and are sent the messages as
+  // they are.
+  expect(withBreakpoints("openai/gpt-6-luna", messages)).toBe(messages);
 });

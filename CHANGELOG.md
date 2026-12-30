@@ -93,6 +93,11 @@ one-line summary.
 
 ### Changed
 
+- The agent marks the end of the conversation for Anthropic's models
+  to cache, and the end of the request before, besides the system
+  prompt, in the prompt field's conversations as in generation, so
+  that each request reads what the one before wrote
+  ([caching](docs/llm-integration.md#caching)).
 - An error that OpenRouter documents is said in words the user can act
   on, with OpenRouter's own: an account out of credits (402), an
   invalid key, moderation, a timeout, too many requests, or a model

@@ -300,7 +300,7 @@ export class OpenRouter {
   ): Promise<Completion> {
     const response = await this.send("/chat/completions", {
       model,
-      messages: options.cacheSystem ? cachingSystem(model, messages) : messages,
+      messages: withBreakpoints(model, messages),
       ...(tools.length === 0 ? {} : { tools }),
       ...(options.maxTokens === undefined
         ? {}
@@ -362,26 +362,53 @@ export class OpenRouter {
 export interface CompleteOptions {
   /** The most tokens the completion may have. */
   readonly maxTokens?: number;
-  /** Whether the system's prompt, which is long and the same from one
-   * request to the next, is to be cached by a provider that caches
-   * only when asked to, as Anthropic's does. */
-  readonly cacheSystem?: boolean;
 }
 
-/** `messages` with the system's prompt marked to be cached, for a model
- * of Anthropic's, which caches only what is marked; others cache by
- * themselves, or not at all, and are sent the messages as they are. */
-export function cachingSystem(
+/** How many messages of the end of a conversation are marked, at most:
+ * with the system's prompt, three of Anthropic's four breakpoints. */
+const MARKED_ENDS = 2;
+
+/** `messages` with breakpoints of the cache marked, for a model of
+ * Anthropic's, which caches only up to what is marked; others cache by
+ * themselves, or not at all, and are sent the messages as they are.
+ *
+ * The system's prompt is marked, which caches the tools too, since
+ * they come before it. So is the end of the conversation, its last
+ * message, a user's or a tool's result, for the next request to read,
+ * since it sends the same messages and more; and the end of the request
+ * before, the last such message before the model's latest answer,
+ * which that request wrote to the cache and this one reads. */
+export function withBreakpoints(
   model: string,
   messages: readonly ChatMessage[],
 ): readonly unknown[] {
   if (!model.startsWith("anthropic/")) {
     return messages;
   }
-  return messages.map((message) =>
-    message.role === "system"
+  const marked = new Set<number>();
+  let answered = false;
+  for (let at = messages.length - 1; at >= 0; at--) {
+    const message = messages[at];
+    if (marked.size === MARKED_ENDS || message === undefined) {
+      break;
+    }
+    if (message.role === "assistant") {
+      answered = true;
+      continue;
+    }
+    if (message.role !== "system" && message.content !== "") {
+      if (marked.size === 0 || answered) {
+        marked.add(at);
+        answered = false;
+      }
+    }
+  }
+  return messages.map((message, at) =>
+    (message.role === "system" || marked.has(at)) &&
+    typeof message.content === "string" &&
+    message.content !== ""
       ? {
-          role: "system",
+          ...message,
           content: [
             {
               type: "text",
