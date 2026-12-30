@@ -12,6 +12,8 @@
 
 pub mod agent;
 mod descriptors;
+#[cfg(all(test, target_os = "linux"))]
+mod generated_network_tests;
 mod generator;
 mod image;
 mod limits;
