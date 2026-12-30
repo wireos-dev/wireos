@@ -95,6 +95,35 @@ Priorities: `(P1)` next, `(P2)` later, `(P3)` only if time allows.
 - [ ] The user's real location for generated apps, instead of SFO. (P2)
 - [x] Copy the generator's kit, `out/generator`, into an installation. (P2)
 - [ ] Mark a generated app's icon as generated. (P3)
+- [ ] More models in Settings › System: Claude Sonnet, Opus, and Fable,
+  and OpenAI's models of like cost and quality, each tried first. A
+  public demo offers GPT-6 Luna alone, and shows the others grayed out,
+  "(unavailable in demo mode)"; whether it offers DeepSeek V4.1 Flash
+  is not decided. Asked by the owner on 2026-12-30. (P1)
+- [ ] "Use my own OpenRouter API key" in Settings › System: kept in
+  memory only on a public demo, gone when the page is reloaded, and
+  unlocking the dearer models there. Asked by the owner on
+  2026-12-30. (P1)
+- [ ] The home field's placeholder: "Create an app for me…". (P1)
+- [ ] When writing an app fails, hint at choosing another model in
+  Settings, rather than retrying with a stronger one by itself. (P1)
+- [ ] Show "Replace a note" once: the conversation shows Notes'
+  confirmation twice. (P1)
+- [ ] Keep a dialog that confirms an agent's change clear of the
+  conversation, which now covers its buttons when either is tall: let
+  the dialog's height follow its wrapped text, and lay the
+  conversation out above it. (P1)
+- [ ] Fold AI-generated apps into cards at the left, as the
+  orchestrator does; they are ephemeral by default. Asked by the owner
+  on 2026-12-30. (P2)
+- [ ] Compare DeepSeek V4.1 Flash and GPT-6 Luna on AI-generated apps
+  and the agent's CUJs, with reasoning kept across rounds, and record
+  it in [docs/experiments](docs/experiments). (P1)
+- [ ] The system on an iPhone's small screen: the bar, the prompt
+  field, the system menu, and the apps laid out for a narrow viewport.
+  Asked by the owner on 2026-12-30. (P2)
+- [ ] Use one AI-generated term throughout: "AI-generated app", not
+  "generated app" or "an app a model writes". (P2)
 - [ ] Send the agent's traffic through the fetcher, with OpenRouter as
   its one host. (P2)
 - [x] Tools for Calendar, Reminders, and Notes. (P1)
@@ -340,8 +369,11 @@ and run on Bun, each built into one executable
   longer calls it experimental: half the memory, and a start in 15 ms. (P2)
 - [ ] Have a language model write a small app against the library from
   its documents alone. (P2)
-- [ ] Keep each app's executable small: about 160 MB each carries the
-  runtime. (P3)
+- [ ] Keep each app's executable small: about 154 MB of each is the
+  runtime, and an installed version takes 2.4 GB. One Bun bound
+  read-only into every sandbox, as AI-generated apps already run, is
+  shared code as `/usr` already is; each app keeps its own bundle and
+  sandbox. (P3)
 
 ## Isolation
 
