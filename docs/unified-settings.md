@@ -6,7 +6,7 @@ settings files of their own. Settings are the **user's**, not a
 device's or an app's: the same on every device the user connects
 from, and in one store that every app's settings are part of, so that
 what is set once, such as a zoom level of the system, holds in every
-app that follows it. Built in 0.8.0; where what was built differs
+app that follows it. Built in v0.8.0; where what was built differs
 from the draft, the draft was changed and says why. The decision is
 [design decision 31](design-decisions.md#31-every-apps-settings-are-app-key-value-in-one-store-that-the-system-keeps),
 and what is not decided is in
@@ -217,12 +217,12 @@ and the elements of one preview:
 }
 ```
 
-In 0.8.0 the theme was an `enumFrom`, `"enumFrom":
+In v0.8.0 the theme was an `enumFrom`, `"enumFrom":
 "/usr/share/ghostty/themes"` with `"enumDefaultTitle": "Ghostty's
 Colors"`, which makes the choices the names of the files in a
 directory of the image, and "" a choice of its own that
 `enumDefaultTitle` names; the default of such a setting must be "".
-It was hard to choose a theme from 1,244 names, so 0.8.1 offers 27
+It was hard to choose a theme from 1,244 names, so v0.8.1 offers 27
 that the owner chose, each with a preview
 ([design decision 33](design-decisions.md#33-a-choice-may-carry-a-preview-a-drawing-as-data-that-the-settings-app-draws-knowing-nothing-of-the-app)).
 `enumFrom` stays for a later list of all of them, which no app uses
@@ -242,7 +242,7 @@ double quotes, with `\"` and `\\` for a quote and a backslash.
 
 The formats are few and are the service's, so that a recipe declares,
 and never runs code to write its file. `key-value` (`name = value`, as
-Ghostty's and many programs' files are) is the one built in 0.8.0;
+Ghostty's and many programs' files are) is the one built in v0.8.0;
 `ini` (sections from dotted names), `json`, `environment` (variables),
 and `arguments` (options on the command line) are to follow, each when
 a port needs it ([TODO](../TODO.md)). A value is written escaped for
@@ -319,7 +319,8 @@ shows each one's as controls: a toggle for a boolean; − and + and a
 slider for a number; a grid of cards for a choice whose choices have
 previews; else a row of buttons for a choice among four or fewer, a
 list for one among eight or fewer, and a list with a search field for
-one among more or from `enumFrom`; a field for a string; and
+one among more or from `enumFrom`; a choice of one as its value, at
+the end of its row, with nothing to tap; a field for a string; and
 Reset for one the user set. Each app's page ends with **Restore
 Defaults**, as the keyboard shortcuts of macOS's System Settings do,
 which resets every setting of that app the user set. It has the
@@ -337,7 +338,7 @@ made.
 
 An app's system menu is to have **Settings…**, which the system adds
 and which opens the Settings app at that app. It was not built in
-0.8.0: only Notes and the Terminal have a system menu, and the service
+v0.8.0: only Notes and the Terminal have a system menu, and the service
 has no way yet to open an app at a place in it
 ([TODO](../TODO.md)).
 
@@ -353,7 +354,7 @@ has no way yet to open an app at a place in it
 - **The Terminal**, `linux-ports/ghostty`: its font size and theme,
   through its adapter, as the example above; the font size is set from
   its system menu as well, and the theme is one of 27 with previews.
-- **System:** the text size apps started with was declared in 0.8.0
+- **System:** the text size apps started with was declared in v0.8.0
   and removed, since no app followed it; a zoom level may take its
   place. A value a user set for it stays in the store, unseen, as for
   any setting removed. Which system settings apps follow is

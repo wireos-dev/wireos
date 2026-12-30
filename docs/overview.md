@@ -13,21 +13,21 @@
 - [LLM integration](llm-integration.md): how a model is called through
   OpenRouter by an agent process of the system's, which acts only
   through the launcher service's tools; the prompt field under an app,
-  its conversation, and where the key is kept (0.9.0)
-- [Generated apps](generative-apps.md): apps a model writes from a
+  its conversation, and where the key is kept (v0.9.0)
+- [AI-generated apps](generative-apps.md): apps a model writes from a
   description typed on the home screen, built offline and run as
   untrusted apps without a JIT, with the internet through the system;
-  a large section on security, mostly proposals (0.9.0)
+  a large section on security, mostly proposals (v0.9.0)
 - [Running WireOS on the user's device](server-on-device.md): what macOS,
   Windows, Android, iOS, and iPadOS allow for running the server on the
   device, and the tentative decision to offer it on macOS and Windows
   only, in a Linux VM
 - [Agent CUJs](agent-cujs.md): the critical user journeys of the prompt
-  field in Reminders and Calendar, what each must do, and the latest
-  run against a real model
+  field in Reminders, Calendar, and Notes, what each must do, and the
+  runs against a real model
 - [Unified settings](unified-settings.md): every app's settings as (app, key)
   → value in one store that the system keeps, declared by each app and
-  adapted to each port's own settings file, and the Settings app (0.8.0)
+  adapted to each port's own settings file, and the Settings app (v0.8.0)
 - [Security](security.md): what is protected between the processes on
   the server, and what is not yet
 - [Building and running WireOS](building-and-running.md): the
