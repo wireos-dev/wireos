@@ -15,8 +15,22 @@
       "title": "Model",
       "description": "The model that answers the prompt field and writes new apps.",
       "type": "string",
-      "enum": ["openai/gpt-6-luna"],
-      "enumTitles": ["GPT-6 Luna"],
+      "enum": [
+        "openai/gpt-6-luna",
+        "anthropic/claude-sonnet-5.6",
+        "openai/gpt-6.2-sol",
+        "anthropic/claude-opus-5.6",
+        "anthropic/claude-fable-5.2",
+        "openai/gpt-6.3-astra"
+      ],
+      "enumTitles": [
+        "GPT-6 Luna",
+        "Claude Sonnet 5.6",
+        "GPT-6.2 Sol",
+        "Claude Opus 5.6",
+        "Claude Fable 5.2",
+        "GPT-6.3 Astra"
+      ],
       "default": "openai/gpt-6-luna"
     }
   ]

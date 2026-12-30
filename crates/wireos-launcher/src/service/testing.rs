@@ -340,6 +340,9 @@ pub struct StandIns {
     /// The fetcher's end of each channel to a fetcher that was started,
     /// with the directory and path of pictures it was given.
     pub fetchers: Arc<Mutex<Vec<Fetcher>>>,
+    /// Whether apps can be generated, so that the home screen has its
+    /// field.
+    pub generating: Arc<AtomicBool>,
 }
 
 impl StandIns {
@@ -375,6 +378,10 @@ impl StandIns {
 }
 
 impl Start for StandIns {
+    fn can_generate(&self) -> bool {
+        self.generating.load(Ordering::Relaxed)
+    }
+
     fn start_fetcher(
         &mut self,
         images: Option<&std::path::Path>,

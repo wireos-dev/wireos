@@ -47,11 +47,22 @@ fn ask(
         settings,
         Some(entry),
         APPS,
+        KeyState::default(),
     )
 }
 
 /// Asks `action` as the Settings app.
 fn edit(settings: &mut Settings, action: &str, value: Value) -> Result<Outcome, Failure> {
+    edit_with(settings, action, value, KeyState::default())
+}
+
+/// Asks `action` as the Settings app, while the key is as `key` says.
+fn edit_with(
+    settings: &mut Settings,
+    action: &str,
+    value: Value,
+    key: KeyState,
+) -> Result<Outcome, Failure> {
     handle(
         Permission::SettingsEditor,
         action,
@@ -59,6 +70,7 @@ fn edit(settings: &mut Settings, action: &str, value: Value) -> Result<Outcome, 
         settings,
         None,
         APPS,
+        key,
     )
 }
 
@@ -155,6 +167,7 @@ fn an_app_reaches_no_other_apps_settings_whatever_it_names() {
         &mut settings,
         None,
         APPS,
+        KeyState::default(),
     )
     .unwrap_err();
     assert_eq!(failure.code, METHOD_NOT_FOUND);
@@ -439,4 +452,83 @@ fn changes_are_events_for_the_app_and_for_the_settings_app() {
         event["params"],
         json!({"app": "notes", "key": "fontSize", "value": 18})
     );
+}
+
+const DEMO: KeyState = KeyState {
+    own: false,
+    server: true,
+    demo: true,
+};
+
+#[test]
+fn a_demo_on_the_servers_key_offers_the_cheapest_model_alone_and_says_why() {
+    let mut settings = settings();
+    let page = edit_with(&mut settings, "app", json!({"app": "system"}), DEMO)
+        .unwrap()
+        .result;
+    assert_eq!(page["apiKey"], json!({"own": false, "server": true}));
+    let model = page["settings"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|setting| setting["key"] == "model")
+        .unwrap();
+    let unavailable = model["unavailable"].as_array().unwrap();
+    assert!(unavailable.contains(&json!("anthropic/claude-opus-5.6")));
+    assert!(!unavailable.contains(&json!("openai/gpt-6-luna")));
+    assert_eq!(model["unavailableNote"], "unavailable in demo mode");
+    // The service refuses one, whatever the Settings app shows.
+    let opus = json!({"app": "system", "key": "model", "value": "anthropic/claude-opus-5.6"});
+    let failure = edit_with(&mut settings, "setFor", opus.clone(), DEMO).unwrap_err();
+    assert_eq!(failure.code, REFUSED);
+    assert!(failure.message.contains("unavailable in demo mode"));
+    assert_eq!(
+        settings.value(SYSTEM, MODEL),
+        Some(json!("openai/gpt-6-luna"))
+    );
+    let luna = json!({"app": "system", "key": "model", "value": "openai/gpt-6-luna"});
+    assert!(edit_with(&mut settings, "setFor", luna, DEMO).is_ok());
+
+    // With the user's own key, or off a demo, every model may be chosen.
+    let own = KeyState { own: true, ..DEMO };
+    let page = edit_with(&mut settings, "app", json!({"app": "system"}), own)
+        .unwrap()
+        .result;
+    assert!(page["settings"][1].get("unavailable").is_none());
+    assert!(edit_with(&mut settings, "setFor", opus.clone(), own).is_ok());
+    assert!(edit(&mut settings, "setFor", opus).is_ok());
+    // Another app's page says nothing of the key.
+    let notes = edit_with(&mut settings, "app", json!({"app": "notes"}), DEMO).unwrap();
+    assert!(notes.result.get("apiKey").is_none());
+}
+
+#[test]
+fn the_users_own_key_goes_to_the_service_and_is_never_said_back() {
+    let mut settings = settings();
+    let key = "sk-or-v1-mine-0123";
+    let outcome = edit(&mut settings, "setApiKey", json!({"apiKey": key})).unwrap();
+    assert_eq!(outcome.result, json!({}));
+    let Some(Action::SetApiKey(Some(given))) = &outcome.action else {
+        panic!("not a key: {:?}", outcome.action);
+    };
+    assert_eq!(given.expose(), key);
+    assert!(!format!("{outcome:?}").contains(key));
+    // Not a setting: nothing is stored, and no app is told.
+    assert!(outcome.events.is_empty());
+    assert!(!format!("{:?}", settings.values(SYSTEM)).contains(key));
+    let cleared = edit(&mut settings, "clearApiKey", json!({})).unwrap();
+    assert_eq!(cleared.action, Some(Action::SetApiKey(None)));
+
+    // What is not a key is refused, without quoting it.
+    for sent in [json!({"apiKey": "sk or"}), json!({"apiKey": ""})] {
+        let failure = edit(&mut settings, "setApiKey", sent).unwrap_err();
+        assert_eq!(failure.code, INVALID_PARAMS);
+        assert!(!failure.message.contains("sk or"), "{}", failure.message);
+    }
+    let failure = edit(&mut settings, "setApiKey", json!({"apiKey": key, "x": 1})).unwrap_err();
+    assert_eq!(failure.code, INVALID_PARAMS);
+    assert!(edit(&mut settings, "clearApiKey", json!({"x": 1})).is_err());
+    // An app with its own settings cannot give one.
+    let failure = ask(&mut settings, "notes", "setApiKey", json!({"apiKey": key})).unwrap_err();
+    assert_eq!(failure.code, METHOD_NOT_FOUND);
 }

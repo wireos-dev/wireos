@@ -36,6 +36,9 @@ pub struct Exchange {
     pub done: Vec<String>,
     /// Whether the prompt failed; the reply then says why.
     pub failed: bool,
+    /// What the system adds after the reply, such as that another model
+    /// may do better.
+    pub hint: Option<String>,
 }
 
 /// Where an app's conversation stands.
@@ -237,6 +240,18 @@ impl Prompts {
         self.revision += 1;
     }
 
+    /// Adds `hint` after the last exchange of app `index`.
+    pub fn hint(&mut self, index: usize, hint: &str) {
+        let exchange = self
+            .conversations
+            .get_mut(&index)
+            .and_then(|conversation| conversation.exchanges.back_mut());
+        if let Some(exchange) = exchange {
+            exchange.hint = Some(cut(hint, 400));
+            self.revision += 1;
+        }
+    }
+
     /// Every prompt the agent works on fails, for `why`: it stopped.
     pub fn fail_all(&mut self, why: &str) {
         let prompts: Vec<u64> = self.running.keys().copied().collect();
@@ -278,6 +293,9 @@ impl Prompts {
             });
             if let Some(doing) = &exchange.doing {
                 shown["doing"] = json!(doing);
+            }
+            if let Some(hint) = &exchange.hint {
+                shown["hint"] = json!(hint);
             }
             exchanges.push(shown);
         }
@@ -381,6 +399,24 @@ mod tests {
         );
         assert_eq!(exchanges[0]["reply"].as_str().unwrap().len(), MAX_TEXT);
         assert!(shown.to_string().len() < 40 * 1024);
+    }
+
+    #[test]
+    fn a_hint_ends_the_last_exchange() {
+        let mut prompts = Prompts::new();
+        prompts.hint(1, "nothing to add it to");
+        assert_eq!(prompts.revision(), 0);
+        let prompt = prompts.begin(1, "a tip calculator").unwrap();
+        prompts.finish(prompt, Ok(&json!({"text": "Stopped."})));
+        prompts.hint(1, "Another model may do better.");
+        let shown = prompts.shown(1);
+        assert_eq!(
+            shown["exchanges"][0]["hint"],
+            "Another model may do better."
+        );
+        // The next prompt has none of its own.
+        prompts.begin(1, "again").unwrap();
+        assert!(prompts.shown(1)["exchanges"][1].get("hint").is_none());
     }
 
     #[test]

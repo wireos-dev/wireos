@@ -50,7 +50,7 @@ use viewwire_sdk::{
     Transform, WheelEvent, rect,
 };
 
-use crate::agent::{AgentLink, ModelConfig, Prompts, State};
+use crate::agent::{AgentLink, ApiKey, ModelConfig, Prompts, State};
 use crate::generator::Generator;
 use crate::registry::{APPS, Permission, RegisteredApp, SYSTEM_UI_APP};
 use crate::settings::{Change, Settings, system_declaration};
@@ -262,9 +262,12 @@ pub struct Service {
     notice: Option<Notice>,
     /// The user's settings, and every app's declaration.
     settings: Settings,
-    /// The model's settings, if one is set: then an app with tools has
-    /// a prompt field under it.
+    /// The model's settings from the server's key file, if it has one.
     model: Option<ModelConfig>,
+    /// The user's own OpenRouter API key, which the Settings app gave
+    /// for this connection: kept here, in memory, and never written
+    /// anywhere, never logged, and never sent to an app or the display.
+    own_key: Option<ApiKey>,
     /// The agent, once a prompt was sent.
     agent: Option<AgentLink>,
     /// The conversations under the apps, and the prompts the agent
@@ -280,6 +283,8 @@ pub struct Service {
     generator: Option<Generator>,
     /// Whether it could not be made, which is said once.
     generator_failed: bool,
+    /// Whether the prompt that writes an app finished one.
+    generated: bool,
     /// The ID of the agent's call of the generator that waits for its
     /// build or trial.
     generator_waiting: Option<serde_json::Value>,
@@ -319,30 +324,56 @@ impl Service {
             notice: None,
             settings: Settings::in_memory(vec![system_declaration()]),
             model: None,
+            own_key: None,
             agent: None,
             prompts: Prompts::new(),
             prompt_told: None,
             system_ui_shown: false,
             generator: None,
             generator_failed: false,
+            generated: false,
             generator_waiting: None,
             networking: net::Networking::default(),
         }
     }
 
-    /// The service with the model of `model`, if there is one: an app
-    /// with tools then has a prompt field under it.
+    /// The service with the model of `model`, the server's key file, if
+    /// there is one.
     pub fn model(mut self, model: Option<ModelConfig>) -> Service {
         self.model = model;
         self
     }
 
-    /// Whether app `index` has a prompt field under it when it is open.
+    /// What the agent is started with: the user's own key, if they gave
+    /// one, else the server's; none without either.
+    fn agent_config(&self) -> Option<ModelConfig> {
+        match &self.own_key {
+            Some(key) => Some(ModelConfig::with_key(self.model.as_ref(), key)),
+            None => self.model.clone(),
+        }
+    }
+
+    /// Whether there is a key to ask the model with.
+    fn has_key(&self) -> bool {
+        self.own_key.is_some() || self.model.is_some()
+    }
+
+    /// What the Settings app is told of the key, and what decides the
+    /// models that may be chosen.
+    fn key_state(&self) -> settings::KeyState {
+        settings::KeyState {
+            own: self.own_key.is_some(),
+            server: self.model.is_some(),
+            demo: self.demo,
+        }
+    }
+
+    /// Whether app `index` has a prompt field under it when it is open:
+    /// an app with tools does, and without a key the field says so.
     fn prompted(&self, index: usize) -> bool {
-        self.model.is_some()
-            && self.registry[index]
-                .permissions
-                .contains(&Permission::Tools)
+        self.registry[index]
+            .permissions
+            .contains(&Permission::Tools)
     }
 
     /// The frame of app `index` in the slot: below the bar, and above
@@ -786,6 +817,7 @@ impl Service {
         }
         let prompt = match self.prompt_app() {
             None => Err("no prompt field is shown"),
+            Some(_) if !self.has_key() => Err("there is no OpenRouter API key"),
             Some(index) if self.prompts.state(index) == State::Working => {
                 Err("a prompt in this app is not done yet")
             }
@@ -794,6 +826,7 @@ impl Service {
         let permissions = self.permissions(asker);
         let registry = self.registry;
         let entry = self.entry_of(asker);
+        let key = self.key_state();
         let settings = &mut self.settings;
         let apps = &mut self.apps;
         let shown = self.menu_shown.is_some();
@@ -810,7 +843,7 @@ impl Service {
                 // Answered before, by the service itself: see `net`.
                 Permission::Net => Err(no_such_method()),
                 Permission::Settings | Permission::SettingsEditor => {
-                    settings::handle(permission, action, params, settings, entry, registry)
+                    settings::handle(permission, action, params, settings, entry, registry, key)
                 }
             },
         );
@@ -838,6 +871,7 @@ impl Service {
             Some(Action::Prompt(text)) if asker == Asker::SystemUi => self.send_prompt(ui, &text),
             Some(Action::Prompt(_)) => {}
             Some(Action::SettingsChanged(changes)) => self.settings_changed(&changes),
+            Some(Action::SetApiKey(key)) => self.set_own_key(key),
             None => {}
         }
     }

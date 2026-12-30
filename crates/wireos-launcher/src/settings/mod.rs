@@ -28,6 +28,15 @@ pub const SYSTEM: &str = "system";
 /// the one the agent asks (design decision 36).
 pub const MODEL: &str = "model";
 
+/// The models of [`MODEL`] that a public demo offers on the server's
+/// key, the cheapest: the others are shown and cannot be chosen there
+/// unless the user gave their own key (design decision 36).
+pub const DEMO_MODELS: [&str; 1] = ["openai/gpt-6-luna"];
+
+/// Why a model not in [`DEMO_MODELS`] cannot be chosen on a demo, as the
+/// Settings app shows it after the model's title.
+pub const DEMO_UNAVAILABLE: &str = "unavailable in demo mode";
+
 /// The system's declaration, which comes with the launcher service.
 const SYSTEM_DECLARATION: &str = include_str!("system.json");
 

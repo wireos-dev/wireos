@@ -190,8 +190,23 @@ fn the_system_declares_the_model_each_choice_an_openrouter_id_with_a_title() {
     let Kind::Choice { values, titles, .. } = &model.kind else {
         panic!("the model is a choice: {:?}", model.kind);
     };
-    assert_eq!(values, &["openai/gpt-6-luna"]);
-    assert_eq!(titles.as_deref(), Some(&["GPT-6 Luna".to_owned()][..]));
+    assert_eq!(values[0], "openai/gpt-6-luna");
+    assert!(values.contains(&"anthropic/claude-sonnet-5.6".to_owned()));
+    assert!(values.contains(&"anthropic/claude-opus-5.6".to_owned()));
+    assert!(values.contains(&"anthropic/claude-fable-5.2".to_owned()));
+    let titles = titles.as_ref().expect("titles");
+    assert_eq!(titles.len(), values.len());
+    assert_eq!(titles[0], "GPT-6 Luna");
+    // Every ID is OpenRouter's form, the provider and the model.
+    for value in values {
+        let (provider, name) = value.split_once('/').expect("provider/model");
+        assert!(!provider.is_empty() && !name.is_empty(), "{value}");
+    }
+    // What a demo offers is among the choices, the default first.
+    assert_eq!(super::DEMO_MODELS[0], model.default);
+    for offered in super::DEMO_MODELS {
+        assert!(values.contains(&offered.to_owned()), "{offered}");
+    }
 }
 
 #[test]

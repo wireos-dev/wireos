@@ -49,6 +49,21 @@ const MAX_MODEL_LENGTH: usize = 128;
 pub struct ApiKey(String);
 
 impl ApiKey {
+    /// `text` as a key, if it is one: 1 to 512 printable ASCII bytes,
+    /// with no space. Why it is not never quotes it.
+    pub fn new(text: &str) -> Result<ApiKey, String> {
+        let text = text.trim();
+        if text.is_empty()
+            || text.len() > MAX_KEY_LENGTH
+            || !text.bytes().all(|byte| byte.is_ascii_graphic())
+        {
+            return Err(
+                "not an API key: 1 to 512 printable ASCII characters, with no space".to_owned(),
+            );
+        }
+        Ok(ApiKey(text.to_owned()))
+    }
+
     /// The key itself, to pass to the agent and nowhere else.
     pub fn expose(&self) -> &str {
         &self.0
@@ -180,12 +195,10 @@ impl ModelConfig {
             Some(_) => Err(format!("{key} is not a string")),
         };
         let api_key = text_of("api_key")?.ok_or("no api_key in it")?;
-        if api_key.is_empty()
-            || api_key.len() > MAX_KEY_LENGTH
-            || !api_key.bytes().all(|byte| byte.is_ascii_graphic())
-        {
+        if api_key.trim() != api_key {
             return Err("api_key is not a key".to_owned());
         }
+        let api_key = ApiKey::new(&api_key).map_err(|_| "api_key is not a key".to_owned())?;
         let base_url = text_of("base_url")?;
         if let Some(url) = &base_url {
             let scheme_ok = url.starts_with("https://") || url.starts_with("http://");
@@ -194,12 +207,34 @@ impl ModelConfig {
             }
         }
         Ok(ModelConfig {
-            api_key: ApiKey(api_key),
+            api_key,
             base_url,
             trace: false,
             model: None,
             ignored,
         })
+    }
+}
+
+impl ModelConfig {
+    /// The settings that the agent of a connection starts with when the
+    /// user gave their own key, `key`: the server's, `server`, with the
+    /// key replaced, so that `base_url` and the variables of experiments
+    /// still hold; or the key alone, on a server that has none.
+    pub fn with_key(server: Option<&ModelConfig>, key: &ApiKey) -> ModelConfig {
+        match server {
+            Some(server) => ModelConfig {
+                api_key: key.clone(),
+                ..server.clone()
+            },
+            None => ModelConfig {
+                api_key: key.clone(),
+                base_url: None,
+                trace: false,
+                model: None,
+                ignored: Vec::new(),
+            },
+        }
     }
 }
 
@@ -373,6 +408,31 @@ mod tests {
             "model in /a/openrouter.toml is ignored: \
              the model is chosen in the Settings app, under System"
         );
+    }
+
+    #[test]
+    fn a_users_key_is_checked_and_replaces_the_servers_alone() {
+        assert!(ApiKey::new("").is_err());
+        assert!(ApiKey::new("sk or").is_err());
+        assert!(ApiKey::new(&"k".repeat(513)).is_err());
+        let error = ApiKey::new("sk-é").unwrap_err();
+        assert!(!error.contains("sk-"), "{error}");
+        let mine = ApiKey::new(" sk-or-v1-mine\n").unwrap();
+        assert_eq!(mine.expose(), "sk-or-v1-mine");
+        let server = ModelConfig {
+            trace: true,
+            ..ModelConfig::parse(&format!(
+                "api_key = \"{KEY}\"\nbase_url = \"http://127.0.0.1:9/api/v1\""
+            ))
+            .unwrap()
+        };
+        let config = ModelConfig::with_key(Some(&server), &mine);
+        assert_eq!(config.api_key.expose(), "sk-or-v1-mine");
+        assert_eq!(config.base_url, server.base_url);
+        assert!(config.trace);
+        let alone = ModelConfig::with_key(None, &mine);
+        assert_eq!(alone.api_key, mine);
+        assert_eq!(alone.base_url, None);
     }
 
     #[test]

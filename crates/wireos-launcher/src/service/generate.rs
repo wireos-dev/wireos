@@ -24,10 +24,10 @@ pub const GENERATOR_APP_NAME: &str = "the home screen";
 pub const GENERATOR_COLOR: u32 = 0x7c5cff;
 
 impl Service {
-    /// Whether the home screen has the field that generates apps: a
-    /// model is set, and apps can be built and run here.
+    /// Whether the home screen has the field that generates apps: apps
+    /// can be built and run here. Without a key the field says so.
     pub(super) fn can_generate(&self) -> bool {
-        self.model.is_some() && self.start.can_generate()
+        self.start.can_generate()
     }
 
     /// The generator, made on the first prompt that needs it.
@@ -99,6 +99,7 @@ impl Service {
                 if let Some(generator) = &mut self.generator {
                     generator.finished(index);
                 }
+                self.generated = true;
                 eprintln!(
                     "generated app {} is on the home screen{}",
                     spec.name,

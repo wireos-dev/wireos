@@ -8,12 +8,20 @@
 //! it sends is checked against its declaration. Nothing here starts or
 //! draws: a change is returned as an [`Action`], whose events the
 //! service sends to the apps that are told of it.
+//!
+//! The Settings app also gives the user's own OpenRouter API key, with
+//! `settings.setApiKey`, which is no setting: it is never stored, and
+//! goes to the service as an [`Action`], which keeps it in memory for
+//! the connection. Nothing here says it back.
 
 use serde_json::{Map, Value, json};
 
 use super::{Action, Failure, INVALID_PARAMS, Outcome, REFUSED, no_such_method};
+use crate::agent::ApiKey;
 use crate::registry::{Permission, RegisteredApp};
-use crate::settings::{Declaration, Kind, SYSTEM, Setting, Settings};
+use crate::settings::{
+    DEMO_MODELS, DEMO_UNAVAILABLE, Declaration, Kind, MODEL, SYSTEM, Setting, Settings,
+};
 
 /// How many choices of an `enumFrom` one `settings.choices` gives.
 pub const CHOICES_PAGE: usize = 100;
@@ -23,8 +31,31 @@ pub const MAX_QUERY_CHARS: usize = 64;
 /// What the system's own settings are called in the Settings app.
 const SYSTEM_NAME: &str = "System";
 
+/// What the service knows of the model's key, which the Settings app
+/// shows on the system's page and which decides the models a public
+/// demo offers. Never the key itself.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct KeyState {
+    /// Whether the user gave their own key, for this connection.
+    pub own: bool,
+    /// Whether the server has a key of its own.
+    pub server: bool,
+    /// Whether the system runs as a public demo.
+    pub demo: bool,
+}
+
+impl KeyState {
+    /// Whether the model `model` may be chosen: any, but on a demo on
+    /// the server's key, only one of [`DEMO_MODELS`], since the server's
+    /// owner pays for it.
+    pub fn allows(self, model: &str) -> bool {
+        !self.demo || self.own || DEMO_MODELS.contains(&model)
+    }
+}
+
 /// Answers `action` of an app whose entry is `asker`, with `permission`.
-/// `registry` names the apps for the Settings app.
+/// `registry` names the apps for the Settings app, and `key` is what it
+/// is told of the model's key.
 pub fn handle(
     permission: Permission,
     action: &str,
@@ -32,13 +63,14 @@ pub fn handle(
     settings: &mut Settings,
     asker: Option<&RegisteredApp>,
     registry: &[RegisteredApp],
+    key: KeyState,
 ) -> Result<Outcome, Failure> {
     match permission {
         Permission::Settings => {
             let app = asker.map(RegisteredApp::id).ok_or_else(no_such_method)?;
             own(action, params, settings, app)
         }
-        Permission::SettingsEditor => editor(action, params, settings, registry),
+        Permission::SettingsEditor => editor(action, params, settings, registry, key),
         _ => Err(no_such_method()),
     }
 }
@@ -73,12 +105,13 @@ fn editor(
     params: &Map<String, Value>,
     settings: &mut Settings,
     registry: &[RegisteredApp],
+    state: KeyState,
 ) -> Result<Outcome, Failure> {
     match action {
         "apps" => Ok(Outcome::of(json!({"apps": apps(settings, registry)}))),
         "app" => {
             let declaration = declared(settings, string(params, "app")?)?;
-            Ok(Outcome::of(app(settings, declaration, registry)))
+            Ok(Outcome::of(app(settings, declaration, registry, state)))
         }
         "choices" => choices(settings, params),
         "setFor" => {
@@ -87,6 +120,18 @@ fn editor(
             let value = params
                 .get("value")
                 .ok_or_else(|| Failure::params("no value"))?;
+            if app == SYSTEM
+                && key == MODEL
+                && let Some(model) = value.as_str()
+                && !state.allows(model)
+            {
+                return Err(Failure::new(
+                    REFUSED,
+                    format!(
+                        "{model} is {DEMO_UNAVAILABLE}: give your own OpenRouter API key to choose it"
+                    ),
+                ));
+            }
             let change = settings.set(app, key, value).map_err(refused)?;
             Ok(changed(change.into_iter().collect()))
         }
@@ -100,6 +145,22 @@ fn editor(
             let app = string(params, "app")?;
             Ok(changed(settings.reset_app(app).map_err(refused)?))
         }
+        // The user's own key: checked here, kept by the service. An
+        // error never quotes what was sent.
+        "setApiKey" => {
+            let Some(Value::String(text)) = params.get("apiKey") else {
+                return Err(Failure::params("apiKey is not a string"));
+            };
+            if params.len() != 1 {
+                return Err(Failure::params(
+                    "setApiKey takes an apiKey and nothing else",
+                ));
+            }
+            let key = ApiKey::new(text).map_err(refused)?;
+            Ok(Outcome::doing(Action::SetApiKey(Some(key))))
+        }
+        "clearApiKey" if params.is_empty() => Ok(Outcome::doing(Action::SetApiKey(None))),
+        "clearApiKey" => Err(Failure::params("clearApiKey takes no parameters")),
         _ => Err(no_such_method()),
     }
 }
@@ -169,20 +230,45 @@ fn apps(settings: &Settings, registry: &[RegisteredApp]) -> Vec<Value> {
 /// reads and whether the user set it. The choices of an `enumFrom` are
 /// not listed, only counted: `settings.choices` gives them a page at a
 /// time, so that no response is longer than a message may be.
-fn app(settings: &Settings, declaration: &Declaration, registry: &[RegisteredApp]) -> Value {
+///
+/// The system's page also says whose key the model is asked with, and
+/// which models cannot be chosen, with why.
+fn app(
+    settings: &Settings,
+    declaration: &Declaration,
+    registry: &[RegisteredApp],
+    state: KeyState,
+) -> Value {
     let (name, color) = shown(&declaration.app, registry);
+    let system = declaration.app == SYSTEM;
     let listed: Vec<Value> = declaration
         .settings
         .iter()
         .map(|setting| {
             let mut described = describe(setting);
+            if system
+                && setting.key == MODEL
+                && let Kind::Choice { values, .. } = &setting.kind
+            {
+                let unavailable: Vec<&String> =
+                    values.iter().filter(|value| !state.allows(value)).collect();
+                if !unavailable.is_empty() {
+                    described["unavailable"] = json!(unavailable);
+                    described["unavailableNote"] = DEMO_UNAVAILABLE.into();
+                }
+            }
             let value = settings.value(&declaration.app, &setting.key);
             described["value"] = value.unwrap_or(Value::Null);
             described["isSet"] = settings.is_set(&declaration.app, &setting.key).into();
             described
         })
         .collect();
-    json!({"app": declaration.app, "name": name, "color": color, "settings": listed})
+    let mut result =
+        json!({"app": declaration.app, "name": name, "color": color, "settings": listed});
+    if system {
+        result["apiKey"] = json!({"own": state.own, "server": state.server});
+    }
+    result
 }
 
 /// A setting as the Settings app shows it.

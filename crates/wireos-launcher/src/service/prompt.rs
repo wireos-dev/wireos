@@ -14,6 +14,7 @@ use viewwire_sdk::SceneProxy;
 
 use super::generate::{GENERATOR_APP_NAME, GENERATOR_COLOR};
 use super::{GENERATOR, HOME_PROMPT_HEIGHT, PROMPT_HEIGHT, PROMPT_KEY, Service};
+use crate::agent::ApiKey;
 use crate::generator::tools::PREFIX as GENERATOR_ID;
 use crate::settings::{MODEL, SYSTEM, system_declaration};
 use crate::system_channel::{INVALID_PARAMS, system_ui};
@@ -27,24 +28,65 @@ impl Service {
     /// sent, unless the variable of experiments names another (design
     /// decision 36); none without a key.
     pub(super) fn model_to_ask(&self) -> Option<String> {
-        let config = self.model.as_ref()?;
-        Some(config.model.clone().unwrap_or_else(|| self.chosen_model()))
+        let config = self.agent_config()?;
+        Some(config.model.unwrap_or_else(|| self.chosen_model()))
     }
 
     /// The model the user chose in the Settings app, or the
-    /// declaration's default where the settings have no system's.
+    /// declaration's default where the settings have no system's, or
+    /// where a public demo does not offer the one chosen.
     fn chosen_model(&self) -> String {
         let declared = || {
             system_declaration()
                 .setting(MODEL)
                 .map(|s| s.default.clone())
         };
-        let value = self.settings.value(SYSTEM, MODEL).or_else(declared);
+        let chosen = self.settings.value(SYSTEM, MODEL);
+        let chosen = chosen.filter(|value| {
+            value
+                .as_str()
+                .is_some_and(|model| self.key_state().allows(model))
+        });
+        let value = chosen.or_else(declared);
         value
             .as_ref()
             .and_then(Value::as_str)
             .unwrap_or_default()
             .to_owned()
+    }
+
+    /// Takes the user's own OpenRouter API key, which the Settings app
+    /// gave, or takes it back with `None`. The agent holds the key it
+    /// was started with, so it is stopped, and the next prompt starts
+    /// one with the key there is now; the prompts it worked on fail,
+    /// and the conversations it kept are gone. The key is never logged.
+    pub(super) fn set_own_key(&mut self, key: Option<ApiKey>) {
+        if key.is_none() && self.own_key.is_none() {
+            return;
+        }
+        if key.is_some() {
+            eprintln!("the user's own OpenRouter API key is used for this connection");
+        } else if self.model.is_some() {
+            eprintln!("the user took back their own OpenRouter API key: the server's is used");
+        } else {
+            eprintln!("the user took back their own OpenRouter API key: there is none");
+        }
+        self.own_key = key;
+        if let Some(mut agent) = self.agent.take() {
+            agent.close("the OpenRouter API key changed");
+        }
+        self.prompts
+            .fail_all("The OpenRouter API key changed: send the prompt again.");
+        // A model that a demo does not offer on the server's key is the
+        // choice no more.
+        let chosen = self.settings.value(SYSTEM, MODEL);
+        let model = chosen.as_ref().and_then(Value::as_str).unwrap_or_default();
+        if !self.key_state().allows(model) {
+            match self.settings.reset(SYSTEM, MODEL) {
+                Ok(change) => self.settings_changed(&change.into_iter().collect::<Vec<_>>()),
+                Err(error) => eprintln!("settings: {error}"),
+            }
+        }
     }
 
     /// Sends `text`, which the user typed under the open app, to the
@@ -53,7 +95,7 @@ impl Service {
         let Some(index) = self.prompt_app() else {
             return;
         };
-        let (Some(config), Some(model)) = (self.model.clone(), self.model_to_ask()) else {
+        let (Some(config), Some(model)) = (self.agent_config(), self.model_to_ask()) else {
             return;
         };
         if index == GENERATOR && self.generator().is_none() {
@@ -62,6 +104,9 @@ impl Service {
         let Ok(prompt) = self.prompts.begin(index, text) else {
             return;
         };
+        if index == GENERATOR {
+            self.generated = false;
+        }
         if self.agent.as_mut().is_none_or(|agent| agent.is_closed()) {
             self.agent = None;
             match self.start.start_agent(&config) {
@@ -177,8 +222,19 @@ impl Service {
                 let Some(prompt) = message.get("id").and_then(Value::as_u64) else {
                     return;
                 };
+                let writes_app = self.prompts.app_of(prompt) == Some(GENERATOR);
                 match (message.get("result"), message.get("error")) {
-                    (Some(result), None) => self.prompts.finish(prompt, Ok(result)),
+                    (Some(result), None) => {
+                        self.prompts.finish(prompt, Ok(result));
+                        // The model stopped without an app, and asks
+                        // nothing: another model may do better, which
+                        // the user chooses; it is never chosen for them.
+                        let asks = result.get("asks") == Some(&Value::Bool(true));
+                        if writes_app && !self.generated && !asks {
+                            let hint = self.other_model_hint();
+                            self.prompts.hint(GENERATOR, hint);
+                        }
+                    }
                     (None, Some(error)) => {
                         let why = error.get("message").and_then(Value::as_str);
                         let why = why.unwrap_or("The agent failed.").to_owned();
@@ -187,6 +243,18 @@ impl Service {
                     _ => self.stop_agent("it sent a response that is not one"),
                 }
             }
+        }
+    }
+
+    /// What the conversation says after an app was not written: where
+    /// another model is chosen, or, on a demo on the server's key, that
+    /// the user's own key lets them choose one.
+    fn other_model_hint(&self) -> &'static str {
+        let state = self.key_state();
+        if state.demo && !state.own {
+            "Another model may do better: give your own OpenRouter API key in Settings \u{203a} System to choose one."
+        } else {
+            "Another model may do better: choose one in Settings \u{203a} System."
         }
     }
 
@@ -215,11 +283,25 @@ impl Service {
             index,
             model.clone().unwrap_or_default(),
         );
-        // Without a model there is never a field, and nothing to tell.
-        if has_system && model.is_some() && self.prompt_told.as_ref() != Some(&told) {
-            let event = match (index, model, shown) {
-                (Some(GENERATOR), Some(model), Some(mut shown)) => {
+        // No field to take away from a system UI that shows none: one
+        // that was told nothing yet, or of no field last.
+        let shows_none = self
+            .prompt_told
+            .as_ref()
+            .is_none_or(|before| before.1 != told.1 || before.2.is_none());
+        if index.is_none() && shows_none {
+            self.prompt_told = Some(told.clone());
+        }
+        if has_system && self.prompt_told.as_ref() != Some(&told) {
+            // Without a key the field is shown all the same, and says
+            // that the key is missing: a field that is not there reads
+            // as no such feature.
+            let missing = model.is_none();
+            let model = model.unwrap_or_default();
+            let event = match (index, shown) {
+                (Some(GENERATOR), Some(mut shown)) => {
                     shown["place"] = json!("home");
+                    shown["keyMissing"] = json!(missing);
                     system_ui::prompt_changed(Some((
                         "New app",
                         GENERATOR_COLOR,
@@ -228,8 +310,9 @@ impl Service {
                         shown,
                     )))
                 }
-                (Some(index), Some(model), Some(shown)) => {
+                (Some(index), Some(mut shown)) => {
                     let entry = &registry[index];
+                    shown["keyMissing"] = json!(missing);
                     system_ui::prompt_changed(Some((
                         entry.name,
                         entry.color,

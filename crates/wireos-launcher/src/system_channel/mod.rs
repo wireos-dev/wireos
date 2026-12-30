@@ -170,6 +170,9 @@ pub enum Action {
     /// Settings changed, which the apps they are of, and the Settings
     /// app, are to be told of.
     SettingsChanged(Vec<crate::settings::Change>),
+    /// The user gave their own OpenRouter API key for this connection,
+    /// or took it back with `None`.
+    SetApiKey(Option<crate::agent::ApiKey>),
 }
 
 /// A request answered with a result.

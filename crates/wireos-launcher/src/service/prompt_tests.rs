@@ -128,7 +128,8 @@ fn an_app_with_tools_has_the_field_under_it_and_is_shorter_by_it() {
 
     let mut prompting = Prompting::new(Some(model()));
     prompting.harness.open("terminal");
-    assert_eq!(prompting.told(), Some(Value::Null));
+    // A system UI that showed no field is told of none.
+    assert_eq!(prompting.told(), None);
     assert!(!prompting.system_ui_shows());
     assert_eq!(
         prompting.harness.app("terminal").log(),
@@ -137,18 +138,90 @@ fn an_app_with_tools_has_the_field_under_it_and_is_shorter_by_it() {
 }
 
 #[test]
-fn without_a_model_there_is_no_field_and_no_prompt() {
+fn without_a_key_the_field_is_shown_and_says_so_and_takes_no_prompt() {
     let mut prompting = Prompting::new(None);
     prompting.harness.open("calendar");
-    assert_eq!(prompting.told(), None);
-    assert!(!prompting.system_ui_shows());
-    assert_eq!(
-        prompting.harness.app("calendar").log(),
-        ["viewport 800 552"]
-    );
+    let told = prompting.told().expect("told");
+    assert_eq!(told["keyMissing"], true);
+    assert_eq!(told["model"], "");
+    assert!(prompting.system_ui_shows());
+    let viewport = format!("viewport 800 {}", 600.0 - BAR_HEIGHT - PROMPT_HEIGHT);
+    assert_eq!(prompting.harness.app("calendar").log(), [viewport]);
     let response = prompting.prompt("Lunch");
     assert_eq!(response["error"]["code"], -32000);
     assert!(prompting.harness.start.agents.lock().unwrap().is_empty());
+}
+
+/// Gives the user's own key as the Settings app does, or takes it back.
+fn give_key(prompting: &mut Prompting, key: Option<&str>) {
+    let key = key.map(|key| crate::agent::ApiKey::new(key).unwrap());
+    prompting.harness.service.set_own_key(key);
+}
+
+#[test]
+fn the_users_own_key_is_the_agents_and_a_new_one_starts_it_again() {
+    let mine = "sk-or-v1-mine";
+    // On a server with no key of its own, the user's turns the field on.
+    let mut prompting = Prompting::new(None);
+    prompting.harness.open("calendar");
+    assert_eq!(prompting.told().unwrap()["keyMissing"], true);
+    give_key(&mut prompting, Some(mine));
+    let told = prompting.told().unwrap();
+    assert_eq!(told["keyMissing"], false);
+    assert_eq!(told["model"], "openai/gpt-6-luna");
+    assert!(!told.to_string().contains(mine));
+    prompting.prompt("Lunch");
+    let mut agent = prompting.harness.start.agent();
+    let first = arrived(&mut prompting.harness, &mut agent);
+    assert_eq!(first[0]["params"]["apiKey"], mine);
+
+    // Another key stops the agent, fails its prompt, and the next
+    // prompt starts one with the new key.
+    give_key(&mut prompting, Some("sk-or-v1-other"));
+    let told = prompting.told().unwrap();
+    assert_eq!(told["exchanges"][0]["failed"], true);
+    assert!(
+        told["exchanges"][0]["reply"]
+            .as_str()
+            .unwrap()
+            .contains("key changed")
+    );
+    assert!(arrived(&mut prompting.harness, &mut agent).is_empty());
+    prompting.prompt("Again");
+    let mut agent = prompting.harness.start.agent();
+    let first = arrived(&mut prompting.harness, &mut agent);
+    assert_eq!(first[0]["params"]["apiKey"], "sk-or-v1-other");
+
+    // Taken back, on a server with a key: the server's is used again.
+    let mut prompting = Prompting::new(Some(model()));
+    prompting.harness.open("calendar");
+    give_key(&mut prompting, Some(mine));
+    give_key(&mut prompting, None);
+    prompting.prompt("Lunch");
+    let mut agent = prompting.harness.start.agent();
+    let first = arrived(&mut prompting.harness, &mut agent);
+    assert_eq!(first[0]["params"]["apiKey"], KEY);
+}
+
+#[test]
+fn a_demo_asks_the_cheapest_model_on_the_servers_key_whatever_is_stored() {
+    let start = StandIns::default();
+    let service = Service::of(start, &REGISTRY, &LAUNCHER_APP)
+        .model(Some(model()))
+        .demo(true);
+    let mut prompting = Prompting::new(None);
+    prompting.harness.service = service;
+    let opus = json!("anthropic/claude-opus-5.6");
+    let service = &mut prompting.harness.service;
+    // As if chosen with the user's own key, which was then taken back.
+    service.settings.set(SYSTEM, MODEL, &opus).unwrap();
+    assert_eq!(service.model_to_ask().as_deref(), Some("openai/gpt-6-luna"));
+    service.set_own_key(Some(crate::agent::ApiKey::new("sk-or-v1-mine").unwrap()));
+    assert_eq!(service.model_to_ask().as_deref(), opus.as_str());
+    // Taken back: the choice the demo does not offer is forgotten.
+    service.set_own_key(None);
+    assert_eq!(service.model_to_ask().as_deref(), Some("openai/gpt-6-luna"));
+    assert!(!service.settings.is_set(SYSTEM, MODEL));
 }
 
 #[test]
@@ -329,4 +402,61 @@ fn a_variable_of_experiments_names_the_model_in_place_of_the_setting() {
     let prompting = Prompting::with(Some(model()), two_models());
     let service = &prompting.harness.service;
     assert_eq!(service.model_to_ask().as_deref(), Some("openai/gpt-6-luna"));
+}
+
+/// Answers the prompt the agent got last with `result`.
+fn answer(prompting: &mut Prompting, agent: &mut Channel, result: Value) {
+    let asked = arrived(&mut prompting.harness, agent);
+    let prompt = asked.last().unwrap()["id"].clone();
+    let done = json!({"jsonrpc": "2.0", "id": prompt, "result": result});
+    agent.send(done.to_string().as_bytes());
+}
+
+#[test]
+fn an_app_not_written_is_followed_by_a_hint_at_another_model() {
+    let start = StandIns::default();
+    start
+        .generating
+        .store(true, std::sync::atomic::Ordering::Relaxed);
+    let mut service = Service::of(start.clone(), &REGISTRY, &LAUNCHER_APP).model(Some(model()));
+    let mut ui = SceneProxy::new();
+    service.start(&mut ui);
+    let mut display = Display::new();
+    display.apply(&mut ui);
+    let channel = start.channel();
+    let system_ui = start.channel_of("system-ui");
+    let mut harness = Harness {
+        service,
+        ui,
+        display,
+        start,
+        channel,
+    };
+    harness.events();
+    let mut prompting = Prompting {
+        harness,
+        system_ui,
+        received: Vec::new(),
+    };
+    let told = prompting.told().expect("the home screen's field");
+    assert_eq!(told["place"], "home");
+    assert_eq!(told["keyMissing"], false);
+    prompting.prompt("a tip calculator");
+    let mut agent = prompting.harness.start.agent();
+    let stopped = json!({"text": "Stopped after 40 rounds with the model.", "asks": false,
+        "done": [], "model": "GPT-6 Luna", "tokens": 10, "cost": 0.0, "requests": 40});
+    answer(&mut prompting, &mut agent, stopped);
+    let told = prompting.told().unwrap();
+    let hint = told["exchanges"][0]["hint"].as_str().unwrap();
+    assert!(hint.contains("Settings \u{203a} System"), "{hint}");
+    // Only a hint: the prompt is not sent again, to this or another model.
+    assert!(arrived(&mut prompting.harness, &mut agent).is_empty());
+
+    // A question of the model is no failure.
+    prompting.prompt("a calculator");
+    let asks = json!({"text": "Which currency?", "asks": true, "done": [],
+        "model": "GPT-6 Luna", "tokens": 10, "cost": 0.0, "requests": 1});
+    answer(&mut prompting, &mut agent, asks);
+    let told = prompting.told().unwrap();
+    assert!(told["exchanges"][1].get("hint").is_none());
 }
