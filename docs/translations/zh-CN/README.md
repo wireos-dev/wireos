@@ -6,8 +6,11 @@
 
 > 本文译自英文版 README。内容以英文版为准，译文可能落后于英文版。
 
-**试用演示：<https://demo.wireos.dev>**。里面有 WireOS 原生 app Calendar、Reminders 和
-Notes；功能完整的终端 Ghostty，移植自 Linux 世界；计算器；以及几个带实时动画的演示 app。
+**试用演示：<https://demo.wireos.dev>**。AI agent 在里面有两种用法。WireOS 原生 app
+Calendar、Reminders 和 Notes 下方各有一个提示栏：说出要做什么，例如“周五中午和 Amy
+吃午饭”，agent 就会用这个 app 的工具去做。在主屏幕上用一句话描述一个 app，agent 就会
+写出它、构建它，并在沙箱里运行。演示里还有功能完整的终端 Ghostty，移植自 Linux
+世界；计算器；以及几个带实时动画的演示 app。
 
 [![WireOS 导览：Calendar 的月、周、日视图，一边输入一边自动成为列表的笔记，以及运行 fastfetch、从系统菜单切换 theme 的 Terminal](https://raw.githubusercontent.com/wireos-dev/media/main/tour-small-v0_7_0-dev.webp)](https://demo.wireos.dev)
 

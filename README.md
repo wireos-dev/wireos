@@ -4,10 +4,14 @@
 
 [繁體中文](docs/translations/zh-TW/README.md) · [简体中文](docs/translations/zh-CN/README.md)
 
-**Try the demo: <https://demo.wireos.dev>**. It has Calendar,
-Reminders, and Notes, native WireOS apps; a fully functional terminal,
-Ghostty, ported from the Linux world; a calculator; and a few demo apps
-with live animations.
+**Try the demo: <https://demo.wireos.dev>**. An AI agent works in it
+in two ways. Under Calendar, Reminders, and Notes, native WireOS apps,
+is a prompt field: say what to do, such as "Lunch with Amy on Friday
+at noon", and the agent does it with that app's tools. On the home
+screen, describe an app in one sentence, and the agent writes it,
+builds it, and runs it in a sandbox. The demo also has a fully
+functional terminal, Ghostty, ported from the Linux world; a
+calculator; and a few demo apps with live animations.
 
 [![A tour of WireOS: Calendar in month, week, and day, a note whose list is made as it is typed, and the Terminal running fastfetch, with themes from its system menu](https://raw.githubusercontent.com/wireos-dev/media/main/tour-small-v0_7_0-dev.webp)](https://demo.wireos.dev)
 
