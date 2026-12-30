@@ -424,6 +424,18 @@ or a program that runs apps, **screen** for the hardware, and **scene
 graph** for the tree of layers. Do not call the display a viewer or a
 client, or an app a backend.
 
+## Magic numbers
+
+A number in code or a test that is not plainly derived from others, a
+size, a limit, a timeout, a threshold, is a named constant, and its
+comment says where the number comes from: a standard, a platform's
+documentation or behavior, a measurement (link the experiment), or the
+design it was chosen for. Where it was only picked, say so and what it
+was picked for. A test that pins such a number as a literal says why,
+or points to the constant that does. An example is
+`LEAST_UNZOOMED_FONT` in ViewWire's `crates/viewwire-web/src/fields.rs`:
+16 CSS pixels, under which iOS Safari zooms in on a text field.
+
 ## Commits
 
 Keep each commit small, self-contained, and easy to read: most should
