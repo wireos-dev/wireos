@@ -146,7 +146,7 @@ launcher service at the other end:
 | Message | From | What it carries |
 |---|---|---|
 | `agent.start`, an event | the service, first | `apiKey`, `baseUrl` if the file names one, and `trace` if tracing is on |
-| `agent.prompt`, a request | the service | the prompt's number, the app's ID and name, the text, the model to ask, and the display's time zone; answered when the prompt is done, with the reply, whether it asks, what was done, the model, the tokens, and the cost |
+| `agent.prompt`, a request | the service | the prompt's number, the app's ID and name, the text, the model to ask, and the display's time zone; answered when the prompt is done, with the reply, whether it asks, what was done, the model, the tokens, the prompt tokens and those read from the cache, and the cost |
 | `agent.progress`, a notification | the agent | the reply so far, and the tool being called, at most ten times a second |
 | `tools/list`, `tools/call` | the agent | MCP, revision 2026-07-28, with the prompt's number in `_meta["dev.wireos/prompt"]` |
 
@@ -188,9 +188,16 @@ name may not have a dot, and puts it back for the call.
 
 OpenRouter reports each request's tokens and cost when asked
 (`usage: {include: true}`). The line under the field ends with them,
-after the answer: "Claude Sonnet 5.6 · 1,240 tokens · $0.0040", for
-every request of the prompt together, and the total for the connection
-once there was more than one prompt: "· $0.0125 in all". The model's
+after the answer: "Claude Sonnet 5.6 · 1,240 tokens · 72% cached ·
+$0.0040", for every request of the prompt together, and the total for
+the connection once there was more than one prompt: "· $0.0125 in
+all". The share cached is the prompt tokens that the provider read
+from its cache over all the prompt tokens sent, as OpenRouter reports
+them (`prompt_tokens_details.cached_tokens` of `prompt_tokens`, which
+counts them), summed over the requests: the part of what was sent that
+was billed at the cache's price, a tenth or so of the rest, and so how
+much of the cost the cache saved. The service's log line of each
+prompt says the same tokens. The model's
 name is OpenRouter's, without the provider before the colon. A user who
 pays for the key sees what each request costs; a request that cost
 more than was thought is seen at once.
@@ -208,7 +215,7 @@ the rest, for each step of a prompt, `agent trace: ` and then JSON:
 |---|---|
 | `tools` | the names of the app's tools that the prompt may use |
 | `request` | the round, the model, the messages, the system prompt among them, and the tools offered |
-| `response` | the round, the text, the tool calls, and the tokens and cost |
+| `response` | the round, the text, the tool calls, and the usage: the tokens, the cost, the prompt tokens, and those read from and written to the cache |
 | `call` | the tool's name and its arguments, as sent to the service |
 | `result` | what the app answered, or why the call failed |
 

@@ -923,10 +923,12 @@ fn a_prompt_under_the_built_calendar_makes_an_event_through_the_built_agent_once
     if let Some(&add) = live.display.find_text("Add").first() {
         live.tap(add);
     }
-    // With what the two requests cost.
+    // With what the two requests cost, and the share read from the cache.
     live.until("the answer and its cost are drawn under the app", |live| {
         live.display.draws_text_with("Created 'Lunch with Amy'.")
-            && live.display.draws_text_with("1,240 tokens \u{b7} $0.0040")
+            && live
+                .display
+                .draws_text_with("1,240 tokens \u{b7} 80% cached \u{b7} $0.0040")
     });
     let asked = fake.asked.lock().unwrap();
     assert_eq!(asked.len(), 2);

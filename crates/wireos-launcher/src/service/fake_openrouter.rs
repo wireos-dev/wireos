@@ -31,7 +31,8 @@ fn stream(script: &Scripted) -> String {
     let events = [
         json!({"choices": [{"delta": delta}]}),
         json!({"choices": [{"delta": {}, "finish_reason": "stop"}],
-            "usage": {"total_tokens": 620, "cost": 0.002}}),
+            "usage": {"total_tokens": 620, "cost": 0.002, "prompt_tokens": 500,
+                "prompt_tokens_details": {"cached_tokens": 400}}}),
     ];
     let mut body = String::from(": OPENROUTER PROCESSING\n\n");
     for event in events {

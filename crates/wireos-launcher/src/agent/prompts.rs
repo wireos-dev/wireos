@@ -66,6 +66,10 @@ pub struct Usage {
     pub tokens: u64,
     /// In US dollars.
     pub cost: f64,
+    /// The tokens of the prompts sent, summed over the requests, and of
+    /// those, how many the provider read from its cache.
+    pub prompt_tokens: u64,
+    pub cached_tokens: u64,
     /// How many times the model was asked.
     pub requests: u64,
 }
@@ -204,6 +208,8 @@ impl Prompts {
                     ),
                     tokens: number("tokens").max(0.0) as u64,
                     cost: number("cost").max(0.0),
+                    prompt_tokens: number("promptTokens").max(0.0) as u64,
+                    cached_tokens: number("cachedTokens").max(0.0) as u64,
                     requests: number("requests").max(0.0) as u64,
                 };
                 self.total_cost += usage.cost;
@@ -211,8 +217,14 @@ impl Prompts {
                 // What a prompt cost, for the operator who pays for the
                 // key; never what it said.
                 eprintln!(
-                    "prompt {prompt}: {} requests to {}, {} tokens, ${:.4}; ${:.4} in all",
-                    usage.requests, usage.model, usage.tokens, usage.cost, self.total_cost
+                    "prompt {prompt}: {} requests to {}, {} tokens ({} of {} prompt tokens cached), ${:.4}; ${:.4} in all",
+                    usage.requests,
+                    usage.model,
+                    usage.tokens,
+                    usage.cached_tokens,
+                    usage.prompt_tokens,
+                    usage.cost,
+                    self.total_cost
                 );
                 conversation.usage = Some(usage);
             }
@@ -278,6 +290,8 @@ impl Prompts {
                 "model": usage.model,
                 "tokens": usage.tokens,
                 "cost": usage.cost,
+                "promptTokens": usage.prompt_tokens,
+                "cachedTokens": usage.cached_tokens,
                 "requests": usage.requests,
             })),
             "total": {"cost": self.total_cost, "requests": self.total_requests},
@@ -305,6 +319,7 @@ mod tests {
         let answer = json!({
             "text": "Created 'Lunch'.", "asks": false, "done": ["Create an event"],
             "model": "Claude Sonnet 5.6", "tokens": 1240, "cost": 0.004, "requests": 2,
+            "promptTokens": 1000, "cachedTokens": 720,
         });
         prompts.finish(prompt, Ok(&answer));
         let shown = prompts.shown(3);
@@ -313,6 +328,8 @@ mod tests {
         assert_eq!(shown["exchanges"][0]["done"], json!(["Create an event"]));
         assert!(shown["exchanges"][0].get("doing").is_none());
         assert_eq!(shown["usage"]["tokens"], 1240);
+        assert_eq!(shown["usage"]["promptTokens"], 1000);
+        assert_eq!(shown["usage"]["cachedTokens"], 720);
         assert_eq!(shown["total"]["requests"], 2);
         assert_eq!(prompts.app_of(prompt), None);
     }

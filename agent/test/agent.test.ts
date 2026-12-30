@@ -56,7 +56,13 @@ test("a tool call goes to the service under the app's name, and its result back"
         calls: [{ name: "create_event", arguments: '{"title":"Lunch"}' }],
         cost: 0.001,
       },
-      { text: ["Created ", "'Lunch'."], tokens: 300, cost: 0.002 },
+      {
+        text: ["Created ", "'Lunch'."],
+        tokens: 300,
+        cost: 0.002,
+        prompt: 250,
+        cached: 200,
+      },
     ],
     service,
   );
@@ -71,6 +77,8 @@ test("a tool call goes to the service under the app's name, and its result back"
     model: "Claude Sonnet 5.6",
     tokens: 400,
     cost: 0.003,
+    promptTokens: 251,
+    cachedTokens: 200,
     requests: 2,
   });
   expect(service.requests.map((r) => r.method)).toEqual([

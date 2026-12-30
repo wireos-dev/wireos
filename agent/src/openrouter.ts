@@ -92,6 +92,41 @@ export interface Usage {
   readonly tokens: number;
   /** In US dollars, as OpenRouter reports it. */
   readonly cost: number;
+  /** The tokens of the prompt, those read from the provider's cache
+   * included, and of those, how many were read from it and how many
+   * were written to it. */
+  readonly promptTokens: number;
+  readonly cachedTokens: number;
+  readonly cacheWriteTokens: number;
+}
+
+/** No usage: what a completion without a report of it counts. */
+export const NO_USAGE: Usage = {
+  tokens: 0,
+  cost: 0,
+  promptTokens: 0,
+  cachedTokens: 0,
+  cacheWriteTokens: 0,
+};
+
+/** The usage of a completion, from OpenRouter's report of it: the
+ * tokens read from and written to the cache are under
+ * `prompt_tokens_details`, and are counted in `prompt_tokens`. */
+export function usageOf(reported: Record<string, unknown>): Usage {
+  const count = (from: unknown, key: string): number => {
+    const value = isObject(from) ? from[key] : undefined;
+    return typeof value === "number" && Number.isFinite(value) && value > 0
+      ? value
+      : 0;
+  };
+  const details = reported["prompt_tokens_details"];
+  return {
+    tokens: count(reported, "total_tokens"),
+    cost: count(reported, "cost"),
+    promptTokens: count(reported, "prompt_tokens"),
+    cachedTokens: count(details, "cached_tokens"),
+    cacheWriteTokens: count(details, "cache_write_tokens"),
+  };
 }
 
 export interface Completion {
@@ -278,7 +313,7 @@ export class OpenRouter {
     }
     let said = "";
     const calls: { id: string; name: string; arguments: string }[] = [];
-    let usage: Usage = { tokens: 0, cost: 0 };
+    let usage: Usage = NO_USAGE;
     for await (const event of events(response.body)) {
       if (!isObject(event)) {
         continue;
@@ -294,12 +329,7 @@ export class OpenRouter {
       }
       const reported = event["usage"];
       if (isObject(reported)) {
-        const tokens = reported["total_tokens"];
-        const cost = reported["cost"];
-        usage = {
-          tokens: typeof tokens === "number" ? tokens : 0,
-          cost: typeof cost === "number" ? cost : 0,
-        };
+        usage = usageOf(reported);
       }
       const choices = event["choices"];
       const delta =

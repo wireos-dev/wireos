@@ -42,6 +42,8 @@ const USAGE = {
   model: "Claude Sonnet 5.6",
   tokens: 1240,
   cost: 0.004,
+  promptTokens: 0,
+  cachedTokens: 0,
   requests: 2,
 };
 
@@ -164,6 +166,16 @@ test("the cost names the connection's total once there was more than one prompt"
   );
   expect(costText({ ...USAGE, cost: 0.02 }, { cost: 0.125 })).toBe(
     "Claude Sonnet 5.6 \u00b7 1,240 tokens \u00b7 $0.020 \u00b7 $0.125 in all",
+  );
+});
+
+test("the cost says the share of the prompts' tokens read from the cache", () => {
+  const cached = { ...USAGE, promptTokens: 1000, cachedTokens: 716 };
+  expect(costText(cached, { cost: 0.004 })).toBe(
+    "Claude Sonnet 5.6 \u00b7 1,240 tokens \u00b7 72% cached \u00b7 $0.0040",
+  );
+  expect(costText({ ...cached, cachedTokens: 0 }, { cost: 0.004 })).toBe(
+    "Claude Sonnet 5.6 \u00b7 1,240 tokens \u00b7 0% cached \u00b7 $0.0040",
   );
 });
 

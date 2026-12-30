@@ -1,9 +1,11 @@
 import { afterEach, expect, test } from "bun:test";
 import {
   explained,
+  NO_USAGE,
   OpenRouter,
   OpenRouterError,
   retryWait,
+  usageOf,
 } from "../src/openrouter.ts";
 import { type FakeOpenRouter, fakeOpenRouter } from "./fake.ts";
 
@@ -37,6 +39,8 @@ test("a completion streams its text, its tool calls, and its usage", async () =>
       calls: [{ name: "list_events", arguments: '{"from":"2026-12-30"}' }],
       tokens: 1240,
       cost: 0.004,
+      prompt: 1000,
+      cached: 720,
     },
   ]);
   const seen: string[] = [];
@@ -56,7 +60,13 @@ test("a completion streams its text, its tool calls, and its usage", async () =>
     toolCalls: [
       { id: "call_0", name: "list_events", arguments: '{"from":"2026-12-30"}' },
     ],
-    usage: { tokens: 1240, cost: 0.004 },
+    usage: {
+      tokens: 1240,
+      cost: 0.004,
+      promptTokens: 1000,
+      cachedTokens: 720,
+      cacheWriteTokens: 0,
+    },
   });
   const asked = fake?.asked[0];
   expect(asked?.auth).toBe(`Bearer ${KEY}`);
@@ -214,4 +224,24 @@ test("a server that cannot be reached is said", async () => {
     baseUrl: "http://127.0.0.1:9/api/v1",
   });
   await expect(openrouter.model("m/x")).rejects.toThrow("cannot be reached");
+});
+
+test("usage counts the cache's tokens, and nothing that is not a count", () => {
+  expect(
+    usageOf({
+      total_tokens: 120,
+      cost: 0.01,
+      prompt_tokens: 100,
+      prompt_tokens_details: { cached_tokens: 60, cache_write_tokens: 30 },
+    }),
+  ).toEqual({
+    tokens: 120,
+    cost: 0.01,
+    promptTokens: 100,
+    cachedTokens: 60,
+    cacheWriteTokens: 30,
+  });
+  expect(
+    usageOf({ total_tokens: "9", prompt_tokens: -1, prompt_tokens_details: 3 }),
+  ).toEqual(NO_USAGE);
 });

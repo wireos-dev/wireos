@@ -89,6 +89,10 @@ export interface Answer {
   readonly model: string;
   readonly tokens: number;
   readonly cost: number;
+  /** The tokens of the prompts sent, summed over the requests, and of
+   * those, how many the provider read from its cache. */
+  readonly promptTokens: number;
+  readonly cachedTokens: number;
   /** How many times the model was asked. */
   readonly requests: number;
 }
@@ -299,6 +303,8 @@ export class Agent {
     const done: string[] = [];
     let tokens = 0;
     let cost = 0;
+    let promptTokens = 0;
+    let cachedTokens = 0;
     let requests = 0;
     let text = "";
     let finished = false;
@@ -346,6 +352,8 @@ export class Agent {
         });
         tokens += completion.usage.tokens;
         cost += completion.usage.cost;
+        promptTokens += completion.usage.promptTokens;
+        cachedTokens += completion.usage.cachedTokens;
         text = completion.text;
         const calls = completion.toolCalls;
         history.push({
@@ -405,6 +413,8 @@ export class Agent {
       model: model.name,
       tokens,
       cost,
+      promptTokens,
+      cachedTokens,
       requests,
     };
   }

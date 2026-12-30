@@ -11,6 +11,9 @@ export interface Scripted {
   readonly calls?: readonly { name: string; arguments: string }[];
   readonly tokens?: number;
   readonly cost?: number;
+  /** The tokens of the prompt, and of those read from the cache. */
+  readonly prompt?: number;
+  readonly cached?: number;
 }
 
 export interface FakeOpenRouter {
@@ -83,10 +86,11 @@ function sse(script: Scripted): string {
       { delta: {}, finish_reason: script.calls ? "tool_calls" : "stop" },
     ],
     usage: {
-      prompt_tokens: 1,
+      prompt_tokens: script.prompt ?? 1,
       completion_tokens: 1,
       total_tokens: script.tokens ?? 100,
       cost: script.cost ?? 0.001,
+      prompt_tokens_details: { cached_tokens: script.cached ?? 0 },
     },
   });
   return `: OPENROUTER PROCESSING\n\n${events

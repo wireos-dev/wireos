@@ -77,6 +77,10 @@ export interface PromptUsage {
   readonly tokens: number;
   /** In US dollars. */
   readonly cost: number;
+  /** The tokens of the prompts sent, summed over the requests, and of
+   * those, how many the provider read from its cache. */
+  readonly promptTokens: number;
+  readonly cachedTokens: number;
   /** How many times the model was asked. */
   readonly requests: number;
 }
@@ -270,10 +274,16 @@ function usageOf(value: unknown): PromptUsage | undefined {
   ) {
     throw new NotAMenu();
   }
+  const count = (key: string): number => {
+    const found = value[key];
+    return isNumber(found) && found > 0 ? found : 0;
+  };
   return {
     model: textOf(value["model"], 200),
     tokens: value["tokens"],
     cost: value["cost"],
+    promptTokens: count("promptTokens"),
+    cachedTokens: count("cachedTokens"),
     requests: value["requests"],
   };
 }

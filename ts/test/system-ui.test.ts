@@ -16,7 +16,14 @@ const PROMPT = {
       failed: false,
     },
   ],
-  usage: { model: "Claude Sonnet 5.6", tokens: 1240, cost: 0.004, requests: 2 },
+  usage: {
+    model: "Claude Sonnet 5.6",
+    tokens: 1240,
+    cost: 0.004,
+    promptTokens: 1000,
+    cachedTokens: 720,
+    requests: 2,
+  },
   total: { cost: 0.012, requests: 5 },
 };
 
@@ -33,6 +40,16 @@ test("the prompt field is told with its conversation and what it cost", () => {
   expect(systemUiEvent("systemUi.promptChanged", { prompt: null })).toEqual({
     kind: "prompt",
     prompt: undefined,
+  });
+});
+
+test("a usage without the cache's counts counts none", () => {
+  const usage = { model: "M", tokens: 10, cost: 0, requests: 1 };
+  const event = systemUiEvent("systemUi.promptChanged", {
+    prompt: { ...PROMPT, usage },
+  });
+  expect(event).toMatchObject({
+    prompt: { usage: { ...usage, promptTokens: 0, cachedTokens: 0 } },
   });
 });
 

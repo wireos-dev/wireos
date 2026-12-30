@@ -94,8 +94,9 @@ export const CONVERSATION = ScrollId.create();
 export const FIELD_ID = FieldId.create();
 
 /** What a prompt cost, as the line under the field says it: the model,
- * the tokens, the dollars, and the connection's total when there was
- * more than this prompt. */
+ * the tokens, the share of the prompts' tokens that the provider read
+ * from its cache, the dollars, and the connection's total when there
+ * was more than this prompt. */
 export function costText(
   usage: PromptUsage,
   total: { readonly cost: number },
@@ -103,7 +104,12 @@ export function costText(
   const dollars = (cost: number) =>
     `$${cost < 0.01 ? cost.toFixed(4) : cost.toFixed(3)}`;
   const tokens = usage.tokens.toLocaleString("en-US");
-  const parts = [usage.model, `${tokens} tokens`, dollars(usage.cost)];
+  const parts = [usage.model, `${tokens} tokens`];
+  if (usage.promptTokens > 0) {
+    const share = Math.min(usage.cachedTokens / usage.promptTokens, 1);
+    parts.push(`${Math.round(share * 100)}% cached`);
+  }
+  parts.push(dollars(usage.cost));
   if (total.cost > usage.cost + 1e-9) {
     parts.push(`${dollars(total.cost)} in all`);
   }
