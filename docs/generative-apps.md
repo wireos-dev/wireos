@@ -410,7 +410,7 @@ prompt injection, and the model can write files.
 
 ### Cost (proposal)
 
-$2 for one prompt, 40 rounds, 16,000 tokens a completion, 12 apps a
+$2 for one prompt, 40 rounds, 32,000 tokens a completion, 12 apps a
 session, all constants. Open: a budget per day, per user, and whether
 the user is told the cost before a model that costs more is used.
 

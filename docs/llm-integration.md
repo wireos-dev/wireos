@@ -306,8 +306,30 @@ with no reasoning before them, stops reasoning after the first round.
   together by their `index`, adding the text of each to the last and
   taking the signature that comes at the end. A model whose reasoning
   comes as text without details is given it back as `reasoning`.
-- **It is bounded**: a completion's reasoning past 256 KiB of JSON is not
-  kept, since a part would be refused; past 200,000 characters in a
+- **It carries a round that was cut off.** A completion cut off at the
+  request's `max_tokens` (`finish_reason` `length`) while the model
+  still thought has no text and no tool call, only its reasoning. The
+  agent keeps it, as an assistant message with empty text and that
+  reasoning, and tells the model: "Your reply was cut off at the length
+  limit. Do not start over: carry on from where your reasoning stopped,
+  and call the tool now", as arc-agi-kaggle's harness does. The model
+  then goes on from its reasoning and does not think it all again.
+  Such rounds are not counted as failures: a long think may take many
+  of them, bounded by the rounds and the budget alone. A tool call
+  whose arguments the cut left unfinished is not made, and the model is
+  told to make it again, a long file in parts. The text is empty and
+  not null, which Alibaba's endpoint refuses; DeepSeek V4.1 Flash
+  through Cohere, DeepInfra, Wafer, and Alibaba, and GPT-6 Luna with
+  its encrypted reasoning, all took such a message and went on from it
+  ([the measurement](experiments/agent-models-and-cache.md#cut-off-rounds)),
+  so the reasoning is not copied into the text, as arc-agi-kaggle does.
+  A round of writing an app is capped at 32,000 tokens, or what the
+  model's provider takes if less (`GENERATE_MAX_TOKENS`); the request
+  times out only when OpenRouter sends nothing for two minutes, not
+  after two minutes in all, since such a round may stream for longer.
+- **It is bounded**: a completion's reasoning past 256 KiB of JSON, as
+  its pieces are put together, is not kept, since a part would be
+  refused; past 200,000 characters in a
   conversation, the reasoning of the oldest answers is dropped, in one
   step, down to half; generation drops it before its newest cut, with
   the files and trials it was about. Each in steps, so that what is
@@ -332,7 +354,7 @@ the rest, for each step of a prompt, `agent trace: ` and then JSON:
 |---|---|
 | `tools` | the names of the app's tools that the prompt may use |
 | `request` | the round, the model, the messages, the system prompt among them, and the tools offered |
-| `response` | the round, the text, the tool calls, the usage: the tokens, the cost, the prompt tokens, and those read from and written to the cache; and the [reasoning](#reasoning) that can be read |
+| `response` | the round, the text, the tool calls, the usage: the tokens, the cost, the prompt tokens, and those read from and written to the cache; why it ended (`finishReason`, `length` when cut off, and the provider's own `nativeFinishReason`), the `provider` OpenRouter sent it to, the tool calls left `unfinished` by a cut; and the [reasoning](#reasoning) that can be read |
 | `call` | the tool's name and its arguments, as sent to the service |
 | `result` | what the app answered, or why the call failed |
 

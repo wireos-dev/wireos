@@ -28,8 +28,21 @@ export const MAX_GENERATE_ROUNDS = 40;
  * OpenRouter reports it; the model is not asked again past it. */
 export const GENERATE_BUDGET = 2;
 
-/** The most tokens of one completion while generating: a file. */
-export const GENERATE_MAX_TOKENS = 16_000;
+/** The most tokens of one completion while generating, its reasoning
+ * and its answer together, a file to write included; less if the
+ * model's provider takes less. A round cut off at it is not lost: its
+ * reasoning is carried into the next, which goes on from it (agent.ts,
+ * `CUT_OFF`), so the cap bounds a round, and `MAX_GENERATE_ROUNDS` and
+ * `GENERATE_BUDGET` bound a long think. 32,000 by the owner's decision
+ * of 2026-12-30, above the 16,000 before it, so that a file of code is
+ * written whole after the reasoning before it in the same round, which
+ * at 16,000 it may not be, and a cut-off write is lost; and DeepSeek's
+ * cache of the prompt's prefix makes the rounds of a long think cheap.
+ * arc-agi-kaggle measured the share of rounds cut off at three caps
+ * (its docs/optimization.zh.md, "被截斷與用完預算"): 41% at 3,000, 19%
+ * at 8,000, 13.2% at 16,000; its harness's 3,000 is for a few lines of
+ * Python, too few for a file here. */
+export const GENERATE_MAX_TOKENS = 32_000;
 
 /** How many results of `build_and_try` are kept whole, at least, and
  * how many of the earlier are cut at once; and the same of the files

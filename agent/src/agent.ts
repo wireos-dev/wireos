@@ -30,6 +30,7 @@ import {
   type OpenRouter,
   OpenRouterError,
   type ToolCall,
+  cutOff,
 } from "./openrouter.ts";
 
 /** The revision of MCP the agent speaks, as the service does. */
@@ -49,6 +50,40 @@ export const MAX_ROUNDS = 8;
 const MAX_NUDGES = 2;
 const GO_ON =
   "Go on with the tools: write the files, call build_and_try, and call finish when the app works; or say in one sentence why you cannot.";
+
+/** What the model is told after a completion cut off at `max_tokens`
+ * before it called a tool. Its reasoning so far stays in the
+ * conversation, with the cut-off answer, so that it carries on and does
+ * not think it all again, as arc-agi-kaggle's harness does
+ * (`arc_kaggle/arc2/solvers/harness.py`, `NUDGE_CUT_OFF`). Such a round
+ * is not counted with the nudges of `GO_ON`: a long think may take many
+ * rounds, bounded by the rounds and the budget alone. */
+export const CUT_OFF =
+  "Your reply was cut off at the length limit. Do not start over: carry on from where your reasoning stopped, and call the tool now.";
+
+/** What the model is told of tool calls whose arguments a cut-off
+ * completion left unfinished, which are not called. */
+export function cutOffCalls(names: readonly string[], generating: boolean) {
+  const list = names.join(", ");
+  return `Your reply was cut off at the length limit while it wrote the arguments of ${list}, so it was not called. Do not start over: call it again${
+    generating
+      ? ", and write a long file in parts: a shorter one first, then the rest with edit_file."
+      : "."
+  }`;
+}
+
+/** Whether `call`'s arguments are whole: JSON of an object, or none. */
+function whole(call: ToolCall): boolean {
+  if (call.arguments.trim() === "") {
+    return true;
+  }
+  try {
+    const args: unknown = JSON.parse(call.arguments);
+    return isObject(args);
+  } catch {
+    return false;
+  }
+}
 
 /** How many messages of an app's conversation are kept: past it, the
  * oldest exchanges go, down to `TRIMMED_MESSAGES`. Trimmed in one large
@@ -384,6 +419,12 @@ export class Agent {
       history = history.map(withoutReasoning);
       this.reasonedBy.set(conversation, model.id);
     }
+    // The cap of a round of writing an app, no more than the model's
+    // provider takes.
+    const maxTokens = Math.min(
+      GENERATE_MAX_TOKENS,
+      model.maxCompletionTokens ?? GENERATE_MAX_TOKENS,
+    );
     const reasoning =
       model.reasoning === undefined
         ? {}
@@ -464,14 +505,21 @@ export class Agent {
           offered,
           (so_far) => show({ text: so_far }),
           {
-            ...(generating
-              ? { maxTokens: GENERATE_MAX_TOKENS, ...reasoning }
-              : reasoning),
+            ...(generating ? { maxTokens, ...reasoning } : reasoning),
             onStreamed: (chars) => {
               streamed = chars;
             },
           },
         );
+        // A completion cut off at `max_tokens` may end inside a tool
+        // call's arguments: that call is not made.
+        const cut = cutOff(completion);
+        const calls = cut
+          ? completion.toolCalls.filter(whole)
+          : completion.toolCalls;
+        const unfinished = completion.toolCalls
+          .filter((call) => !calls.includes(call))
+          .map((call) => call.name);
         this.trace({
           prompt: prompt.prompt,
           kind: "response",
@@ -479,6 +527,10 @@ export class Agent {
           text: completion.text,
           toolCalls: completion.toolCalls,
           usage: completion.usage,
+          finishReason: completion.finishReason ?? null,
+          nativeFinishReason: completion.nativeFinishReason ?? null,
+          provider: completion.provider ?? null,
+          ...(unfinished.length === 0 ? {} : { unfinished }),
           // What of the model's reasoning can be read, never what is
           // encrypted; only here, with tracing on, since it may hold
           // the user's data.
@@ -497,10 +549,12 @@ export class Agent {
         promptTokens += completion.usage.promptTokens;
         cachedTokens += completion.usage.cachedTokens;
         text = completion.text;
-        const calls = completion.toolCalls;
         history.push({
           role: "assistant",
-          content: text === "" ? null : text,
+          // Null only beside tool calls: a provider refuses an answer
+          // with neither (Alibaba's: "The content field is a required
+          // field").
+          content: text === "" && calls.length > 0 ? null : text,
           ...(calls.length === 0
             ? {}
             : {
@@ -520,6 +574,19 @@ export class Agent {
             ? {}
             : { reasoning: completion.reasoning }),
         });
+        // A completion cut off before it called a tool is carried on
+        // from, its reasoning in the answer above, as many times as the
+        // rounds and the budget allow.
+        if (cut && calls.length === 0) {
+          history.push({
+            role: "user",
+            content:
+              unfinished.length > 0
+                ? cutOffCalls(unfinished, generating)
+                : CUT_OFF,
+          });
+          continue;
+        }
         // A model that stops writing an app without finishing it, and
         // without a word, as one that put its work in its reasoning, is
         // told to go on, twice at most.
@@ -546,6 +613,12 @@ export class Agent {
             role: "tool",
             tool_call_id: call.id,
             content: result.text,
+          });
+        }
+        if (unfinished.length > 0) {
+          history.push({
+            role: "user",
+            content: cutOffCalls(unfinished, generating),
           });
         }
       }

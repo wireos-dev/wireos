@@ -1,15 +1,18 @@
 import { afterEach, expect, test } from "bun:test";
 import {
   Agent,
+  CUT_OFF,
   MAX_MESSAGES,
   MAX_ROUNDS,
   PROMPT_KEY,
   TRIMMED_MESSAGES,
   asks,
+  cutOffCalls,
   type TraceEntry,
   systemPrompt,
   trimmed,
 } from "../src/agent.ts";
+import { GENERATE_MAX_TOKENS } from "../src/generate/prompt.ts";
 import { type ChatMessage, OpenRouter } from "../src/openrouter.ts";
 import {
   type FakeOpenRouter,
@@ -347,6 +350,101 @@ test("a generation stops at its budget, and says so", async () => {
   const answer = await run.prompt({ ...prompt("a timer"), kind: "generate" });
   expect(answer.requests).toBe(2);
   expect(answer.text).toBe("Stopped: this app reached its budget of $2.00.");
+});
+
+test("a round cut off while thinking is carried into the next, its reasoning kept, as long as the rounds last", async () => {
+  const entries: TraceEntry[] = [];
+  const thinking = (n: number): Scripted => ({
+    reasoning: [{ type: "reasoning.text", text: `step ${n}`, index: 0 }],
+    finish: "length",
+    provider: "Cohere",
+  });
+  // More cut-off rounds in a row than the nudges of an empty answer:
+  // none of them counts as a failure.
+  const run = agent(
+    [
+      thinking(1),
+      thinking(2),
+      thinking(3),
+      thinking(4),
+      { calls: [{ name: "list_events", arguments: "{}" }] },
+      { text: ["Done."] },
+    ],
+    fakeService(),
+    (entry) => entries.push(entry),
+  );
+  const answer = await run.prompt({
+    ...prompt("a timer", 1, LUNA),
+    kind: "generate",
+  });
+  expect(answer.text).toBe("Done.");
+  expect(answer.requests).toBe(6);
+  expect(fake?.asked[0]?.body["max_tokens"]).toBe(GENERATE_MAX_TOKENS);
+  type Sent = {
+    role: string;
+    content: unknown;
+    reasoning_details?: { text: string }[];
+  }[];
+  const fifth = fake?.asked[4]?.body["messages"] as Sent;
+  const carried = fifth.filter((message) => message.role === "assistant");
+  expect(
+    carried.map((message) => message.reasoning_details?.[0]?.text),
+  ).toEqual(["step 1", "step 2", "step 3", "step 4"]);
+  // With an empty text, not null, which some providers refuse.
+  expect(carried.every((message) => message.content === "")).toBe(true);
+  expect(fifth.at(-1)).toEqual({ role: "user", content: CUT_OFF });
+  // What is sent before stays the same, so the cache is read.
+  const fourth = fake?.asked[3]?.body["messages"] as Sent;
+  expect(JSON.stringify(fifth.slice(0, fourth.length))).toBe(
+    JSON.stringify(fourth),
+  );
+  const response = entries.find((entry) => entry["kind"] === "response");
+  expect(response).toMatchObject({
+    finishReason: "length",
+    nativeFinishReason: "native_length",
+    provider: "Cohere",
+  });
+});
+
+test("a tool call cut off in its arguments is not made, and the model is told", async () => {
+  const service = fakeService();
+  const run = agent(
+    [
+      {
+        calls: [
+          { name: "list_events", arguments: "{}" },
+          { name: "create_event", arguments: '{"title":"Lun' },
+        ],
+        finish: "length",
+      },
+      { calls: [{ name: "create_event", arguments: '{"title":"Lunch"}' }] },
+      { text: ["Done."] },
+    ],
+    service,
+  );
+  const answer = await run.prompt({ ...prompt("a timer"), kind: "generate" });
+  expect(answer.text).toBe("Done.");
+  const called = service.requests
+    .filter((request) => request.method === "tools/call")
+    .map((request) => request.params["arguments"]);
+  expect(called).toEqual([{}, { title: "Lunch" }]);
+  type Sent = { role: string; content: unknown; tool_calls?: unknown[] }[];
+  const second = fake?.asked[1]?.body["messages"] as Sent;
+  expect(second.at(-3)?.tool_calls).toHaveLength(1);
+  expect(second.at(-2)?.role).toBe("tool");
+  expect(second.at(-1)).toEqual({
+    role: "user",
+    content: cutOffCalls(["create_event"], true),
+  });
+});
+
+test("a round is capped at what the model's provider takes, if less", async () => {
+  const run = agent([{ text: ["Done."] }]);
+  await run.prompt({
+    ...prompt("a timer", 1, "small/output"),
+    kind: "generate",
+  });
+  expect(fake?.asked[0]?.body["max_tokens"]).toBe(8192);
 });
 
 const THOUGHT = [
