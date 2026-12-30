@@ -46,10 +46,15 @@ one-line summary.
   service, which scopes each prompt to its app.
 - The model's key, `api_key`, in one TOML file, mode 600:
   `.config/openrouter.toml` in a checkout, which `start-world.sh`
-  passes as `WIREOS_MODEL_CONFIG`; installed, a copy in
-  `/opt/wireos/config`, root's, which the unit loads with
-  `LoadCredential=`. A demo has no model unless `--with-model` is
-  given.
+  passes as `WIREOS_MODEL_CONFIG`, and where a demo started with
+  `start-world.sh --demo` has no model unless `--with-model` is given.
+  Installed, a demo or not, `/opt/wireos/etc/openrouter.toml`, root's
+  and mode 600, which `install-world.sh` makes empty and the
+  administrator writes, and which upgrades and rollbacks keep; the unit
+  loads it with `LoadCredential=`, and starts without a model when it
+  is not there. The installation no longer copies the checkout's key;
+  one it copied to `/opt/wireos/config` is moved there by the next
+  upgrade, and `install-world.sh --with-model` is no longer needed.
 - `install-world.sh` copies the generator's kit, `out/generator`, into
   each version, so an installed system generates apps; a version is
   about 200 MB larger.

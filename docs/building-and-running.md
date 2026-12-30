@@ -525,7 +525,6 @@ may outlive the installation, and `sudo userdel wireos` removes it.
 sudo ./scripts/install-world.sh                          # on 127.0.0.1:8080
 sudo ./scripts/install-world.sh --listen 127.0.0.1:8090  # on another address
 sudo ./scripts/install-world.sh --demo                   # as demo.wireos.dev runs
-sudo ./scripts/install-world.sh --demo --with-model      # ... with a model
 ./scripts/install-world.sh --print                       # the commands only
 ```
 
@@ -537,8 +536,8 @@ the system's own commands:
 | `/opt/wireos/versions/TIME-VERSION/bin`, `web`, `settings`, `images`, `generator` | Copied from `out/`, one directory for each installation, named for when it was installed and the version `make-world.sh` built, with `-demo` after it for one installed with `--demo`, owned by root and read-only to the service, with no set-user-ID or set-group-ID bit |
 | `/opt/wireos/versions/TIME-VERSION/wireos.service` | The unit as that version was installed, with its address and mode, which going back to it puts back |
 | `/opt/wireos/current` | A link to the version that runs, which the unit names |
-| `/opt/wireos/config/openrouter.toml` | The model's settings, copied from the checkout's `.config/openrouter.toml` if it is there, not with `--demo` unless `--with-model` is given; owned by root, mode 600, in a directory of mode 700, which the service cannot read: the unit loads it with `LoadCredential=` ([LLM integration](llm-integration.md#where-the-settings-are)) |
-| `/opt/wireos/system/wireos.service` | The unit, [`system/wireos.service`](../system/wireos.service), with the address of `--listen`, with `--demo` the lines that make the launcher app the home screen, and with a model the lines that load its settings |
+| `/opt/wireos/etc/openrouter.toml` | The model's key, which the administrator writes ([below](#the-models-key)); made empty the first time and never written again, outside the versions, so that upgrades and rollbacks keep it; owned by root, mode 600, in a directory of mode 700, which the service cannot read: the unit loads it with `LoadCredential=` ([LLM integration](llm-integration.md#where-the-settings-are)) |
+| `/opt/wireos/system/wireos.service` | The unit, [`system/wireos.service`](../system/wireos.service), with the address of `--listen`, and with `--demo` the lines that make the launcher app the home screen |
 | The service | `systemctl link` on the unit, then `systemctl enable --now` |
 
 Run again, it upgrades: it copies the new version beside the others
@@ -580,6 +579,40 @@ every app, beneath their sandboxes: no capabilities, a user namespace
 of its own, a read-only file system, a private `/dev` and `/tmp`, and a filter of system calls. Each
 directive in it says why it is there, and those left out say what they
 would break ([Security](security.md#the-installed-service)).
+
+### The model's key
+
+The prompt field under an app with tools, and the home screen's field
+that generates an app, need a model, which the system reaches through
+OpenRouter with a key ([LLM integration](llm-integration.md)). An
+installation, a demo's too, reads the key from
+`/opt/wireos/etc/openrouter.toml`, which the administrator writes:
+
+```sh
+sudoedit /opt/wireos/etc/openrouter.toml     # api_key = "sk-or-v1-..."
+sudo systemctl restart wireos
+```
+
+```toml
+api_key = "sk-or-v1-..."
+```
+
+The first installation makes the file, empty, owned by root and mode
+600, in `/opt/wireos/etc`, of mode 700; `sudoedit` keeps both. On a
+machine where it is not there, make it so first:
+`sudo install -m 600 /dev/null /opt/wireos/etc/openrouter.toml`. The
+installation never writes it again and never copies the checkout's
+`.config/openrouter.toml`: the key is chosen for the machine, such as
+one with little money on it for a public demo, which every visitor can
+spend. Which model is asked is chosen in the Settings app
+([design decision 36](design-decisions.md#36-the-model-is-a-setting-of-the-system-and-the-file-keeps-only-the-key)).
+
+The service reads the file when it starts, so a new key needs a
+restart. Empty or not there, the service runs without a model, with no
+prompt field and no field to generate apps, and its log says `no model`
+and why. A key that 0.8 installed in `/opt/wireos/config` is moved here
+by the first upgrade, which says so, and leaves a link in its place for
+the units of the versions it may roll back to.
 
 ### Logs
 

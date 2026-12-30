@@ -15,7 +15,6 @@
 #   sudo scripts/install-world.sh                      on 127.0.0.1:8080
 #   sudo scripts/install-world.sh --listen 127.0.0.1:8090
 #   sudo scripts/install-world.sh --demo               as a public demo runs
-#   sudo scripts/install-world.sh --demo --with-model  ... with a model
 #   sudo scripts/install-world.sh --rollback           go back a version
 #   sudo scripts/install-world.sh --rollback v0.8.0    go to that version
 #   scripts/install-world.sh --versions                list the versions
@@ -34,14 +33,20 @@
 # leave out what a public demo must not offer, such as registration and
 # login.
 #
-# A model is set, for the prompt field under an app with tools
-# (docs/llm-integration.md), when .config/openrouter.toml is there: it
-# is copied to /opt/wireos/config, root's and private, which every
-# version shares, and the unit loads it as a credential.
-# WIREOS_MODEL_CONFIG names another file instead, and an empty one none.
-# A demo has none unless --with-model asks for one. The copy is taken
-# from the checkout on each install that sets a model; one that sets
-# none leaves it, for a version that it may roll back to.
+# The model's key, for the prompt field under an app with tools and for
+# generating apps (docs/llm-integration.md), is the administrator's to
+# put in /opt/wireos/etc/openrouter.toml, a demo's as any other's. That
+# file is root's, mode 600, in a directory only root can enter, outside
+# the versions, so that every version, and every upgrade and rollback,
+# shares it; the unit loads it as a credential, and a restart reads it
+# again. The script makes it empty the first time and never writes it
+# again, and never copies the checkout's .config/openrouter.toml: a
+# key is chosen for the machine, such as one with little money on it
+# for a public demo, not taken from wherever the system was built. An
+# empty file means no model, and the service runs without one. A file
+# that an earlier version installed at /opt/wireos/config/openrouter.toml
+# is moved there once, and a link left in its place for the units of
+# the versions installed before, which name the old place.
 #
 # Each installation is a version of its own, in
 # /opt/wireos/versions/TIME-VERSION, named for when it was installed and
@@ -65,7 +70,7 @@ set -eu
 cd "$(dirname "$0")/.."
 
 usage() {
-    echo "usage: scripts/install-world.sh [--demo [--with-model]] [--listen ADDRESS] [--print]" >&2
+    echo "usage: scripts/install-world.sh [--demo] [--listen ADDRESS] [--print]" >&2
     echo "       scripts/install-world.sh --rollback [VERSION] [--print]" >&2
     echo "       scripts/install-world.sh --versions" >&2
     exit 2
@@ -74,14 +79,17 @@ usage() {
 listen=127.0.0.1:8080
 demo=
 print=
-with_model=
 rollback=
 wanted=
 versions=
 while [ $# -gt 0 ]; do
     case "$1" in
         --demo) demo=1 ;;
-        --with-model) with_model=1 ;;
+        --with-model)
+            # Before 0.9 it asked for a model with --demo; now every
+            # installation loads the key there is.
+            echo "--with-model is no longer needed: every installation loads the key in /opt/wireos/etc/openrouter.toml" >&2
+            ;;
         --listen)
             [ $# -ge 2 ] || usage
             listen=$2
@@ -103,25 +111,14 @@ while [ $# -gt 0 ]; do
     esac
     shift
 done
-if [ -n "$with_model" ] && [ -z "$demo" ]; then
-    echo "--with-model is for --demo: without it a model is set when there is one" >&2
-    exit 2
-fi
-if [ -n "${WIREOS_MODEL_CONFIG+set}" ]; then
-    model=$WIREOS_MODEL_CONFIG
-elif [ -f .config/openrouter.toml ]; then
-    model=.config/openrouter.toml
-else
-    model=
-fi
-if [ -n "$demo" ] && [ -z "$with_model" ]; then
-    model=
-fi
 case "$listen" in
     *[!0-9A-Za-z.:\[\]]* | "") echo "invalid address: $listen" >&2 && exit 2 ;;
 esac
 
 prefix=/opt/wireos
+# The model's key, which the unit names too.
+key=$prefix/etc/openrouter.toml
+old_key=$prefix/config/openrouter.toml
 unit=wireos.service
 user=wireos
 # How many versions are kept, the current one included.
@@ -138,7 +135,7 @@ run() {
 current=$(readlink "$prefix/current" 2>/dev/null || true)
 current=${current#versions/}
 if [ -n "$versions" ]; then
-    if [ -n "$rollback$demo$print$with_model" ] || [ "$listen" != 127.0.0.1:8080 ]; then
+    if [ -n "$rollback$demo$print" ] || [ "$listen" != 127.0.0.1:8080 ]; then
         usage
     fi
     # Oldest first: the names begin with the time of installation. Each
@@ -153,7 +150,7 @@ if [ -n "$versions" ]; then
     exit 0
 fi
 if [ -n "$rollback" ]; then
-    if [ -n "$demo$with_model" ] || [ "$listen" != 127.0.0.1:8080 ]; then
+    if [ -n "$demo" ] || [ "$listen" != 127.0.0.1:8080 ]; then
         usage
     fi
     case "$wanted" in
@@ -230,10 +227,6 @@ if [ -z "$print" ]; then
             exit 1
         fi
     done
-    if [ -n "$model" ] && [ ! -f "$model" ]; then
-        echo "the model's settings are not there: $model" >&2
-        exit 1
-    fi
     [ -d "$prefix" ] && installed=1
 fi
 
@@ -266,16 +259,30 @@ if [ -n "$print" ] || [ -d out/generator ]; then
 else
     echo "out/generator is not there: this version generates no app" >&2
 fi
-if [ -n "$model" ]; then
-    run install -d -m 700 "$prefix/config"
-    run install -m 600 -o root -g root "$model" "$prefix/config/openrouter.toml"
+# The model's key: root's directory, made or made root's again on each
+# installation, and the file in it, which only the administrator
+# writes once it is there.
+run install -d -m 700 -o root -g root "$prefix/etc"
+if [ -z "$print" ] && [ -f "$old_key" ] && [ ! -L "$old_key" ]; then
+    if [ -e "$key" ] || [ -L "$key" ]; then
+        echo "Both $old_key and $key are there; $key is used," >&2
+        echo "and $old_key is left as it is: remove it once it is not needed." >&2
+    else
+        # The same file system: mode and owner are kept.
+        mv "$old_key" "$key"
+        # The units of the versions installed before name the old place,
+        # and systemd follows the link.
+        ln -s ../etc/openrouter.toml "$old_key"
+        echo "Moved the model's key from $old_key to $key, where it is kept from now on."
+    fi
+fi
+if [ -n "$print" ] || { [ ! -e "$key" ] && [ ! -L "$key" ]; }; then
+    run install -m 600 -o root -g root /dev/null "$key"
+    [ -n "$print" ] || echo "Made $key, empty: there is no model until a key is put there."
 fi
 edit="s/127.0.0.1:8080/$listen/"
 if [ -n "$demo" ]; then
     edit="$edit;s/^#demo //"
-fi
-if [ -n "$model" ]; then
-    edit="$edit;s/^#model //"
 fi
 if [ -n "$print" ]; then
     echo "sed $edit system/$unit > $target/$unit"
@@ -310,6 +317,10 @@ if [ -z "$print" ]; then
         [ "$old" = "$version" ] || rm -rf "${prefix:?}/versions/$old"
     done
     echo "Installed $version; the server listens on http://$listen/."
+    if [ ! -s "$key" ]; then
+        echo "There is no model: put its key in $key, then restart the"
+        echo "service (docs/building-and-running.md#the-models-key)."
+    fi
     echo "Its log: journalctl -u wireos"
     echo "Back to the version before: sudo scripts/install-world.sh --rollback"
 fi

@@ -363,14 +363,19 @@ key to the agent and keeps nothing else of it.
   path to the server as `WIREOS_MODEL_CONFIG`, and the server to each
   launcher service.
 - **Installed**, with `install-world.sh`:
-  `/opt/wireos/config/openrouter.toml`, owned by root and mode 600,
-  which the script copies from the checkout's `.config/openrouter.toml`
-  if there is one, as it copies `out/`. The service, which runs as
+  `/opt/wireos/etc/openrouter.toml`, owned by root and mode 600, in a
+  directory of mode 700, which the script makes empty the first time
+  and the administrator writes
+  ([Building and running](building-and-running.md#the-models-key)); it
+  never copies the checkout's key. The service, which runs as
   `wireos`, cannot read it there; systemd gives it to the service with
-  `LoadCredential=`:
+  `LoadCredential=`, and when the file is not there, a file with a TOML
+  comment and no key in its place, so that the service starts without
+  a model:
 
   ```ini
-  LoadCredential=openrouter.toml:/opt/wireos/config/openrouter.toml
+  LoadCredential=openrouter.toml:/opt/wireos/etc/openrouter.toml
+  SetCredential=openrouter.toml:# No key: put one in /opt/wireos/etc/openrouter.toml
   Environment=WIREOS_MODEL_CONFIG=%d/openrouter.toml
   ```
 
@@ -382,8 +387,8 @@ key to the agent and keeps nothing else of it.
 
 That keeps design decision 29: the installation writes under
 `/opt/wireos` only, and an uninstallation leaves nothing behind, the
-key included. An upgrade copies it again from the checkout, which stays
-where the key is kept.
+key included. Upgrades and rollbacks leave it as it is, since it is
+outside the versions, and a restart reads it again.
 
 `/etc/wireos` was not chosen: the installation would write outside
 `/opt/wireos`, and uninstalling would either leave a key behind or
@@ -419,11 +424,12 @@ every child inherits an environment.
   when the connection is; what is sent to OpenRouter, and from there to
   the model's provider, is the provider's to keep by its terms. The
   line under the field names the model.
-- **A public demo has no model** unless its operator gives one: a
-  visitor could spend the key. `start-world.sh --demo` and
-  `install-world.sh --demo` set none, even when
+- **A public demo spends its operator's key**: every visitor can. So
+  `start-world.sh --demo` sets no model, even when
   `.config/openrouter.toml` is there, unless `--with-model` is given
-  too.
+  too, and an installation, a demo's too, has the key that its
+  administrator put in `/opt/wireos/etc/openrouter.toml`, which for a
+  demo is to be one with little money on it.
 
 ## Apps a model writes
 

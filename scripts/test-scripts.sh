@@ -59,6 +59,8 @@ mkdir -p /opt/wireos/versions/V /opt/wireos/system
 cp -R out/bin out/web out/settings /opt/wireos/versions/V/
 cp -R out/images /opt/wireos/versions/V/
 cp -R out/generator /opt/wireos/versions/V/
+install -d -m 700 -o root -g root /opt/wireos/etc
+install -m 600 -o root -g root /dev/null /opt/wireos/etc/openrouter.toml
 sed s/127.0.0.1:8080/ADDRESS/ system/wireos.service > /opt/wireos/versions/V/wireos.service
 cp /opt/wireos/versions/V/wireos.service /opt/wireos/system/wireos.service
 chmod -R u-s,g-s,go-w /opt/wireos/versions/V /opt/wireos/system
@@ -70,7 +72,7 @@ systemctl restart wireos.service"
 # The commands of install-world.sh --print, with the name of the version,
 # which has the time in it, as V, and V-demo for one installed with --demo.
 install_print() {
-    env WIREOS_MODEL_CONFIG="${model_config-}" scripts/install-world.sh "$@" --print |
+    scripts/install-world.sh "$@" --print 2>/dev/null |
         sed -E 's|versions/[0-9]{8}T[0-9]{6}Z-[A-Za-z0-9._-]+-demo|versions/V-demo|g;
             s|versions/[0-9]{8}T[0-9]{6}Z-[A-Za-z0-9._-]+|versions/V|g'
 }
@@ -82,21 +84,21 @@ expect "install-world.sh --demo takes the mark off the demo's line of the unit" 
     "$(echo "$installed" | sed 's|ADDRESS/|127.0.0.1:8080/;s/^#demo //|;s|versions/V|versions/V-demo|g')"
 expect "the unit has the demo's lines, marked" \
     "$(grep -c '^#demo Environment=WIREOS_\(HOME=launcher\|DEMO=1\)$' system/wireos.service)" 2
-expect "install-world.sh copies the model's settings, private, and loads them as a credential" \
-    "$(model_config=x/openrouter.toml install_print)" \
-    "$(echo "$installed" | sed 's|^sed s/127.0.0.1:8080/ADDRESS/|install -d -m 700 /opt/wireos/config\
-install -m 600 -o root -g root x/openrouter.toml /opt/wireos/config/openrouter.toml\
-sed s/127.0.0.1:8080/127.0.0.1:8080/;s/^#model //|')"
-expect "install-world.sh --demo sets no model" \
-    "$(model_config=x/openrouter.toml install_print --demo)" \
-    "$(echo "$installed" | sed 's|ADDRESS/|127.0.0.1:8080/;s/^#demo //|;s|versions/V|versions/V-demo|g')"
-expect "install-world.sh --demo --with-model sets one" \
-    "$(model_config=x/openrouter.toml install_print --demo --with-model | grep -c 'openrouter.toml\|#model')" 2
-expect "the unit has the model's lines, marked" \
-    "$(grep -c '^#model \(LoadCredential=openrouter.toml:/opt/wireos/config/openrouter.toml\|Environment=WIREOS_MODEL_CONFIG=%d/openrouter.toml\)$' system/wireos.service)" 2
-status=0
-scripts/install-world.sh --with-model --print >/dev/null 2>&1 || status=$?
-expect "install-world.sh refuses --with-model without --demo" "$status" 2
+expect "install-world.sh never copies the checkout's key" \
+    "$(install_print | grep -c '\.config')" 0
+expect "the unit loads the model's key, and an empty file in its place when there is none" \
+    "$(grep -c '^\(LoadCredential=openrouter.toml:/opt/wireos/etc/openrouter.toml\|SetCredential=openrouter.toml:# No key: put one in /opt/wireos/etc/openrouter.toml\|Environment=WIREOS_MODEL_CONFIG=%d/openrouter.toml\)$' system/wireos.service)" 3
+expect "the unit loads the key before its fallback" \
+    "$(grep -o '^[A-Za-z]*Credential=' system/wireos.service | tr '\n' ' ')" \
+    "LoadCredential= SetCredential= "
+expect "install-world.sh --with-model is a no-op" \
+    "$(install_print --demo --with-model)" "$(install_print --demo)"
+expect "install-world.sh --with-model says it is no longer needed" \
+    "$(scripts/install-world.sh --with-model --print 2>&1 >/dev/null)" \
+    "--with-model is no longer needed: every installation loads the key in /opt/wireos/etc/openrouter.toml"
+expect "install-world.sh --demo --listen combines both" \
+    "$(install_print --demo --listen 0.0.0.0:80)" \
+    "$(echo "$installed" | sed 's|ADDRESS/|0.0.0.0:80/;s/^#demo //|;s|versions/V|versions/V-demo|g')"
 expect "install-world.sh --listen puts the address in the unit" \
     "$(install_print --listen '[::1]:8090')" \
     "$(echo "$installed" | sed 's/ADDRESS/[::1]:8090/')"
@@ -148,12 +150,12 @@ if command -v systemd-analyze >/dev/null; then
     # And with the lines install-world.sh takes the mark off, in a unit
     # of the same name elsewhere.
     unit_dir=$(mktemp -d)
-    sed 's/^#demo //;s/^#model //' system/wireos.service >"$unit_dir/wireos.service"
+    sed 's/^#demo //' system/wireos.service >"$unit_dir/wireos.service"
     problems=$(systemd-analyze verify "$unit_dir/wireos.service" 2>&1 |
         grep 'wireos' |
         grep -v 'Command /opt/wireos/current/bin/wireos-server is not executable' || true)
     rm -rf "$unit_dir"
-    expect "systemd-analyze verifies the unit with a model and as a demo" "$problems" ""
+    expect "systemd-analyze verifies the unit as a demo" "$problems" ""
 fi
 
 # check-tracked.sh, on a repository of its own in a temporary directory.

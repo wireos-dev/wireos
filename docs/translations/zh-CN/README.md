@@ -224,7 +224,7 @@ base image 和软件包；port 是移植过来的现有 Linux 软件，例如移
 
 ### 安装为服务
 
-在有 `systemd` 的 Linux 上，可以把 `make-world.sh` 构建好的系统安装为服务，开机时就会启动，共两个步骤：
+在有 `systemd` 的 Linux 上，可以把 `make-world.sh` 构建好的系统安装为服务，开机时就会启动，共三个步骤：
 
 1. **安装**：把 `make-world.sh` 构建好的内容装进 `/opt/wireos` 并启动，
    监听 127.0.0.1:8080，供 reverse proxy 使用，以系统用户 `wireos` 运行，第一次安装时会自动创建这个用户。再运行一次就是升级：每次安装都是一个独立的版本，
@@ -237,7 +237,19 @@ base image 和软件包；port 是移植过来的现有 Linux 软件，例如移
    sudo ./scripts/install-world.sh --rollback v0.8.0   # 回到其中一个版本
    ```
 
-2. **操作服务**：用 `systemctl` 控制，用 `journalctl` 查看日志：
+2. **给它模型的 key**：如果需要 app 下方的 prompt 字段和生成 app，
+   就把 [OpenRouter](https://openrouter.ai/) 的 key 放进
+   `/opt/wireos/etc/openrouter.toml`，再重启服务。这个文件由安装时创建，
+   内容为空，属于 root，mode 600。服务只在启动时读取它；没有 key，
+   系统就在没有模型的情况下运行。升级和 rollback 都会保留它，安装也从不复制
+   checkout 里的 key：
+
+   ```sh
+   sudoedit /opt/wireos/etc/openrouter.toml    # api_key = "sk-or-v1-..."
+   sudo systemctl restart wireos
+   ```
+
+3. **操作服务**：用 `systemctl` 控制，用 `journalctl` 查看日志：
 
    ```sh
    sudo systemctl stop wireos                 # 停止服务器和所有 app

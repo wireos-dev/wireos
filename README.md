@@ -279,7 +279,7 @@ ports.
 ### Installing as a service
 
 On Linux with `systemd`, the system that `make-world.sh` built can be
-installed as a service, which starts at boot, in two steps:
+installed as a service, which starts at boot, in three steps:
 
 1. **Install** what `make-world.sh` built into `/opt/wireos`, and start
    it, on 127.0.0.1:8080, for a reverse proxy, as the system user
@@ -294,7 +294,21 @@ installed as a service, which starts at boot, in two steps:
    sudo ./scripts/install-world.sh --rollback v0.8.0   # to one of them
    ```
 
-2. **Run it** with `systemctl`, and read its log with `journalctl`:
+2. **Give it a model's key**, for the prompt field under an app and for
+   generating apps, if they are wanted: put an
+   [OpenRouter](https://openrouter.ai/) key in
+   `/opt/wireos/etc/openrouter.toml`, which the installation made
+   empty, root's and mode 600, and restart the service. It is read only
+   when the service starts. Without one, the system runs without a
+   model. Upgrades and rollbacks keep it, and the installation never
+   copies the checkout's key:
+
+   ```sh
+   sudoedit /opt/wireos/etc/openrouter.toml    # api_key = "sk-or-v1-..."
+   sudo systemctl restart wireos
+   ```
+
+3. **Run it** with `systemctl`, and read its log with `journalctl`:
 
    ```sh
    sudo systemctl stop wireos                 # stops the server and every app

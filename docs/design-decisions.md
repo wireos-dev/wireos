@@ -1169,6 +1169,23 @@ the installation's; a reverse proxy is the administrator's.
   it ran. Each version holds the apps' executables, the images of the
   ports, and the generator's kit, some 2.4 GB, hence 3. Until 0.8.1 an
   upgrade replaced `/opt/wireos`, and there was nothing to go back to.
+- **The model's key is the administrator's**, in
+  `/opt/wireos/etc/openrouter.toml`, root's, mode 600, in a directory
+  of mode 700, outside the versions, so that every upgrade and rollback
+  shares it. The script makes it empty the first time and never writes
+  it again, demo or not, and never copies the checkout's
+  `.config/openrouter.toml`: a key is chosen for the machine, such as
+  one with little money on it for a public demo, and a copy taken on
+  each upgrade would put the builder's key on every machine installed
+  from that checkout, or bring back one the administrator removed. The
+  unit loads it with `LoadCredential=`, and with `SetCredential=` of the
+  same name as its fallback, a TOML comment and no key: `LoadCredential=`
+  alone fails the unit, with status 243/CREDENTIALS, when the file is
+  not there, and with the fallback the service starts without a model
+  and takes the key at the next restart once it is there. A key that 0.8
+  installed in `/opt/wireos/config` is moved there once, and a link is
+  left in its place for the units of the older versions, which name it
+  and which a rollback puts back; systemd follows it.
 - **The script makes the user `wireos`** the first time, with
   `useradd --system`: no home, no login shell, a group of its own. A
   distribution's package does the same for its service, in its
@@ -1191,6 +1208,9 @@ the installation's; a reverse proxy is the administrator's.
 | The uninstallation removes the user | Files it owns elsewhere would be left without an owner |
 | `DynamicUser=yes` in place of `useradd` | Its user and its files' owner change each time the service starts, and it implies options, such as `RestrictSUIDSGID`, that break bubblewrap |
 | Versions under `/var/lib/wireos` | A second place for the installation, which `/var/lib` keeps for a service's data |
+| The key copied from the checkout's `.config/openrouter.toml` | The builder's key on every machine installed from that checkout, a public demo's included; an upgrade would bring back a key the administrator removed |
+| `LoadCredential=` only in a unit installed when the key is there | A key added after installing would need the script run again, not a restart |
+| `ImportCredential=` | It reads `/etc/credstore` and the like, outside `/opt/wireos` |
 | A `--prefix` other than `/opt/wireos` | The rule names one place, and the unit names its paths; a test needs the commands only, which `--print` gives |
 | A container, as the ports are built | The server starts sandboxes and needs a delegated cgroup, which a container would have to be given; systemd gives both directly |
 
@@ -1410,9 +1430,12 @@ left open: where the agent runs, and what the user approves.
   was in it too, until
   [design decision 36](#36-the-model-is-a-setting-of-the-system-and-the-file-keeps-only-the-key)):
   `.config/openrouter.toml` in a checkout, and in an installation
-  `/opt/wireos/config/openrouter.toml`, root's, which systemd gives the
-  service with `LoadCredential=`. A public demo has none unless
-  `--with-model` asks for one.
+  `/opt/wireos/etc/openrouter.toml`, root's, which the administrator
+  writes and systemd gives the service with `LoadCredential=`
+  ([decision 29](#29-an-installation-is-files-under-optwireos-and-commands-that-register-them)).
+  A public demo started from a checkout has none unless `--with-model`
+  asks for one; an installed one has the key its administrator put
+  there, which is to be one with little money on it.
 - **Bounds** other than a cap on rounds for one prompt come with an
   assistant that reaches every app.
 

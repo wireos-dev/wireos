@@ -321,8 +321,12 @@ should not: each user decides).
 
 ### Demo mode
 
-A public demo has no model unless `--with-model` asks for one, so it has
-no field to generate apps either. A demo with a model would let anyone
+A public demo started from a checkout has no model unless
+`--with-model` asks for one, so it has no field to generate apps
+either. An installed one has the key its administrator put in
+`/opt/wireos/etc/openrouter.toml`, which is to be one with little
+money on it, and generates apps with the kit that `install-world.sh`
+copies into each version. A demo with a model would let anyone
 spend the owner's money and run code on the server: proposed to keep it
 off, and to need its own budget if it is ever on.
 
