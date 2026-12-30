@@ -40,7 +40,8 @@ change in the field under an AI-generated app, and its wait, minutes in
 real time, is cut: frames are not photographed while the model writes
 the app, the clock of the server and the launcher service runs at the
 real speed meanwhile, and a second of a card that says how long it
-took, "3 minutes later", stands in its place. The clock
+took, "3 minutes later", in a translucent overlay on the last frame,
+stands in its place. The clock
 is changed through libfaketime's FAKETIME_TIMESTAMP_FILE, which the
 slowed processes read again every second, with FAKETIME_XRESET, so that
 it neither jumps forward nor back when its speed changes. An app the
@@ -84,7 +85,7 @@ import time
 from dataclasses import dataclass
 from pathlib import Path
 
-from PIL import Image, ImageDraw, ImageFilter, ImageFont
+from PIL import Image, ImageDraw, ImageFont
 from playwright.async_api import async_playwright
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -146,10 +147,10 @@ GENERATED_ICON = (
     round(shots.HOME_FIRST[0] + len(shots.HOME) % shots.HOME_COLUMNS * shots.ICON_PITCH),
     round(shots.HOME_FIRST[1] + len(shots.HOME) // shots.HOME_COLUMNS * shots.ROW_PITCH),
 )
-# The card that stands in place of a cut wait: its background, under the
-# last frame before the cut, blurred, and its text.
-CARD_DIM = 0.35
-CARD_BLUR = 24
+# The card that stands in place of a cut wait: a translucent black
+# overlay on the last frame before the cut, which stays sharp, and its
+# text.
+CARD_OVERLAY = 0.62
 CARD_FONT = Path("/usr/share/fonts/truetype/noto/NotoSans-Regular.ttf")
 CARD_TEXT_PX = 34
 
@@ -284,18 +285,26 @@ def later(seconds):
 
 
 def card_frames(before, after, text, count):
-    """`count` frames of a card that says `text`, over `before`, the
-    screenshot of the frame before the cut, blurred and dimmed: it fades
+    """`count` frames of a card that says `text`, a translucent overlay
+    on `before`, the screenshot of the frame before the cut: it fades
     in from `before` and out to `after`, the screenshot of the frame
     after it, a sixth of its frames each way."""
     before = Image.open(io.BytesIO(before)).convert("RGB")
     after = Image.open(io.BytesIO(after)).convert("RGB").resize(before.size)
     scale = shots.DEVICE_SCALE
-    card = before.filter(ImageFilter.GaussianBlur(CARD_BLUR * scale))
-    card = Image.blend(Image.new("RGB", card.size, (0, 0, 0)), card, CARD_DIM)
+    card = Image.blend(before, Image.new("RGB", before.size, (0, 0, 0)), CARD_OVERLAY)
     draw = ImageDraw.Draw(card)
     font = ImageFont.truetype(str(CARD_FONT), CARD_TEXT_PX * scale)
-    draw.text((card.width / 2, card.height / 2), text, font=font, fill=(255, 255, 255), anchor="mm")
+    draw.text(
+        (card.width / 2, card.height / 2),
+        text,
+        font=font,
+        fill=(255, 255, 255),
+        anchor="mm",
+        # A dark edge keeps the text apart from the sharp frame under it.
+        stroke_width=3 * scale,
+        stroke_fill=(0, 0, 0),
+    )
     fade = max(count // 6, 1)
     for index in range(count):
         if index < fade:
