@@ -205,7 +205,7 @@ Work on a port itself is in
   scroll the item the arrow keys highlight into view, which needs a
   scroll-into-view in ViewWire; end a label too long for the system
   menu with an ellipsis. No system menu is so tall since Notes' left
-  its text's format and style to the toolbar. (P3)
+  its text's format, style, and lists to the toolbar. (P3)
 - [ ] Keep the Terminal's font size and theme when it closes: needs
   storage for an app
   ([open question 9](docs/open-questions.md#9-how-do-apps-share-a-users-home-directory)). (P2)

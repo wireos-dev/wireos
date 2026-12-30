@@ -77,10 +77,10 @@ one-line summary.
   on, with OpenRouter's own: an account out of credits (402), an
   invalid key, moderation, a timeout, too many requests, or a model
   that is down, whether the request is refused or fails mid-answer.
-- Notes' system menu leaves the text's format and style to the
-  toolbar, and keeps the note's commands, the lists, and undo and redo:
-  one system menu holds what a Mac spreads over the menus of its menu
-  bar, and with them it had 20 items.
+- Notes' system menu leaves the text's format, style, and lists to the
+  toolbar, and keeps the note's commands and undo and redo: one system
+  menu holds what a Mac spreads over the menus of its menu bar, and
+  with them it had 20 items.
 - `install-world.sh` makes the system user `wireos` again the first
   time, as a distribution's package makes the user of its service, so
   installing takes two steps; an account already there is used.
