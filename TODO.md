@@ -41,6 +41,15 @@ Priorities: `(P1)` next, `(P2)` later, `(P3)` only if time allows.
   `apparmor=unconfined`, and a private cgroup namespace, which take
   away Docker's own isolation: for trying and developing, not for
   deployment, which stays `install-world.sh`. (P4)
+- [ ] A Mac app, for 1.0 or 1.1: one app bundle that runs the server
+  locally and holds a native macOS display, so that WireOS runs on a
+  Mac with no server of one's own. macOS has no bubblewrap, user
+  namespaces, or cgroups, so the server would likely run in a small
+  Linux VM that the bundle starts with Virtualization.framework, as
+  Docker Desktop does. An iPhone or an iPad cannot run the server:
+  iOS and iPadOS allow no `fork` and no sandbox of an app's own, so
+  there they can only be a display of a server elsewhere. Asked by
+  the owner on 2026-12-30. (P3)
 
 ## Apps
 
