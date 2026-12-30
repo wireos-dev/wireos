@@ -553,11 +553,12 @@ and run on Bun, each built into one executable
   what WireOS is, the tour, and links to the demo and the
   repositories, in the repository `wireos-dev.github.io`. Raised by the
   owner on 2026-12-29. (P2)
-- [ ] Record the clips again once v0.9.0 is released, with
-  `scripts/record.py`: Calendar with the model, Reminders with the
-  model, Notes with rich text, and the Terminal; put them in the
-  `media` repository under new names and link them from the README.
-  Asked by the owner on 2026-12-29. If AI-generated apps work, record again in
-  this order: Calendar and Reminders with the model, then generating
-  an app, then Notes with rich text and the Terminal; the owner said
-  so on 2026-12-30. (P1)
+- [ ] Record the demo again once the field that changes an AI-generated
+  app works, with `scripts/record.py`, in this order: generate an app
+  on the home screen, change it with the field under it, have the
+  model work in Calendar and in Reminders, then edit rich text in
+  Notes. Cut the wait while OpenRouter writes the app, and put in its
+  place one second that says how long it took, such as "3 minutes
+  later". Put it in the `media` repository under a new name, and show
+  it on the home page and in the README. The owner's order of
+  2026-12-30, which replaces the ones before it. (P1)
