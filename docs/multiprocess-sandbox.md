@@ -24,7 +24,13 @@ and so is the first step of the sandbox.
                                         │          │ stream ┌─────┐
                                         │          │◄──────►│ app │
                                         │          │◄──────►│ app │
-                                        └──────────┘        └─────┘
+                                        │          │        └─────┘
+                                        │          │ system ┌─────────┐ HTTPS
+                                        │          │◄╌╌╌╌╌╌►│  agent  │◄─────► OpenRouter
+                                        │          │channel └─────────┘
+                                        │          │        ┌─────────┐ HTTPS
+                                        │          │◄╌╌╌╌╌╌►│ fetcher │◄─────► public hosts
+                                        └──────────┘        └─────────┘
 ```
 
 | Process | How many | What it does |
@@ -33,8 +39,11 @@ and so is the first step of the sandbox.
 | **launcher service** | One per user | Starts and stops the launcher app and the user's apps, each in a sandbox, validates what each sends, and embeds each one's scene graph in its own. Draws the bar with the Home button, which no app can draw on, and answers an app's requests over its system channel. The `wireos-launcher` binary, in Rust, written with layers |
 | **launcher app** | One per user | The home screen: the icons, the folder, the particles. An app like any other, in TypeScript, except that the service starts it first, never closes it, and lets it request that an app be opened. The `launcher` binary |
 | **orchestrator** | One per user, in place of the launcher app | The home screen that `WIREOS_HOME=orchestrator` starts: cards of fake data, one maximized and the others minimized at the left. It is started first and never closed, as the launcher app is, but has no system channel and opens no app. The `orchestrator` binary |
-| **system UI** | One per user | Draws the system menu of the app in front, over the app and below the bar, when the user taps the bar's menu button. An app in TypeScript, made of widgets, started with the home app and never closed; its slot is hidden while no system menu is open, and it never talks to another app. The `system-ui` binary ([design decision 23](design-decisions.md#23-an-apps-system-menu-is-data-and-the-system-ui-draws-it)) |
-| **app** | One per user and app | Runs one app for one user |
+| **system UI** | One per user | Draws the system menu of the app in front, over the app and below the bar, when the user taps the bar's menu button; the prompt field under an app with tools, with its conversation; and the home screen's field that writes AI-generated apps. An app in TypeScript, made of widgets, started with the home app and never closed; its slot is shown while it has a field or a system menu to show, lets presses through where it draws nothing, and it never talks to another app. The `system-ui` binary ([design decisions 23](design-decisions.md#23-an-apps-system-menu-is-data-and-the-system-ui-draws-it) and [34](design-decisions.md#34-a-model-is-reached-by-an-agent-process-of-the-systems-and-acts-only-through-the-launcher-services-tools)) |
+| **app** | One per user and app | Runs one app for one user. An AI-generated app is one too, whose bundle runs on the generator's Bun |
+| **agent** | One per user, from the first prompt | Holds the OpenRouter key, asks the model, and calls the open app's tools, or the generator's, through the launcher service. No app: it draws nothing, and its standard input is a system channel. The `agent` binary, in TypeScript ([LLM integration](llm-integration.md)) |
+| **fetcher** | One per user, from the first fetch | Fetches for apps with the permission `net`, from public addresses only, and writes pictures again as PNG. The `wireos-fetcher` binary, in Rust ([AI-generated apps](generative-apps.md#the-internet)) |
+| **build and trial** | While an AI-generated app is written | `tsc` and `bun build`, run by the launcher service on what the model wrote, and the bundle started in a scene nobody sees, for the model to try ([AI-generated apps](generative-apps.md#how-an-app-is-made)) |
 
 The launcher app and the orchestrator are the **home apps**. A
 launcher service starts one of them, the one that the environment
@@ -45,7 +54,10 @@ and [26](design-decisions.md#26-the-launcher-app-is-the-default-home-app-again))
 The diagram and the rest of this document show the launcher app. With
 the orchestrator, the box at the right has no dashed arrow, and no app
 is opened. The diagram leaves out the system UI, which is one more
-child of the launcher service, with a stream and a system channel.
+child of the launcher service, with a stream and a system channel, and
+the build and the trial of an AI-generated app. The agent and the
+fetcher are children of the launcher service too, with a network in
+their sandbox, which no app has.
 
 A launcher service is a child of the server, and the launcher app and
 every other app are children of their user's launcher service. Two users
@@ -104,9 +116,14 @@ socket, as its file descriptor 3: the **system channel**, on which it
 sends requests to the launcher service and receives events from it, as
 JSON-RPC 2.0. The launcher app has the `apps` permission: it requests
 the list of apps and that one be opened, and is notified when an app
-opens, closes, and is gone. The Terminal has `menu`: it sets its system menu,
+opens, closes, and is gone. The Terminal and Notes have `menu`: each sets its system menu,
 and is told which item the user picked. The system UI has `systemUi`:
-it is sent the system menu to draw, and says what was picked. An app without
+it is sent the system menu to draw, and says what was picked, and the
+prompt fields' conversations, and sends what the user typed. Calendar,
+Reminders, and Notes have `tools`: they are MCP servers, whose tools the
+agent calls through the service. Apps with settings have `settings`, and
+the Settings app `settingsEditor`. An AI-generated app has `net` alone:
+it fetches through the system. An app without
 a permission has no file descriptor 3. [The system channel](system-channel.md) has the messages,
 and [design decision 16](design-decisions.md#16-an-app-asks-the-system-through-a-system-channel)
 the reasons.
@@ -121,7 +138,8 @@ layers, the size of the app's window. Its screen, from the bottom:
 | The launcher app's slot, the whole viewport | The launcher app draws the home screen in it, and nothing above it |
 | The copy of the open app's icon, which grows into the app as it opens and shrinks back as it closes | The service draws it, from the registry's color and face for the app and the icon's rectangle as the launcher app reported it |
 | The open app's slot, below the bar | The app |
-| The system UI's slot, below the bar, hidden while no system menu is open | The system UI, which draws the open app's system menu in it |
+| The system UI's slot, below the bar, hidden while it has no field and no system menu to show | The system UI, which draws the open app's system menu in it, the prompt field under the open app, and the home screen's field |
+| The question whether an app may reach a host, and the demo's notice, while they show | The service |
 | The bar, with the app's name, the Home button, and the menu button while the open app has a system menu | The service |
 
 - **Layers.** An app numbers its layers itself. The service remaps
@@ -201,10 +219,10 @@ it. Each entry has:
 |---|---|
 | Name, color, and face | What the home screen shows for the app, and what the service draws the copy of its icon from. The launcher app gets them with `apps.list` |
 | Program | The file name of the app's binary, which is also the `id` the launcher app requests it by |
-| Kind | How the app is started: as a program, the binary of that name beside the service's own; or from a container image, that of the port the entry names, such as `linux-ports/ghostty` for the Terminal ([below](#an-app-from-a-container-image)) |
+| Kind | How the app is started: as a program, the binary of that name beside the service's own; from a container image, that of the port the entry names, such as `linux-ports/ghostty` for the Terminal ([below](#an-app-from-a-container-image)); or, for an AI-generated app, `Generated`, as its bundle on the generator's Bun |
 | Repository | Where the binary or the port is built from, in keeping with [building everything from source](philosophy.md#3-everything-is-built-from-source) |
 | Folder | The folder the app's icon is kept in on the home screen, if any |
-| Permissions | The areas of [the system channel](system-channel.md#permissions) the app may use. None, for every app a user can open |
+| Permissions | The areas of [the system channel](system-channel.md#permissions) the app may use: `apps`, `menu`, `systemUi`, `tools`, `settings`, `settingsEditor`, and `net`. Of the apps a user can open, the Calculator and the demos have none |
 
 The home apps have entries too: the launcher app's, with the `apps`
 permission, and the orchestrator's, with none. They are not among the
@@ -226,8 +244,11 @@ in `world.lock`
 ([Building and running WireOS](building-and-running.md#revisions)). The
 service starts a binary from its own directory, or from
 `WIREOS_APPS_DIR`, and an image from `images` beside that directory,
-`out/images`, or from `WIREOS_IMAGES_DIR`. Changing the list at runtime
-is planned.
+`out/images`, or from `WIREOS_IMAGES_DIR`. The list grows at runtime
+by AI-generated apps alone: each launcher service keeps a copy, to
+which an app that a model finished is added, or in which it is
+replaced, for that connection, and the launcher app is told with
+`apps.changed`.
 
 ## The sandbox
 
@@ -249,6 +270,16 @@ creates namespaces and starts the binary in them
 | The system channel | File descriptor 3, inherited the same way, for an app with a permission. No descriptor 3 for an app without, and no other descriptor for either: what the launcher service holds or inherited is closed before bubblewrap starts |
 | Lifetime | Killing bubblewrap kills everything in the sandbox, and so does the exit of the launcher service. Closing the app also kills everything in its cgroup |
 | Resources | A cgroup of its own, with at most 256 MiB of memory and no swap, 128 tasks, and one core of CPU time; no core file, and at most 1024 open files |
+
+The processes of the system's that are not apps, and an AI-generated
+app, are started in the same sandbox, with these differences:
+
+| Process | Differs in |
+|---|---|
+| An AI-generated app | Its files are its bundle, as `/app/app.js`, and the generator's Bun, as `/app/bun`, both read-only, and nothing else of the kit; its environment has `BUN_JSC_useJIT=0`, so it runs without a JIT ([design decision 35](design-decisions.md#35-a-model-writes-an-app-from-a-description-which-is-built-offline-and-runs-as-an-untrusted-app-without-a-jit)) |
+| The agent | The machine's network, and of `/etc` only what a resolver and TLS read: `resolv.conf`, `hosts`, `nsswitch.conf`, and the like, and the certificate authorities; its key comes on its standard input |
+| The fetcher | The same network and files as the agent, and the session's directory of pictures, writable, at `/images` |
+| The build | The kit, read-only at `/kit`, the sources, read-only, the bundle's directory, writable, and 16 MiB of `/tmp` in memory; no network; at most 90 s |
 
 Starting an app this way takes about 5 ms longer than starting its
 binary directly. Its cgroup adds no measurable time: making it,
