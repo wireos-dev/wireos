@@ -169,6 +169,12 @@ name may not have a dot, and puts it back for the call.
   model with the parameters it supports, and one without `tools` is
   refused, with the reason in the field's line and in the log. The
   three of [.config/README.md](../.config/README.md) support it.
+- **A refusal that passes is tried again**: too many requests (429)
+  or a provider down or busy (502, 503), after about 1, 2, and 4
+  seconds, each with jitter, or what `Retry-After` asks for up to 30
+  seconds. Any other refusal, and an error mid-answer, which may have
+  done part of its work, is said at once, in words the user can act
+  on, such as an account out of credits (402).
 - **The answer streams**, as server-sent events, so that the line under
   the field fills as the model writes.
 - **A system prompt of the system's** says which app this is, the date

@@ -14,6 +14,38 @@ export const OPENROUTER_URL = "https://openrouter.ai/api/v1";
 /** How long one request may take, streaming included. */
 export const REQUEST_TIMEOUT_MS = 120_000;
 
+/** How long to wait before each retry of a request that OpenRouter
+ * refused for a reason that passes (too many requests, a provider down
+ * or busy), doubling, each with jitter. Three retries wait about 7
+ * seconds in all, which a user waiting on the field can bear. */
+export const RETRY_DELAYS_MS: readonly number[] = [1000, 2000, 4000];
+
+/** The codes of refusals that pass and are worth a retry. A timeout
+ * (408) is not: it has made the user wait long enough already. */
+const PASSING = new Set([429, 502, 503]);
+
+/** The longest wait a `Retry-After` may ask for; one longer is not
+ * waited for, and the refusal is said. */
+const MAX_RETRY_AFTER_MS = 30_000;
+
+/** How long to wait before a retry: the delay with jitter, from half of
+ * it to all of it, so that agents refused together do not come back
+ * together; or what `Retry-After` asks for, if longer. Undefined if it
+ * asks for more than {@link MAX_RETRY_AFTER_MS}. */
+export function retryWait(
+  delayMs: number,
+  retryAfter: string | null,
+  random: number = Math.random(),
+): number | undefined {
+  const jittered = delayMs / 2 + (random * delayMs) / 2;
+  const seconds = retryAfter === null ? Number.NaN : Number(retryAfter);
+  if (!Number.isFinite(seconds) || seconds < 0) {
+    return jittered;
+  }
+  const asked = seconds * 1000;
+  return asked > MAX_RETRY_AFTER_MS ? undefined : Math.max(jittered, asked);
+}
+
 /** The most text of a completion that is kept: a reply is a few
  * sentences. */
 const MAX_TEXT = 64 * 1024;
@@ -137,6 +169,8 @@ export interface OpenRouterOptions {
   readonly baseUrl?: string;
   /** What makes the requests: `fetch`, or a test's. */
   readonly fetch?: typeof fetch;
+  /** The waits before retries: {@link RETRY_DELAYS_MS}, or a test's. */
+  readonly retryDelaysMs?: readonly number[];
 }
 
 /** A client of OpenRouter, with one key. */
@@ -144,14 +178,41 @@ export class OpenRouter {
   private readonly apiKey: string;
   private readonly baseUrl: string;
   private readonly fetch: typeof fetch;
+  private readonly retryDelaysMs: readonly number[];
 
   constructor(options: OpenRouterOptions) {
     this.apiKey = options.apiKey;
     this.baseUrl = (options.baseUrl ?? OPENROUTER_URL).replace(/\/$/, "");
     this.fetch = options.fetch ?? fetch;
+    this.retryDelaysMs = options.retryDelaysMs ?? RETRY_DELAYS_MS;
   }
 
+  /** Sends a request, and again after a wait while OpenRouter refuses
+   * it for a reason that passes. Only a refused request is sent again:
+   * one that failed mid-answer may have done part of its work. */
   private async send(path: string, body?: object): Promise<Response> {
+    for (let attempt = 0; ; attempt++) {
+      const response = await this.sendOnce(path, body);
+      const delay = this.retryDelaysMs[attempt];
+      if (response.ok || !PASSING.has(response.status) || delay === undefined) {
+        if (!response.ok) {
+          throw new OpenRouterError(await refusal(response));
+        }
+        return response;
+      }
+      const wait = retryWait(delay, response.headers.get("retry-after"));
+      if (wait === undefined) {
+        throw new OpenRouterError(await refusal(response));
+      }
+      await response.body?.cancel();
+      console.error(
+        `agent: OpenRouter answered ${response.status}; trying again in ${Math.round(wait)} ms`,
+      );
+      await Bun.sleep(wait);
+    }
+  }
+
+  private async sendOnce(path: string, body?: object): Promise<Response> {
     const init: RequestInit = {
       method: body === undefined ? "GET" : "POST",
       headers: {
@@ -170,9 +231,6 @@ export class OpenRouter {
     } catch (error) {
       const why = error instanceof Error ? error.message : String(error);
       throw new OpenRouterError(`OpenRouter cannot be reached: ${why}`);
-    }
-    if (!response.ok) {
-      throw new OpenRouterError(await refusal(response));
     }
     return response;
   }

@@ -77,6 +77,9 @@ one-line summary.
   on, with OpenRouter's own: an account out of credits (402), an
   invalid key, moderation, a timeout, too many requests, or a model
   that is down, whether the request is refused or fails mid-answer.
+  Too many requests (429), or a provider down or busy (502, 503), is
+  tried again up to three times, after about 1, 2, and 4 seconds with
+  jitter, or as `Retry-After` asks.
 - Notes' system menu leaves the text's format, style, and lists to the
   toolbar, and keeps the note's commands and undo and redo: one system
   menu holds what a Mac spreads over the menus of its menu bar, and

@@ -1,5 +1,10 @@
 import { afterEach, expect, test } from "bun:test";
-import { explained, OpenRouter, OpenRouterError } from "../src/openrouter.ts";
+import {
+  explained,
+  OpenRouter,
+  OpenRouterError,
+  retryWait,
+} from "../src/openrouter.ts";
 import { type FakeOpenRouter, fakeOpenRouter } from "./fake.ts";
 
 const KEY = "sk-or-v1-fake";
@@ -105,6 +110,102 @@ test("a refusal for want of credits says so", async () => {
   } finally {
     refusing.stop(true);
   }
+});
+
+/** A server that answers with each status in turn, then with a model
+ * list, and counts what it was asked. */
+function refusingThen(
+  statuses: readonly number[],
+  headers: Record<string, string> = {},
+) {
+  let asked = 0;
+  const server = Bun.serve({
+    port: 0,
+    fetch: () => {
+      const status = statuses[asked];
+      asked += 1;
+      return status === undefined
+        ? Response.json({
+            data: [
+              { id: "m/x", name: "M: X", supported_parameters: ["tools"] },
+            ],
+          })
+        : Response.json(
+            { error: { code: status, message: "busy" } },
+            { status, headers },
+          );
+    },
+  });
+  return { server, asked: () => asked };
+}
+
+test("too many requests are tried again, and then answered", async () => {
+  const { server, asked } = refusingThen([429, 503]);
+  try {
+    const openrouter = new OpenRouter({
+      apiKey: KEY,
+      baseUrl: `http://127.0.0.1:${server.port}`,
+      retryDelaysMs: [0, 0, 0],
+    });
+    expect((await openrouter.model("m/x")).name).toBe("X");
+    expect(asked()).toBe(3);
+  } finally {
+    server.stop(true);
+  }
+});
+
+test("retries end, and the last refusal is said", async () => {
+  const { server, asked } = refusingThen([429, 429, 429, 429, 429]);
+  try {
+    const openrouter = new OpenRouter({
+      apiKey: KEY,
+      baseUrl: `http://127.0.0.1:${server.port}`,
+      retryDelaysMs: [0, 0],
+    });
+    await expect(openrouter.model("m/x")).rejects.toThrow("Too many requests");
+    expect(asked()).toBe(3);
+  } finally {
+    server.stop(true);
+  }
+});
+
+test("a refusal that does not pass is not tried again", async () => {
+  const { server, asked } = refusingThen([402]);
+  try {
+    const openrouter = new OpenRouter({
+      apiKey: KEY,
+      baseUrl: `http://127.0.0.1:${server.port}`,
+      retryDelaysMs: [0, 0, 0],
+    });
+    await expect(openrouter.model("m/x")).rejects.toThrow("out of credits");
+    expect(asked()).toBe(1);
+  } finally {
+    server.stop(true);
+  }
+});
+
+test("a Retry-After too long is not waited for", async () => {
+  const { server, asked } = refusingThen([429], { "Retry-After": "3600" });
+  try {
+    const openrouter = new OpenRouter({
+      apiKey: KEY,
+      baseUrl: `http://127.0.0.1:${server.port}`,
+      retryDelaysMs: [0, 0, 0],
+    });
+    await expect(openrouter.model("m/x")).rejects.toThrow("Too many requests");
+    expect(asked()).toBe(1);
+  } finally {
+    server.stop(true);
+  }
+});
+
+test("the wait before a retry has jitter, and heeds Retry-After", () => {
+  expect(retryWait(1000, null, 0)).toBe(500);
+  expect(retryWait(1000, null, 1)).toBe(1000);
+  expect(retryWait(1000, "5", 0.5)).toBe(5000);
+  expect(retryWait(1000, "0", 1)).toBe(1000);
+  expect(retryWait(1000, "a date", 0)).toBe(500);
+  expect(retryWait(1000, "31", 0)).toBeUndefined();
 });
 
 test("a server that cannot be reached is said", async () => {
