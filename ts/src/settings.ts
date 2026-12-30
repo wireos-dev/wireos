@@ -186,11 +186,25 @@ export interface SettingInfo {
    * how many there are, and the title of "". */
   readonly choiceCount?: number;
   readonly enumDefaultTitle?: string;
+  /** The choices that are shown and cannot be chosen now, and why, as
+   * the models a public demo does not offer on the server's key. */
+  readonly unavailable?: readonly string[];
+  readonly unavailableNote?: string;
+}
+
+/** Whose OpenRouter API key the model is asked with, as the system's
+ * page says it: the user's own, for this connection, and whether the
+ * server has one. Never the key itself. */
+export interface ApiKeyState {
+  readonly own: boolean;
+  readonly server: boolean;
 }
 
 /** An app's settings. */
 export interface AppSettings extends SettingsApp {
   readonly settings: readonly SettingInfo[];
+  /** On the system's page only. */
+  readonly apiKey?: ApiKeyState;
 }
 
 /** A page of the choices of a setting. */
@@ -325,7 +339,7 @@ function settingInfo(value: unknown): SettingInfo {
     value: value["value"],
     isSet: value["isSet"],
   };
-  for (const name of ["description", "enumDefaultTitle"]) {
+  for (const name of ["description", "enumDefaultTitle", "unavailableNote"]) {
     if (value[name] !== undefined) {
       info[name] = text(value[name], `${name} of ${key}`);
     }
@@ -345,7 +359,7 @@ function settingInfo(value: unknown): SettingInfo {
       info[name] = bound;
     }
   }
-  for (const name of ["enum", "enumTitles"]) {
+  for (const name of ["enum", "enumTitles", "unavailable"]) {
     if (value[name] !== undefined) {
       info[name] = strings(value[name], `${name} of ${key}`);
     }
@@ -362,6 +376,21 @@ function settingInfo(value: unknown): SettingInfo {
     info["enumPreviews"] = enumPreviews;
   }
   return info as unknown as SettingInfo;
+}
+
+/** What the system's page says of the key, if it says anything. */
+function apiKeyState(value: unknown): ApiKeyState | undefined {
+  if (value === undefined) {
+    return undefined;
+  }
+  if (
+    !isObject(value) ||
+    typeof value["own"] !== "boolean" ||
+    typeof value["server"] !== "boolean"
+  ) {
+    throw new InvalidResult("apiKey is not what is known of the key");
+  }
+  return { own: value["own"], server: value["server"] };
 }
 
 /** What the Settings app hears: `key` of `app` is `value` now. */
@@ -385,6 +414,11 @@ export interface SettingsEditorArea {
   setFor(app: string, key: string, value: SettingValue): Promise<void>;
   resetFor(app: string, key: string): Promise<void>;
   resetApp(app: string): Promise<void>;
+  /** Gives the user's own OpenRouter API key, which the system keeps in
+   * memory for this connection only. */
+  setApiKey(apiKey: string): Promise<void>;
+  /** Takes the user's own key back. */
+  clearApiKey(): Promise<void>;
   onChanged(handler: SettingsEditorHandler): void;
 }
 
@@ -410,9 +444,11 @@ export class SettingsEditor implements SettingsEditorArea {
     if (!isObject(result) || !Array.isArray(result["settings"])) {
       throw new InvalidResult("the settings are not a list");
     }
+    const key = apiKeyState(result["apiKey"]);
     return {
       ...settingsApp(result),
       settings: result["settings"].map(settingInfo),
+      ...(key === undefined ? {} : { apiKey: key }),
     };
   }
 
@@ -450,6 +486,14 @@ export class SettingsEditor implements SettingsEditorArea {
   /** Restores the defaults of every setting of `app`. */
   async resetApp(app: string): Promise<void> {
     await this.channel.request("settings.resetApp", { app });
+  }
+
+  async setApiKey(apiKey: string): Promise<void> {
+    await this.channel.request("settings.setApiKey", { apiKey });
+  }
+
+  async clearApiKey(): Promise<void> {
+    await this.channel.request("settings.clearApiKey", {});
   }
 
   /** Has `handler` called with each change to any app's settings. */

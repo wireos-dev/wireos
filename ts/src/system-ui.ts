@@ -64,6 +64,9 @@ export interface PromptExchange {
   readonly done: readonly string[];
   /** Whether the prompt failed; the reply says why. */
   readonly failed: boolean;
+  /** What the system adds after the exchange, such as that another
+   * model may do better when writing an app failed. */
+  readonly hint?: string;
 }
 
 /** Where an app's conversation stands: nothing runs, the agent works,
@@ -105,6 +108,9 @@ export interface PromptView {
    * app for a model to write (design decision 35); else the field is
    * under the open app. */
   readonly place?: "home";
+  /** Whether there is no OpenRouter API key: the field is then shown
+   * grayed out, says so, and takes no prompt. */
+  readonly keyMissing?: boolean;
 }
 
 /** The modifier that the shortcuts of the system menu are pressed with, the
@@ -253,12 +259,14 @@ function exchangeOf(value: unknown): PromptExchange {
     throw new NotAMenu();
   }
   const doing = value["doing"];
+  const hint = value["hint"];
   return {
     prompt: textOf(value["prompt"]),
     reply: textOf(value["reply"]),
     ...(doing === undefined ? {} : { doing: textOf(doing, 400) }),
     done: value["done"].map((done: unknown) => textOf(done, 400)),
     failed: value["failed"] === true,
+    ...(hint === undefined ? {} : { hint: textOf(hint, 400) }),
   };
 }
 
@@ -325,6 +333,7 @@ function promptOf(value: unknown): PromptView | undefined {
     exchanges: value["exchanges"].map(exchangeOf),
     ...(usage === undefined ? {} : { usage }),
     total: { cost: total["cost"], requests: total["requests"] },
+    ...(value["keyMissing"] === true ? { keyMissing: true } : {}),
   };
 }
 

@@ -156,6 +156,8 @@ test("the Settings app lists apps, reads one's settings, and changes them", asyn
   void editor.setFor("notes", "fontSize", 22);
   void editor.resetFor("notes", "fontSize");
   void editor.resetApp("notes");
+  void editor.setApiKey("sk-or-v1-mine");
+  void editor.clearApiKey();
   const methods = (
     service.received() as { method: string; params: unknown }[]
   ).map((request) => [request.method, request.params]);
@@ -169,6 +171,8 @@ test("the Settings app lists apps, reads one's settings, and changes them", asyn
     ["settings.setFor", { app: "notes", key: "fontSize", value: 22 }],
     ["settings.resetFor", { app: "notes", key: "fontSize" }],
     ["settings.resetApp", { app: "notes" }],
+    ["settings.setApiKey", { apiKey: "sk-or-v1-mine" }],
+    ["settings.clearApiKey", {}],
   ]);
   const heard: unknown[] = [];
   editor.onChanged((app, key, value) => heard.push([app, key, value]));
@@ -258,4 +262,46 @@ test("the Settings app is given the previews of choices, checked", async () => {
     await expect(refused).rejects.toBeInstanceOf(InvalidResult);
   }
   await settle();
+});
+
+test("the system's page says whose key is used and what cannot be chosen", async () => {
+  const service = new Service();
+  const editor = new SettingsEditor(new SystemChannel(service.connect));
+  const system = editor.app("system");
+  const model = {
+    key: "model",
+    title: "Model",
+    type: "string" as const,
+    enum: ["openai/gpt-6-luna", "anthropic/claude-opus-5.6"],
+    default: "openai/gpt-6-luna",
+    value: "openai/gpt-6-luna",
+    isSet: false,
+    unavailable: ["anthropic/claude-opus-5.6"],
+    unavailableNote: "unavailable in demo mode",
+  };
+  service.send({
+    id: 1,
+    result: {
+      app: "system",
+      name: "System",
+      color: "#8e8e93",
+      settings: [model],
+      apiKey: { own: false, server: true },
+    },
+  });
+  const page = await system;
+  expect(page.settings).toEqual([model]);
+  expect(page.apiKey).toEqual({ own: false, server: true });
+  const bad = editor.app("system");
+  service.send({
+    id: 2,
+    result: {
+      app: "system",
+      name: "System",
+      color: "#8e8e93",
+      settings: [],
+      apiKey: "sk",
+    },
+  });
+  await expect(bad).rejects.toThrow("apiKey");
 });
