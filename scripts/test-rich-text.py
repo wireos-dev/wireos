@@ -1155,6 +1155,111 @@ def _(e):
     e.expect("# T\n## a\nb")
 
 
+@scenario("a tool tapped after the editor lost the focus formats the note without it", variants=TAPS)
+def _(e):
+    # Formatting needs no keyboard: on an iPad, dismissing the on-screen
+    # keyboard takes the focus from the editor without a press, and a
+    # tool tapped then formats the note where its selection was, and
+    # leaves the focus out of the editor, so that no keyboard comes up.
+    lines(e, "a", "b")
+    e.caret("a")
+    e.page.evaluate("() => __rt.editor().blur()")
+    e.settle()
+    for tool, expected in (("heading", "# T\n## a\nb"), ("body", None), ("checklist", "# T\n- [ ] a\nb")):
+        e.tool(tool)
+        if expected:
+            e.expect(expected)
+        if e.page.evaluate("() => document.activeElement === __rt.editor()"):
+            raise Failure(f"{tool} gave the editor the focus; what happened last: {e.log()}")
+
+
+# What the display draws of the editor's selection while the editor has
+# not the focus: the text of each range of its gray highlights, and the
+# gray caret's box on the screen, left, top, and height, if it is drawn.
+UNFOCUSED = """() => {
+  const ranges = [];
+  for (const name of ['viewwire-unfocused-light', 'viewwire-unfocused-dark']) {
+    for (const range of CSS.highlights.get(name) ?? []) ranges.push(range.toString());
+  }
+  const overlay = document.querySelector('.viewwire-rich-unfocused');
+  const caret = overlay?.querySelector('.viewwire-rich-caret');
+  const drawn = !!caret && getComputedStyle(overlay).display !== 'none'
+    && getComputedStyle(caret).display !== 'none';
+  const box = drawn ? caret.getBoundingClientRect() : null;
+  return {
+    focused: document.activeElement === __rt.editor(),
+    ranges,
+    caret: box && [box.left, box.top, box.height],
+  };
+}"""
+
+# How far, in CSS pixels, the gray caret may be from where the browser
+# puts the real one: less than one, picked to allow for rounding of the
+# field's transform.
+CARET_SLACK = 1.0
+
+
+def unfocused(e):
+    """What the display draws of the editor's selection out of focus,
+    checked to be drawn only then."""
+    got = e.page.evaluate(UNFOCUSED)
+    if got["focused"] and (got["ranges"] or got["caret"]):
+        raise Failure(f"the editor has the focus, and its selection is still drawn in gray: {got}")
+    return got
+
+
+@scenario("a selection out of focus is drawn in gray, and a tool applies to it", variants=TAPS)
+def _(e):
+    # macOS draws the selection of a window not in front in gray; an
+    # iPad draws none outside the field with the focus, where a tool of
+    # the toolbar still applies.
+    lines(e, "a word b")
+    e.select("word")
+    e.tap_at(*TOOLBAR_GAP)
+    e.settle()
+    got = unfocused(e)
+    if got["focused"] or got["ranges"] != ["word"] or got["caret"]:
+        raise Failure(f"expected 'word' in gray with the editor unfocused, got {got}: {e.html()!r}")
+    # Notes gives the focus back to an editor that was edited when the
+    # toolbar was pressed, which takes the gray away.
+    e.tool("bold")
+    e.expect("# T\na **word** b")
+    unfocused(e)
+    # Dismissing an iPad's on-screen keyboard takes the focus without a
+    # press, and a tool then leaves the editor without it.
+    e.select("word")
+    e.page.evaluate("() => __rt.editor().blur()")
+    e.settle()
+    e.tool("italic")
+    e.expect("# T\na ***word*** b")
+    got = unfocused(e)
+    if got["focused"] or got["ranges"] != ["word"]:
+        raise Failure(f"expected 'word' still in gray after italic, got {got}: {e.html()!r}")
+    e.tap_text("b")
+    got = unfocused(e)
+    if not got["focused"]:
+        raise Failure(f"a tap on the text did not focus the editor: {got}")
+
+
+@scenario("a caret out of focus is drawn as a gray line, where a tool applies", variants=TAPS)
+def _(e):
+    lines(e, "a", "b")
+    e.caret("a")
+    where = e.page.evaluate(
+        "() => { const r = getSelection().getRangeAt(0).getBoundingClientRect(); return [r.left, r.top, r.height]; }"
+    )
+    e.tap_at(*TOOLBAR_GAP)
+    e.settle()
+    got = unfocused(e)
+    if got["focused"] or got["ranges"] or not got["caret"]:
+        raise Failure(f"expected a gray caret with the editor unfocused, got {got}: {e.html()!r}")
+    if any(abs(a - b) > CARET_SLACK for a, b in zip(got["caret"], where)):
+        raise Failure(f"the gray caret is at {got['caret']}, the caret was at {where}")
+    e.tool("heading")
+    e.expect("# T\n## a\nb")
+    unfocused(e)
+
+
 @scenario("the editor stays over its place when the page scrolls", variants=TAPS)
 def _(e):
     # With its on-screen keyboard, iOS Safari scrolls the page to show the
