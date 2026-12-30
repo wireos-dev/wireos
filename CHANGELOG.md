@@ -221,6 +221,10 @@ one-line summary.
 
 ### Fixed
 
+- An AI-generated app opened right after it was made no longer shows
+  an empty conversation above its field, left open from the home
+  screen's.
+
 - On an iPhone, the page no longer stays zoomed in, clipped on every
   side, after the home screen's "Create an app for me…" field or any
   other text field had the focus and the keyboard was dismissed: ViewWire's

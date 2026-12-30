@@ -511,3 +511,32 @@ test("while the model works, the line says the time and the tokens so far", () =
     "anthropic/claude-sonnet-5.6 \u00b7 42 s \u00b7 ~12,345 tokens",
   );
 });
+
+test("an app opened after another's conversation was open shows its field closed", () => {
+  const harness = new Harness();
+  const home = {
+    ...view("working", [exchange("a daylight app", "")]),
+    app: { name: "New app", color: 0x5e5ce6 },
+    place: "home" as const,
+    height: 96,
+  };
+  show(harness, home);
+  // Done, with a reply too long for the line: the conversation stays open.
+  const reply =
+    "Daylight is on your home screen with the hours of daylight for each month of the year in San Francisco.";
+  show(harness, {
+    ...home,
+    state: "idle",
+    exchanges: [exchange("a daylight app", reply)],
+    usage: USAGE,
+  });
+  expect(harness.texts()).toContain("\u2715");
+  // The app it made opens, with a field of no conversation yet.
+  show(harness, {
+    ...view("idle"),
+    app: { name: "Daylight", color: 0x0e7490 },
+    place: "change",
+  });
+  expect(harness.texts()).not.toContain("\u2715");
+  expect(harness.texts()).toContain("anthropic/claude-sonnet-5.6");
+});

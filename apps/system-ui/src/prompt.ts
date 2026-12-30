@@ -269,8 +269,11 @@ export class PromptArea {
     }
     const otherApp = before?.app.name !== next.app.name;
     if (otherApp) {
+      // Another app's field starts closed: what was open was the other
+      // conversation, such as the home screen's that made this app.
       this.draft = "";
       this.refusal = undefined;
+      this.expanded = false;
     }
     const asks = next.appAsks === true;
     const asked = !otherApp && before?.appAsks === true;
