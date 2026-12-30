@@ -28,10 +28,10 @@ pub const SYSTEM: &str = "system";
 pub const MODEL: &str = "model";
 
 /// The models of [`MODEL`] that a public demo offers on the server's
-/// key, the cheapest: GPT-6 Luna, the default, and DeepSeek V4.1 Flash,
-/// which costs less still. The others are shown and cannot be chosen
-/// there unless the user gave their own key (design decision 36).
-pub const DEMO_MODELS: [&str; 2] = ["openai/gpt-6-luna", "deepseek/deepseek-v4.1-flash"];
+/// key, the cheapest: DeepSeek V4.1 Flash, the default, and GPT-6 Luna.
+/// The others are shown and cannot be chosen there unless the user gave
+/// their own key (design decision 36).
+pub const DEMO_MODELS: [&str; 2] = ["deepseek/deepseek-v4.1-flash", "openai/gpt-6-luna"];
 
 /// Why a model not in [`DEMO_MODELS`] cannot be chosen on a demo, as the
 /// Settings app shows it after the model's title.

@@ -389,12 +389,13 @@ api_key = "sk-or-v1-..."
 Which model is asked is not in it: it is the system's setting Model,
 under System in the Settings app
 ([design decision 36](design-decisions.md#36-the-model-is-a-setting-of-the-system-and-the-file-keeps-only-the-key)),
-whose choices are GPT-6 Luna, `openai/gpt-6-luna`, the default, at
-$0.10 a million tokens in; DeepSeek V4.1 Flash,
-`deepseek/deepseek-v4.1-flash`, at $0.05 and $0.24, the cheapest; Claude Sonnet 5.6 and GPT-6.2 Sol, at $2 and $10 a million
+whose choices are DeepSeek V4.1 Flash,
+`deepseek/deepseek-v4.1-flash`, the default, at $0.05 and $0.24, the
+cheapest; GPT-6 Luna, `openai/gpt-6-luna`, at $0.10 a million tokens
+in; Claude Sonnet 5.6 and GPT-6.2 Sol, at $2 and $10 a million
 tokens in and out; Claude Opus 5.6, at $4 and $20; and Claude Fable 5.2
 and GPT-6.3 Astra, at $8 and $40. A public demo on the server's key
-offers GPT-6 Luna and DeepSeek V4.1 Flash alone: the others are shown grayed out, "(unavailable
+offers DeepSeek V4.1 Flash and GPT-6 Luna alone: the others are shown grayed out, "(unavailable
 in demo mode)", and the service refuses them, whatever the Settings app
 shows. The service
 reads it as it sends each prompt, which names the model to the agent,

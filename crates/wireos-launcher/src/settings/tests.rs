@@ -187,18 +187,18 @@ fn the_system_declares_only_the_model() {
 fn the_system_declares_the_model_each_choice_an_openrouter_id_with_a_title() {
     let system = system_declaration();
     let model = system.setting(MODEL).unwrap();
-    assert_eq!(model.default, json!("openai/gpt-6-luna"));
+    assert_eq!(model.default, json!("deepseek/deepseek-v4.1-flash"));
     let Kind::Choice { values, titles, .. } = &model.kind else {
         panic!("the model is a choice: {:?}", model.kind);
     };
-    assert_eq!(values[0], "openai/gpt-6-luna");
-    assert!(values.contains(&"deepseek/deepseek-v4.1-flash".to_owned()));
+    assert_eq!(values[0], "deepseek/deepseek-v4.1-flash");
+    assert!(values.contains(&"openai/gpt-6-luna".to_owned()));
     assert!(values.contains(&"anthropic/claude-sonnet-5.6".to_owned()));
     assert!(values.contains(&"anthropic/claude-opus-5.6".to_owned()));
     assert!(values.contains(&"anthropic/claude-fable-5.2".to_owned()));
     let titles = titles.as_ref().expect("titles");
     assert_eq!(titles.len(), values.len());
-    assert_eq!(titles[0], "GPT-6 Luna");
+    assert_eq!(titles[0], "DeepSeek V4.1 Flash");
     // Every ID is OpenRouter's form, the provider and the model.
     for value in values {
         let (provider, name) = value.split_once('/').expect("provider/model");
@@ -222,7 +222,7 @@ fn a_model_that_is_no_longer_a_choice_reads_as_the_default() {
     let settings = super::Settings::new(vec![system_declaration()], Box::new(store));
     assert_eq!(
         settings.value(SYSTEM, MODEL),
-        Some(json!("openai/gpt-6-luna"))
+        Some(json!("deepseek/deepseek-v4.1-flash"))
     );
     assert!(!settings.is_set(SYSTEM, MODEL));
 }

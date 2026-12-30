@@ -117,7 +117,7 @@ fn an_app_with_tools_has_the_field_under_it_and_is_shorter_by_it() {
     prompting.harness.open("calendar");
     let told = prompting.told().expect("told");
     assert_eq!(told["app"]["name"], "calendar");
-    assert_eq!(told["model"], "openai/gpt-6-luna");
+    assert_eq!(told["model"], "deepseek/deepseek-v4.1-flash");
     assert_eq!(told["height"], f64::from(PROMPT_HEIGHT));
     assert_eq!(told["state"], "idle");
     assert!(prompting.system_ui_shows());
@@ -168,7 +168,7 @@ fn the_users_own_key_is_the_agents_and_a_new_one_starts_it_again() {
     give_key(&mut prompting, Some(mine));
     let told = prompting.told().unwrap();
     assert_eq!(told["keyMissing"], false);
-    assert_eq!(told["model"], "openai/gpt-6-luna");
+    assert_eq!(told["model"], "deepseek/deepseek-v4.1-flash");
     assert!(!told.to_string().contains(mine));
     prompting.prompt("Lunch");
     let mut agent = prompting.harness.start.agent();
@@ -215,12 +215,18 @@ fn a_demo_asks_the_cheapest_model_on_the_servers_key_whatever_is_stored() {
     let service = &mut prompting.harness.service;
     // As if chosen with the user's own key, which was then taken back.
     service.settings.set(SYSTEM, MODEL, &opus).unwrap();
-    assert_eq!(service.model_to_ask().as_deref(), Some("openai/gpt-6-luna"));
+    assert_eq!(
+        service.model_to_ask().as_deref(),
+        Some("deepseek/deepseek-v4.1-flash")
+    );
     service.set_own_key(Some(crate::agent::ApiKey::new("sk-or-v1-mine").unwrap()));
     assert_eq!(service.model_to_ask().as_deref(), opus.as_str());
     // Taken back: the choice the demo does not offer is forgotten.
     service.set_own_key(None);
-    assert_eq!(service.model_to_ask().as_deref(), Some("openai/gpt-6-luna"));
+    assert_eq!(
+        service.model_to_ask().as_deref(),
+        Some("deepseek/deepseek-v4.1-flash")
+    );
     assert!(!service.settings.is_set(SYSTEM, MODEL));
 }
 
@@ -237,7 +243,7 @@ fn a_prompt_reaches_the_agent_with_its_app_and_the_agent_only_that_apps_tools() 
     // The model is named with each prompt, not once as the agent starts.
     assert!(first[0]["params"].get("model").is_none());
     assert_eq!(first[1]["method"], "agent.prompt");
-    assert_eq!(first[1]["params"]["model"], "openai/gpt-6-luna");
+    assert_eq!(first[1]["params"]["model"], "deepseek/deepseek-v4.1-flash");
     let prompt = first[1]["params"]["prompt"].as_u64().unwrap();
     assert_eq!(first[1]["id"], prompt);
     assert_eq!(

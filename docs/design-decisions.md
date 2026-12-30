@@ -1515,8 +1515,8 @@ app, Model under System, and not a line of `.config/openrouter.toml`.
 
 - **A choice among models**: an `enum` of OpenRouter's IDs in the
   system's declaration, `crates/wireos-launcher/src/settings/system.json`,
-  each with its title. GPT-6 Luna, `openai/gpt-6-luna`, then the cheapest, is
-  the default. A model was to be added once an experiment found it good
+  each with its title. GPT-6 Luna, `openai/gpt-6-luna`, then the cheapest, was
+  the default first. A model was to be added once an experiment found it good
   enough at the agent's CUJs and at writing apps; on 2026-12-30 the owner asked for Claude
   Sonnet 5.6, Claude Opus 5.6, and Claude Fable 5.2, and OpenAI's models
   of like price, GPT-6.2 Sol (as Sonnet, $2 and $10 a million tokens)
@@ -1525,10 +1525,16 @@ app, Model under System, and not a line of `.config/openrouter.toml`.
   then, and still need that experiment ([TODO](../TODO.md)). DeepSeek
   V4.1 Flash, `deepseek/deepseek-v4.1-flash`, the undated ID, at $0.05
   and $0.24, cheaper than Luna's $0.10, was added on 2026-12-30 too, at
-  the owner's request; GPT-6 Luna stays the default. The experiment
+  the owner's request; GPT-6 Luna stayed the default. The experiment
   [the agent's models, and its cache](experiments/agent-models-and-cache.md)
   compared the two, once each: Luna made the same five apps for a third
-  of DeepSeek's cost and passed 17 of 20 journeys against 15. The
+  of DeepSeek's cost and passed 17 of 20 journeys against 15. Later
+  on 2026-12-30 the owner made DeepSeek V4.1 Flash the default, for
+  now, after an app that needs real arithmetic, the moon's phase for
+  the next 7 days, came out right in 2 of DeepSeek's 3 apps and in none
+  of Luna's 3 ([the experiment](experiments/agent-models-and-cache.md#the-moons-phase-an-app-that-needs-real-arithmetic)).
+  DeepSeek finished 3 of 5 tries, so the default is to be weighed again
+  as more is measured. The
   dearer models are not measured yet, and stay offered: the owner
   decided so on 2026-12-30, answering
   [open question 12](open-questions.md#12-what-of-the-llm-integration-is-not-decided).

@@ -62,6 +62,10 @@ fn answer(mut stream_: TcpStream, scripts: &Mutex<Vec<Scripted>>, asked: &Mutex<
     reader.read_exact(&mut body).unwrap();
     let (kind, reply) = if path.ends_with("/models") {
         let models = json!({"data": [{
+            "id": "deepseek/deepseek-v4.1-flash",
+            "name": "DeepSeek: DeepSeek V4.1 Flash",
+            "supported_parameters": ["tools"],
+        }, {
             "id": "openai/gpt-6-luna",
             "name": "OpenAI: GPT-6 Luna",
             "supported_parameters": ["tools"],

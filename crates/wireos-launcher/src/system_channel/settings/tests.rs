@@ -485,17 +485,17 @@ fn a_demo_on_the_servers_key_offers_the_cheapest_models_alone_and_says_why() {
     assert!(failure.message.contains("unavailable in demo mode"));
     assert_eq!(
         settings.value(SYSTEM, MODEL),
+        Some(json!("deepseek/deepseek-v4.1-flash"))
+    );
+    let luna = json!({"app": "system", "key": "model", "value": "openai/gpt-6-luna"});
+    assert!(edit_with(&mut settings, "setFor", luna, DEMO).is_ok());
+    assert_eq!(
+        settings.value(SYSTEM, MODEL),
         Some(json!("openai/gpt-6-luna"))
     );
     let deepseek =
         json!({"app": "system", "key": "model", "value": "deepseek/deepseek-v4.1-flash"});
     assert!(edit_with(&mut settings, "setFor", deepseek, DEMO).is_ok());
-    assert_eq!(
-        settings.value(SYSTEM, MODEL),
-        Some(json!("deepseek/deepseek-v4.1-flash"))
-    );
-    let luna = json!({"app": "system", "key": "model", "value": "openai/gpt-6-luna"});
-    assert!(edit_with(&mut settings, "setFor", luna, DEMO).is_ok());
 
     // With the user's own key, or off a demo, every model may be chosen.
     let own = KeyState { own: true, ..DEMO };

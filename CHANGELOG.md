@@ -186,6 +186,11 @@ one-line summary.
 
 ### Changed
 
+- The default model is DeepSeek V4.1 Flash, for now, in place of GPT-6
+  Luna: of an app that needs real arithmetic, the moon's phase for the
+  next 7 days, it got 2 of 3 right and Luna none. Both stay offered on
+  the demo.
+
 - On a phone everything is drawn half as large again: ViewWire's web
   display draws at 3 device pixels per logical pixel there, and at 2
   elsewhere, chosen once when the page loads from a coarse pointer that
