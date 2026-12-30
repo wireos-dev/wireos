@@ -483,7 +483,15 @@ and run on Bun, each built into one executable
   names, and no others, and give it storage for each user. An
   AI-generated app reaches the hosts it declared and the user allowed,
   through the area `net`; the other apps have no network. (P2)
-- [ ] Step 5: filter the system calls an app may make, with seccomp. (P2)
+- [ ] Step 5, for the Terminal first: a seccomp filter of its own, a
+  denylist after Docker's default profile, so that agents that need a
+  shell, such as OpenClaw and Hermes Agent, still run in it; a program
+  that needs a blocked call may break for now. It is the weakest point
+  of security, as the README warns. Asked by the owner on 2026-12-30,
+  worked on in `~/Code/wireos-0.9.1`, branch `0.9.1/seccomp`. (P1)
+- [ ] Step 5: filter the system calls an app may make, with seccomp,
+  an allowlist for the native and AI-generated apps, whose calls are
+  few and known. (P2)
 - [ ] Decide which Linux user each process runs as
   ([open question 2](docs/open-questions.md#2-which-linux-user-does-each-process-run-as)). (P2)
 
