@@ -201,7 +201,10 @@ Work on a port itself is in
   and take the themes out of its system menu (0.8.1). (P1)
 - [x] Let the system UI scroll a system menu taller than the screen
   (0.9). (P1)
-- [ ] Show that a tall system menu scrolls, with a fade at its edge, and
+- [ ] Show that a tall system menu scrolls, with a fade at its edge (a
+  layer over the rows at the edge, whose `background_gradient` goes from
+  clear to the panel's color, so that the rows fade under it; it takes
+  no pointer, and shows only while there is more to scroll to), and
   scroll the item the arrow keys highlight into view, which needs a
   scroll-into-view in ViewWire; end a label too long for the system
   menu with an ellipsis. No system menu is so tall since Notes' left
