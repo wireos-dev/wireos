@@ -26,10 +26,12 @@ pub const MODEL_CONFIG_VARIABLE: &str = "WIREOS_MODEL_CONFIG";
 /// user's prompts and the apps' data.
 pub const TRACE_VARIABLE: &str = "WIREOS_AGENT_TRACE";
 
-/// The variable that turns on, with `1`, the experiment of the nudge to
-/// write: a round of writing an app that has reasoned past two thirds of
-/// its cap with nothing written is ended there, and the model told to
-/// write (docs/experiments/write-nudge.md). For experiments only.
+/// The variable that turns off, with `0`, the nudge to write: a round of
+/// writing an app that has reasoned past two thirds of its cap with
+/// nothing written is ended there, and the model told to write. It is on
+/// by default, the owner decided on 2026-12-31, after it took a third
+/// fewer rounds and less time with no app lost
+/// (docs/experiments/write-nudge.md); `0` is for comparing without it.
 pub const WRITE_NUDGE_VARIABLE: &str = "WIREOS_AGENT_WRITE_NUDGE";
 
 /// The variable that names the model to ask, for the field under an app
@@ -136,11 +138,11 @@ impl ModelConfig {
                     );
                 }
                 config.write_nudge =
-                    std::env::var_os(WRITE_NUDGE_VARIABLE).is_some_and(|value| value == "1");
-                if config.write_nudge {
+                    !std::env::var_os(WRITE_NUDGE_VARIABLE).is_some_and(|value| value == "0");
+                if !config.write_nudge {
                     eprintln!(
-                        "{WRITE_NUDGE_VARIABLE}=1: a long round of writing an app is ended \
-                         and the model told to write"
+                        "{WRITE_NUDGE_VARIABLE}=0: a long round of writing an app is not \
+                         ended to tell the model to write"
                     );
                 }
                 Some(config)
@@ -227,7 +229,7 @@ impl ModelConfig {
             api_key,
             base_url,
             trace: false,
-            write_nudge: false,
+            write_nudge: true,
             model: None,
             ignored,
         })
@@ -249,7 +251,7 @@ impl ModelConfig {
                 api_key: key.clone(),
                 base_url: None,
                 trace: false,
-                write_nudge: false,
+                write_nudge: true,
                 model: None,
                 ignored: Vec::new(),
             },
@@ -331,6 +333,8 @@ mod tests {
         assert_eq!(config.base_url, None);
         assert_eq!(config.model, None);
         assert!(config.ignored.is_empty());
+        // The nudge to write is on unless WIREOS_AGENT_WRITE_NUDGE=0.
+        assert!(config.write_nudge);
     }
 
     #[test]

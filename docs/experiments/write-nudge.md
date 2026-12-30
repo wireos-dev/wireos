@@ -8,7 +8,7 @@ be ended and the model told to write the code now. Compared with
 
 ## What it does
 
-With `WIREOS_AGENT_WRITE_NUDGE=1`, which the launcher service passes
+With `WIREOS_AGENT_WRITE_NUDGE=1` (now the default; `0` turns it off), which the launcher service passes
 to the agent in `agent.start`, a round of writing an app that has
 streamed reasoning for two thirds of its cap, 21,333 of 32,000 tokens
 (`WRITE_AT`), with no text and no tool call yet, is ended by the agent:
@@ -73,8 +73,9 @@ Here the model has tools: `build_and_try` tests what it wrote.
   its summaries are counted, and it never neared its cap. Its
   differences, $0.051 against $0.069, are a model's from one run to the
   next.
-- One run of each: a direction, not a proof. Whether it becomes the
-  default is for the owner.
+- One run of each: a direction, not a proof. The owner made it the
+  default on 2026-12-31, as the risk is low: `WIREOS_AGENT_WRITE_NUDGE=0`
+  turns it off, to compare without it.
 
 ## Results
 

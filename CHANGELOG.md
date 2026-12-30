@@ -23,6 +23,15 @@ one-line summary.
   in its arguments is not made, and the model is told so. The agent's
   trace says why each response ended and which provider sent it
   ([the experiment](docs/experiments/cut-off-rounds.md)).
+- The agent ends a round of writing an app that has reasoned past two
+  thirds of its cap with nothing written, and tells the model to write
+  the code now: on by default, `WIREOS_AGENT_WRITE_NUDGE=0` turns it
+  off ([the experiment](docs/experiments/write-nudge.md)).
+- Notes' toolbar shows whenever a note is open, not only while the
+  note is edited: on an iPad, dismissing the on-screen keyboard took
+  every formatting button away and left only Delete. A tool tapped
+  while the note is not edited formats it at its last selection
+  without focusing the editor, so that no keyboard comes up for it.
 - On a phone held upright, the home screen has four icons to a row, as
   iOS's has, each sized to fit the width: 60 points on a screen 390
   wide, with labels of 12. The launcher app tells a phone held upright

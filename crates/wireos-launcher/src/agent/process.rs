@@ -161,7 +161,7 @@ mod tests {
         assert_eq!(start["method"], "agent.start");
         assert_eq!(
             start["params"],
-            json!({"apiKey": "sk-test", "baseUrl": "http://x"})
+            json!({"apiKey": "sk-test", "baseUrl": "http://x", "writeNudge": true})
         );
         agent.send(br#"{"jsonrpc":"2.0","method":"x"}"#);
         assert_eq!(wait(&mut agent).unwrap()["method"], "x");
@@ -184,13 +184,16 @@ mod tests {
     fn the_nudge_to_write_is_said_in_agent_start_only_when_it_is_on() {
         let mut command = Command::new("sh");
         command.args(["-c", "exec cat >&0"]);
-        let mut plain = AgentLink::spawn(&mut command, None, &config()).unwrap();
-        let start = wait(&mut plain).unwrap();
-        assert!(start["params"].get("writeNudge").is_none());
-        let nudged = ModelConfig {
-            write_nudge: true,
+        let plain_config = ModelConfig {
+            write_nudge: false,
             ..config()
         };
+        let mut plain = AgentLink::spawn(&mut command, None, &plain_config).unwrap();
+        let start = wait(&mut plain).unwrap();
+        assert!(start["params"].get("writeNudge").is_none());
+        // On unless the variable turned it off.
+        let nudged = config();
+        assert!(nudged.write_nudge);
         let mut command = Command::new("sh");
         command.args(["-c", "exec cat >&0"]);
         let mut agent = AgentLink::spawn(&mut command, None, &nudged).unwrap();
