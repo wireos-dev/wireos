@@ -232,6 +232,15 @@ class Wheel:
 
 
 @dataclass
+class Resize:
+    """Makes the page this many CSS pixels wide and high, as a window
+    that is resized."""
+
+    width: int
+    height: int
+
+
+@dataclass
 class Idle:
     """Lets `seconds` of real time pass without the page's time passing,
     drawing what arrives: for a process that takes longer to start, or to
@@ -269,6 +278,26 @@ CALENDAR_WEEK = (106, 78)
 # The bar's menu button, at its right end: MENU_BUTTON_WIDTH and
 # BAR_HEIGHT in crates/wireos-launcher/src/service.
 MENU_BUTTON = (VIEWPORT["width"] - 32, 24)
+
+
+# The viewports of the scenes that are not drawn in VIEWPORT, and the
+# size a scene resizes its window to: as wide,
+# so that the home screen and the bar are laid out as there, but too
+# short for the system menu. A phone in landscape is about 390 high,
+# less its browser's toolbars.
+SHORT = {"width": VIEWPORT["width"], "height": 280}
+SHORTER = {"width": VIEWPORT["width"], "height": 200}
+SCENE_VIEWPORTS = {
+    "system-menu-short": SHORT,
+    "system-menu-short-scrolled": SHORT,
+    "system-menu-short-end": SHORT,
+}
+# Over the system menu's entries, in its panel at the right below the
+# bar, and how far to scroll them to show both of their edges fading.
+SHORT_MENU_ENTRIES = (VIEWPORT["width"] - 130, 150)
+SHORT_MENU_SCROLL = 50
+# Off the system menu, so that no row is drawn as hovered.
+AWAY = (100, 200)
 
 
 # In the Settings app: Notes and the Terminal in its list of apps.
@@ -310,6 +339,53 @@ SCENES = {
         *open_app("Notes"),
         Wait(1500),
         Click(*MENU_BUTTON),
+        Wait(800),
+    ],
+    # Notes' system menu on a screen too short for it, as a phone's in
+    # landscape is: its entries scroll, and fade at the bottom edge,
+    # beyond which there is more; scrolled partway, at both edges; and
+    # scrolled to its end, at the top edge only.
+    "system-menu-short": [Wait(500), *open_app("Notes"), Wait(1500), Click(*MENU_BUTTON), Wait(800)],
+    "system-menu-short-scrolled": [
+        Wait(500),
+        *open_app("Notes"),
+        Wait(1500),
+        Click(*MENU_BUTTON),
+        Wait(800),
+        Move(*SHORT_MENU_ENTRIES),
+        Wheel(0, SHORT_MENU_SCROLL),
+        Move(*AWAY),
+        Idle(0.5),
+        Wait(800),
+    ],
+    "system-menu-short-end": [
+        Wait(500),
+        *open_app("Notes"),
+        Wait(1500),
+        Click(*MENU_BUTTON),
+        Wait(800),
+        Move(*SHORT_MENU_ENTRIES),
+        Wheel(0, 1000),
+        Move(*AWAY),
+        Idle(0.5),
+        Wait(800),
+    ],
+    # The Terminal's, dark behind it, in a window made shorter still
+    # once the Terminal is open, scrolled partway.
+    "system-menu-terminal-short": [
+        Wait(500),
+        *open_app("Terminal"),
+        Idle(1.5),
+        Wait(1500),
+        Resize(SHORTER["width"], SHORTER["height"]),
+        Idle(0.5),
+        Wait(500),
+        Click(*MENU_BUTTON),
+        Wait(800),
+        Move(*SHORT_MENU_ENTRIES),
+        Wheel(0, 20),
+        Move(*AWAY),
+        Idle(0.5),
         Wait(800),
     ],
     "reminders": [Wait(500), *open_app("Reminders"), Wait(1500)],
@@ -357,13 +433,16 @@ SCENES = {
         Wait(500),
     ],
     "toggle": [Wait(500), *open_app("Controls"), Wait(1500), Click(*INVERT_TOGGLE), Wait(500)],
-    # The rows scrolled, and clipped to the list's rounded corners.
+    # The rows scrolled, and clipped to the list's rounded corners; they
+    # fade at both edges, beyond which there are more, once the app has
+    # heard where the list is.
     "list": [
         Wait(500),
         *open_app("List"),
         Wait(1500),
         Move(*LIST_ROWS),
         Wheel(0, 250),
+        Idle(0.5),
         Wait(500),
     ],
     # The Terminal, the port of Ghostty's core, started from its
@@ -706,13 +785,14 @@ async def shoot_all(url, out, scenes, clock=None):
                     path = out / renderer / f"{name}.png"
                     print(f"==> {path}")
                     zone = TIME_ZONE if clock is not None else None
-                    await shoot_scene(browser, f"{url}/?renderer={renderer}", steps, path, zone)
+                    viewport = SCENE_VIEWPORTS.get(name, VIEWPORT)
+                    await shoot_scene(browser, f"{url}/?renderer={renderer}", steps, path, zone, viewport)
         finally:
             await browser.close()
 
 
-async def shoot_scene(browser, url, steps, path, time_zone=None):
-    page = await browser.new_page(viewport=VIEWPORT, device_scale_factor=DEVICE_SCALE, timezone_id=time_zone)
+async def shoot_scene(browser, url, steps, path, time_zone=None, viewport=VIEWPORT):
+    page = await browser.new_page(viewport=viewport, device_scale_factor=DEVICE_SCALE, timezone_id=time_zone)
     errors = []
     log = []
     # Warnings are expected while the GPU is lost.
@@ -758,6 +838,10 @@ async def shoot_scene(browser, url, steps, path, time_zone=None):
                 await advance(page, FRAME_MS)
             elif isinstance(step, Idle):
                 await run_frames(page, step.seconds)
+            elif isinstance(step, Resize):
+                await page.set_viewport_size({"width": step.width, "height": step.height})
+                await asyncio.sleep(ROUND_TRIP_S)
+                await advance(page, FRAME_MS)
             elif isinstance(step, Type):
                 await page.keyboard.type(step.text)
                 await asyncio.sleep(ROUND_TRIP_S)
