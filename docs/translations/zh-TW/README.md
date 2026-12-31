@@ -11,7 +11,7 @@ Calendar、Reminders 和 Notes 底下各有一個提示欄：說出要做什麼�
 吃午餐」，agent 就會用這個 app 的工具去做。在主畫面上用一行字描述你想要的 app，agent 就會
 寫出它、建置它，並在沙箱裡執行。
 
-[![WireOS 導覽：Calendar 的月、週、日檢視，一邊輸入一邊自動變成清單的筆記，以及執行 fastfetch、從系統選單切換 theme 的 Terminal](https://raw.githubusercontent.com/wireos-dev/media/main/tour-small-v0_7_0-dev.webp)](https://demo.wireos.dev)
+[![WireOS 的 agent 導覽：在首頁用一句話寫出一個 app，在 Calendar 把明天的會議延後一小時，在 Reminders 先問清楚要做什麼再加上旅行前的提醒，以及在 Notes 寫一則筆記](https://raw.githubusercontent.com/wireos-dev/media/main/ai-tour-small-v0_9_0.webp)](https://demo.wireos.dev)
 
 > [!WARNING]
 > **WireOS 還在早期階段，會有 bug。** demo 和程式碼都可能出問題，發現了請告訴我們。也歡迎自己動手修正，怎麼 build 和測試改動請見 [建置與執行](../../building-and-running.md)。
