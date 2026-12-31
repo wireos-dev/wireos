@@ -19,6 +19,10 @@ export interface AppInfo {
     | readonly [string, string, string, string];
   /** The folder its icon is kept in, if it is in one. */
   readonly folder?: string;
+  /** Why it cannot be started here, if it cannot, for the administrator
+   * and with what to do, as when its container image is not built:
+   * opening it is refused with this. */
+  readonly unavailable?: string;
 }
 
 /** The app in the slot when the list was made. */
@@ -70,7 +74,8 @@ export interface AppsArea {
   /** The apps a user can open, and which of them is open. */
   list(): Promise<AppList>;
   /** Opens an app, which grows out of `icon`. Rejected with a
-   * `RequestError` of code -32000 if another app is open. */
+   * `RequestError` of code -32000 if another app is open, or if the app
+   * is `unavailable`. */
   open(id: string, icon: Icon): Promise<void>;
   /** Says where the icon of the app that is open is now, as after the
    * viewport changed size. */
@@ -141,10 +146,17 @@ function appInfo(value: unknown): AppInfo {
     color: Number.parseInt(color.slice(1), 16),
     face: texts as unknown as AppInfo["face"],
   };
-  if (value["folder"] === undefined) {
-    return info;
-  }
-  return { ...info, folder: text(value["folder"], `the folder of ${id}`) };
+  const folder = value["folder"];
+  const unavailable = value["unavailable"];
+  return {
+    ...info,
+    ...(folder === undefined
+      ? {}
+      : { folder: text(folder, `the folder of ${id}`) }),
+    ...(unavailable === undefined
+      ? {}
+      : { unavailable: text(unavailable, `why ${id} is unavailable`) }),
+  };
 }
 
 /** The area `apps` over a system channel. */

@@ -51,6 +51,18 @@ test("the list has each app, with its color as a number", async () => {
   });
 });
 
+test("an app that cannot be started says why", async () => {
+  const why =
+    "Terminal's image is not built: run scripts/make-ports.sh linux-ports/ghostty.";
+  const terminal = { ...CALCULATOR, id: "ghostty", unavailable: why };
+  expect(await listed({ apps: [CALCULATOR, terminal] })).toEqual({
+    apps: [
+      { ...CALCULATOR, color: 0xff9f0a },
+      { ...terminal, color: 0xff9f0a },
+    ],
+  });
+});
+
 test("a face is one text, three, or four", async () => {
   const gear = "\u2699";
   const settings = { ...CARDS, id: "settings", face: [gear, gear, gear] };
@@ -139,6 +151,10 @@ test("a list that is not one is refused, field by field", async () => {
     { folder: "" },
     { folder: null },
     { folder: ["Demo"] },
+    { unavailable: "" },
+    { unavailable: null },
+    { unavailable: true },
+    { unavailable: "x".repeat(201) },
   ];
   for (const field of fields) {
     invalid.push({ apps: [CARDS, { ...CALCULATOR, ...field }] });
