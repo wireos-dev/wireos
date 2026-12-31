@@ -308,5 +308,21 @@ expect "checkout-release.sh puts every checkout at the release" \
 expect "checkout-release.sh leaves the checkouts it moves detached" \
     "$(git -C "$fake/wireos/world/apps/demo-apps" branch --show-current)$(git -C "$fake/wireos/world/linux-ports" branch --show-current)" ""
 
+# The flags of Chromium in scripts/browser.py, with GPU's variable as given.
+browser_flags() {
+    env WIREOS_BROWSER_GPU="$1" python3 -I -c '
+import sys
+sys.path.insert(0, "scripts")
+import browser
+print(" ".join(browser.chromium_flags(["--software"])))' 2>/dev/null
+}
+expect "the browser draws in software unless asked" "$(browser_flags "")" "--software"
+expect "the browser draws in software with WIREOS_BROWSER_GPU=0" "$(browser_flags 0)" "--software"
+expect "the browser draws with the GPU with WIREOS_BROWSER_GPU=1" \
+    "$(browser_flags 1)" \
+    "--enable-unsafe-webgpu --enable-features=Vulkan,VulkanFromANGLE,DefaultANGLEVulkan --use-angle=vulkan --ignore-gpu-blocklist"
+expect "a WIREOS_BROWSER_GPU that is neither 0 nor 1 is refused" \
+    "$(browser_flags yes || echo "exit $?")" "exit 1"
+
 [ "$failed" = 0 ] || exit 1
 echo "The scripts' tests passed."

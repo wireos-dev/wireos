@@ -59,6 +59,7 @@ from pathlib import Path
 
 from PIL import Image, ImageChops
 from playwright.async_api import async_playwright
+import browser as browser_flags
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -1064,7 +1065,7 @@ async def shoot_all(url, out, scenes, clock=None):
     """Draws `scenes` with both renderers; in TIME_ZONE, as the apps'
     clock is, if it is set to `clock`, and else in the machine's."""
     async with async_playwright() as playwright:
-        browser = await playwright.chromium.launch(args=BROWSER_FLAGS)
+        browser = await playwright.chromium.launch(args=browser_flags.chromium_flags(BROWSER_FLAGS))
         try:
             for renderer in ("webgpu", "webgl"):
                 for name, steps in scenes.items():

@@ -180,6 +180,15 @@ not fail the run.
 WebKit runs every scenario in about seven minutes here; Chromium, which
 draws in software and is the slower, in about half an hour.
 
+Every script here that starts Chromium has it draw in software, with
+SwiftShader, so that its pixels do not depend on the machine's GPU.
+With `WIREOS_BROWSER_GPU=1` it draws with the machine's GPU instead,
+through Vulkan, which takes the drawing off the CPU on a machine that
+has one; `scripts/browser.py` holds both sets of flags. It is not yet
+known whether the two renderers' screenshots still compare equal on a
+GPU, so leave it unset for `scripts/screenshots.py` until that is
+checked.
+
 `scripts/test-onscreen-keyboard.py` tests that the Terminal can be
 typed into without a physical keyboard: it taps the Terminal in
 Chromium as an iPad with a touch screen, types as an on-screen keyboard

@@ -50,6 +50,7 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 
 from playwright.sync_api import sync_playwright
+import browser as browser_flags
 
 import moon
 
@@ -288,7 +289,7 @@ def main():
     log_path = out / "server.log"
     total = 0.0
     with server(log_path) as url, sync_playwright() as playwright:
-        browser = playwright.chromium.launch(args=BROWSER_FLAGS)
+        browser = playwright.chromium.launch(args=browser_flags.chromium_flags(BROWSER_FLAGS))
         for idea in ideas:
             print(f"==> {idea.id}: {idea.text}", flush=True)
             cost, reply, finished, elapsed, requests, calls, line, verdict = generate(browser, url, log_path, idea, out)

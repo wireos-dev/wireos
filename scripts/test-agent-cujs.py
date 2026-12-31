@@ -56,6 +56,7 @@ from pathlib import Path
 
 from PIL import Image
 from playwright.sync_api import sync_playwright
+import browser as browser_flags
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -1011,7 +1012,7 @@ def main():
     results = []
     start = time.monotonic()
     with server(config, log_path) as url, sync_playwright() as playwright:
-        browser = playwright.chromium.launch(args=BROWSER_FLAGS)
+        browser = playwright.chromium.launch(args=browser_flags.chromium_flags(BROWSER_FLAGS))
         log = Log(log_path)
         for app in ICONS:
             of_app = [c for c in cujs if c.app == app]

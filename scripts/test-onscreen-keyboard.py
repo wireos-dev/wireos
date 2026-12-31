@@ -42,6 +42,7 @@ from pathlib import Path
 
 from PIL import Image
 from playwright.sync_api import sync_playwright
+import browser as browser_flags
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -226,7 +227,7 @@ def run(url, out):
     out.mkdir(parents=True, exist_ok=True)
     failures = []
     with sync_playwright() as playwright:
-        browser = playwright.chromium.launch()
+        browser = playwright.chromium.launch(args=browser_flags.chromium_flags([]))
         # With a finger, as on an iPad without a keyboard.
         context = browser.new_context(**playwright.devices[DEVICE])
         page = context.new_page()

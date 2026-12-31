@@ -87,6 +87,7 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFont
 from playwright.async_api import async_playwright
+import browser as browser_flags
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import screenshots as shots  # noqa: E402
@@ -780,7 +781,7 @@ async def record_clip(url, steps, frames, args, log=None, clock=None):
     seen = True
     cost = 0.0
     async with async_playwright() as playwright:
-        browser = await playwright.chromium.launch(args=shots.BROWSER_FLAGS)
+        browser = await playwright.chromium.launch(args=browser_flags.chromium_flags(shots.BROWSER_FLAGS))
         page = await browser.new_page(viewport=shots.VIEWPORT, device_scale_factor=shots.DEVICE_SCALE)
         await page.add_init_script(shots.MANUAL_CLOCK)
         await page.goto(url)

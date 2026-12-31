@@ -51,6 +51,7 @@ from pathlib import Path
 
 from playwright.sync_api import Error as PlaywrightError
 from playwright.sync_api import sync_playwright
+import browser as browser_flags
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -1475,7 +1476,9 @@ def run_all(url, engines, scenarios, seed, out):
     results = []
     with sync_playwright() as playwright:
         for engine in engines:
-            browser = getattr(playwright, engine).launch()
+            # The GPU's flags are Chromium's: WebKit draws as it always does.
+            flags = browser_flags.chromium_flags([]) if engine == "chromium" else []
+            browser = getattr(playwright, engine).launch(args=flags)
             try:
                 for variant in VARIANTS.values():
                     chosen = [
