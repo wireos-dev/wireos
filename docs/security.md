@@ -553,6 +553,8 @@ under `crates/wireos-launcher/src/` unless they say otherwise.
 
 - `sandbox::tests::a_build_has_no_network_and_sees_the_kit_read_only_and_writes_only_out`.
 - `generator::build::tests::what_a_step_prints_is_cut`.
+- `generator::build::tests::a_bundle_that_is_a_link_or_not_a_file_is_no_bundle`:
+  a symbolic link, a FIFO, or a directory where the bundle should be.
 
 ### The network an app is given: `net.fetch` and the fetcher
 

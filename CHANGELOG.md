@@ -102,6 +102,11 @@ one-line summary.
 
 ### Fixed
 
+- A bundle of an AI-generated app that its build left as a symbolic
+  link was followed when the app was tried and kept, to whatever file
+  of the machine it named. The build's sandbox runs none of the model's
+  code, so nothing could make one, but a bundle must now be a regular
+  file.
 - A FIFO named as a picture in a session's directory, which only a
   compromised fetcher could make, held a thread of the server for good
   when the picture was asked for. The server no longer waits on it.

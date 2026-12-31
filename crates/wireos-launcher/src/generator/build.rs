@@ -5,6 +5,7 @@
 //! What either says is the model's to read, and only so much of it is
 //! kept; a step that runs too long is stopped.
 
+use std::fs;
 use std::io::Read;
 use std::path::PathBuf;
 use std::process::{Command, Stdio};
@@ -68,7 +69,11 @@ impl Build {
                     break;
                 }
             }
-            let bundle = (ok && bundle.is_file()).then_some(bundle);
+            // Not a symbolic link, which would be followed on this side of
+            // the sandbox, to a file of the machine's, when the bundle is
+            // tried, copied, and bound into the app's sandbox.
+            let regular = fs::symlink_metadata(&bundle).is_ok_and(|meta| meta.is_file());
+            let bundle = (ok && regular).then_some(bundle);
             let _ = send.send(Built {
                 steps: results,
                 bundle,
@@ -238,6 +243,30 @@ mod tests {
         assert!(!built.steps[0].ok);
         assert!(built.steps[0].output.contains("error"));
         assert_eq!(built.bundle, None);
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// The build's sandbox writes the directory of the bundle; if code
+    /// ever ran there, it must still not be able to name a file outside.
+    #[test]
+    fn a_bundle_that_is_a_link_or_not_a_file_is_no_bundle() {
+        let dir = std::env::temp_dir().join(format!("wireos-build-link-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let bundle = dir.join("app.js");
+        for script in [
+            format!("ln -sf /etc/passwd {}", bundle.display()),
+            format!("mkfifo {}", bundle.display()),
+            format!("mkdir {}", bundle.display()),
+        ] {
+            let _ = std::fs::remove_file(&bundle);
+            let _ = std::fs::remove_dir(&bundle);
+            let built = wait(&Build::start(
+                vec![shell("bundle", &script)],
+                bundle.clone(),
+            ));
+            assert!(built.steps[0].ok, "{script}");
+            assert_eq!(built.bundle, None, "{script}");
+        }
         std::fs::remove_dir_all(&dir).unwrap();
     }
 
