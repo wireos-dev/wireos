@@ -4,6 +4,46 @@ Planned work, grouped by area. `[x]` marks a done item, `[ ]` an open one.
 Priorities: `(P1)` next, `(P2)` later, `(P3)` only if time allows,
 `(P4)` kept in mind but not planned.
 
+## v1.1 apps
+
+The owner's request of 2026-12-31: Files, Clock and Timer, Weather,
+and Mail, on the branch `1.1/apps`. Files and Mail wait for v1.0's
+storage, secrets, and sessions; see [Files and Mail](docs/files-and-mail.md).
+
+- [x] Clock: world clocks, alarms, a stopwatch, and a countdown timer,
+  with tools and settings, in memory; its alerts say that they have no
+  sound and come only while WireOS is open. (P1)
+- [x] Weather: forecasts and places from Open-Meteo through the area
+  `net`, from the hosts of its registry entry
+  ([design decision 39](docs/design-decisions.md#39-a-built-in-app-reaches-the-internet-through-the-area-net-from-the-hosts-of-its-registry-entry)),
+  with tools and a setting for the unit. (P1)
+- [ ] The owner reviews decision 39 and the branch, before it is merged
+  after v1.0. (P1)
+- [ ] Decide [question 24](docs/open-questions.md#24-what-is-the-users-file-system-and-how-does-files-reach-it),
+  the user's file system, and
+  [question 25](docs/open-questions.md#25-how-does-mail-reach-a-users-mailbox-and-what-may-an-agent-do-with-it),
+  Mail's protocol, credential, and agent. (P1)
+- [ ] Keep Clock's alarms and Weather's places in v1.0's storage, and
+  let alarms and timers go off in a user session with no display, shown
+  when the user comes back. (P1)
+- [ ] Clock's and Weather's agent CUJs in
+  [docs/agent-cujs.md](docs/agent-cujs.md): "set a timer for 10
+  minutes", "wake me at 7 every day", "will it rain in Taipei
+  tomorrow?". (P2)
+- [ ] Weather starts at the user's place, once WireOS knows where the
+  user is ([question 13](docs/open-questions.md#13-what-of-ai-generated-apps-is-not-decided)). (P2)
+- [ ] Sound for an alarm and a timer: ViewWire's display plays none
+  yet. (P2)
+- [ ] Upload and download between the device and the server, in
+  ViewWire, for Files and Mail's attachments. (P2)
+- [ ] The area `files`, Files, and a picker in the system UI, after
+  v1.0's storage. (P2)
+- [ ] `wireos-mail`, the area `mail`, and Mail, with IMAP and SMTP,
+  after v1.0's secrets and sessions; OAuth for Google later. (P2)
+- [ ] Several timers at once, as iOS's Clock has. (P3)
+- [ ] Weather's places in the system menu, and a picture of the radar
+  through the fetcher. (P3)
+
 ## Processes
 
 - [x] Move the launcher and the demo server here from the ViewWire

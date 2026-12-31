@@ -84,6 +84,17 @@ checklist as Apple Notes does and fits its toolbar on a phone.
   with `EPERM`, and a system call of another architecture kills the
   program. Programs of the image work as before, but `setarch -R`
   ([design decision 40](docs/design-decisions.md#40-the-terminal-runs-under-a-seccomp-denylist-after-dockers-default-profile)).
+- Clock, a built-in app: world clocks found by their city, alarms once
+  or every day, a stopwatch with laps, and a countdown timer, with MCP
+  tools for the agent and settings for seconds and the snooze. Its
+  alerts show on the screen, and say that they have no sound and come
+  only while WireOS is open.
+- Weather, a built-in app: the weather now, the next hours, and the
+  week at the user's places, from Open-Meteo, with MCP tools and a
+  setting for the unit. It fetches through the fetcher, from the two
+  hosts its registry entry names, after the user allows each
+  ([design decision 39](docs/design-decisions.md#39-a-built-in-app-reaches-the-internet-through-the-area-net-from-the-hosts-of-its-registry-entry));
+  a fetch that fails says why and offers Try Again.
 
 ### Changed
 
