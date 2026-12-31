@@ -95,11 +95,12 @@ Priorities: `(P1)` next, `(P2)` later, `(P3)` only if time allows,
   hidden. (P3)
 - [x] More models in Settings › System: Claude Sonnet 5.6, Opus 5.6,
   and Fable 5.2, and GPT-6.2 Sol and GPT-6.3 Astra, of like cost. A
-  public demo offers GPT-6 Luna alone, and shows the others grayed out,
-  "(unavailable in demo mode)". Asked by the owner on 2026-12-30. (P1)
+  public demo offers GPT-6 Luna and DeepSeek V4.1 Flash alone, and
+  shows the others grayed out, "(unavailable in demo mode)". Asked by
+  the owner on 2026-12-30. (P1)
 - [x] DeepSeek V4.1 Flash in Settings › System › Model, which a public
-  demo offers too, beside GPT-6 Luna, the default. Asked by the owner
-  on 2026-12-30. (P1)
+  demo offers too, beside GPT-6 Luna; the default since, for now.
+  Asked by the owner on 2026-12-30. (P1)
 - [ ] Try the dearer models added on 2026-12-30, Claude Sonnet 5.6,
   Opus 5.6, and Fable 5.2, GPT-6.2 Sol, and GPT-6.3 Astra, at the
   agent's CUJs and at AI-generated apps, and record it beside
@@ -140,11 +141,13 @@ Priorities: `(P1)` next, `(P2)` later, `(P3)` only if time allows,
 - [ ] The system on an iPhone's small screen: the bar, the prompt
   field, the system menu, and the apps laid out for a narrow viewport.
   Asked by the owner on 2026-12-30. Found at scale 3, 390 points wide:
-  the launcher app shows 2 columns of 88-point icons, where iOS shows
-  4 of 60, so its icons should shrink with the width; Calendar's
-  toolbar does not fit, and "›" and "+" are cut off; the bottom strip
-  leaves no room for the home indicator, so a home-screen web app
-  needs `viewport-fit=cover` and the safe-area insets. (P2)
+  the launcher app showed 2 columns of 88-point icons, where iOS shows
+  4 of 60 (done: 4 columns, sized to the width); Calendar's toolbar did
+  not fit, and "›" and "+" were cut off (done: two rows under 480
+  logical pixels); the bottom strip leaves no room for the home
+  indicator, so a home-screen web app needs `viewport-fit=cover` and
+  the safe-area insets (done: ViewWire's page has `viewport-fit=cover`
+  and keeps the canvas inside the safe area). (P2)
 - [x] A light look for the List demo, with a switch under the list, to
   judge a fade over a light app; the scene `list-light`. Asked by the
   owner on 2026-12-30. (P2)
@@ -213,7 +216,7 @@ Apps a model writes from a description typed on the home screen
     loop should not. The tools and the sandbox stay in the launcher
     service, in Rust, as the trusted side. In TypeScript, which the
     owner finds easier to read, on 2026-12-30. (P1)
-  - [ ] A nudge to write before a round runs out: when a round has used
+  - [x] A nudge to write before a round runs out: when a round has used
     about two thirds of its cap with no tool call, the agent ends the
     stream itself, carries the reasoning into the next round, and tells
     the model to write the code or call the tool now rather than reason
@@ -224,7 +227,8 @@ Apps a model writes from a description typed on the home screen
     thinking forced to end moved into the answer instead; so it is
     measured over the whole set of ideas against carrying on alone
     (af80c23) before it is kept. Suggested by the owner on 2026-12-30.
-    (P1)
+    Measured, and on by default since 2026-12-31
+    ([the experiment](docs/experiments/write-nudge.md)). (P1)
   - [ ] Check that each family of models gives its reasoning back
     through OpenRouter's `reasoning_details` and takes it again,
     including a round cut off at its length: so far only DeepSeek V4.1
