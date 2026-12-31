@@ -161,6 +161,37 @@ Reminders', are in the experiment
 The runs of 2026-12-29 and 2026-12-30 below are with Claude Sonnet
 5.6.
 
+### 2026-12-31, conversations, after the fixes
+
+DeepSeek V4.1 Flash, with Claude Haiku 5.5 as the user, as in the runs
+below, from about 21:35 to 23:00 in Asia/Taipei, built from a copy of
+the tree. Twelve runs of R12, C12, and C13, $0.046 in all, the user's
+replies included. The fixes, all general or in an app's own
+instructions, never in one journey's terms:
+
+- Calendar's `update_event` set an event's zone to UTC when a new time
+  came without `timeZone`, so its result showed UTC, and the model
+  called it again only to put the zone back. It now keeps what is left
+  out, and a call that changes nothing asks nothing.
+- `create_event` and `update_event` list the events at the same time,
+  in their result and in the user's question.
+- Apps tell the model how to use their tools in MCP's `instructions`
+  ([design decision 41](design-decisions.md#41-an-app-tells-the-agent-how-to-use-its-tools-in-mcps-instructions-which-the-model-is-given-as-the-apps)):
+  Calendar's say to look the day up before adding or moving an event,
+  and to ask before booking over one; Reminders', to ask which
+  reminders when the user does not say.
+- The system prompt says to ask for what only the user can say, and,
+  after runs 1 to 6, to end a reply that asks with its question.
+
+| ID | Runs 1 to 6 (`a797e35`) | Runs 7 to 12 (`186b9dd`, the question last) | Notes |
+|---|---|---|---|
+| R12 | 4 of 6 | 6 of 6 | It asked which reminders in all 12 runs, and made none of its own. In runs 3 and 6 it asked and then went on, once with a sentence after the question, once with a list of examples after it, in Chinese, to a prompt in English; the system UI saw no question, and the conversation ended. Telling it to end with the question fixed that. In runs 4 and 10 it passed `timeZone` with a reminder's day, which Reminders refuses, and made the four again without it |
+| C12 | 6 of 6 | 6 of 6 | Every run looked Tuesday up and asked whether to book over the dentist before booking anything, then booked the meeting at 3 pm. Once, run 7, it ended with an offer to delete the dentist, which the system prompt forbids |
+| C13 | 6 of 6 | 6 of 6 | One `update_event` in every run, with the new start, and with the end or without it; never a second |
+
+Before the fixes, below: R12 4 of 6, C12 2 of 3 with the final check,
+and C13 6 of 6, with a second `update_event` in 3.
+
 ### 2026-12-31, conversations
 
 DeepSeek V4.1 Flash (`deepseek/deepseek-v4.1-flash`), the default

@@ -29,7 +29,8 @@ one-line summary.
   that the user sees a clash before saying yes.
 - The agent's system prompt tells the model to ask, before it changes
   anything, for what only the user can say, such as which items they
-  want, and not to choose for them.
+  want, and not to choose for them, and to end a reply that asks with
+  its question, which is how the system UI knows it waits for a reply.
 - While the field where the user talks to the AI agent waits for a
   prompt, under an app or on the home screen, a rainbow slides through
   the letters of its placeholder every half minute, just after the band

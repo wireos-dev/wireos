@@ -58,21 +58,23 @@ Priorities: `(P1)` next, `(P2)` later, `(P3)` only if time allows,
 ## Apps
 
 - [ ] Run OpenClaw as an app in a container. (P1)
-- [ ] A prompt under an app is a conversation of several rounds: the
+- [x] A prompt under an app is a conversation of several rounds: the
   model asks when it lacks what it needs, and the user's reply, and the
   next, carry on with what was said, up to `MAX_MESSAGES`. The journeys
   R12, C12, and C13 test it with a user played by a model, and the
   Reminders scene of `scripts/record.py` answers from an intent. On
-  2026-12-31 DeepSeek V4.1 Flash passed them 4, 2 (of 3 with the final
-  check), and 6 times of 6
-  ([Results](docs/agent-cujs.md#2026-12-31-conversations)), not yet
-  reliably. Left: it booked over an event it had made two prompts
-  earlier, and said so only afterwards (C12, 2 of 6); it made up a list
-  instead of asking (R12, 1 of 6); and it set an event's time zone again
-  in a second `update_event`, which the user must save twice (C13, 3 of
-  6). Fix them in the tools or the system prompt for every app, not for
-  these journeys, such as a clash said by `create_event`, then run them
-  again. The owner set it P1 on 2026-12-31. (P1)
+  2026-12-31 DeepSeek V4.1 Flash passed them 4, 2 (of 3), and 6 times
+  of 6, with a clash booked, a list made up, and an event saved twice;
+  after general fixes to Calendar's tools, the system prompt, and apps'
+  own instructions
+  ([design decision 41](docs/design-decisions.md#41-an-app-tells-the-agent-how-to-use-its-tools-in-mcps-instructions-which-the-model-is-given-as-the-apps)),
+  6 of 6 each in the last six runs
+  ([Results](docs/agent-cujs.md#2026-12-31-conversations-after-the-fixes)).
+  The owner set it P1 on 2026-12-31. (P1)
+- [ ] Take `timeZone` with a reminder's day in Reminders'
+  `create_reminder`, as of no meaning, rather than refuse it: DeepSeek
+  V4.1 Flash sent it in 2 of 12 runs of R12 and made every reminder a
+  second time without it. (P3)
 - [ ] Fit Notes' toolbar of rich text styles on a phone: at 390 logical
   pixels wide it runs off the screen, as the screenshots of the
   checklist's boxes showed on 2026-12-31. (P2)
