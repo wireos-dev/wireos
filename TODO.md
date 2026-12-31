@@ -609,6 +609,11 @@ and run on Bun, each built into one executable
   is flaky: it failed once in CI on 2027-01-01, the prompt still
   "working" where "idle" was expected, and passed when the run was
   repeated and 5 times of 5 on this machine. Find the race. (P2)
+- [ ] The server's test
+  `relay::tests::stopping_kills_what_the_child_left_in_its_cgroup` is
+  flaky: on 2027-01-01 it once found a process of the cgroup still
+  there after the stop, and passed 10 times of 10 after; perhaps a
+  killed process not yet reaped is taken for one alive. (P2)
 - [ ] The WebGPU and WebGL 2 renderers differ at hairlines and lines
   at fractions of a pixel: by up to 19 at Calendar's month grid, and
   by up to 93 at its week's grid, so `scripts/screenshots.py` fails
