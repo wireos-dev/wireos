@@ -1616,6 +1616,41 @@ for row, block in enumerate(BLOCKS):
         matrix_scenario(block, other, STYLES[(row + column) % len(STYLES)][0])
 
 
+def two_lines_scenario(start, target):
+    """Two lines made `start` together, which the browser makes one
+    block of, then `target` on the second, then on the first, and both
+    made `start` again together; after each step, the Markdown and what
+    is drawn are checked."""
+
+    @scenario(f"two lines: {start}, then {target} on one")
+    def _(e):
+        lines(e, "a", "b")
+        first, second = Line("body", [("a", frozenset())]), Line("body", [("b", frozenset())])
+        model = [Line("title", [("T", frozenset())]), first, second]
+
+        def both(tool):
+            # A list on lines all of it takes them out of it; anything
+            # else makes them all what it says.
+            kind = block_after(first.kind, tool) if first.kind == second.kind else tool
+            first.kind = second.kind = kind
+
+        for where, tool in (("both", start), (second, target), (first, target), ("both", start)):
+            if where == "both":
+                e.select("a", "b")
+                command(e, tool)
+                both(tool)
+            else:
+                e.caret(where.spans[0][0])
+                command(e, tool)
+                where.kind = block_after(where.kind, tool)
+            expect_lines(e, model)
+
+
+for block in BLOCKS:
+    for other in BLOCKS:
+        two_lines_scenario(block, other)
+
+
 # Races: what is done faster than the app answers. The slow variant
 # delays each message.
 

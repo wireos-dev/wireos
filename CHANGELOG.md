@@ -53,6 +53,15 @@ and an app that cannot start is grayed out and says why.
 
 ### Fixed
 
+- In Notes, the checklist on a title line makes it a checklist item,
+  not a list inside the title drawn as large and bold as it; body on one
+  line of a title of several, and a list then, no longer draws it bold
+  with no way to take the bold away; and bold in monospaced text, which
+  was lost when the note was opened again, is no longer drawn. The
+  commands keep each line one block, as ViewWire's changelog says.
+  `scripts/test-rich-text.py` checks that what the editor draws is what
+  its Markdown says, and runs every block changed into every other, one
+  line and two, with a style across.
 - What an app writes to its standard output and standard error, a
   program run in the Terminal's shell included, no longer reaches the
   server's log as it is: each line is marked with the app's name, its
