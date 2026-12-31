@@ -342,6 +342,17 @@ mod tests {
         assert!(scale_down(b"<html>not found</html>", 120).is_err());
     }
 
+    #[test]
+    fn a_thin_image_keeps_at_least_one_pixel_of_height() {
+        assert_eq!(size(&scale_down(&jpeg(2000, 1), 100).unwrap()), (100, 1));
+    }
+
+    #[test]
+    fn an_image_wider_than_a_source_may_be_is_refused() {
+        let error = scale_down(&jpeg(MAX_SOURCE_SIDE + 1, 1), 120).unwrap_err();
+        assert!(error.contains("cannot decode"), "{error}");
+    }
+
     /// A server that publishes `body`, or fails without one, at one
     /// path, and counts the requests; and the URL of that path.
     async fn publish(body: Option<Vec<u8>>) -> (&'static str, Arc<AtomicUsize>) {
@@ -398,6 +409,32 @@ mod tests {
         assert_eq!(size(&first), (200, 150));
         assert_eq!(first, second);
         assert_eq!(downloads.load(Ordering::SeqCst), 1);
+    }
+
+    #[tokio::test]
+    async fn an_image_is_served_as_a_jpeg_kept_a_day_and_a_failure_as_a_bad_gateway() {
+        let original = jpeg(40, 30);
+        let (source, _) = publish(Some(original.clone())).await;
+        let image = pinned(source, sha256_hex(&original));
+        let images = RemoteImages::new(&[image], None);
+        let response = images.respond(image).await;
+        assert_eq!(response.status(), StatusCode::OK);
+        assert_eq!(response.headers()[header::CONTENT_TYPE], "image/jpeg");
+        assert_eq!(
+            response.headers()[header::CACHE_CONTROL],
+            format!("public, max-age={CACHE_SECONDS}").as_str()
+        );
+
+        let (down, _) = publish(None).await;
+        let failing = pinned(down, sha256_hex(&original));
+        let images = RemoteImages::new(&[failing], None);
+        assert_eq!(
+            images.respond(failing).await.status(),
+            StatusCode::BAD_GATEWAY
+        );
+        // An image it was not made with is not fetched at all.
+        let error = images.get(image).await.unwrap_err();
+        assert!(error.contains("not a known image"), "{error}");
     }
 
     #[tokio::test]
