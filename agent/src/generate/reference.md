@@ -60,7 +60,7 @@ class Counter implements App<Msg> {
   view(): View<Msg> {
     // The one widget that view returns fills the screen.
     return element<Msg>(new Stack(), {
-      style: { backgroundColor: hex(0x101418) },
+      style: { backgroundColor: hex(0x1d2b8f) },
       children: element<Msg>(new Column({ gap: 12 }), {
         children: [
           new Label(String(this.count), {
@@ -257,7 +257,7 @@ class Countdown implements App<Msg> {
     const minutes = Math.floor(this.left / 60);
     const seconds = String(this.left % 60).padStart(2, "0");
     return element<Msg>(new Stack(), {
-      style: { backgroundColor: hex(0x0e1116) },
+      style: { backgroundColor: hex(0x0f6b5c) },
       children: element<Msg>(new Column({ gap: 16 }), {
         children: [
           element<Msg>(
@@ -333,7 +333,7 @@ const ADD: ButtonStyle = {
 const REMOVE: ButtonStyle = {
   background: rgba(1, 1, 1, 0),
   pressedBackground: rgba(1, 1, 1, 0.1),
-  text: hex(0x8b93a1),
+  text: { ...WHITE, alpha: 0.6 },
 };
 
 class List implements App<Msg> {
@@ -374,7 +374,10 @@ class List implements App<Msg> {
       new Row({ gap: 12, padding: Insets.symmetric(14, 10) }),
       {
         sizing: { width: "fill", height: "fit" },
-        style: { backgroundColor: hex(0x1c212b), cornerRadius: 12 },
+        style: {
+          backgroundColor: { ...hex(0xffffff), alpha: 0.14 },
+          cornerRadius: 12,
+        },
         children: [
           new Toggle<Msg>(
             item.done,
@@ -382,7 +385,9 @@ class List implements App<Msg> {
             { onChange: (done) => ({ kind: "done", id: item.id, done }) },
           ),
           element<Msg>(
-            new Label(item.title, { color: item.done ? hex(0x8b93a1) : WHITE }),
+            new Label(item.title, {
+              color: item.done ? { ...WHITE, alpha: 0.6 } : WHITE,
+            }),
             { sizing: { width: "fill", height: "fit" } },
           ),
           new Button("\u2715", REMOVE, {
@@ -403,7 +408,10 @@ class List implements App<Msg> {
       }),
       {
         sizing: { width: "fill", height: "fit" },
-        style: { backgroundColor: hex(0x262c38), cornerRadius: 10 },
+        style: {
+          backgroundColor: { ...hex(0xffffff), alpha: 0.2 },
+          cornerRadius: 10,
+        },
       },
     );
     const rows = element<Msg>(new Column({ gap: 8 }), {
@@ -421,7 +429,7 @@ class List implements App<Msg> {
     const done = this.items.filter((item) => item.done).length;
     return element<Msg>(new Column({ gap: 12, padding: Insets.all(20) }), {
       sizing: Sizing.FILL,
-      style: { backgroundColor: hex(0x0e1116) },
+      style: { backgroundColor: hex(0x5a2a9e) },
       children: [
         element<Msg>(new Row({ gap: 8 }), {
           sizing: { width: "fill", height: "fit" },
@@ -432,7 +440,7 @@ class List implements App<Msg> {
             }),
             new Spacer(),
             new Label(`${done} of ${this.items.length}`, {
-              color: hex(0x8b93a1),
+              color: { ...WHITE, alpha: 0.6 },
             }),
           ],
         }),
@@ -570,7 +578,7 @@ class Clouds implements App<Msg> {
 
   view(): View<Msg> {
     return element<Msg>(new Stack(), {
-      style: { backgroundColor: hex(0x0b0e14) },
+      style: { backgroundColor: hex(0x0b4f8a) },
       children: element<Msg>(new Column({ gap: 16 }), {
         children: [
           this.picture !== undefined &&

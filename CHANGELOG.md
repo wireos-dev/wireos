@@ -15,6 +15,9 @@ one-line summary.
 
 ### Changed
 
+- The AI agent is asked to give an AI-generated app a vibrant color
+  theme, a background of rich color with bright accents, instead of a
+  near-black one, and the reference's examples show such colors.
 - The Terminal takes how far a finger may move and still tap from the
   display, which now says so in its capabilities
   ([ViewWire's design decision 39](https://github.com/wireos-dev/viewwire/blob/main/docs/design-decisions.md#39-the-display-says-how-far-a-pointer-may-move-and-still-tap)):
