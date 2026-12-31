@@ -195,5 +195,118 @@ expect "check-tracked.sh refuses a key in .config" "$(tracked)" 1
 git -C "$repo" rm -q --cached .config/openrouter.toml
 expect "check-tracked.sh passes once the key is out of the index" "$(tracked)" 0
 
+# make-world.sh --release and checkout-release.sh, on fake repositories
+# in a temporary directory: an origin of wireos, of demo-apps, and of
+# linux-ports, and a clone of wireos whose world/ the scripts fill. The
+# commit of wireos tagged v1.0.0 holds, as every release does, its own
+# make-world.sh, here one that says how it was called and builds
+# nothing; main holds the scripts under test.
+fake=$(mktemp -d)
+trap 'rm -rf "$repo" "$fake"' EXIT
+export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
+export GIT_AUTHOR_NAME=test GIT_AUTHOR_EMAIL=test@example.com
+export GIT_COMMITTER_NAME=test GIT_COMMITTER_EMAIL=test@example.com
+# Commits a change to file $2 in the repository in directory $1, and
+# prints the commit.
+fake_commit() {
+    echo "$2 $(date +%s%N)" >>"$1/$2"
+    git -C "$1" add -A
+    git -C "$1" commit -q -m "$2"
+    git -C "$1" rev-parse HEAD
+}
+# Tags commit $3 of the repository in directory $1 v$2, as
+# release-world.sh does.
+fake_tag() {
+    git -C "$1" tag --annotate "v$2" --message "WireOS $2" "$3"
+}
+# Writes a world.lock in the repository in directory $1 that names
+# commit $2 of demo-apps and $3 of linux-ports.
+fake_lock() {
+    printf '# A comment\n%s %s\n%s %s\n' \
+        "$fake/origin/demo-apps" "$2" "$fake/origin/linux-ports" "$3" >"$1/world.lock"
+}
+for name in demo-apps linux-ports wireos; do
+    git init -q -b main "$fake/origin/$name"
+done
+apps_a=$(fake_commit "$fake/origin/demo-apps" a)
+ports_a=$(fake_commit "$fake/origin/linux-ports" a)
+mkdir -p "$fake/origin/wireos/scripts"
+printf '#!/bin/sh\necho "the release built with: $*"\n' >"$fake/origin/wireos/scripts/make-world.sh"
+chmod +x "$fake/origin/wireos/scripts/make-world.sh"
+fake_lock "$fake/origin/wireos" "$apps_a" "$ports_a"
+wireos_a=$(fake_commit "$fake/origin/wireos" release)
+for name in demo-apps linux-ports; do
+    fake_tag "$fake/origin/$name" 1.0.0 HEAD
+done
+fake_tag "$fake/origin/wireos" 1.0.0 HEAD
+apps_b=$(fake_commit "$fake/origin/demo-apps" b)
+ports_b=$(fake_commit "$fake/origin/linux-ports" b)
+cp scripts/make-world.sh scripts/checkout-release.sh scripts/world.sh "$fake/origin/wireos/scripts/"
+fake_lock "$fake/origin/wireos" "$apps_b" "$ports_b"
+wireos_b=$(fake_commit "$fake/origin/wireos" main)
+git clone -q "$fake/origin/wireos" "$fake/wireos"
+make_release() {
+    status=0
+    "$fake/wireos/scripts/make-world.sh" "$@" >"$fake/output" 2>&1 || status=$?
+    echo "$status"
+}
+checkout_release() {
+    status=0
+    "$fake/wireos/scripts/checkout-release.sh" "$@" >"$fake/output" 2>&1 || status=$?
+    echo "$status"
+}
+# The commit that each checkout is at: wireos, demo-apps, linux-ports.
+heads() {
+    for dir in "$fake/wireos" "$fake/wireos/world/apps/demo-apps" "$fake/wireos/world/linux-ports"; do
+        git -C "$dir" rev-parse HEAD 2>/dev/null || echo none
+    done | tr '\n' ' '
+}
+
+expect "make-world.sh --release refuses a version that is no version" "$(make_release --release 1.0)" 2
+expect "make-world.sh --release refuses --local" "$(make_release --release 1.0.0 --local)" 2
+expect "make-world.sh --release refuses --force" "$(make_release --force --release 1.0.0)" 2
+expect "make-world.sh --release needs a version" "$(make_release --release)" 2
+expect "checkout-release.sh refuses a release that has no tag" "$(checkout_release 2.0.0)" 1
+expect "checkout-release.sh says which tag is missing" "$(cat "$fake/output")" "wireos has no tag v2.0.0"
+expect "checkout-release.sh changes nothing without a tag" "$(heads)" "$wireos_b none none "
+expect "make-world.sh --release builds with the release's own make-world.sh" \
+    "$(make_release --release 1.0.0 --without-ports)" 0
+expect "make-world.sh --release passes --without-ports on" \
+    "$(grep -c '^the release built with: --without-ports$' "$fake/output")" 1
+expect "make-world.sh --release says which release was built" \
+    "$(grep -c '^This is the release v1.0.0' "$fake/output")" 1
+expect "make-world.sh --release puts every checkout at the release" \
+    "$(heads)" "$wireos_a $apps_a $ports_a "
+
+git -C "$fake/wireos" checkout -q main
+for name in demo-apps linux-ports wireos; do
+    fake_tag "$fake/origin/$name" 1.1.0 main
+done
+echo change >>"$fake/wireos/world/apps/demo-apps/a"
+expect "checkout-release.sh refuses changes that are not committed" "$(checkout_release 1.1.0)" 1
+expect "checkout-release.sh says which checkout has changes" \
+    "$(cat "$fake/output")" "demo-apps has changes that are not committed: commit or stash them first"
+expect "checkout-release.sh keeps changes that are not committed" \
+    "$(tail -1 "$fake/wireos/world/apps/demo-apps/a")" change
+expect "checkout-release.sh moves no checkout when one has changes" \
+    "$(heads)" "$wireos_b $apps_a $ports_a "
+git -C "$fake/wireos/world/apps/demo-apps" checkout -q -- a
+fake_commit "$fake/wireos/world/apps/demo-apps" lost >/dev/null
+expect "checkout-release.sh refuses to leave commits that no branch holds" "$(checkout_release 1.1.0)" 1
+git -C "$fake/wireos/world/apps/demo-apps" checkout -q --detach "$apps_a"
+fake_tag "$fake/origin/wireos" 1.2.0 main
+fake_tag "$fake/origin/demo-apps" 1.2.0 "$apps_a"
+fake_tag "$fake/origin/linux-ports" 1.2.0 main
+expect "checkout-release.sh refuses a tag that is not what the release's lock names" \
+    "$(checkout_release 1.2.0)" 1
+expect "checkout-release.sh says which tag differs from the lock" \
+    "$(cat "$fake/output")" \
+    "demo-apps's tag v1.2.0 is $(echo "$apps_a" | cut -c1-7), but the world.lock of wireos's v1.2.0 names $(echo "$apps_b" | cut -c1-7)"
+expect "checkout-release.sh moves from one release to the next" "$(checkout_release 1.1.0)" 0
+expect "checkout-release.sh puts every checkout at the release" \
+    "$(heads)" "$wireos_b $apps_b $ports_b "
+expect "checkout-release.sh leaves the checkouts it moves detached" \
+    "$(git -C "$fake/wireos/world/apps/demo-apps" branch --show-current)$(git -C "$fake/wireos/world/linux-ports" branch --show-current)" ""
+
 [ "$failed" = 0 ] || exit 1
 echo "The scripts' tests passed."

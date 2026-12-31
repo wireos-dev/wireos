@@ -24,6 +24,16 @@
 #                                   lock names, dropping changes that are
 #                                   not committed, after asking; then
 #                                   build
+#   scripts/make-world.sh --release 0.9.0
+#                                   build the release v0.9.0: put this
+#                                   checkout and every checkout under
+#                                   world/ at its tag, with
+#                                   scripts/checkout-release.sh, which
+#                                   refuses changes that are not
+#                                   committed, then build it with that
+#                                   release's own make-world.sh. For a
+#                                   checkout that only runs releases,
+#                                   such as a demo's
 #
 # Of a repository of ports, world/linux-ports, the ports that the
 # registry names are built, and no other: scripts/make-ports.sh builds
@@ -48,19 +58,54 @@ set -eu
 started=$(date +%s)
 
 cd "$(dirname "$0")/.."
-. scripts/world.sh
-. scripts/tools.sh
+
+usage() {
+    echo "usage: $0 [--local | --force | --release VERSION] [--without-ports]" >&2
+    exit 2
+}
 
 mode=locked
 ports=true
-for option in "$@"; do
-    case "$option" in
+release=
+while [ $# -gt 0 ]; do
+    case "$1" in
         --local) mode=local ;;
         --force) mode=forced ;;
+        --release)
+            [ $# -gt 1 ] || usage
+            release=$2
+            shift
+            ;;
         --without-ports) ports=false ;;
-        *) echo "usage: $0 [--local | --force] [--without-ports]" >&2; exit 2 ;;
+        *) usage ;;
     esac
+    shift
 done
+if [ -n "$release" ] && [ "$mode" != locked ]; then
+    echo "--release builds the release as it was tagged, with neither --local nor --force" >&2
+    exit 2
+fi
+
+# A release is built by its own make-world.sh, which may not know
+# --release, after scripts/checkout-release.sh put every checkout at it,
+# as make-world.sh without an option requires. That checkout changes this
+# file under the shell, which reads a script as it runs it: the shell
+# reads this whole if before it runs any of it, and it ends in exit, so
+# nothing more is read from the file.
+if [ -n "$release" ]; then
+    scripts/checkout-release.sh "$release" || exit
+    if $ports; then
+        scripts/make-world.sh || exit
+    else
+        scripts/make-world.sh --without-ports || exit
+    fi
+    echo "This is the release v$release: this checkout and those under world/ are"
+    echo "detached at its tag. To go back: git checkout main && scripts/make-world.sh"
+    exit 0
+fi
+
+. scripts/world.sh
+. scripts/tools.sh
 
 # Prints what keeps the checkout of repository $1 from being built as
 # revision $2, or nothing. Fast-forwards a checkout that is only behind.
