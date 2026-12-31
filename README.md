@@ -6,7 +6,11 @@
 
 > [!WARNING]
 > **WireOS is at an early stage, and it has bugs.** Expect things to
-> break, in the demo and in the code; please report what you find.
+> break, in the demo and in the code; please report what you find. You
+> are welcome to fix it yourself, too: a pull request to any of the
+> [repositories](https://github.com/wireos-dev) is welcome, and
+> [Building and running](docs/building-and-running.md) says how to
+> build and check a change.
 >
 > [Report a Bug](https://github.com/wireos-dev/wireos/discussions/new?category=bugs) · [Suggest a Feature](https://github.com/wireos-dev/wireos/discussions/new?category=ideas) · [Give Feedback](https://github.com/wireos-dev/wireos/discussions/new?category=general)
 

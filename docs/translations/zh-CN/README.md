@@ -7,7 +7,7 @@
 > 本文译自英文版 README。内容以英文版为准，译文可能落后于英文版。
 
 > [!WARNING]
-> **WireOS 还处于早期阶段，会有 bug。** 演示和代码都可能出问题，发现了请告诉我们。
+> **WireOS 还处于早期阶段，会有 bug。** 演示和代码都可能出问题，发现了请告诉我们。也欢迎自己动手修复：任何一个 [仓库](https://github.com/wireos-dev) 都欢迎 pull request，如何构建和检查改动请见 [构建与运行](../../building-and-running.md)。
 >
 > [报告 Bug](https://github.com/wireos-dev/wireos/discussions/new?category=bugs) · [建议功能](https://github.com/wireos-dev/wireos/discussions/new?category=ideas) · [提供反馈](https://github.com/wireos-dev/wireos/discussions/new?category=general)
 
