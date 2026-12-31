@@ -73,6 +73,9 @@ Priorities: `(P1)` next, `(P2)` later, `(P3)` only if time allows,
   6). Fix them in the tools or the system prompt for every app, not for
   these journeys, such as a clash said by `create_event`, then run them
   again. The owner set it P1 on 2026-12-31. (P1)
+- [ ] Fit Notes' toolbar of rich text styles on a phone: at 390 logical
+  pixels wide it runs off the screen, as the screenshots of the
+  checklist's boxes showed on 2026-12-31. (P2)
 - [ ] On an iPad, bring up the on-screen keyboard for New Note in
   Notes. The app focuses the new note's editor when it hears the tap,
   a round trip later, and iOS's Safari shows its keyboard only for a
