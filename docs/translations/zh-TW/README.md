@@ -452,12 +452,7 @@ sudo systemctl restart caddy
 這個頁面的人，都會在這台機器上執行 app，每個 app 各自在沙箱裡。
 [Serving it over HTTPS](../../building-and-running.md#serving-it-over-https)
 逐行說明這份設定。`encode` 會壓縮傳送的內容，包括 display 的
-WebAssembly，大約只剩四分之一。第一段設定把 Caddy 的 admin API 從本機的 loopback
-移到 Unix socket，因為任何連得到它的人都能換掉整份設定；第一次要用 `restart`，因為
-`reload` 已經會去連那個 socket，之後就能用 `reload`。如果 Caddy 已經在服務其他網站，
-加上這段後用
-`sudo -u caddy caddy reload --config /etc/caddy/Caddyfile --address 127.0.0.1:2019`
-載入一次。
+WebAssembly，大約只剩四分之一。第一段設定的說明也在那一節。
 
 ### macOS（Outdated）
 

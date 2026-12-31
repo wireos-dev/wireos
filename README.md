@@ -547,12 +547,7 @@ yet: anyone who can open the page runs apps on the machine, each in its
 sandbox. `encode` compresses what is served, the display's WebAssembly
 too, to about a quarter of its size;
 [Serving it over HTTPS](docs/building-and-running.md#serving-it-over-https)
-explains each line. The first block moves Caddy's admin API, which
-takes a new configuration from anyone who reaches it, off the machine's
-loopback; `restart` is needed the first time, since `reload` already
-uses the socket, and `reload` works after. On a Caddy that already
-serves something, add the block and load it once with
-`sudo -u caddy caddy reload --config /etc/caddy/Caddyfile --address 127.0.0.1:2019`.
+explains each line, the first block's too.
 
 ### macOS (Outdated)
 
