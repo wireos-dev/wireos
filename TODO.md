@@ -591,6 +591,32 @@ and run on Bun, each built into one executable
 - [ ] Test the rich text editor in Notes' wide layout, with the list of
   notes beside it, and with input methods that compose, as a Chinese
   keyboard does, which Playwright drives only in Chromium. (P2)
+- [x] Name and source the magic numbers of the UI: the launcher app,
+  the system UI, the Settings app, the launcher service's drawing, the
+  built-in apps' views, and ViewWire's widgets, display, and web
+  display. (P2)
+- [ ] Name and source the magic numbers left outside the UI, each a
+  limit or a default with no comment on where it comes from (P3):
+  - `agent/src/messages.ts:31-95`, the lengths that `isText` checks
+    (512, 256, 64, 200, 4096, 128, 8, 253) and the 8 hosts;
+    `agent/src/openrouter.ts:207,474-494,684`, the lengths that `text`
+    cuts to.
+  - `crates/wireos-launcher/src/generator/mod.rs:76-80`, a host's 253
+    and a label's 63 (RFC 1035), `:140` an icon's 2 characters, `:151`
+    the luminance 0.45 an icon's color must stay under, `:345` the
+    trial's viewport of 800 by 552; `generator/trial.rs:69,387,395,
+    411,441` the lengths of what the trial reports (1000, 120, 40, 80,
+    2000), and `:348,356,359` its thresholds of alpha and radius.
+  - The built-in apps' tools: `calendar/src/tools.ts:89,302`,
+    `reminders/src/tools.ts:91,256`, and `notes/src/tools.ts:244`, a
+    time zone's 64 and a search's 256; `notes/src/tools.ts:86,230` and
+    the `search` of `calendar/src/events.ts:222`,
+    `notes/src/notes.ts:225`, and `reminders/src/reminders.ts:218`, the
+    default of 50 results.
+  - `world/viewwire/crates/viewwire-display/src/box_drawing.rs`, the
+    geometry of the box-drawing characters, and
+    `viewwire-sdk/src/effects.rs:63-66,226`, the lighting's and the
+    lens's defaults, which the TypeScript library's documents.
 
 ## Settings
 
