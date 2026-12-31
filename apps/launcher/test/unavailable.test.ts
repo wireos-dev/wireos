@@ -1,14 +1,15 @@
 // An app that cannot be started: its icon is grayed out, and a tap on
-// it says why instead of asking the system to open it.
+// it asks the system to open it, which refuses and shows why itself,
+// without the home screen taking it for open.
 
 import { expect, test } from "bun:test";
 import type { AppInfo } from "wireos";
 import { ICON_OPACITY } from "../src/glass.ts";
 import { UNAVAILABLE_OPACITY } from "../src/icon.ts";
 import { UNAVAILABLE_COLOR, appColor } from "../src/items.ts";
-import { BODY_FONT_SIZE, PANEL_WIDTH, MARGIN, wrap } from "../src/notice.ts";
 import { APPS } from "./apps.ts";
 import { Harness } from "./harness.ts";
+import { settled } from "./system.ts";
 
 const WHY =
   "Terminal's image is not built: run scripts/make-ports.sh linux-ports/ghostty.";
@@ -53,55 +54,31 @@ test("the icon of an app that cannot be started is grayed out", async () => {
   expect(harness.findText("Terminal").length).toBe(1);
 });
 
-test("a tap on it says why and what to do, and opens nothing", async () => {
+test("a tap on it asks the system, which refuses, and lists the apps again", async () => {
   const harness = await listed();
   const { launcher, system } = harness;
+  system.refuse = true;
   harness.tapText("Terminal");
-  expect(system.opened).toEqual([]);
+  expect(system.opened).toEqual([["ghostty", harness.tile("ghostty")]]);
+  // Nothing begins to grow: the system, not the home screen, says why.
   expect(launcher.running).toBeUndefined();
-  expect(launcher.noticeShown).toEqual({
-    title: "Terminal cannot open",
-    body: WHY,
-  });
-  expect(harness.findText("Terminal cannot open").length).toBe(1);
-  const lines = wrap(WHY, PANEL_WIDTH - 2 * MARGIN, BODY_FONT_SIZE);
-  expect(lines.length).toBeGreaterThan(1);
-  expect(lines.join(" ")).toBe(WHY);
-  for (const line of lines) {
-    expect(harness.findText(line).length).toBe(1);
-  }
-  expect(harness.findText("OK").length).toBe(1);
-
-  // A tap anywhere dismisses it.
-  harness.tapText("OK");
-  expect(launcher.noticeShown).toBeUndefined();
-  expect(harness.findText("Terminal cannot open")).toEqual([]);
+  await settled();
+  expect(launcher.running).toBeUndefined();
   // The tap asked for the list again: once the image is built, the icon
-  // is in color, and a tap opens the app.
+  // is in color, and a tap opens the app as any.
   await system.answerList(withTerminal(undefined));
   harness.rest();
   expect(tileOpacity(harness, "ghostty")).toBeCloseTo(ICON_OPACITY, 5);
   harness.tapText("Terminal");
-  expect(system.opened.map(([id]) => id)).toEqual(["ghostty"]);
-  expect(launcher.noticeShown).toBeUndefined();
+  expect(system.opened.map(([id]) => id)).toEqual(["ghostty", "ghostty"]);
+  expect(launcher.running).toBe("ghostty");
 });
 
-test("lines are broken between words to fit, and a long word is kept whole", () => {
-  // At 10 pixels, a character is estimated 5.5 wide: 6 fit in 33.
-  expect(wrap("ab cd ef", 33, 10)).toEqual(["ab cd", "ef"]);
-  expect(wrap("abcdefghij k", 33, 10)).toEqual(["abcdefghij", "k"]);
-  expect(wrap("  ", 33, 10)).toEqual([]);
-});
-
-test("the notice fits a phone's screen", async () => {
-  const harness = new Harness(390, 844);
-  await harness.system.answerList(withTerminal(WHY));
-  harness.rest();
+test("an app that became available is followed when the system says it opened", async () => {
+  const harness = await listed();
+  const { launcher, system } = harness;
   harness.tapText("Terminal");
-  const texts = harness.draw().filter((one) => one.kind === "text" && one.rect);
-  for (const { rect } of texts) {
-    const [x, , width] = rect ?? [0, 0, 0];
-    expect(x).toBeGreaterThanOrEqual(0);
-    expect(x + width).toBeLessThanOrEqual(390);
-  }
+  await settled();
+  system.emit("opened", "ghostty");
+  expect(launcher.running).toBe("ghostty");
 });

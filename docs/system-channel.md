@@ -101,7 +101,7 @@ permission.
 | Method | Parameters | Result |
 |---|---|---|
 | `apps.list` | None | `apps`: the apps a user can open, in the registry's order. And `open`, if an app is open or closing: its `id`, and `closing`, whether it is shrinking back into its icon |
-| `apps.open` | `id`, and `icon`: the position of the app's icon on the screen | Nothing. Error -32000 if another app is open, or if the app is `unavailable`, with why as the message. Error -32001 once 30 apps were opened by request within ten seconds, until the ten seconds have passed. If this app is open already, the request is a no-op, with no event, except that `icon` updates the position of its icon. An app that is still closing does not block it: it is removed immediately, with its `apps.closed` |
+| `apps.open` | `id`, and `icon`: the position of the app's icon on the screen | Nothing. Error -32000 if another app is open, or if the app is `unavailable`, with why as the message, which the service then shows the user itself. Error -32001 once 30 apps were opened by request within ten seconds, until the ten seconds have passed. If this app is open already, the request is a no-op, with no event, except that `icon` updates the position of its icon. An app that is still closing does not block it: it is removed immediately, with its `apps.closed` |
 | `apps.setIcon` | `id`, and `icon` | Nothing. Updates the position of the icon, as after the screen was resized, for the app that is open or closing: an app that is closing shrinks to there, and one that is open will. Error -32000 for another app |
 
 An app in the list has an `id`, the name of its binary; a `name` to
@@ -113,9 +113,12 @@ sentence for the administrator that says what to do, such as "Terminal's
 image is not built: run scripts/make-ports.sh linux-ports/ghostty." An
 app from a container image is unavailable when its image is not built or
 is incomplete, or when the server runs without a sandbox. The launcher
-app draws such an app's icon grayed out and shows the sentence when it
-is tapped, and `apps.open` of it is refused with error -32000 and the
-sentence as its message. An app that lacks the field can be opened; one
+app draws such an app's icon grayed out. `apps.open` of it is refused
+with error -32000 and the sentence as its message, and when the home
+app asked, the service shows why: a notice of its own, "Terminal cannot
+open" over the sentence, above everything, the bar and the system UI
+included, until the user taps OK. The home app is only told, and may
+ask for the list again. An app that lacks the field can be opened; one
 written before the field was added still works, since it ignores it. An
 `icon` is a rectangle, `x`, `y`, `width`, and `height`, in the
 coordinates of the launcher app's own viewport, which is the whole

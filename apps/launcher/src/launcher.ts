@@ -56,7 +56,6 @@ import {
   homeTransform,
   metrics,
 } from "./layout.ts";
-import { type DismissNotice, type NoticeText, notice } from "./notice.ts";
 import {
   type CloseFolder,
   FolderPanel,
@@ -121,7 +120,6 @@ const VIGNETTE_OUTER_OPACITY = 0.6;
 export type Msg =
   | IconMsg
   | CloseFolder
-  | DismissNotice
   /** The system gave the apps a user can open, and which is open. */
   | {
       readonly kind: "listed";
@@ -179,18 +177,10 @@ export class Launcher implements App<Msg> {
    * answered; `undefined` once it is. */
   private early: AppsEvent[] | undefined = [];
   private send: (message: Msg) => void = () => {};
-  /** What the notice says, while it shows: why the app whose icon was
-   * tapped cannot be started. */
-  private shownNotice: NoticeText | undefined;
 
   /** A launcher app that asks `area`, the area `apps` of the system
    * channel, for the apps and to open one. */
   constructor(private readonly area: AppsArea) {}
-
-  /** What the notice says, if it shows. */
-  get noticeShown(): NoticeText | undefined {
-    return this.shownNotice;
-  }
 
   /** The app that is open and not closing, if any. */
   get running(): string | undefined {
@@ -284,9 +274,6 @@ export class Launcher implements App<Msg> {
       case "closeFolder":
         this.openFolder = undefined;
         break;
-      case "dismissNotice":
-        this.shownNotice = undefined;
-        break;
       case "refused":
         this.asked.delete(message.asked);
         // An app the system said opened is open, whoever asked: the
@@ -317,16 +304,17 @@ export class Launcher implements App<Msg> {
     if (this.running !== undefined || !icon) {
       return;
     }
-    // The system would refuse it: it says why instead. The list is
-    // asked for again, since the app may have become available, as
-    // when its image was built since.
+    // The system refuses it and shows why, over everything, the bar
+    // and the system UI included, so it is not taken for open here.
+    // The list is asked for again either way, since the app may have
+    // become available, as when its image was built since: then the
+    // system says it opened, and it is followed as any app is.
     const app = appOf(this.items, id);
     if (app?.unavailable !== undefined) {
-      this.shownNotice = {
-        title: `${app.name} cannot open`,
-        body: app.unavailable,
-      };
-      this.list();
+      this.area.open(id, icon).then(
+        () => this.list(),
+        () => this.list(),
+      );
       return;
     }
     this.slot = { id, closing: false };
@@ -494,7 +482,6 @@ export class Launcher implements App<Msg> {
         element(particles, { sizing: Sizing.FILL }),
         this.home(),
         folders,
-        this.shownNotice && notice(this.shownNotice, this.viewport[0]),
       ],
     });
   }
