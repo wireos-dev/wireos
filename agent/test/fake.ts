@@ -226,13 +226,15 @@ export const CALENDAR_TOOLS = {
   ],
 };
 
-/** A fake service: lists `tools`, and answers each call with `answer`. */
+/** A fake service: lists `tools`, answers `server/discover` with
+ * `discovered`, and each call with `answer`. */
 export function fakeService(
   answer: (name: string, args: unknown) => unknown = () => ({
     content: [{ type: "text", text: '{"ok":true}' }],
     isError: false,
   }),
   tools: unknown = CALENDAR_TOOLS,
+  discovered: unknown = { capabilities: { tools: {} } },
 ): Mcp & { requests: { method: string; params: Record<string, unknown> }[] } {
   const requests: { method: string; params: Record<string, unknown> }[] = [];
   return {
@@ -241,6 +243,9 @@ export function fakeService(
       requests.push({ method, params });
       if (method === "tools/list") {
         return tools;
+      }
+      if (method === "server/discover") {
+        return discovered;
       }
       return answer(params["name"] as string, params["arguments"]);
     },
