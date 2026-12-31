@@ -243,3 +243,135 @@ The owner, on 2026-12-31: merge changes 1 to 5, and raise the cap to
   the trial could say which layer took it, so that the model does not
   spend trials finding a layer that swallows presses.
 - **A repeated identical error**: not proposed, as none was seen.
+
+The three proposals that change the launcher service were made on the
+branch `0.9/harness`, with two more that their runs showed; see the
+follow-up below.
+
+## Follow-up: the service's tools, on the branch `0.9/harness`
+
+**Done:** 2026-12-31, from `main` with the cap at 80 rounds and
+changes 1 to 5 merged.
+
+### What was changed
+
+All are general, for any app and any model; none names an idea.
+
+6. **`edit_file` takes several replacements**, `edits: [{old_text,
+   new_text}, ...]`, at most 32 (`MAX_EDITS`), each made on what the
+   ones before it left; if one does not occur exactly once, nothing is
+   written, and the refusal says which, "replacement 4 of 7". The
+   single form stays. A text longer than a file is refused before it
+   is searched for. The system prompt asks for every change of a file
+   in one call.
+7. **An icon refuses only emoji, and the symbols iOS draws as emoji.**
+   In headless Chromium, the system's Chromium, and WebKit on Linux,
+   with the fonts of this machine (Noto Color Emoji among them), drawn
+   white on a tint with canvas `fillText` as the web display draws
+   text, of ☀ ☁ ☂ ☃ ☎ ☺ ♥ ♠ ♣ ✈ ✉ ✏ ✔ ✓ ✗ ★ ☆ ☾ ☽ ⏱ ⏲ ⌛ ⌨ ⚙ ✂ ✎ ☯ ⚑
+   ❄ ✿ ♪ ♫ ↻ ⟳ ∑ % ¥ ⌘ ☕ ⏰ ⌚ ⚡ ⭐ ❤ exactly the six whose default
+   presentation is emoji (Unicode's `Emoji_Presentation`), ⌛ ☕ ⏰ ⌚ ⚡ ⭐,
+   came out in color; the rest, ☀ and ☁ among them, in one color. iOS
+   could not be checked here, with no Apple device or macOS: WebKit
+   on Linux uses Linux's fonts, not Apple Color Emoji. iOS is known to
+   draw many characters with the property `Emoji` as emoji without
+   U+FE0F, which is why web pages put U+FE0E after ↩ and ✔, and the
+   owner's iPad is such a screen. So what is refused is every
+   character with `Emoji` or `Emoji_Component` in Unicode 17.0's
+   `emoji-data.txt`, ASCII aside: ☀, ☁, ✔, and ⏱ stay refused, and ✓,
+   ★, ☾, ☆, ✗, and ● are taken. The tool's example was ⏱, which this
+   refuses; it is ★ now. The refusal names the character.
+8. **A trial says what a tap that changed nothing hit.** When the
+   screen after a tap is described as it was before it, the trial says
+   which layer took it, how far it takes presses along the tap's row
+   and column, up to 3 texts whose presses it takes too, "if it is
+   drawn over them, make it pointerTransparent or smaller". An app
+   whose screen changes by itself, such as a running timer's, is not
+   told. After the runs, a tap outside the screen is said to be so,
+   rather than "no layer is there": in the last food map run the model
+   tapped 3 times below a screen 413 high, at y 672 to 746.
+9. **A trial's tap moves gesture values**, found in the first runs: a
+   tap went to the app alone, so a `Toggle`, whose state is a gesture
+   value that the display flips by itself, never flipped in a trial.
+   In the first run of the food map with changes 6 to 8, below, the
+   model spent rounds 24 to 28 on
+   toggles that changed nothing, decided "toggle taps aren't
+   registering in this environment", and took them out. A tap now
+   goes to the scene first, as on a display, and the app hears the
+   gesture events.
+10. **A text to replace that the file does not hold** is answered with
+    where the two part: the line where the longest start of the text
+    that the file holds ends, and 120 bytes of each from there. In
+    that same run the model sent the same remembered text, a blank
+    line short, in 5 refused calls.
+
+### Results
+
+DeepSeek V4.1 Flash, the system's default, as before: the six ideas in
+America/Los_Angeles, and the food map in Asia/Taipei with the locale
+zh-TW. Changes 6 to 8 were measured first, then 6 to 10. One run of
+each idea, six of the food map with all: a direction, not a proof.
+"Before" is the section above with changes 1 to 5, at the cap of 40.
+
+| Idea | Before: rounds, cost | 6 to 8: rounds, cost | 6 to 10: rounds, cost |
+|---|---|---|---|
+| a tip calculator | 7, $0.013 | 8, $0.019 | 15, $0.022 |
+| a pomodoro timer | 9, $0.012 | 10, $0.009 | 11, $0.013 |
+| a habit tracker | 8, $0.028 | 5, $0.025 | 8, $0.020 |
+| a bouncing ball, 3D cards | 9, $0.022 | 8, $0.016 | 27, $0.060 |
+| satellite clouds | 7, $0.014 | 11, $0.025 | 9, $0.017 |
+| the moon's phase | 17, $0.045, right | 17, $0.049, judged wrong: names 5 of 7 | 11, $0.024, right: 7 of 7 |
+| all six | 57, $0.13; 4 `finish` refused for the icon | 59, $0.14; none | 81, $0.16; 1 |
+
+| Food map | Rounds | Builds | `edit_file`: calls, replacements | Cost |
+|---|---|---|---|---|
+| Before, 3 runs | 15, 38, 40 | 4, 15, 11 | 77, 77 | $0.042, $0.098, $0.083 |
+| 6 to 8, 3 runs | 41, 45, 24 | 13, 19, 12 | 52, 148 | $0.091, $0.099, $0.112 |
+| 6 to 10, 6 runs | 17, 21, 10, 12, 10, 44 | 6, 9, 6, 5, 6, 18 | 44, 133 | $0.059, $0.054, $0.056, $0.024, $0.023, $0.185 |
+
+Every app was made, in every run; one run of the moon was lost to
+OpenRouter's 503 from its provider in the first round, said on the
+screen, and run again.
+
+- **Several replacements a call are used**, unlike several calls a
+  reply: 61 of the 96 calls of `edit_file` in the food map's runs
+  made more than one replacement, 281 in all, and 19 of the 36 in the
+  ideas'. Before, every call made one: in the 6 runs with all
+  changes, the food map made its 133 replacements in 44 calls, against
+  77 calls for 77 before.
+- **One `finish` was refused for its icon**, ☁ for the clouds, which
+  stays refused; the model chose "Sa" in the next round. Before, 4 of
+  the 6 ideas had one refused, for ☁, ✓, ☾, and 🍅, of which ✓ and ☾
+  are taken now, and the traces of the three experiments before held
+  15. The icons taken were letters, digits, %, ●, ◉, and 食.
+- **The report of a tap is read and acted on.** In the tip calculator
+  with all changes, the model wrote "the pinned card overlapped the
+  scroll content and swallowed taps" after the first report, and moved
+  it; in the food map's runs it named the layer from the report four
+  times. Most reports are of a disabled button or a tap the model
+  meant as a probe, which it passes over; they cost a line each.
+- **The food map took fewer rounds with all changes**: a median of 14.5
+  in 6 runs against 38 in the 3 before, at $0.067 a run against $0.074.
+  With changes 6 to 8 alone its 3 runs were longer than before, 24 to
+  45 rounds, now that 80 allow it, and the run of 41 lost 5 of them to
+  the toggles of change 9. The six ideas took more rounds with all
+  changes, 81 against 57, within the spread of one run each: the
+  bouncing ball's 27 were the model's own debugging of its physics,
+  with 12 builds, and not a fault of the tools, and the tip
+  calculator's 15 held the pinned card above.
+- **The answer about where a text parts (10) was not exercised**: no
+  replacement in the runs with it missed. Its unit tests cover it.
+  Neither was the gesture of change 9: no app with all changes used a
+  `Toggle`.
+
+The follow-up cost $1.01 of the $3 it was given: $0.44 with changes 6
+to 8, and $0.57 with all.
+
+### Proposals
+
+- **Merge changes 6 to 10.** None made a run worse that can be told
+  from the spread, and changes 7 and 9 fix faults that cost rounds in
+  every run they touched.
+- **Say "changed nothing" more precisely** if its noise grows: a
+  disabled button cannot be told from a missed one by the scene alone.
+  Not prototyped.
