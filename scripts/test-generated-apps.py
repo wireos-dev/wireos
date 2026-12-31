@@ -64,13 +64,13 @@ LOCALE = "en-US"
 BROWSER_FLAGS = ["--use-angle=swiftshader", "--ignore-gpu-blocklist", "--enable-unsafe-swiftshader"]
 
 # The home screen's field, and the place of the first app generated:
-# after the six items of the registry, the second of the second row, as
-# scripts/screenshots.py's icon() places the seventh.
+# after the eight items of the registry, the fourth of the second row,
+# as scripts/screenshots.py's icon() places the ninth.
 HOME_FIELD = (350, 469)
 # The service's question whether an app may reach a host: its Allow
 # button, in the middle of the screen.
 ALLOW = (439, 322)
-FIRST_GENERATED_ICON = (218, 249)
+FIRST_GENERATED_ICON = (481, 249)
 TRACE = "agent trace: "
 TIMEOUT_S = 1800
 
