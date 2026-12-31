@@ -321,6 +321,17 @@ PHONE = {
     "is_mobile": True,
     "has_touch": True,
 }
+# The narrowest phone held upright that the apps are laid out for, 320
+# CSS pixels wide, as the first iPhone SE is, but at three device pixels
+# each, so that the display, which draws three device pixels per logical
+# pixel on any phone, has 320 logical pixels too.
+SMALL_PHONE = {
+    "viewport": {"width": 320, "height": 568},
+    "screen": {"width": 320, "height": 568},
+    "device_scale_factor": 3,
+    "is_mobile": True,
+    "has_touch": True,
+}
 # The safe area of that iPhone held upright, as a web app added to its
 # home screen has it: the status bar and its notch above, 47 points,
 # and the home indicator below, 34, as Apple's layout guides give them.
@@ -334,9 +345,16 @@ SCENE_DEVICES = {
     "phone-calendar-week": PHONE,
     "phone-prompt-confirm-tall": PHONE,
     "phone-prompt-rainbow": PHONE,
+    "phone-notes": PHONE,
+    "phone-notes-formats": PHONE,
+    "small-phone-notes": SMALL_PHONE,
+    "small-phone-notes-formats": SMALL_PHONE,
 }
 # The safe-area insets that the scenes drawn on a phone have.
 SCENE_SAFE_AREAS = {name: PHONE_SAFE_AREA for name in SCENE_DEVICES}
+# A desktop's window, where Notes shows its three panes and its whole
+# toolbar: 1280 by 800, a common size of a laptop's screen.
+SCENE_DEVICES["desktop-notes"] = {"viewport": {"width": 1280, "height": 800}, "device_scale_factor": 2}
 # On the phone's home screen, four icons to a row of 60 points, 30 apart
 # and from the edges (apps/launcher/src/layout.ts), below the margin of
 # 42 and the safe area: the centers of Calendar's and Reminders' icons,
@@ -344,6 +362,40 @@ SCENE_SAFE_AREAS = {name: PHONE_SAFE_AREA for name in SCENE_DEVICES}
 PHONE_ICON_Y = PHONE_SAFE_AREA["top"] + 42 + 30
 PHONE_CALENDAR = (60, PHONE_ICON_Y)
 PHONE_REMINDERS = (150, PHONE_ICON_Y)
+PHONE_NOTES = (240, PHONE_ICON_Y)
+# On the narrowest phone, whose home screen has its icons closer
+# together: the center of Notes', the third.
+SMALL_PHONE_NOTES = (198, PHONE_ICON_Y)
+# In Notes on a phone, which shows one pane at a time: New Note at the
+# right of the list's header, below the bar of 48, on both phones; and
+# Aa in the editor's toolbar, right of the back button.
+PHONE_NEW_NOTE = (327, PHONE_SAFE_AREA["top"] + 78)
+SMALL_PHONE_NEW_NOTE = (256, PHONE_SAFE_AREA["top"] + 78)
+PHONE_FORMATS = (131, PHONE_SAFE_AREA["top"] + 82)
+
+# In a desktop's window: Notes' icon on the home screen, and New Note at
+# the right of the header of Notes' list, its middle pane.
+DESKTOP_NOTES = (366, 105)
+DESKTOP_NEW_NOTE = (419, 78)
+
+
+def phone_note(notes, new_note):
+    """Opens Notes at `notes` on a phone's home screen and writes a note
+    with New Note at `new_note`."""
+    return [
+        Wait(500),
+        Click(*notes),
+        Wait(1500),
+        Click(*new_note),
+        Wait(800),
+        Type("Packing list"),
+        Key("Enter"),
+        Type("Passport and tickets"),
+        Idle(0.5),
+        Wait(800),
+    ]
+
+
 # Calendar's Week button on a phone, the second of its modes, in the
 # first row of its header below the bar of 48.
 PHONE_CALENDAR_WEEK = (107, PHONE_SAFE_AREA["top"] + 48 + 30)
@@ -525,6 +577,35 @@ SCENES = {
     ],
     "reminders": [Wait(500), *open_app("Reminders"), Wait(1500)],
     "notes": [Wait(500), *open_app("Notes"), Wait(1500)],
+    # Notes in a desktop's window, with its three panes and its whole
+    # toolbar.
+    "desktop-notes": [
+        Wait(500),
+        Click(*DESKTOP_NOTES),
+        Wait(1500),
+        Click(*DESKTOP_NEW_NOTE),
+        Wait(800),
+        Type("Packing list"),
+        Key("Enter"),
+        Type("Passport and tickets"),
+        Idle(0.5),
+        Wait(800),
+    ],
+    # Notes on a phone: a note's editor with the toolbar that fits it,
+    # and with the panel of formats that its Aa opens, also on the
+    # narrowest phone.
+    "phone-notes": phone_note(PHONE_NOTES, PHONE_NEW_NOTE),
+    "phone-notes-formats": [
+        *phone_note(PHONE_NOTES, PHONE_NEW_NOTE),
+        Click(*PHONE_FORMATS),
+        Wait(800),
+    ],
+    "small-phone-notes": phone_note(SMALL_PHONE_NOTES, SMALL_PHONE_NEW_NOTE),
+    "small-phone-notes-formats": [
+        *phone_note(SMALL_PHONE_NOTES, SMALL_PHONE_NEW_NOTE),
+        Click(*PHONE_FORMATS),
+        Wait(800),
+    ],
     # The Settings app as it opens, at the system's own settings, with
     # the models to choose, on a server with no key.
     "settings-system": [Wait(500), *open_app("Settings"), Idle(1.5), Wait(1500)],
@@ -896,7 +977,8 @@ def fake_model():
         finally:
             httpd.shutdown()
 
-# Scenes that show the apps' clock, such as the week of today, and the
+# Scenes that show the apps' clock, such as the week of today or the
+# time a note was written, and the
 # time it is set to there, in TIME_ZONE, by libfaketime: a Wednesday in
 # the middle of a month, in working hours. Each process's clock starts
 # at that time when the process starts, and runs from there, so an app
@@ -905,7 +987,13 @@ def fake_model():
 # these scenes start the apps without a sandbox, which would keep it out.
 FIXED_CLOCK = {
     name: "2026-12-16 10:20:00"
-    for name in ("calendar-week", "phone-calendar", "phone-calendar-week", "phone-prompt-rainbow")
+    for name in (
+        "calendar-week",
+        "phone-calendar",
+        "phone-calendar-week",
+        "phone-prompt-rainbow",
+        "desktop-notes",
+    )
 }
 TIME_ZONE = "Asia/Taipei"
 FAKETIME = Path("/usr/lib/x86_64-linux-gnu/faketime/libfaketime.so.1")
