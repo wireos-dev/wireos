@@ -41,7 +41,9 @@ one-line summary.
   run scripts/make-ports.sh linux-ports/ghostty.", instead of opening an
   empty app with the reason only in the server's log. `apps.list` says
   so in the new optional field `unavailable`, and `apps.open` of such an
-  app is refused with the same sentence.
+  app is refused with the same sentence, which the launcher service then
+  shows in a notice of its own, above everything, the bar and the home
+  screen's prompt field included, as it shows the demo's.
 
 ## [0.9.1] - 2027-01-01
 
