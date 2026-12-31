@@ -15,6 +15,8 @@ one-line summary.
 
 ### Added
 
+- The server's log says how many displays are connected each time a
+  launcher service starts or ends, such as `2 connections open`.
 - `scripts/make-world.sh --release VERSION` builds a release exactly
   as it was tagged, such as for a demo, whatever `world.lock` names on
   main since: `scripts/checkout-release.sh` checks every repository's

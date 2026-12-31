@@ -7,6 +7,7 @@
 //! and served by [`remote_images`]. The display's page is served with the
 //! system's title by [`page`].
 
+mod connections;
 mod origin;
 mod page;
 mod relay;
@@ -63,6 +64,8 @@ struct Launchers {
     cgroups: Option<Cgroups>,
     /// The number of the last one started.
     started: AtomicU64,
+    /// How many are connected now.
+    connections: connections::Connections,
 }
 
 struct Config {
@@ -168,6 +171,7 @@ async fn main() {
             program: config.launcher.clone(),
             cgroups,
             started: AtomicU64::new(0),
+            connections: connections::Connections::default(),
         }))
         .merge(remote_images.routes(IMAGES))
         .merge(
@@ -235,10 +239,16 @@ async fn upgrade(
     }
     match cgroup.and_then(|cgroup| Process::spawn_in(&mut command, cgroup)) {
         Ok(launcher) => {
-            eprintln!("launcher {} started for a display", launcher.id());
+            let (connection, open) = launchers.connections.open();
+            eprintln!(
+                "launcher {} started for a display; {}",
+                launcher.id(),
+                connections::describe(open)
+            );
             socket.on_upgrade(|socket| async move {
                 relay::run(socket, launcher).await;
                 drop(session);
+                eprintln!("{}", connections::describe(connection.close()));
             })
         }
         Err(error) => {

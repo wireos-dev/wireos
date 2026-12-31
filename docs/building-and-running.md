@@ -715,7 +715,8 @@ journalctl -u wireos -b     # since the machine booted
 
 The server says where it listens, when the background photo is ready,
 and when each launcher service starts and ends, and why, such as
-`launcher 74100 ended: the display went away`. A launcher service says
+`launcher 74100 ended: the display went away`, with how many displays
+are connected then, such as `2 connections open`. A launcher service says
 what its display can do, and each app that it starts, with how it is
 sandboxed, and stops, with why and its peak memory and tasks, such as
 `app Calculator (process 74142) started in bubblewrap, with limits` and
