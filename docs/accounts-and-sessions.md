@@ -185,3 +185,224 @@ service with `LoadCredential=` as the model's key is, and
 holds no secret in the clear. It does not protect a secret from the
 server or a launcher service that runs, which must use it while the
 user is away.
+
+## A user session
+
+Depends on [open question 19](open-questions.md#19-what-is-a-user-session-that-outlives-the-connection).
+
+```
+          sign in            connect /ws         connection ends
+ browser ─────────► cookie ─────────────► attached ───────────────► detached
+                                             ▲                         │
+                                             └──── connect /ws ────────┘
+                                                   (same account)
+     detached or attached ──► ended: sign out and close all apps,
+                              the administrator, a limit, a restart
+```
+
+**Attaching.** A WebSocket upgrade with a valid sign-in finds its
+account's user session, or starts one: a launcher service in the cgroup
+`launcher-N`, as today, given its user's directory. A connection
+without a valid sign-in is accepted and closed at once with the close
+code `CLOSE_SIGN_IN`, so that the page can tell it from a network
+failure, which a refused handshake cannot, and go to `/signin`.
+
+**One display at a time.** A second connection of the same account
+takes the session over: the first is closed with `CLOSE_TAKEN_OVER`,
+and its page says that WireOS was opened on another device, and offers
+to take it back, instead of reconnecting by itself. Several displays at
+once remain [open question 4](open-questions.md#4-how-do-several-displays-share-one-launcher-process).
+
+**The control channel.** The server starts the launcher service with a
+second descriptor, as the service gives an app its system channel, on
+which the server sends JSON-RPC notifications:
+
+| Notification | When | The service |
+|---|---|---|
+| `session.attached` | A display connected | Waits for its viewport and capabilities, which come first on the stream, then sends the snapshot |
+| `session.detached` | The connection ended, or went silent | Sends nothing more on the stream until it is attached again; its apps keep running |
+| `session.end` with a reason | The session is ended | Closes every app and exits; the server kills the cgroup after `EXIT_TIMEOUT`, as today |
+
+The server sends a WebSocket ping every `WS_PING_INTERVAL` on its own,
+without waking the launcher service or any app, and takes a connection
+that answers none within `WS_PONG_TIMEOUT` for ended. This is not
+ViewWire's measure of round trips, which does not run on an idle
+connection.
+
+**The snapshot.** ViewWire's `Session`, which serves the launcher
+service on its standard input, keeps a mirror of what it has sent: each
+layer, its properties, its children, the keyboard focus, and the
+contents of its text fields. Given a new display, it sends one
+transaction that makes that scene graph, with each layer's animation in
+flight at its end value, and goes on as before. The display draws it as
+it draws a first frame. Nothing changes in any app: the service already
+holds every app's layers, remapped, in its own scene. The new display's
+viewport and capabilities may differ, a phone after an iPad, and the
+service lays out again for them, as on a rotation. This is ViewWire's
+work, a decision in its repository, and closes "sessions cannot be
+resumed" in its
+[robustness](https://github.com/wireos-dev/viewwire/blob/main/docs/robustness.md#losing-the-connection).
+
+**Limits.** The cgroup `launcher-N` is the user's: `memory.max` of
+`USER_SESSION_MEMORY_MAX`, `memory.high` at `USER_SESSION_MEMORY_HIGH`
+so that the kernel reclaims before it kills, and `pids.max` of
+`USER_SESSION_TASKS_MAX`; each app keeps its own limits beneath. The
+out-of-memory killer then chooses within one user. The server runs at
+most `--max-sessions` user sessions, `MAX_USER_SESSIONS` by default;
+past it, a new one is refused with a page that says the server is full,
+and the attached ones are untouched. An account's detached session has
+no time limit: the work of an agent goes on while the user is away.
+
+**A restart ends every user session**, an upgrade's included. The
+display says that the system restarted; what an app put in storage is
+there when it is opened again. An app's state in memory, such as a
+shell's, is lost.
+
+## An app's data
+
+Depends on [open question 20](open-questions.md#20-where-does-an-app-keep-a-users-data).
+
+**The area `storage`** of the system channel, for an app with the
+permission `storage`: documents of JSON, each named by a collection and
+an ID, in the user's `storage/PROGRAM.sqlite`, which the launcher
+service opens and the app never sees.
+
+| Request | Params | Result |
+|---|---|---|
+| `storage.get` | `collection`, `id` | `value` and `version`, or none |
+| `storage.put` | `collection`, `id`, `value`, and `ifVersion` to refuse a write over a change it has not seen | `version` |
+| `storage.delete` | `collection`, `id`, `ifVersion` | Whether there was one |
+| `storage.list` | `collection`, `after`, `limit` | IDs and versions, a page at a time |
+
+and the event `storage.changed`, with `collection`, `id`, and `version`,
+when another writer changed a document, such as a sync. A collection and an ID are as an item's
+ID of a system menu is; a document is at most `MAX_DOCUMENT` once
+written as JSON, and an app's documents at most `APP_STORAGE_MAX`
+together. Calendar, Reminders, and Notes key their objects by UUID
+already, and load them from storage when they start, so that
+[design decision 27](design-decisions.md#27-an-app-that-keeps-data-in-memory-runs-until-the-launcher-service-ends)'s
+workaround is no longer needed for their data.
+
+**An AI-generated app** that the user keeps has the area too, under its
+generator's ID, so that its data outlives a new version of it; the
+sources of its versions go to `generated/APP-ID/`.
+
+**A port's home.** A port whose registry entry asks for a home gets
+`files/PROGRAM/`, bound read-write at its home in its sandbox, in place
+of the tmpfs. The kernel's disk quotas take a capability the service
+does not have, so the service measures the directory when the app
+starts and stops, shows the total in the Settings app, and tells the
+user once it is past `APP_FILES_SHARE`. Sharing a home between apps
+remains [open question 9](open-questions.md#9-how-do-apps-share-a-users-home-directory).
+
+**Settings** are decision 31's store in `settings.sqlite`, opened
+through the `Store` trait made for it; nothing else changes.
+
+**Google Calendar sync**, later: a process of the system's, as the
+fetcher is, with a network, holds the user's Google token from
+`secrets.sqlite`, and reconciles Google's events with Calendar's
+documents, by each event's ID and modified time. Calendar hears a change
+by `storage.changed` and asks the user nothing it would not ask of an
+agent's change.
+
+**Backups and export.** The state directory is everything. SQLite can
+copy a database while it is written, with its online backup; the
+command `wireos-server backup DIR` does it for every file, and a
+user's own export, from the Settings app, is P3.
+
+## Keeping users apart
+
+Depends on [open question 21](open-questions.md#21-how-are-users-kept-apart-on-one-server).
+
+v1.0 keeps one Linux user, `wireos`, and gives each launcher service
+the path of its own user's directory alone. Then, after an experiment
+shows that bubblewrap nests under the unit's filters, the server starts
+each launcher service in a sandbox of its own: its user's directory
+read-write, `/opt/wireos` (or `out/`) read-only, its cgroup, and the
+runtime directory of its pictures, so that a service that is
+compromised, or an app that escaped into it, reaches one user's data.
+`accounts.sqlite` is never in a launcher service's sandbox.
+
+## The installed service and a local run
+
+| | Installed | Local run |
+|---|---|---|
+| State directory | `/var/lib/wireos`, `StateDirectory=wireos`, `StateDirectoryMode=0700` | `.state/` in the checkout |
+| Key of the secrets | `/opt/wireos/etc/state.key`, made by `install-world.sh` the first time, as the model's key file is, and loaded with `LoadCredential=` | `.config/state.key`, made by `start-world.sh` the first time, mode 600 |
+| First account | The `/setup/` link, in the journal: `journalctl -u wireos` | The `/setup/` link, in the terminal |
+| Signing in again | The sign-in page | The sign-in page, or the link `start-world.sh` prints |
+| Without sign-in | Never | `WIREOS_AUTH=none`, on loopback only |
+| `--demo` | Anonymous users, nothing written | The same |
+
+`uninstall-world.sh` keeps `/var/lib/wireos`, but removes
+`/opt/wireos/etc` with the rest of `/opt/wireos`, `state.key` included,
+so that the secrets in a kept state directory can no longer be read;
+`--purge` removes the state directory as well. A reverse proxy must pass `Host` unchanged, as today,
+and `X-Forwarded-For` for the limits on guessing.
+
+## Constants
+
+Each is to be a named constant, with a comment saying where its number
+comes from.
+
+| Constant | Value | Where the number comes from | In |
+|---|---|---|---|
+| `SIGN_IN_TOKEN_BYTES` | 32 | 256 bits; OWASP's Session Management Cheat Sheet asks for at least 64 bits of entropy. Picked as a common size | `wireos-server` |
+| `SIGN_IN_IDLE_LIFETIME` | 30 days | Picked: a month away from a device signs it out | `wireos-server` |
+| `SIGN_IN_MAX_LIFETIME` | 400 days | The longest RFC 6265bis lets a browser keep a cookie | `wireos-server` |
+| `ARGON2_MEMORY_KIB`, `ARGON2_ITERATIONS`, `ARGON2_PARALLELISM` | 19,456, 2, 1 | OWASP's Password Storage Cheat Sheet's first minimum for Argon2id | `wireos-server` |
+| `MAX_CONCURRENT_HASHES` | 4 | Picked: 76 MiB of hashing at most; the time of a hash to be measured | `wireos-server` |
+| `MIN_PASSWORD_CHARS` | 15 | NIST SP 800-63B-4, 3.1.1.2, for a password used alone | `wireos-server` |
+| `MAX_PASSWORD_CHARS` | 256 | NIST asks to allow at least 64; picked to bound the input of a hash | `wireos-server` |
+| `SIGN_IN_FAILURES_BEFORE_DELAY` | 5 | Picked: a few typos pass freely | `wireos-server` |
+| `SIGN_IN_MAX_DELAY` | 15 min | Picked | `wireos-server` |
+| `SIGN_IN_FAILURES_BEFORE_LOCK` | 100 | NIST SP 800-63B-4, 3.2.2: no more than 100 consecutive failures | `wireos-server` |
+| `INVITE_LIFETIME` | 7 days | Picked: long enough to be read | `wireos-server` |
+| `RESET_LINK_LIFETIME` | 1 hour | Picked: the administrator hands it over at once | `wireos-server` |
+| `LOCAL_SIGN_IN_LINK_LIFETIME` | 10 min | Picked: opened right after `start-world.sh` prints it | `wireos-server` |
+| `CLOSE_SIGN_IN`, `CLOSE_TAKEN_OVER` | 4401, 4409 | RFC 6455 keeps close codes 4000 to 4999 for private use; picked after HTTP's 401 and 409 | `wireos-server`, ViewWire's web display |
+| `WS_PING_INTERVAL` | 30 s | Picked below nginx's default `proxy_read_timeout` of 60 s, so that a proxy does not close an idle connection | `wireos-server` |
+| `WS_PONG_TIMEOUT` | 30 s | Picked: one interval | `wireos-server` |
+| `USER_SESSION_MEMORY_MAX` | 1 GiB | Picked: four apps at their limit of 256 MiB; idle sessions measured 24 and 45 MiB. To be measured with Calendar, Reminders, Notes, and the agent | `wireos-launcher`'s `limits.rs` |
+| `USER_SESSION_MEMORY_HIGH` | 7/8 of the max | Picked: room to reclaim before the killer | `limits.rs` |
+| `USER_SESSION_TASKS_MAX` | 512 | Four apps at their limit of 128 | `limits.rs` |
+| `MAX_USER_SESSIONS` | 32 | Picked for a machine of 32 GiB, the owner's: memory is overcommitted, since few sessions are near their limit; a flag changes it | `wireos-server` |
+| `DEMO_DETACHED_LIFETIME` | 2 min | Picked: a reload, or a phone that locks for a moment | `wireos-server` |
+| `MAX_DEMO_SESSIONS`, `MAX_DEMO_SESSIONS_PER_ADDRESS` | 64, 4 | Picked; to be set from the demo's machine | `wireos-server` |
+| `MAX_DOCUMENT` | 48 KiB | Fits a message of the system channel, 64 KiB, with its envelope, as `net.fetch`'s text does | `system_channel/storage.rs` |
+| `APP_STORAGE_MAX` | 64 MiB | Picked: Notes' text for years; to be measured | `system_channel/storage.rs` |
+| `APP_FILES_SHARE` | 1 GiB | Picked: a shell's history, dotfiles, and some sources | `wireos-launcher` |
+
+## What changes where
+
+- **`viewwire`**: the mirror and a resumable `Session` in
+  `viewwire-sdk`; the web display's handling of `CLOSE_SIGN_IN`, which
+  reloads the page, and `CLOSE_TAKEN_OVER`, which shows the reason and
+  does not reconnect.
+- **`wireos-server`**: `accounts/` (the database, hashing, tokens, limits
+  on guessing), the pages, the map of user sessions, the control
+  channel, the WebSocket pings, `--state-dir`, `--max-sessions`,
+  `--registration`, `--trusted-proxy`, and the commands `account` and
+  `backup`.
+- **`wireos-launcher`**: the control channel, the user's directory, the
+  settings store as a file, the area `storage`, a port's home, and
+  limits for the cgroup `launcher-N`.
+- **`ts/`** and linux-ports' `lib/wireos-c`: clients of `storage`.
+- **The apps**: Calendar, Reminders, and Notes keep their data in
+  storage; the Settings app gets Account, with sign-out, passkeys, and
+  invitations.
+- **The scripts and the unit**: `StateDirectory=`, the key of the
+  secrets, `--purge`, and `.state/`.
+- **Documents**: decisions for each question the owner decides,
+  [Security](security.md) and its list of tests, and
+  [Building and running WireOS](building-and-running.md).
+
+## Not in v1.0
+
+Several displays of one user at once; processes that survive a restart
+of the server; a Linux user or a virtual machine for each account; Sign
+in with Google; mail; a user's own export; an MCP endpoint for a coding
+agent outside WireOS
+([open question 15](open-questions.md#15-how-does-a-coding-agent-outside-wireos-develop-and-test-its-apps)),
+which would be the first user of tokens other than a browser's
+sign-in, with OAuth, on the same table of accounts.
