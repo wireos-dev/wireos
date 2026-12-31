@@ -670,6 +670,12 @@ SCENES = {
         Idle(GENERATE_S),
         Wait(1500),
     ],
+    # The home screen's field, with a model set, as the band of light
+    # glints across it, a little after the band crossed the icons: every
+    # band sweeps in step with the display's clock, which starts with
+    # the page, FIELD_SHINE_DELAY_MS past it, and a third of
+    # FIELD_SHINE_SWEEP_MS, in apps/system-ui/src/prompt.ts.
+    "prompt-glint": [Wait(1000)],
     # Calendar on a server with no OpenRouter API key: the prompt field
     # is there, grayed out, and says that the key is missing.
     "key-missing": [Wait(500), *open_app("Calendar"), Wait(1500)],
