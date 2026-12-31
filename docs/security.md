@@ -257,10 +257,16 @@ every app and matter more for a shell:
    machine**, which names the user who runs the launcher service and
    the directory WireOS is in. `/proc/1/cmdline` is bubblewrap's
    command line, with the same path.
-4. **Standard output and standard error are the launcher service's**,
-   which are the server's: what an app, or a program run in the shell
-   that finds those descriptors, writes there is in the server's log,
-   without limit and without a mark of which app wrote it.
+4. **Standard output and standard error go to the server's log**, but
+   not as they are: they are a pipe that the launcher service reads,
+   and each line an app, or a program run in the shell that finds
+   those descriptors, writes there is logged after `app NAME wrote:`,
+   with its control characters, escapes included, and the
+   bidirectional formatting characters written as `\u{1b}`, cut at
+   1024 bytes, and no more than 100 lines of an app in 10 seconds,
+   with one line that says how many more were dropped
+   (`crates/wireos-launcher/src/app_output.rs`). The shell's own
+   descriptors are the Terminal's pseudoterminal, not these.
 5. **The seccomp filter is a denylist.** Every system call it does not
    name can be made, so a vulnerability of the kernel in a call that
    ordinary programs make, such as in its network stack, its file
@@ -599,6 +605,17 @@ under `crates/wireos-launcher/src/` unless they say otherwise.
 - `system_channel::link::tests`: the longest message is taken and a
   longer one stops the app; one that asks too often or does not read is
   stopped.
+- `app_output::tests::a_line_that_forges_one_of_the_servers_is_marked_with_the_app`:
+  what an app writes to its standard output or error is logged after
+  its name.
+- `app_output::tests::escape_sequences_and_control_characters_are_made_visible`
+  and `the_name_of_the_app_is_made_visible_too`: no escape sequence or
+  bidirectional formatting character reaches the log.
+- `app_output::tests::a_long_line_is_cut`: a line is logged up to
+  `MAX_LINE_BYTES`.
+- `app_output::tests::a_flood_is_limited_with_one_note_of_what_was_dropped`
+  and `the_note_of_what_was_dropped_comes_when_the_next_period_begins`:
+  at most `LINES_PER_PERIOD` lines of an app in a `PERIOD`.
 
 ### The system channel and permissions
 

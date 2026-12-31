@@ -26,6 +26,15 @@ one-line summary.
   nothing on any display. 10 logical pixels stays as the fallback for a
   display that does not say.
 
+### Fixed
+
+- What an app writes to its standard output and standard error, a
+  program run in the Terminal's shell included, no longer reaches the
+  server's log as it is: each line is marked with the app's name, its
+  control characters and escape sequences are made visible, it is cut
+  at 1024 bytes, and no more than 100 lines of an app are logged in 10
+  seconds, with one line that says how many were dropped.
+
 ## [0.9.1] - 2027-01-01
 
 The AI agent asks before it books over an event or makes up a list, as
