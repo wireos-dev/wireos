@@ -170,19 +170,25 @@ SLEEP_COMMAND = "clear; sleep 100"
 # Replaces the page's visual viewport with one that a keyboard of the
 # given height shrinks while `window.keyboardUp` is set: as Safari on
 # iOS does, the layout viewport and window.innerHeight stay as they are.
+# The visual viewport's scale with Safari's page zoom at 115%, which the
+# owner's iPad had in a web app on its home screen, on iPadOS 26, with no
+# pinch: the scale is not 1, and the visual viewport is as wide as the
+# layout viewport. The display must not take it for a pinch.
+PAGE_ZOOM = 1.15
 FAKE_VISUAL_VIEWPORT = """
 (() => {
   const real = window.visualViewport;
   const fake = new EventTarget();
-  for (const name of ["offsetLeft", "offsetTop", "pageLeft", "pageTop", "width", "scale"]) {
+  for (const name of ["offsetLeft", "offsetTop", "pageLeft", "pageTop", "width"]) {
     Object.defineProperty(fake, name, { get: () => real[name] });
   }
   Object.defineProperty(fake, "height", {
     get: () => real.height - (window.keyboardUp ? %d : 0),
   });
+  Object.defineProperty(fake, "scale", { get: () => %s });
   Object.defineProperty(window, "visualViewport", { get: () => fake });
 })();
-""" % KEYBOARD_HEIGHT
+""" % (KEYBOARD_HEIGHT, PAGE_ZOOM)
 
 
 def pixels(png):
