@@ -3,7 +3,8 @@
 //! is installed and its descriptor closed; each call it denies fails,
 //! where it would otherwise succeed or fail another way; a call of
 //! another architecture kills the program; and a shell and its programs
-//! still work.
+//! still work. And Python, Bun, and `git` of the machine still run
+//! under the same filter.
 //!
 //! Each test skips itself, with a note, where the Terminal's image is not
 //! built: build it with `scripts/make-ports.sh linux-ports/ghostty`.
@@ -188,4 +189,113 @@ fn under_the_seccomp_filter_a_shell_and_its_programs_still_work() {
     assert!(run("setarch $(uname -m) true && uname -m").unwrap().1);
     // The other way to fail: no address space randomization.
     assert!(!run("setarch -R true 2>/dev/null").unwrap().1);
+}
+
+/// What the runtimes that agents are written in, and the tools they
+/// start, do under the same filter: Python, Bun, and `git`, of the
+/// machine, since the Terminal's image has none of them. It is what an
+/// agent that needs a shell would meet in an image of its own
+/// (open question 14). Each test skips
+/// itself, with a note, where the machine does not have the program.
+mod machine_programs {
+    use std::path::{Path, PathBuf};
+    use std::process::Stdio;
+
+    use crate::sandbox::{FILTER_FD, SYSTEM_PATHS, isolated, with_filter};
+    use crate::seccomp::{Profile, test_file};
+
+    /// Where Bun is, as `scripts/tools.sh` downloads it.
+    fn bun() -> Option<PathBuf> {
+        let tools = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../out/tools");
+        let found = std::fs::read_dir(tools).ok()?.flatten().find_map(|entry| {
+            let bun = entry.path().join("bun");
+            bun.is_file().then_some(bun)
+        });
+        found?.canonicalize().ok()
+    }
+
+    /// Runs `script` with `sh` in an app's sandbox with the machine's
+    /// programs, the filter, Bun at `/bun`, and a `/tmp` to write, and
+    /// returns what it printed and whether it succeeded, or `None`, with
+    /// a note, where `program` is not on the machine.
+    fn run(program: &str, script: &str) -> Option<(String, bool)> {
+        let bun = bun();
+        let found = match program {
+            "bun" => bun.is_some(),
+            _ => Path::new("/usr/bin").join(program).is_file(),
+        };
+        if !found {
+            eprintln!("skipped: {program} is not here");
+            return None;
+        }
+        let mut bwrap = isolated();
+        bwrap.args(["--seccomp", FILTER_FD]);
+        for path in SYSTEM_PATHS {
+            bwrap.args(["--ro-bind-try", path, path]);
+        }
+        if let Some(bun) = &bun {
+            bwrap.arg("--ro-bind").arg(bun).arg("/bun");
+        }
+        bwrap
+            .args(["--proc", "/proc", "--dev", "/dev", "--tmpfs", "/tmp"])
+            .args(["--setenv", "HOME", "/tmp", "--chdir", "/tmp"])
+            .args(["--", "/bin/sh", "-c", script]);
+        let output = with_filter(&bwrap, &test_file(Profile::Port))
+            .stdin(Stdio::null())
+            .stderr(Stdio::inherit())
+            .output()
+            .expect("bubblewrap is not installed; see docs/building-and-running.md");
+        let printed = String::from_utf8(output.stdout).unwrap();
+        Some((printed.trim().to_owned(), output.status.success()))
+    }
+
+    /// Processes are forked, not started by Python 3.14's default, a
+    /// fork server: its resource tracker exits at once in this sandbox,
+    /// with the filter or without, as seen on CI's Ubuntu 26.04, and
+    /// the pool then fails with a broken pipe.
+    #[test]
+    fn python_runs_threads_and_processes() {
+        let script = "python3 -c '
+import concurrent.futures as f, multiprocessing as m, subprocess as s
+with f.ThreadPoolExecutor(4) as pool:
+    print(sum(pool.map(lambda n: n * n, range(10))))
+with f.ProcessPoolExecutor(2, mp_context=m.get_context(\"fork\")) as pool:
+    print(sum(pool.map(abs, range(-3, 0))))
+print(s.run([\"echo\", \"spawned\"], capture_output=True, text=True).stdout.strip())
+'";
+        let Some(said) = run("python3", script) else {
+            return;
+        };
+        assert_eq!(said, ("285\n6\nspawned".to_owned(), true));
+    }
+
+    #[test]
+    fn bun_runs_with_its_jit_workers_and_child_processes() {
+        let script = r#"cat >/tmp/a.ts <<'END'
+const worker = new Worker(URL.createObjectURL(new Blob(
+  ["self.onmessage = (e) => postMessage(e.data * 2)"])));
+worker.postMessage(21);
+const doubled = await new Promise((done) => worker.onmessage = (e) => done(e.data));
+worker.terminate();
+const child = Bun.spawnSync(["sh", "-c", "echo spawned"]);
+await Bun.write("/tmp/b", "written");
+console.log(doubled, child.stdout.toString().trim(), await Bun.file("/tmp/b").text());
+END
+/bun /tmp/a.ts"#;
+        let Some(said) = run("bun", script) else {
+            return;
+        };
+        assert_eq!(said, ("42 spawned written".to_owned(), true));
+    }
+
+    #[test]
+    fn git_makes_a_repository_and_commits() {
+        let script = "git init -q r && cd r && echo a >a && git add a && \
+            git -c user.name=a -c user.email=a@example.com commit -qm a && \
+            git log --format=%s";
+        let Some(said) = run("git", script) else {
+            return;
+        };
+        assert_eq!(said, ("a".to_owned(), true));
+    }
 }

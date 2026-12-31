@@ -403,6 +403,10 @@ under `crates/wireos-launcher/src/` unless they say otherwise.
   with `SIGSYS`.
 - `seccomp_tests::under_the_seccomp_filter_a_shell_and_its_programs_still_work`:
   pipes, processes in the background, `timeout`, `ps`, and `setarch`.
+- `seccomp_tests::machine_programs::python_runs_threads_and_processes`,
+  `bun_runs_with_its_jit_workers_and_child_processes`,
+  `git_makes_a_repository_and_commits`: under the same filter, with the
+  machine's programs, what an agent that needs a shell would run.
 - `image::tests`: a manifest whose program or home directory could leave
   the image, whose user is root, or that is a symbolic link, is refused.
 - `settings::tests::a_directory_of_choices_that_is_or_passes_through_a_link_is_refused`,

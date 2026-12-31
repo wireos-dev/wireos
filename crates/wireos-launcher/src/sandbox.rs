@@ -38,7 +38,7 @@ const HOSTNAME: &str = "wireos";
 
 /// The parts of the system an app may read, where they exist: programs and
 /// libraries, and the cache the dynamic linker finds libraries with.
-const SYSTEM_PATHS: [&str; 6] = [
+pub(crate) const SYSTEM_PATHS: [&str; 6] = [
     "/usr",
     "/lib",
     "/lib64",
@@ -404,7 +404,7 @@ fn bubblewrap_with_binds(
 
 /// bubblewrap with what every app's sandbox has, whatever its file
 /// system.
-fn isolated() -> Command {
+pub(crate) fn isolated() -> Command {
     let mut command = Command::new("bwrap");
     command
         // Namespaces of its own for users, processes, the network, IPC,
@@ -428,7 +428,7 @@ fn isolated() -> Command {
 /// The descriptor bubblewrap reads a seccomp filter from: the highest a
 /// shell's redirection can name, since a POSIX shell takes one digit
 /// there, and above the 0 to 3 an app is started with.
-const FILTER_FD: &str = "9";
+pub(crate) const FILTER_FD: &str = "9";
 
 /// `bwrap`, a command of bubblewrap with `--seccomp` [`FILTER_FD`], with
 /// `filter` open as that descriptor. The standard library can give a
@@ -437,7 +437,7 @@ const FILTER_FD: &str = "9";
 /// bubblewrap, with `exec`: no process is added, and bubblewrap closes
 /// the descriptor once it has read the filter. The path and the command
 /// are passed as arguments, not as part of the script.
-fn with_filter(bwrap: &Command, filter: &Path) -> Command {
+pub(crate) fn with_filter(bwrap: &Command, filter: &Path) -> Command {
     let mut shell = Command::new("/bin/sh");
     shell
         .args(["-c", &format!(r#"exec "$@" {FILTER_FD}<"$0""#)])
