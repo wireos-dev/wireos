@@ -2,11 +2,12 @@
 
 use std::io;
 use std::path::{Path, PathBuf};
-use std::process::Command;
+use std::process::{Command, Stdio};
 
 use viewwire_sdk::{RemoteApp, SceneGraphApp};
 
 use crate::agent::{AgentLink, ModelConfig};
+use crate::app_output;
 use crate::generator::{AppLog, Step};
 use crate::image::Image;
 use crate::limits::{Cgroups, Limits};
@@ -393,6 +394,10 @@ impl Start for Processes {
             link.named(&name)
         };
         if entry.permissions.is_empty() {
+            // What the app writes goes to the log marked and limited, and
+            // never as it is: see `app_output`.
+            let output = app_output::capture(&name)?;
+            command.stdout(output.try_clone()?).stderr(output);
             let link = ProcessLink::spawn_in(&mut command, cgroup).map_err(explain)?;
             let link = started(link);
             return Ok(Started {
@@ -402,17 +407,21 @@ impl Start for Processes {
             });
         }
         // What a generated app writes is kept for the model to read, and
-        // is not all passed to the log.
+        // is not all passed to the log. What any app writes goes to the
+        // log marked and limited, and never as it is: see `app_output`.
         let (log, stderr) = match entry.kind {
             Kind::Generated { .. } => {
                 let (log, stderr) = AppLog::capture(&name)?;
-                (Some(log), Some(stderr))
+                (Some(log), stderr)
             }
-            _ => (None, None),
+            _ => (None, app_output::capture(&name)?),
         };
-        let (link, system) =
-            ProcessLink::spawn_with_system_channel_logged_in(&command, cgroup, stderr)
-                .map_err(explain)?;
+        let (link, system) = ProcessLink::spawn_with_system_channel_logged_in(
+            &command,
+            cgroup,
+            Some(Stdio::from(stderr)),
+        )
+        .map_err(explain)?;
         let link = started(link);
         Ok(Started {
             app: Box::new(RemoteApp::new(link)),

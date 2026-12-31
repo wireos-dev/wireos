@@ -1,20 +1,20 @@
 //! What a generated app writes to its standard error: kept, its last
 //! part only, for the model to read when it tries the app, and passed
 //! to the log only so far, so that an app that writes without end does
-//! not fill it.
+//! not fill it. What is logged is marked and limited as any app's is
+//! (see `app_output`).
 
-use std::io::{BufRead, BufReader, Read};
-use std::process::Stdio;
+use std::io::PipeWriter;
 use std::sync::{Arc, Mutex};
+use std::time::Instant;
+
+use crate::app_output::{Limiter, each_line, visible};
 
 /// How many bytes of what the app wrote are kept: the last ones.
 pub const KEPT_BYTES: usize = 8 * 1024;
 
 /// How many lines of each app go to the log.
 pub const LOGGED_LINES: usize = 100;
-
-/// The longest line that is kept or logged, in bytes.
-const MAX_LINE: usize = 1024;
 
 /// What an app wrote, as it writes it.
 #[derive(Clone, Default)]
@@ -26,32 +26,27 @@ impl AppLog {
     /// A log, and the standard error to start the app with, read by a
     /// thread of its own until the app closes it. Its lines go to the
     /// log after `name`, as far as [`LOGGED_LINES`].
-    pub fn capture(name: &str) -> std::io::Result<(AppLog, Stdio)> {
+    pub fn capture(name: &str) -> std::io::Result<(AppLog, PipeWriter)> {
         let (reader, writer) = std::io::pipe()?;
         let log = AppLog::default();
         let kept = log.kept.clone();
-        let name = name.to_owned();
+        let mut limiter = Limiter::new(name);
+        let name = visible(name);
         std::thread::spawn(move || {
-            let mut reader = BufReader::new(reader);
-            let mut line = Vec::new();
             let mut logged = 0;
-            loop {
-                line.clear();
-                match reader.by_ref().take(64 * 1024).read_until(b'\n', &mut line) {
-                    Ok(0) | Err(_) => break,
-                    Ok(_) => {}
-                }
-                let text = String::from_utf8_lossy(&line[..line.len().min(MAX_LINE)]);
-                let text = text.trim_end();
+            each_line(reader, |line, cut| {
                 if logged < LOGGED_LINES {
                     logged += 1;
-                    eprintln!("{name}: {text}");
+                    for line in limiter.line(Instant::now(), line, cut) {
+                        eprintln!("{line}");
+                    }
                     if logged == LOGGED_LINES {
                         eprintln!("{name}: (more is not logged)");
                     }
                 }
-                let Ok(mut kept) = kept.lock() else { break };
-                kept.push_str(text);
+                let text = visible(&String::from_utf8_lossy(line));
+                let Ok(mut kept) = kept.lock() else { return };
+                kept.push_str(text.trim_end());
                 kept.push('\n');
                 if kept.len() > KEPT_BYTES {
                     let mut from = kept.len() - KEPT_BYTES;
@@ -60,9 +55,12 @@ impl AppLog {
                     }
                     kept.drain(..from);
                 }
+            });
+            if let Some(note) = limiter.finish() {
+                eprintln!("{note}");
             }
         });
-        Ok((log, Stdio::from(writer)))
+        Ok((log, writer))
     }
 
     /// What the app wrote so far, its last [`KEPT_BYTES`].

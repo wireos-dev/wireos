@@ -141,8 +141,9 @@ impl ProcessLink {
     /// Starts `command` like [`ProcessLink::spawn_with_system_channel_in`],
     /// with its standard error, and so its standard output, going to
     /// `log` if one is given, and not to this process's standard error:
-    /// for an app whose words are not to fill the log, and are kept to
-    /// be read, as a generated app's are.
+    /// for an app, whose words reach the log only marked and limited
+    /// (see `app_output`), and for a generated app, whose are kept to
+    /// be read too.
     pub fn spawn_with_system_channel_logged_in(
         command: &Command,
         cgroup: Option<Cgroup>,

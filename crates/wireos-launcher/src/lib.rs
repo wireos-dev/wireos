@@ -11,6 +11,7 @@
 //! over the app's system channel.
 
 pub mod agent;
+mod app_output;
 mod descriptors;
 #[cfg(all(test, target_os = "linux"))]
 mod generated_files_tests;
