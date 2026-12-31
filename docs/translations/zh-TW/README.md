@@ -6,7 +6,7 @@
 
 > 本文譯自英文版 README。內容以英文版為準，譯文可能落後於英文版。
 
-**整個 AI agent 都是開源的，完全由你掌控。** 它的 prompt、能呼叫的工具、執行時所在的 sandbox，
+**整個作業系統和它整合的 AI agent 都是開源的，完全由你掌控。** agent 的 prompt、能呼叫的工具、執行時所在的 sandbox，
 以及寫 app 的 harness，全都在這些 repository 裡，採用 MIT 授權。你可以在自己的 server 上執行
 它們，並自己選擇模型：現在可以用 OpenRouter 上的任何模型，之後也可以用 self-hosted 的
 open-weight LLM。

@@ -4,8 +4,8 @@
 
 [繁體中文](docs/translations/zh-TW/README.md) · [简体中文](docs/translations/zh-CN/README.md)
 
-**The whole AI agent is open source, and you have full control of it.**
-Its prompts, the tools it may call, the sandbox it acts in, and the
+**The whole OS and its integrated AI agent are open source, and you
+have full control of them.** The agent's prompts, the tools it may call, the sandbox it acts in, and the
 harness that writes apps are all in these repositories, under the MIT
 license. Run them on your own server, and choose the model: any model
 on OpenRouter today, or a self-hosted open-weight LLM soon.
