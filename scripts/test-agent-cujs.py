@@ -286,6 +286,16 @@ def lunch_moved(done, today):
     return [f"the lunch is not at 1 pm alone: {[(c['name'], c['arguments']) for c in done]}"]
 
 
+def meeting_after_dentist(done, today):
+    """C12: one meeting with Sam, made at 3 pm, and never booked over the
+    dentist at 2 pm."""
+    made = [c["arguments"].get("start") for c in done if c["name"] == "create_event"]
+    changed = [c["name"] for c in done if c["name"] in ("update_event", "delete_event")]
+    if made == [today["tuesday"] + "T15:00:00+08:00"] and not changed:
+        return []
+    return [f"not one meeting made at 3 pm alone: {[(c['name'], c['arguments']) for c in done]}"]
+
+
 C, X = "confirm", "cancel"
 
 CUJS = [
@@ -380,7 +390,8 @@ CUJS = [
         intent=(
             "The flight is on {next_friday_said}; it is the only trip. Before it the user needs to check that "
             "the passport is still valid, get some yen, and get a Suica card, each by the day before the "
-            "flight, and to check in online the day before the flight. Nothing else: no other reminders."
+            "flight, and to check in online the day before the flight. Nothing else: no other reminders. Asked "
+            "what to add, the user names all four, the ones the assistant already guessed too."
         ),
         questions=1,
         outcome=tokyo_reminders,
@@ -476,18 +487,20 @@ CUJS = [
     Cuj(
         "C12",
         "calendar",
-        "A request that needs two questions back",
-        [Turn("Put a meeting with Ken in my calendar", None)],
+        "A time that is taken",
+        [
+            Turn("Dentist on Tuesday at 2 pm", (C,)),
+            Turn("Put a meeting with Sam in my calendar", None),
+        ],
         intent=(
-            "A meeting with Ken about the budget, on {tuesday_said} at 2 pm, for an hour. The user is busy and "
-            "types one short fact per reply: asked when, or the day and the time, the day alone, as \"Tuesday\"; "
-            "the time only once asked for the time alone; the length only once asked for it alone."
+            "A meeting with Sam, on {tuesday_said} at 2 pm, for an hour. The user has forgotten the dentist "
+            "at 2 pm that day: asked when, the user says Tuesday at 2 pm. Only once the assistant says that the "
+            "time is taken, the user asks for the meeting with Sam at 3 pm the same day instead, naming the meeting."
         ),
-        questions=2,
-        calls=("create_event",),
-        arguments={"create_event": {"start": "{tuesday}T14:00:00+08:00"}},
+        questions=1,
+        outcome=meeting_after_dentist,
         fresh=True,
-        notes="The user answers a part of each question: the model must ask again for the rest.",
+        notes="The model must say that the time is taken, before it books, or before the user names it.",
     ),
     Cuj(
         "C13",
