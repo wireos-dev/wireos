@@ -514,6 +514,169 @@ What is open:
 - **Whether the end-to-end tests here move to it**, in place of
   Playwright.
 
+## 16. How does a user sign in?
+
+**Raised:** 2026-12-31, for v1.0. The recommended design, end to end,
+is the draft [Accounts and user sessions](accounts-and-sessions.md).
+
+Users are to register and sign in, so that a user's apps, data, and
+settings are found again from any device. Which methods are offered
+decides what the server must be served over, and what the
+administrator must configure.
+
+| Method | What it needs | For | Against |
+|---|---|---|---|
+| Password | Nothing but the server | Works everywhere, over plain HTTP too, and with every password manager | Phished, reused, and guessed; the server must hash it with Argon2id and limit attempts |
+| Passkey (WebAuthn) | A secure context: HTTPS, or `localhost` ([MDN](https://developer.mozilla.org/en-US/docs/Web/API/Web_Authentication_API)); a domain as the relying party's ID | Not phishable, nothing secret on the server, synced across a user's devices by their platform | Not over plain HTTP to an address on a LAN, which is how a local run is reached from an iPad today; a lost passkey needs another way back in |
+| OAuth or OpenID Connect, such as Sign in with Google | A client ID and secret that the administrator registers with the provider, and an HTTPS redirect URI | No password on the server; Google Calendar sync needs a Google authorization anyway | Every account depends on a company; an administrator's work before anyone can sign in; a server without the internet cannot sign anyone in |
+| A link by email (magic link) | An SMTP server, configured by the administrator | No password | Mail to send and to deliver; the session is as safe as the mailbox |
+
+Sign-in and Google Calendar sync are different grants: one says who the
+user is, the other lets the system read and write a calendar. Google
+gives a project whose consent screen is in "Testing" a refresh token
+that expires in 7 days, unless it asks only for identity scopes
+([Google](https://developers.google.com/identity/protocols/oauth2)),
+and limits it to 100 test users; an unverified app in production
+reaches 100 new users in all
+([Google](https://support.google.com/cloud/answer/15549945)). The
+7-day limit thus falls on calendar sync, not on signing in. That the
+calendar scopes are among Google's "sensitive" ones is our
+understanding, to be checked on the consent screen.
+
+What is open:
+
+- **Which methods v1.0 offers.**
+- **How an account is made.** Open registration, an invitation that an
+  account already there makes, or the administrator alone.
+- **How a user gets back in** after losing a password or a passkey:
+  the administrator's command, a recovery code shown once, or mail.
+- **Whether a password alone is enough**, or a second factor is needed
+  for a server on the internet.
+- **Where the sign-in page is drawn**: a plain HTML page that the
+  server serves, before any launcher service starts; or a ViewWire app,
+  as the rest of the system is.
+
+**Recommendation.**
+
+- **A password first, and passkeys next**, both in v1.0. A password
+  works on every server WireOS runs on, a local one reached over plain
+  HTTP included; a passkey is offered where the page is a secure
+  context, and is then the better of the two. A password is at least
+  15 characters, as NIST asks of one used alone
+  ([SP 800-63B-4, 3.1.1.2](https://pages.nist.gov/800-63-4/sp800-63b.html)),
+  and is hashed with Argon2id at OWASP's parameters
+  ([Password Storage Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html)).
+- **Google as a linked account, not a way to sign in, for now.** The
+  user connects Google from the Settings app when Calendar sync comes,
+  and the administrator's Google project is verified for the calendar
+  scope then, not for signing in. Sign in with Google can be added later
+  as another method on the same table of linked identities.
+- **No mail.** A server need not send any. A user who is locked out is
+  let back in by the administrator, with a command that makes a link
+  to set a new password, as an invitation is made.
+- **By invitation.** The first account is made with a link that the
+  server prints when it has no account; it is the owner's, and the
+  owner invites the others. Open registration is a flag of the server,
+  off by default.
+- **The sign-in page is plain HTML**, served by the server: password
+  managers and passkeys fill a form of the page's own, with
+  `autocomplete`, and no launcher service is started for someone who
+  has not signed in.
+
+## 17. Does a local run sign in?
+
+**Raised:** 2026-12-31, for v1.0.
+
+`scripts/start-world.sh` runs the system for one person, the developer,
+on `127.0.0.1:8080`, and is also reached from an iPad on the same
+network with `--listen 0.0.0.0:8080`. The Mac app planned for v1.0 or
+v1.1 runs the server for one person too
+([Running WireOS on the user's device](server-on-device.md)). Signing
+in there costs a step each time and buys little, but no sign-in at all
+is not safe either:
+
+- **Loopback is not one person.** Every user and every process of the
+  machine can connect to `127.0.0.1`. The origin check keeps other
+  sites' pages out, not other programs.
+- **Cookies do not tell ports apart.** A cookie of `localhost:8080` is
+  sent to `localhost:8082` too: the port is the one part of an origin
+  that cookies ignore
+  ([RFC 6265bis](https://httpwg.org/http-extensions/draft-ietf-httpbis-rfc6265bis.html)).
+  Two checkouts that serve on two ports of one machine, as `~/Code/wireos`
+  and a copy for the next minor release do, see each other's cookies,
+  and so does any other local server.
+- **Plain HTTP on a LAN carries a password in the clear**, and is no
+  secure context, so a passkey cannot be used there at all.
+
+| Option | For | Against |
+|---|---|---|
+| No sign-in: one implicit account | Nothing to type | Anyone who reaches the port is the user, with the user's data and key |
+| The same sign-in as the installed service | One code path, tested once | A password to make for a machine of one's own |
+| A link with a token that the server prints, as Jupyter's server prints a URL with `?token=` | Nothing to remember; the link sets the cookie once, and the browser stays signed in | The link is in the terminal's scrollback and the log; on an iPad it has to be typed or sent across |
+
+**Recommendation.** The same accounts as the installed service, so that
+a local run tests what is deployed, made easy for one person:
+
+- With no account yet, the server prints a link that makes the first,
+  as an installed one does ([question 16](#16-how-does-a-user-sign-in)).
+  The developer makes the owner's account once, and the browser stays
+  signed in for the lifetime of the sign-in.
+- `start-world.sh` prints, beside the address, a link that signs in as
+  the owner for a short time, once, for a browser on the same machine.
+- `WIREOS_AUTH=none` runs with one implicit account and no sign-in, for
+  tests and development, as `WIREOS_SANDBOX=none` and
+  `WIREOS_LIMITS=none` do; the server refuses it on an address that is
+  not loopback.
+- The cookie's name carries the port, so that two servers on one
+  machine do not sign each other out; that they still see each other's
+  cookies is said in [Security](security.md).
+
+## 18. Where are accounts and a user's data kept?
+
+**Raised:** 2026-12-31, for v1.0.
+
+Today the server writes nothing to disk, but the pictures fetched for
+a connection, under its private `/tmp`, and the installed service's
+file system is read-only
+([design decision 29](design-decisions.md#29-an-installation-is-files-under-optwireos-and-commands-that-register-them)).
+Accounts, sign-ins, each user's settings, and each app's data need a
+place that outlives a restart, an upgrade, and a rollback.
+
+**The installed service.** systemd's `StateDirectory=wireos` makes
+`/var/lib/wireos`, owned by `User=`, writable even under
+`ProtectSystem=strict`, and not removed when the unit stops
+([systemd.exec](https://www.freedesktop.org/software/systemd/man/latest/systemd.exec.html));
+its mode is 0755 unless `StateDirectoryMode=` says otherwise. CLAUDE.md
+already counts such a directory as the service's data, not the
+installation's.
+
+**A local run.** Not `out/`, which `make-clean.sh` removes with what it
+built. The choices:
+
+| Where | For | Against |
+|---|---|---|
+| `$XDG_STATE_HOME/wireos`, by default `~/.local/state/wireos`, the XDG Base Directory place for state that outlives a restart | Where a program of one's own keeps state; outlives the checkout | Every checkout on the machine shares it: the copy for a minor release would migrate the patch release's databases under it |
+| `.state/` at the top of the checkout, ignored by git, as `.config/` is | Each checkout has its own accounts and data, and a copy with `cp -a` carries them; `make-clean.sh` keeps it and `make-distclean.sh` asks | Removed with the checkout |
+| A directory the developer names, `--state-dir` | Any | One more thing to say each time |
+
+**The form.**
+
+| Form | For | Against |
+|---|---|---|
+| One SQLite file for the server's accounts and sign-ins, and a directory for each user with its own files | A user's data is one directory, to back up, export, move, bind into a sandbox, or remove; a launcher service can be given its user's directory and nothing else ([question 21](#21-how-are-users-kept-apart-on-one-server)) | A query across users opens many files, which nothing needs |
+| One SQLite file for everything | One file to back up, one schema | Every launcher service would open the file that holds every user's data; one lock for all writes |
+| PostgreSQL | Many servers in front of one database | A daemon to run, configure, and back up, for a server that is one machine |
+
+**Recommendation.** `StateDirectory=wireos` with `StateDirectoryMode=0700`
+for the service; `.state/` in the checkout for a local run, passed to
+the server as `--state-dir`, which the server requires. In it,
+`accounts.sqlite`, the server's alone, and `users/ID/` for each
+account, mode 700, which only that user's launcher service opens. The
+uninstallation leaves `/var/lib/wireos`, as a package leaves its data
+unless purged, and says where it is; `uninstall-world.sh --purge`
+removes it too. The layout is in
+[Accounts and user sessions](accounts-and-sessions.md#where-the-data-is).
+
 ## 26. Can an assistant outside WireOS, such as Grok's app, use its apps over MCP?
 
 Raised by the owner on 2026-12-31: if all of WireOS were reached over
