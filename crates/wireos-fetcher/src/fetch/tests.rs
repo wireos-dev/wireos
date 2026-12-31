@@ -137,3 +137,84 @@ fn what_is_not_a_picture_and_a_picture_too_large_are_refused() {
     let error = picture(&encoded(MAX_IMAGE_SIDE + 1, 1, ImageFormat::Png)).unwrap_err();
     assert!(error.contains("cannot be read"), "{error}");
 }
+
+#[test]
+fn exactly_the_most_redirects_are_followed() {
+    // `/hop/N` redirects N more times before it answers.
+    let url = serve(|path| match path.strip_prefix("/hop/") {
+        Some("0") => ok(b"arrived"),
+        Some(n) => redirect(&format!("/hop/{}", n.parse::<usize>().unwrap() - 1)),
+        None => redirect("/"),
+    });
+    let body = fetch(&format!("{url}/hop/{MAX_REDIRECTS}"), 1024, LOOPBACK).unwrap();
+    assert_eq!(body.bytes, b"arrived");
+    let error = fetch(&format!("{url}/hop/{}", MAX_REDIRECTS + 1), 1024, LOOPBACK).unwrap_err();
+    assert!(error.contains("redirects"), "{error}");
+}
+
+#[test]
+fn a_redirect_nowhere_or_to_credentials_or_another_scheme_is_refused() {
+    let url = serve(|path| match path {
+        "/nowhere" => {
+            b"HTTP/1.1 302 Found\r\ncontent-length: 0\r\nconnection: close\r\n\r\n".to_vec()
+        }
+        "/credentials" => redirect("http://user:secret@127.0.0.1/"),
+        "/file" => redirect("file:///etc/passwd"),
+        _ => ok(b"never"),
+    });
+    for (path, said) in [
+        ("/nowhere", "redirected nowhere"),
+        ("/credentials", "user name or password"),
+        ("/file", "only https"),
+    ] {
+        let error = fetch(&format!("{url}{path}"), 1024, LOOPBACK).unwrap_err();
+        assert!(error.contains(said), "{path}: {error}");
+    }
+}
+
+#[test]
+fn a_url_too_long_is_refused_before_it_is_looked_up() {
+    let long = format!("https://example.com/{}", "a".repeat(MAX_URL_LENGTH));
+    let error = fetch(&long, 1024, STRICT).unwrap_err();
+    assert!(error.contains("at most"), "{error}");
+    assert!(
+        fetch("not a url", 1024, STRICT)
+            .unwrap_err()
+            .contains("not a URL")
+    );
+}
+
+#[test]
+fn an_error_does_not_repeat_the_url_or_its_query() {
+    // A port where nothing listens: bound, then closed.
+    let port = TcpListener::bind("127.0.0.1:0")
+        .unwrap()
+        .local_addr()
+        .unwrap()
+        .port();
+    let error = fetch(
+        &format!("http://127.0.0.1:{port}/path?key=secret"),
+        1024,
+        LOOPBACK,
+    )
+    .unwrap_err();
+    assert!(error.contains("cannot be reached"), "{error}");
+    assert!(
+        !error.contains("secret") && !error.contains("/path"),
+        "{error}"
+    );
+}
+
+#[test]
+fn a_gif_and_a_webp_are_pictures_and_a_bmp_or_tiff_is_not() {
+    for format in [ImageFormat::Gif, ImageFormat::WebP, ImageFormat::Png] {
+        let picture = picture(&encoded(3, 2, format)).unwrap();
+        assert_eq!((picture.width, picture.height), (3, 2), "{format:?}");
+    }
+    // Their magic numbers alone: a format with no decoder here is refused
+    // before anything is decoded.
+    for magic in [&b"BM\0\0\0\0\0\0\0\0"[..], b"II*\0\0\0\0\0"] {
+        let error = picture(magic).unwrap_err();
+        assert!(error.contains("not a PNG"), "{error}");
+    }
+}
