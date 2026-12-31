@@ -18,6 +18,14 @@ the layout viewport as it was. It then checks that the canvas ends
 above it, and that the line the shell writes last, a row of red cells,
 is drawn there, where the user sees it.
 
+With the keyboard up, the Terminal shows a row of keys above it, Esc,
+Ctrl, the arrows, and others that an on-screen keyboard lacks. The
+test checks that the row is above the keyboard, that Ctrl locks on
+when it is tapped, turns blue, and stays on for every key until it is
+tapped again (a shell reads Ctrl, c, d, and then a plain c), that Ctrl
+and c stops a `sleep`, and that the up arrow brings the last command
+back.
+
 It runs the system that scripts/make-world.sh built, which must include
 the port linux-ports/ghostty, on a server of its own on a free port, or
 the server at --url, which runs already. --web-dir serves another web
@@ -115,6 +123,38 @@ KEYBOARD_HEIGHT = 400
 SCROLL_COMMAND = "seq 200; printf '\\033[41m%80s\\033[0m\\n' ''"
 RED_ROW_LEAST = 8_000
 
+# The row of keys that the Terminal draws above a soft keyboard, as the
+# port's files/wireos/keybar.c lays it out: 44 CSS pixels high, at the
+# bottom of the canvas, keys 48 wide, centered on the iPad's 834, so
+# that the first begins at (834 - 17 * 48) / 2 = 9. A key is tapped at
+# its middle.
+ROW_HEIGHT = 44
+KEY_WIDTH = 48
+ROW_LEFT = 9
+KEYS = ["Esc", "Ctrl", "Alt", "Tab", "Left", "Up", "Down", "Right"]
+# A square of the Ctrl key's cap, in its top left corner, clear of its
+# label: the cap is inset 3 pixels from the key's sides and 4 from the
+# row's top. Its gray, CAP_COLOR, and the blue of a modifier that is on,
+# Apple's systemBlue, are keybar.c's; a channel within COLOR_SLACK of
+# them, out of 255, is that color.
+CAP_PROBE = (ROW_LEFT + KEY_WIDTH + 5, 6, 4, 4)
+CAP_GRAY = (0x3A, 0x3F, 0x4B)
+CAP_BLUE = (0x0A, 0x84, 0xFF)
+COLOR_SLACK = 12
+# How long a key's color takes to change on the screen, at most, in
+# seconds: as ANSWER_S, a round trip and a frame.
+COLOR_S = 10.0
+# What the shell runs to read three keys: in raw mode, so that Ctrl and
+# c is a byte and no signal, it reads them, and paints the red of
+# COMMAND only if they were ^C, ^D, and c, in hexadecimal 03, 04, 63.
+READ_KEYS = (
+    "clear; stty raw -echo; k=$(head -c 3 | od -An -tx1 | tr -d ' \\n'); stty sane; "
+    "[ \"$k\" = 030463 ] && " + COMMAND
+)
+# A command that runs long, which Ctrl and c is to stop: the red of
+# COMMAND after it shows that the shell is back.
+SLEEP_COMMAND = "clear; sleep 100"
+
 # Replaces the page's visual viewport with one that a keyboard of the
 # given height shrinks while `window.keyboardUp` is set: as Safari on
 # iOS does, the layout viewport and window.innerHeight stay as they are.
@@ -164,6 +204,33 @@ def red_row_seen(page, out):
         if red_pixels(page.screenshot(clip=clip, path=str(out))) > RED_ROW_LEAST:
             return True
         if time.monotonic() > deadline:
+            return False
+        time.sleep(0.5)
+
+
+def key_point(page, name):
+    """The middle of a key of the row, which ends where the canvas does."""
+    return (ROW_LEFT + KEY_WIDTH * KEYS.index(name) + KEY_WIDTH // 2, canvas_bottom(page) - ROW_HEIGHT // 2)
+
+
+def cap_color(page):
+    """The average color of the square of the Ctrl key's cap."""
+    x, y, width, height = CAP_PROBE
+    top = canvas_bottom(page) - ROW_HEIGHT
+    shot = page.screenshot(clip={"x": x, "y": top + y, "width": width, "height": height})
+    colors = list(pixels(shot))
+    return tuple(sum(c[i] for c in colors) / len(colors) for i in range(3))
+
+
+def cap_is(page, color):
+    """Whether the Ctrl key's cap is color, within COLOR_S."""
+    deadline = time.monotonic() + COLOR_S
+    while True:
+        seen = cap_color(page)
+        if all(abs(a - b) <= COLOR_SLACK for a, b in zip(seen, color)):
+            return True
+        if time.monotonic() > deadline:
+            print(f"     the cap is {seen}", flush=True)
             return False
         time.sleep(0.5)
 
@@ -236,6 +303,15 @@ def run(url, out):
         check(focused(page) != "viewwire-keys", "the control waits for a tap", failures)
         page.touchscreen.tap(*INSIDE_TERMINAL)
         check(focused(page) == "viewwire-keys", "a tap on the Terminal focuses the control", failures)
+        # Chromium has no keyboard to show, so the visual viewport stays
+        # whole: as with an iPad's physical keyboard, there is no row.
+        time.sleep(1)
+        seen = cap_color(page)
+        check(
+            any(abs(a - b) > COLOR_SLACK for a, b in zip(seen, CAP_GRAY)),
+            "no row of keys without an on-screen keyboard",
+            failures,
+        )
         before = red_pixels(page.screenshot())
         # As an on-screen keyboard types: input events, no key events.
         page.keyboard.insert_text(COMMAND)
@@ -265,6 +341,7 @@ def run(url, out):
         page.keyboard.insert_text(SCROLL_COMMAND)
         page.keyboard.insert_text("\n")
         check(red_row_seen(page, out / "keyboard.png"), "the shell's last line is above the keyboard", failures)
+        check_row(page, out, failures)
         page.evaluate("window.keyboardUp = false; visualViewport.dispatchEvent(new Event('resize'))")
         page.touchscreen.tap(*ON_THE_BAR)
         wait_for(lambda: canvas_bottom(page) == full)
@@ -285,6 +362,55 @@ def run(url, out):
         check(ran(page, before, out / "mouse.png"), "keys typed with a mouse still work", failures)
         browser.close()
     return failures
+
+
+def check_row(page, out, failures):
+    """Checks the row of keys over the keyboard, which is up."""
+    tap = page.touchscreen.tap
+    check(cap_is(page, CAP_GRAY), "the row of keys is shown above the keyboard, Ctrl off", failures)
+    # Ctrl locks: c and d are control keys, and c a plain c once Ctrl is
+    # tapped again.
+    page.keyboard.insert_text(READ_KEYS)
+    page.keyboard.insert_text("\n")
+    time.sleep(1)
+    tap(*key_point(page, "Ctrl"))
+    check(cap_is(page, CAP_BLUE), "a tap on Ctrl turns it on, and blue", failures)
+    check(focused(page) == "viewwire-keys", "a tap on the row leaves the keyboard up", failures)
+    page.screenshot(path=str(out / "row-ctrl-on.png"))
+    before = red_pixels(page.screenshot())
+    page.keyboard.insert_text("c")
+    page.keyboard.insert_text("d")
+    check(cap_is(page, CAP_BLUE), "Ctrl stays on after the keys it changed", failures)
+    tap(*key_point(page, "Ctrl"))
+    check(cap_is(page, CAP_GRAY), "a second tap turns Ctrl off", failures)
+    page.keyboard.insert_text("c")
+    check(ran(page, before, out / "row-keys.png"), "Ctrl, c, d, Ctrl, c reach the shell as ^C ^D c", failures)
+    # Ctrl and c stops a program.
+    page.keyboard.insert_text(SLEEP_COMMAND)
+    page.keyboard.insert_text("\n")
+    time.sleep(1)
+    tap(*key_point(page, "Ctrl"))
+    page.keyboard.insert_text("c")
+    tap(*key_point(page, "Ctrl"))
+    cap_is(page, CAP_GRAY)
+    before = red_pixels(page.screenshot())
+    page.keyboard.insert_text(COMMAND)
+    page.keyboard.insert_text("\n")
+    check(ran(page, before, out / "row-interrupt.png"), "Ctrl and c from the row stops sleep", failures)
+    # The up arrow brings the last command back: the red command, after
+    # a clear that takes its red away.
+    page.keyboard.insert_text("clear\n")
+    time.sleep(2)
+    before = red_pixels(page.screenshot())
+    tap(*key_point(page, "Up"))
+    tap(*key_point(page, "Up"))
+    page.keyboard.insert_text("\n")
+    check(ran(page, before, out / "row-up.png"), "the up arrow brings the last command back", failures)
+    check(
+        canvas_bottom(page) <= page.evaluate("visualViewport.offsetTop + visualViewport.height"),
+        "the row stays above the keyboard",
+        failures,
+    )
 
 
 @contextlib.contextmanager
