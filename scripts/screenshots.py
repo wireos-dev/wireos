@@ -45,6 +45,7 @@ import datetime
 import http.server
 import json
 import os
+import re
 import shutil
 import socket
 import subprocess
@@ -709,16 +710,20 @@ class FakeModel(http.server.BaseHTTPRequestHandler):
     it, and finishes; asked to change it, it writes it with a yellow
     background."""
 
-    # The system's setting of the model names it: the default.
-    MODEL = "openai/gpt-6-luna"
+    # The models it lists: the default of the system's setting of the
+    # model, which the scenes ask, and the other that a demo offers.
+    MODELS = {
+        "deepseek/deepseek-v4.1-flash": "DeepSeek: DeepSeek V4.1 Flash",
+        "openai/gpt-6-luna": "OpenAI: GPT-6 Luna",
+    }
 
     def log_message(self, *args):
         pass
 
     def do_GET(self):
         if self.path.endswith("/models"):
-            listed = {"id": self.MODEL, "name": "OpenAI: GPT-6 Luna", "supported_parameters": ["tools"]}
-            self.reply("application/json", json.dumps({"data": [listed]}))
+            listed = [{"id": id, "name": name, "supported_parameters": ["tools"]} for id, name in self.MODELS.items()]
+            self.reply("application/json", json.dumps({"data": listed}))
         else:
             self.send_error(404)
 
@@ -735,7 +740,11 @@ class FakeModel(http.server.BaseHTTPRequestHandler):
             # Noon in the page's time zone, which is the machine's.
             today = datetime.datetime.now().astimezone()
             friday = (today + datetime.timedelta(days=(4 - today.weekday()) % 7 or 7)).replace(hour=12, minute=0, second=0, microsecond=0)
-            arguments = {"title": "Lunch with Amy", "start": friday.isoformat(), "end": (friday + datetime.timedelta(hours=1)).isoformat()}
+            # The event's title is what the prompt says before the day,
+            # after the local time that the agent puts first, in brackets.
+            said = re.sub(r"^\[[^\]]*\] ", "", str(last.get("content", "")))
+            title = said.split(" on Friday")[0]
+            arguments = {"title": title, "start": friday.isoformat(), "end": (friday + datetime.timedelta(hours=1)).isoformat()}
             call = {"index": 0, "id": "call_1", "type": "function", "function": {"name": "create_event", "arguments": json.dumps(arguments)}}
             delta = {"tool_calls": [call]}
         else:
