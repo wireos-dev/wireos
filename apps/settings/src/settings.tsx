@@ -116,6 +116,9 @@ const SLIDER = { track: hex(0xe5e5ea), fill: ACCENT, knob: WHITE };
 // Settings app, which this one looks like; nothing was measured for
 // them unless a comment says so.
 
+/** The sizes of the text styles of iOS's Human Interface Guidelines: the
+ * list's title, Title 2's 22; a pane's heading, Title 3's 20; a row,
+ * Subheadline's 15; and smaller text, Caption 1's 12. */
 const TITLE_FONT = { size: 22, weight: 700 } as const;
 const HEADING_FONT = { size: 20, weight: 700 } as const;
 const ROW_FONT = { size: 15 } as const;
@@ -186,6 +189,7 @@ const GROUP_ROW_PADDING = Insets.symmetric(14, 10);
 const GROUP_SEPARATOR = hex(0xd8d8de);
 /** The height of the hairline between two rows of a group. */
 const GROUP_SEPARATOR_HEIGHT = 1;
+/** The check mark of the choice chosen: 17, semibold, iOS's Headline. */
 const CHECK_FONT = { size: 17, weight: 600 } as const;
 /** The padding of the settings' pane, on each side. */
 const PANE_PADDING = 16;
