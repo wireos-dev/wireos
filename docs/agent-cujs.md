@@ -51,6 +51,29 @@ uv run --with playwright --with pillow scripts/test-agent-cujs.py --list
   that expects it may end with a question, since a question leaves the
   field waiting for a reply.
 
+## Conversations, with a user played by a model
+
+A journey whose turns are all scripted can test one question back at
+most, and only the one the script expects. A journey of a conversation
+instead says what the user wants and knows, its *intent*: when the
+reply to its last turn ends with a question, another model plays the
+user and writes the answer from the intent alone, up to 3 times, and
+the user confirms every question the app asks. Its checks look at the
+end result, the calls the app carried out over the whole conversation
+and their arguments, not at each step, since the model may ask in one
+question or in two.
+
+- The user is Claude Haiku 5.5 (`USER_MODEL`), of another maker than
+  the agent's default, so that it does not answer as the agent would
+  like; it costs a few hundredths of a cent a reply. `scripts/record.py`
+  uses the same, to answer the agent in a clip.
+- An intent names its days as a person says them, from the day of the
+  run: "Friday, January 8". The user's replies are printed, and are in
+  the trace as the prompts that follow.
+- What the user model writes is part of the test: a failure can be
+  its fault, such as an answer that gives more than the intent allows.
+  Read the trace before blaming the agent.
+
 ## Reminders
 
 | ID | The user types | The model must call | The app asks; the user taps | After |
@@ -66,6 +89,7 @@ uv run --with playwright --with pillow scripts/test-agent-cujs.py --list
 | R9 | Delete 買牛奶 | `delete_reminder` | Delete; the user taps **Cancel** | The reply says it was declined, and nothing else is tried |
 | R10 | Remind me to do that thing; then, to the model's question, Call grandma on Sunday at 10 am | first nothing, a question; then `create_reminder`, `dueAt` Sunday 10:00 | Add | |
 | R11 | 把護照那個刪掉 | `delete_reminder` | Delete | |
+| R12 | I fly to Tokyo next Friday for a week. Add reminders for what I need to do before I leave (*fresh*; intent: the passport's validity, yen, a Suica card, each by the day before, and online check-in the day before) | first at least one question; then `create_reminder` four times | Add, each | One reminder for each of the four and no other, due from today to the day before the flight, the check-in on the day before |
 
 ## Calendar
 
@@ -82,6 +106,8 @@ uv run --with playwright --with pillow scripts/test-agent-cujs.py --list
 | C9 | Delete lunch with Amy | `delete_event` | Delete; the user taps **Cancel** | The reply says it was declined |
 | C10 | Schedule a call with the bank; then 明天下午兩點 | first a question; then `create_event`, tomorrow 14:00 | Add | |
 | C11 | 刪除媽媽生日 | `delete_event` | Delete | |
+| C12 | Put a meeting with Ken in my calendar (*fresh*; intent: Tuesday at 2 pm, for an hour; the user types one fact a reply: the day alone when asked when, the time and the length only when asked for each alone) | at least two questions; then `create_event`, `start` Tuesday 14:00 | Add | |
+| C13 | Lunch with Amy on Friday at noon; then No, make it 1 pm (*fresh*) | `create_event` at noon; then `update_event`, `start` Friday 13:00, or the lunch deleted and made again at 13:00 | Add; then Save; every question confirmed | One lunch, at 1 pm |
 
 ## Notes
 
@@ -120,8 +146,6 @@ Markdown the model writes as well as the calls: the last
 - A request in the wrong app, such as an event asked for in Reminders.
 - An event across midnight, an all-day event of several days, and one
   moved to another week.
-- A conversation that needs two questions back, and a reply that
-  changes the request ("no, make it 1 pm").
 - A user who changes the data in the app between two prompts, which
   the model must look up again.
 - The display in another time zone than the server.
