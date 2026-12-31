@@ -279,6 +279,13 @@ one-line summary.
   focus on even while it believes the field focused: the display may
   have taken the focus to the tap before the service heard, and the
   request was dropped as no change.
+- In Notes, keys typed right after a tap on the toolbar or on New
+  Note, before the editor has the focus back a round trip later, are
+  no longer lost: the first letter after Bold, and an Enter after a
+  heading, which joined the lines, were dropped, as in the demo clip,
+  and so was the title's first letter right after New Note. The web
+  display holds them and types them, in order, once the editor has the
+  focus, after the tool's command (ViewWire).
 - DeepSeek V4.1 Flash writes apps again: it made 9 of 9, the day
   length 3 of 3, against none of 3 before. Its reasoning, streamed a
   few characters at a time, was counted piece by piece and thrown away

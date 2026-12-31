@@ -69,6 +69,17 @@ Priorities: `(P1)` next, `(P2)` later, `(P3)` only if time allows,
   Reminders scene answers such a question with "Yes, please", which
   the model cannot act on: answer it with the items. The owner set it
   P1 on 2026-12-31. (P1)
+- [ ] On an iPad, bring up the on-screen keyboard for New Note in
+  Notes. The app focuses the new note's editor when it hears the tap,
+  a round trip later, and iOS's Safari shows its keyboard only for a
+  focus given in the handler of the tap's `touchend`: the caret shows,
+  and the keyboard stays down until the editor is tapped. Neither the
+  launcher service's `set_keyboard_focus_again` nor the web display's
+  tap decision, which goes by whether the tap lands where keys go, can
+  know in `touchend` that the app will focus a field. It needs a way
+  for an app to say so ahead, such as a property of the button's layer
+  that the display reads in `touchend` to focus its hidden control,
+  which then hands the keyboard on to the field. (P2)
 - [x] Apps in TypeScript, on ViewWire's widgets written again in
   TypeScript; only the core of WireOS stays in Rust
   ([design decision 11](docs/design-decisions.md#11-widgets-and-everything-above-them-are-written-in-typescript)).
