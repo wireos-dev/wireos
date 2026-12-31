@@ -165,9 +165,15 @@ One user running one app is one process. Two users running the same app
 are two processes. An app that crashes, hangs, or is compromised takes
 nothing else down.
 
-The long-term goal is a sandbox around each app, most likely a
-container from an image of the app's own, so that an app can access
-only the allowed system resources.
+Each app already starts in a sandbox of its own, made by
+[Bubblewrap](https://github.com/containers/bubblewrap), in a cgroup
+with limits of memory, tasks, and CPU time
+([design decisions 12](design-decisions.md#12-each-apps-process-starts-in-a-sandbox-made-by-bubblewrap)
+and [22](design-decisions.md#22-each-app-runs-in-a-cgroup-of-its-own-with-limits));
+a port runs from its own container image. The long-term goal is a
+container from an image of its own for every app, so that an app can
+access only the allowed system resources
+([security](security.md#the-sandbox-step-by-step)).
 
 Apps do not share memory or files. When one app uses another, it does
 so through a protocol that the system can see, limit, and log. MCP is
@@ -241,6 +247,8 @@ devices at once, and find the same running apps, shown on every
 connected display. Displays differ in size and pixel density, so one of
 them, the active one, decides the layout, as in `tmux`.
 
-This needs authentication, which WireOS does not have yet. Until then
-each connection is treated as a different user
+This needs authentication, which WireOS does not have yet; it and
+sessions that outlive the connection are goals of v1.0
+([TODO](../TODO.md)). Until then each connection is treated as a
+different user
 ([open question 4](open-questions.md#4-how-do-several-displays-share-one-launcher-process)).

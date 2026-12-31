@@ -25,7 +25,8 @@ uv run --with playwright --with pillow scripts/test-agent-cujs.py --list
   one `WIREOS_OPENROUTER_MODEL` names for an experiment, with the key of
   `.config/openrouter.toml`, or of the file `WIREOS_MODEL_CONFIG` names, about
   $0.01 to $0.03 a journey with Claude Sonnet 5.6, and a few hundredths
-  of a cent with GPT-6 Luna, the default, more as an app's
+  of a cent with GPT-6 Luna, or with DeepSeek V4.1 Flash, the default,
+  which costs less a token, more as an app's
   conversation grows, and prints the cost at the end. So it is not part
   of `scripts/check.sh` or CI, which have no key.
 - It starts a server of its own on a free port with

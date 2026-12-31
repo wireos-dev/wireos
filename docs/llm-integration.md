@@ -327,6 +327,14 @@ with no reasoning before them, stops reasoning after the first round.
   model's provider takes if less (`GENERATE_MAX_TOKENS`); the request
   times out only when OpenRouter sends nothing for two minutes, not
   after two minutes in all, since such a round may stream for longer.
+- **It ends a long round with nothing written.** A round of writing an
+  app that has streamed reasoning for two thirds of its cap
+  (`WRITE_AT`), with no text and no tool call yet, is ended by the
+  agent, its reasoning carried into the next round as a cut-off
+  round's is, and the model told to write the code now with the tools.
+  The round after has its whole cap. It is on by default, and
+  `WIREOS_AGENT_WRITE_NUDGE=0` turns it off
+  ([the experiment](experiments/write-nudge.md)).
 - **It is bounded**: a completion's reasoning past 256 KiB of JSON, as
   its pieces are put together, is not kept, since a part would be
   refused; past 200,000 characters in a
