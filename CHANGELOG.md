@@ -45,8 +45,9 @@ one-line summary.
   emoji and is refused now; it is ★.
 - A trial of an AI-generated app says, of a tap that changed nothing
   on the screen, which layer took it, how far it reaches, and which
-  texts it takes the presses of: models had spent trials finding a
-  clear layer over the whole screen that took every press
+  texts it takes the presses of, or that the tap was outside the
+  screen: models had spent trials finding a clear layer over the whole
+  screen that took every press
   ([the experiment](docs/experiments/round-cap.md)).
 - A trial of an AI-generated app flips a toggle that it taps, and
   moves any other gesture value a tap moves, as a display does: the

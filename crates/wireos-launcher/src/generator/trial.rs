@@ -369,11 +369,14 @@ impl Trial {
     /// takes their presses, is found at once.
     fn what_took(&self, x: f32, y: f32, hit: Option<u32>) -> String {
         let tap = format!("the tap at {x:.0},{y:.0} changed nothing on the screen");
+        let (width, height) = self.ui.viewport();
+        if !(0.0..width).contains(&x) || !(0.0..height).contains(&y) {
+            return format!("{tap}: it is outside the {width:.0}x{height:.0} screen");
+        }
         let Some(hit) = hit else {
             return format!("{tap}: no layer is there");
         };
         let now = self.now_ms();
-        let (width, height) = self.ui.viewport();
         let takes = |x: f32, y: f32| self.scene.hit_test(x, y, now) == Some(hit);
         // How far from (x, y) the layer still takes presses, stepping
         // by (dx, dy) to the screen's edge.
@@ -770,7 +773,8 @@ mod tests {
         );
         assert!(
             report.text.contains(
-                "Problem: the tap at -5,10 changed nothing on the screen: no layer is there"
+                "Problem: the tap at -5,10 changed nothing on the screen: it is outside the \
+                 700x413 screen"
             ),
             "{}",
             report.text

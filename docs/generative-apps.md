@@ -98,7 +98,7 @@ sequenceDiagram
    screen is described the same says which layer took it, how far
    along the tap's row and column that layer takes presses, and up to
    3 texts whose presses it takes too, so that a layer drawn over
-   others is found at once; an app whose screen changes by itself,
+   others is found at once, or that the tap was outside the screen; an app whose screen changes by itself,
    such as a timer's, is not told. Every fetch fails in a trial.
 5. **`finish`** names the app, its glyph, its color, and the hosts it
    fetches from. It is refused unless the last build was tried, and the
