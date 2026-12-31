@@ -13,6 +13,14 @@ one-line summary.
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-12-31
+
+DeepSeek V4.1 Flash, the default model now, writes apps again, in up to
+80 rounds that carry a cut-off round on and end with the app on the home
+screen; Notes keeps the keys typed right after a tap on its toolbar,
+which now stays; the Terminal and the OpenRouter API key's field take
+the on-screen keyboard on an iPad.
+
 ### Changed
 
 - Writing an app takes at most 80 rounds with the model, from 40: an
@@ -900,7 +908,8 @@ sandbox.
 - The calculator, in `builtin-apps`, and the 3D cards, the controls,
   and the list, in `demo-apps`, each a binary of its own.
 
-[Unreleased]: https://github.com/wireos-dev/wireos/compare/v0.8.2...HEAD
+[Unreleased]: https://github.com/wireos-dev/wireos/compare/v0.9.0...HEAD
+[0.9.0]: https://github.com/wireos-dev/wireos/compare/v0.8.2...v0.9.0
 [0.8.2]: https://github.com/wireos-dev/wireos/compare/v0.8.1...v0.8.2
 [0.8.1]: https://github.com/wireos-dev/wireos/compare/v0.8.0...v0.8.1
 [0.8.0]: https://github.com/wireos-dev/wireos/compare/v0.7.2...v0.8.0
