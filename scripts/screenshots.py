@@ -349,6 +349,10 @@ SCENE_DEVICES = {
     "phone-notes-formats": PHONE,
     "small-phone-notes": SMALL_PHONE,
     "small-phone-notes-formats": SMALL_PHONE,
+    "phone-clock": PHONE,
+    "phone-clock-timer": PHONE,
+    "phone-weather-asking": PHONE,
+    "phone-weather": PHONE,
 }
 # The safe-area insets that the scenes drawn on a phone have.
 SCENE_SAFE_AREAS = {name: PHONE_SAFE_AREA for name in SCENE_DEVICES}
@@ -396,6 +400,26 @@ def phone_note(notes, new_note):
     ]
 
 
+# Clock's icon, the fourth of the first row, and Weather's, the first
+# of the second: a row is an icon of 60, its label of 0.34 of it, and
+# the gap of 0.3 of it below (apps/launcher/src/layout.ts).
+PHONE_CLOCK = (330, PHONE_ICON_Y)
+PHONE_WEATHER = (60, PHONE_ICON_Y + 60 * (1 + 0.34 + 0.3))
+# Clock's Timer on a phone, the last of its tabs, which show short
+# titles there, below the bar of 48: the app's margin of 16, its title
+# in a line of about 35, a gap of 12, and half a tab of 44, as measured
+# in the scene phone-clock.
+PHONE_CLOCK_TIMER = (305, PHONE_SAFE_AREA["top"] + 48 + 16 + 35 + 12 + 22)
+# The service's question about a host on a phone, as GRANT_ALLOW: the
+# panel as wide as the screen less its margins, and centered in the
+# safe area.
+PHONE_GRANT_ALLOW = (
+    PHONE["viewport"]["width"] - 18 - 18 - (PHONE["viewport"]["width"] - 4 * 18 - 12) / 4,
+    PHONE_SAFE_AREA["top"]
+    + (PHONE["viewport"]["height"] - PHONE_SAFE_AREA["top"] - PHONE_SAFE_AREA["bottom"] + 196) / 2
+    - 18
+    - 40 / 2,
+)
 # Calendar's Week button on a phone, the second of its modes, in the
 # first row of its header below the bar of 48.
 PHONE_CALENDAR_WEEK = (107, PHONE_SAFE_AREA["top"] + 48 + 30)
@@ -521,6 +545,29 @@ SCENES = {
         Wait(1000),
         Idle(1.0),
         Wait(1000),
+    ],
+    "phone-clock": [Wait(500), Click(*PHONE_CLOCK), Wait(1500), Idle(1.0), Wait(1000)],
+    "phone-clock-timer": [
+        Wait(500),
+        Click(*PHONE_CLOCK),
+        Wait(1500),
+        Idle(1.0),
+        Wait(500),
+        Click(*PHONE_CLOCK_TIMER),
+        Idle(1.0),
+        Wait(1500),
+    ],
+    "phone-weather-asking": [Wait(500), Click(*PHONE_WEATHER), Wait(1500), Idle(1.0), Wait(700)],
+    # Allowed, over the real network, as "weather".
+    "phone-weather": [
+        Wait(500),
+        Click(*PHONE_WEATHER),
+        Wait(1500),
+        Idle(1.0),
+        Wait(700),
+        Click(*PHONE_GRANT_ALLOW),
+        Idle(5.0),
+        Wait(1500),
     ],
     "hover": [Wait(500), Move(*icon("Calendar")), Wait(1000)],
     "calendar": [Wait(500), *open_app("Calendar"), Wait(1500)],
@@ -1039,6 +1086,8 @@ FIXED_CLOCK = {
         "desktop-notes",
         "clock",
         "clock-timer",
+        "phone-clock",
+        "phone-clock-timer",
     )
 }
 TIME_ZONE = "Asia/Taipei"
