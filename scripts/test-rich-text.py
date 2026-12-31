@@ -91,9 +91,9 @@ TOOLS = {
     "bulleted": (425, 226),
     "dashed": (515, 226),
     "numbered": (614, 226),
-    "checklist": (713, 226),
-    "outdent": (803, 226),
-    "indent": (893, 226),
+    "checklist": (716, 226),
+    "outdent": (819, 226),
+    "indent": (917, 226),
 }
 
 # How long the page must have sent and received nothing for it to count
