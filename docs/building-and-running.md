@@ -175,6 +175,20 @@ not fail the run.
 WebKit runs every scenario in about seven minutes here; Chromium, which
 draws in software and is the slower, in about half an hour.
 
+`scripts/test-onscreen-keyboard.py` tests that the Terminal can be
+typed into without a physical keyboard: it taps the Terminal in
+Chromium as an iPad with a touch screen, types as an on-screen keyboard
+does, with input events and no key events, and checks from a
+screenshot that the shell ran what was typed; and that a click with the
+mouse leaves the hidden control alone and a tap on the bar takes its
+focus away. It runs what `make-world.sh` built, which must include
+`linux-ports/ghostty`, on a server of its own, or the one at `--url`,
+and leaves its screenshots in `out/onscreen-keyboard/`:
+
+```sh
+uv run --with playwright --with pillow scripts/test-onscreen-keyboard.py
+```
+
 ## Ports
 
 A **port** is software written elsewhere, made a ViewWire app by a
