@@ -68,12 +68,12 @@ Priorities: `(P1)` next, `(P2)` later, `(P3)` only if time allows,
   after general fixes to Calendar's tools, the system prompt, and apps'
   own instructions
   ([design decision 41](docs/design-decisions.md#41-an-app-tells-the-agent-how-to-use-its-tools-in-mcps-instructions-which-the-model-is-given-as-the-apps)),
-  6 of 6 each in the last six runs
+  5 of 5 each in the last five runs
   ([Results](docs/agent-cujs.md#2026-12-31-conversations-after-the-fixes)).
   The owner set it P1 on 2026-12-31. (P1)
 - [ ] Take `timeZone` with a reminder's day in Reminders'
   `create_reminder`, as of no meaning, rather than refuse it: DeepSeek
-  V4.1 Flash sent it in 2 of 12 runs of R12 and made every reminder a
+  V4.1 Flash sent it in 2 of 11 runs of R12 and made every reminder a
   second time without it. (P3)
 - [ ] Fit Notes' toolbar of rich text styles on a phone: at 390 logical
   pixels wide it runs off the screen, as the screenshots of the
