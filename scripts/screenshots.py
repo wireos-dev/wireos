@@ -321,6 +321,7 @@ SCENE_DEVICES = {
     "phone-reminders": PHONE,
     "phone-calendar": PHONE,
     "phone-calendar-week": PHONE,
+    "phone-prompt-confirm-tall": PHONE,
 }
 # The safe-area insets that the scenes drawn on a phone have.
 SCENE_SAFE_AREAS = {name: PHONE_SAFE_AREA for name in SCENE_DEVICES}
@@ -377,10 +378,41 @@ GENERATE_S = 25.0
 DEMO_OK = (VIEWPORT["width"] / 2, (VIEWPORT["height"] + 168) / 2 - 16 - 20)
 
 
-def prompt(text):
-    """Types `text` in the prompt field and sends it, and gives the fake
-    model time to answer."""
-    return [Click(*PROMPT_FIELD), Idle(0.3), Type(text), Key("Enter"), Idle(2.0)]
+def prompt(text, field=PROMPT_FIELD):
+    """Types `text` in the prompt field at `field` and sends it, and gives
+    the fake model time to answer."""
+    return [Click(*field), Idle(0.3), Type(text), Key("Enter"), Idle(2.0)]
+
+
+# The prompt field and the line above it, in its strip, on that phone:
+# FIELD_HEIGHT and MARGIN in apps/system-ui/src/prompt.ts, above the
+# safe area's bottom.
+PHONE_BOTTOM = PHONE["viewport"]["height"] - PHONE_SAFE_AREA["bottom"]
+PHONE_PROMPT_FIELD = (PHONE["viewport"]["width"] / 2, PHONE_BOTTOM - 26)
+PHONE_PROMPT_LINE = (PHONE["viewport"]["width"] / 2, PHONE_BOTTOM - 52)
+# The line above the prompt field, where a tap opens the conversation.
+PROMPT_LINE = (VIEWPORT["width"] / 2, VIEWPORT["height"] - 52)
+# An event whose title takes several lines in Calendar's question, after
+# an exchange in which the model asked which day, so that both the
+# question and the conversation are tall.
+LONG_EVENT = (
+    "Lunch with Amy and the whole design team at the new Italian place by the river,"
+    " to plan the launch of the next quarter"
+)
+
+
+def confirm_tall(field, line):
+    """Calendar asks before a long event is added, and the user opens the
+    conversation while it asks."""
+    return [
+        *prompt("Lunch with Amy", field),
+        Wait(700),
+        *prompt(f"{LONG_EVENT} on Friday at noon", field),
+        Wait(600),
+        Click(*line),
+        Idle(1.0),
+        Wait(1000),
+    ]
 
 
 SCENES = {
@@ -574,6 +606,23 @@ SCENES = {
         Wait(1500),
         *prompt("Lunch with Amy on Friday at noon"),
         Wait(600),
+    ],
+    # A question whose title takes several lines, under a conversation
+    # of two exchanges that the user opened while Calendar asks: neither
+    # covers the other's buttons.
+    "prompt-confirm-tall": [
+        Wait(500),
+        *open_app("Calendar"),
+        Wait(1500),
+        *confirm_tall(PROMPT_FIELD, PROMPT_LINE),
+    ],
+    "phone-prompt-confirm-tall": [
+        Wait(500),
+        Click(*PHONE_CALENDAR),
+        Wait(1500),
+        Idle(1.0),
+        Wait(1000),
+        *confirm_tall(PHONE_PROMPT_FIELD, PHONE_PROMPT_LINE),
     ],
     # The user agreed: the event is in the calendar, and the line says
     # what was done and what it cost.
