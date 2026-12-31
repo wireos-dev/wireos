@@ -58,6 +58,17 @@ Priorities: `(P1)` next, `(P2)` later, `(P3)` only if time allows,
 ## Apps
 
 - [ ] Run OpenClaw as an app in a container. (P1)
+- [ ] A prompt under an app is a conversation of several rounds: the
+  model asks when it lacks what it needs, and the user's reply, and the
+  next, carry on with what was said, up to `MAX_MESSAGES`. It works
+  (R10, C10), but only one question back is tested: write the journeys
+  of [Journeys still to write](docs/agent-cujs.md#journeys-still-to-write)
+  with two questions back and a reply that changes the request, and a
+  request without its items ("Add reminders for what I need to do
+  before I fly to Tokyo"), where a question is right. The demo clip's
+  Reminders scene answers such a question with "Yes, please", which
+  the model cannot act on: answer it with the items. The owner set it
+  P1 on 2026-12-31. (P1)
 - [x] Apps in TypeScript, on ViewWire's widgets written again in
   TypeScript; only the core of WireOS stays in Rust
   ([design decision 11](docs/design-decisions.md#11-widgets-and-everything-above-them-are-written-in-typescript)).
