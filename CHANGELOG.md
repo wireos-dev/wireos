@@ -34,6 +34,14 @@ one-line summary.
   control characters and escape sequences are made visible, it is cut
   at 1024 bytes, and no more than 100 lines of an app are logged in 10
   seconds, with one line that says how many were dropped.
+- An app from a container image that cannot be started, the Terminal
+  when its image is not built or is incomplete or when the server runs
+  with `WIREOS_SANDBOX=none`, is grayed out on the home screen, and a tap
+  on it says why and what to do, such as "Terminal's image is not built:
+  run scripts/make-ports.sh linux-ports/ghostty.", instead of opening an
+  empty app with the reason only in the server's log. `apps.list` says
+  so in the new optional field `unavailable`, and `apps.open` of such an
+  app is refused with the same sentence.
 
 ## [0.9.1] - 2027-01-01
 

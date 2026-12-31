@@ -384,9 +384,11 @@ Work on a port itself is in
 - [ ] Hide the machine in the Terminal's `/proc`: its hardware, its
   load, and the path of the image
   ([Security](docs/security.md#an-app-from-a-container-image)). (P2)
-- [ ] Show an app from an image that cannot be started, for want of
+- [x] Show an app from an image that cannot be started, for want of
   its image or of the sandbox, as such on the home screen, instead of
-  an icon that does nothing. (P2)
+  an icon that does nothing: its icon is grayed out, and a tap says why
+  and what to do (`unavailable` in
+  [the list of apps](docs/system-channel.md#the-area-apps)). (P2)
 - [x] A terminal on `libghostty-vt`, under the same kind of front end
   as the port of `st`: `linux-ports/ghostty`, now the Terminal
   ([Ports of Linux software](docs/ports.md#the-realistic-path)). (P3)

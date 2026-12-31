@@ -84,9 +84,9 @@ depends on how it is called:
   `--force` goes with it.
 - **`--without-ports`**, with any of the above, builds no port, for a
   machine without podman. The script says which apps will not start:
-  the Terminal's icon is on the home screen all the same, and opening
-  it fails. Images of an earlier build stay in `out/images` and are
-  used.
+  the Terminal's icon is on the home screen all the same, grayed out,
+  and a tap on it says that its image is not built. Images of an
+  earlier build stay in `out/images` and are used.
 
 In every case the server, the launcher, and all apps are compiled with
 the ViewWire in `world/viewwire`, whatever revision a repository
@@ -485,15 +485,14 @@ the home screen cannot be started, the reason is there.
 
 On Linux the launcher service starts each app in a sandbox, with `bwrap`
 ([Processes and sandboxes](multiprocess-sandbox.md#the-sandbox)). If an
-app does not open, check the server's output:
+app does not open, check the server's output. The Terminal, an app
+from a container image, is grayed out on the home screen when it cannot
+start, and a tap on it says why: its image is not built or is
+incomplete (`scripts/make-ports.sh linux-ports/ghostty` builds it; the
+log names the file that is missing), or the server runs with
+`WIREOS_SANDBOX=none`, and it needs bubblewrap.
 
 - `bwrap was not found`: install bubblewrap.
-- `…/out/images/linux-ports/ghostty/manifest.toml: No such file or
-  directory`: the Terminal's image is not built. Run
-  `scripts/make-ports.sh linux-ports/ghostty`.
-- `an app in a container image cannot be started without a sandbox`:
-  the Terminal needs bubblewrap, and does not start with
-  `WIREOS_SANDBOX=none`.
 - `bwrap: setting up uid map: Permission denied`, or the like: the
   kernel does not let this user create user namespaces. Ubuntu 24.04
   and later forbid it unless
