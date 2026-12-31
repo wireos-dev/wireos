@@ -66,6 +66,10 @@ export const BACKGROUND_IMAGE = "/images/andromeda.jpg";
 /** How many particles drift behind the icons: picked to fill a screen
  * without crowding it. */
 export const PARTICLE_COUNT = 40;
+/** The seed that picks the particles' sizes, places, and timing: any
+ * whole number of 32 bits does; picked, and kept so that the home screen
+ * looks the same every time. */
+const PARTICLE_SEED = 1;
 /** Blue, violet, teal, and amber halos. */
 const PARTICLE_COLORS = [0x7fb2ff, 0x9d7bff, 0x5ee0d0, 0xffc56b].map(hex);
 /** How long the service takes to open and to close an app, which the
@@ -96,6 +100,15 @@ const FOLDER_TITLE_FONT_SIZE = 0.34;
 /** How long a folder takes to open and to close: picked a little shorter
  * than opening an app, `OPEN_MS`, since less moves. */
 export const FOLDER_MS = 320;
+/** The darkening toward the edges of the background, so that the galaxy
+ * stays behind the icons and the particles: its center, a little above
+ * the middle, where the icons are, and its radii, as fractions of the
+ * screen, and the black's opacity at the center and at the radii. All
+ * picked by eye. */
+const VIGNETTE_CENTER: readonly [number, number] = [0.5, 0.45];
+const VIGNETTE_RADII: readonly [number, number] = [0.8, 0.8];
+const VIGNETTE_INNER_OPACITY = 0.15;
+const VIGNETTE_OUTER_OPACITY = 0.6;
 
 /** What the launcher app's widgets and the system send it. */
 export type Msg =
@@ -413,10 +426,15 @@ export class Launcher implements App<Msg> {
   /** Behind the icons, the particles drift; when an app opens they
    * burst, and when it closes they gather. */
   view(): View<Msg> {
-    const particles = new Particles(PARTICLE_COUNT, PARTICLE_COLORS, 1, {
-      scattered: this.running !== undefined,
-      gatherMs: CLOSE_MS,
-    });
+    const particles = new Particles(
+      PARTICLE_COUNT,
+      PARTICLE_COLORS,
+      PARTICLE_SEED,
+      {
+        scattered: this.running !== undefined,
+        gatherMs: CLOSE_MS,
+      },
+    );
     const folders = this.items.map(
       (item) =>
         item.kind === "folder" && this.folderScreen(item.name, item.apps),
@@ -425,14 +443,11 @@ export class Launcher implements App<Msg> {
       style: {
         backgroundColor: hex(BACKGROUND_COLOR),
         backgroundImage: BACKGROUND_IMAGE,
-        // Darker toward the edges, so that the galaxy stays behind the
-        // icons and the particles: centered a little above the middle,
-        // where the icons are, with the darkness picked by eye.
         backgroundGradient: radialGradient(
-          [0.5, 0.45],
-          [0.8, 0.8],
-          [0, rgba(0, 0, 0, 0.15)],
-          [1, rgba(0, 0, 0, 0.6)],
+          VIGNETTE_CENTER,
+          VIGNETTE_RADII,
+          [0, rgba(0, 0, 0, VIGNETTE_INNER_OPACITY)],
+          [1, rgba(0, 0, 0, VIGNETTE_OUTER_OPACITY)],
         ),
       },
       children: [
