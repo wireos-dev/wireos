@@ -498,6 +498,8 @@ impl Menus {
             locale: None,
             first_day_of_week: None,
             hour_cycle: None,
+            tap_slop: None,
+            touch_tap_slop: None,
         };
         self.harness.ui.set_capabilities(capabilities);
         self.harness

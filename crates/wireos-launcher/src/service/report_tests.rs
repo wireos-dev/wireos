@@ -22,6 +22,8 @@ fn capabilities(features: &[&str]) -> Capabilities {
         locale: None,
         first_day_of_week: None,
         hour_cycle: None,
+        tap_slop: None,
+        touch_tap_slop: None,
     }
 }
 

@@ -13,6 +13,16 @@ one-line summary.
 
 ## [Unreleased]
 
+### Changed
+
+- The Terminal takes how far a finger may move and still tap from the
+  display, which now says so in its capabilities
+  ([ViewWire's design decision 39](https://github.com/wireos-dev/viewwire/blob/main/docs/design-decisions.md#39-the-display-says-how-far-a-pointer-may-move-and-still-tap)):
+  a selection, and a drag of the row of keys above a soft keyboard,
+  start only past it, so a tap that brings up the keyboard selects
+  nothing on any display. 10 logical pixels stays as the fallback for a
+  display that does not say.
+
 ## [0.9.1] - 2027-01-01
 
 The AI agent asks before it books over an event or makes up a list, as

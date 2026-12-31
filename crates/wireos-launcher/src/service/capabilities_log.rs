@@ -60,6 +60,8 @@ mod tests {
             locale: None,
             first_day_of_week: None,
             hour_cycle: None,
+            tap_slop: None,
+            touch_tap_slop: None,
         };
         assert_eq!(
             describe(&capabilities),
@@ -80,6 +82,8 @@ mod tests {
             locale: None,
             first_day_of_week: None,
             hour_cycle: None,
+            tap_slop: None,
+            touch_tap_slop: None,
         };
         assert_eq!(
             describe(&capabilities),
