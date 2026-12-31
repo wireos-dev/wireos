@@ -21,7 +21,7 @@ which this builds on.
   draws it, as it draws the prompt field under an app
   ([design decision 34](design-decisions.md#34-a-model-is-reached-by-an-agent-process-of-the-systems-and-acts-only-through-the-launcher-services-tools)),
   with the same rainbow through its placeholder while it waits for a
-  prompt, the same sheen while
+  prompt, the same sheen and embers while
   the model works, and the same glow while it asks back; the conversation opens above it, with each step ("Write a
   file", "Build and try the app") and the cost.
 - **The app.** When the model finishes, an icon with the name, the

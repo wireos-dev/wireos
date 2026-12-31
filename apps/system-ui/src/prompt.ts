@@ -23,6 +23,9 @@
 // sheen of a few colors moves along the field; while the model waits
 // for the user's reply, the field glows slowly in the app's color. Both
 // are animations of layers, which the display plays on its own clock.
+// While it works, embers also rise out of the field, over it and over
+// the conversation's card (`embers.ts`), the home screen's pill as the
+// field under an app; they stop when the work ends or fails.
 // While it waits for a prompt, empty and without the focus, a rainbow
 // slides through the letters of its placeholder every half minute, just
 // after the band of light that crosses the home screen's icons, at the
@@ -66,6 +69,7 @@ import type {
   PromptView,
   PromptWorking,
 } from "wireos";
+import { Embers } from "./embers.ts";
 import { MenuRow } from "./row.ts";
 import { widthOf, wrap } from "./wrap.ts";
 
@@ -923,10 +927,64 @@ export class PromptArea {
         ),
       ]);
     }
-    return element<Msg>(new Column({ vertical: "end", horizontal: "center" }), {
+    const column = element<Msg>(
+      new Column({ vertical: "end", horizontal: "center" }),
+      {
+        sizing: { width: "fill", height: "fill" },
+        style: { pointerTransparent: true },
+        children: new Keyed<Msg>(children),
+      },
+    );
+    const statusHeight = view.height - PILL_HEIGHT - 2 * MARGIN;
+    return this.withEmbers(
+      view,
+      { width: pillWidth, height: PILL_HEIGHT, below: statusHeight },
+      column,
+    );
+  }
+
+  /** `content`, with the embers that rise over it while the agent
+   * works, out of an area `width` by `height` centered across the
+   * viewport and `below` above its bottom. Keyed, so that `content`, and
+   * the field in it, stay the same widgets as the embers come and go. */
+  private withEmbers<Msg>(
+    view: PromptView,
+    area: {
+      readonly width: number;
+      readonly height: number;
+      readonly below: number;
+    },
+    content: View<Msg>,
+  ): View<Msg> {
+    const accent = hex(view.app.color);
+    const source =
+      view.state === "working" && view.appAsks !== true
+        ? element<Msg>(new Embers([accent, SHEEN_WHITE, SHEEN_VIOLET]), {
+            sizing: { width: area.width, height: area.height },
+          })
+        : element<Msg>(new Stack(), { sizing: { width: 0, height: 0 } });
+    const gap = element<Msg>(new Stack(), {
+      sizing: { width: 0, height: area.below },
+      style: { pointerTransparent: true },
+    });
+    const embers = element<Msg>(
+      new Column({ vertical: "end", horizontal: "center" }),
+      {
+        sizing: { width: "fill", height: "fill" },
+        style: { pointerTransparent: true },
+        children: new Keyed<Msg>([
+          [view.state, source],
+          ["gap", gap],
+        ]),
+      },
+    );
+    return element<Msg>(new Stack(), {
       sizing: { width: "fill", height: "fill" },
       style: { pointerTransparent: true },
-      children: new Keyed<Msg>(children),
+      children: new Keyed<Msg>([
+        ["content", content],
+        ["embers", embers],
+      ]),
     });
   }
 
@@ -1004,10 +1062,17 @@ export class PromptArea {
         children.unshift(["conversation", conversation]);
       }
     }
-    return element<Msg>(new Column({ vertical: "end" }), {
+    const column = element<Msg>(new Column({ vertical: "end" }), {
       sizing: { width: "fill", height: "fill" },
       style: { pointerTransparent: true },
       children: new Keyed<Msg>(children),
     });
+    // Out of the field, past the line above it, over the bottom of the
+    // app or the card.
+    return this.withEmbers(
+      view,
+      { width: width - 2 * MARGIN, height: FIELD_HEIGHT, below: MARGIN },
+      column,
+    );
   }
 }

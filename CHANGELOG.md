@@ -28,6 +28,11 @@ one-line summary.
   its glass without an OpenRouter API key instead of being made
   fainter; the line under it is lighter, in a capsule of dark frosted
   glass. Both stay legible on the photo's reeds.
+- A few embers, small glows in the colors of the field's sheen, rise
+  out of the prompt field, under an app or on the home screen, while
+  the AI agent works on a prompt, and stop when it is done or fails, or
+  while the app asks its user. They take the place of the particles
+  that drifted behind the home screen's icons all the time.
 - The AI agent is asked to give an AI-generated app a vibrant color
   theme, a background of rich color with bright accents, instead of a
   near-black one, and the reference's examples show such colors.

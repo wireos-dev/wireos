@@ -434,6 +434,10 @@ FIRST_GENERATED = (
 # How long, in real time, the fake model's app takes to be written,
 # built with tsc and bun build, tried, and put on the home screen.
 GENERATE_S = 25.0
+# How long the fake model thinks before it writes a stopwatch, in
+# seconds: longer than a scene takes to draw after the prompt, so that
+# it is drawn while the agent works.
+THINKING_S = 60.0
 
 
 # The demo's notice's OK, in the middle of its panel, which is centered:
@@ -766,6 +770,17 @@ SCENES = {
         Idle(1.5),
         Wait(1500),
     ],
+    # The home screen's field while the fake model writes an app, before
+    # it is built: embers rise out of the pill, over the conversation.
+    "prompt-generating": [
+        Wait(500),
+        Click(*HOME_FIELD),
+        Idle(0.3),
+        Type("a stopwatch"),
+        Key("Enter"),
+        Idle(0.5),
+        Wait(2500),
+    ],
     # The fake model made its background yellow: the new version in the
     # old one's place, the conversation, and Undo beside the field.
     "prompt-change-done": [
@@ -897,7 +912,8 @@ class FakeModel(http.server.BaseHTTPRequestHandler):
     not is asked which day; a tool's result is answered with what was
     done. Asked to write an app, it writes COUNTER_APP, builds and tries
     it, and finishes; asked to change it, it writes it with a yellow
-    background."""
+    background; asked for a stopwatch, it thinks for THINKING_S before
+    it answers, so that a scene sees the agent at work."""
 
     # The models it lists: the default of the system's setting of the
     # model, which the scenes ask, and the other that a demo offers.
@@ -956,6 +972,8 @@ class FakeModel(http.server.BaseHTTPRequestHandler):
             return {"tool_calls": [{"index": 0, "id": f"call_{len(messages)}", "type": "function",
                                     "function": {"name": name, "arguments": json.dumps(arguments)}}]}
 
+        if last.get("role") != "tool" and "stopwatch" in asked[-1]:
+            time.sleep(THINKING_S)
         if last.get("role") != "tool":
             colors = ("0xf5d547", "0x1b1d22") if yellow else ("0x14161c", "0xffffff")
             source = COUNTER_APP.replace("BACKGROUND", colors[0]).replace("TEXT", colors[1])
@@ -1016,6 +1034,11 @@ TIME_ZONE = "Asia/Taipei"
 FAKETIME = Path("/usr/lib/x86_64-linux-gnu/faketime/libfaketime.so.1")
 # Scenes that must draw the same pixels as another scene.
 SAME_AS = {"gpu-crash": "home"}
+# A rectangle of a scene, in CSS pixels as (left, top, right, bottom),
+# that the renderers are not compared in: the line under the home
+# screen's pill while the agent works says the seconds since the prompt
+# by the real clock, which runs on while each renderer draws.
+UNCOMPARED = {"prompt-generating": (0, HOME_FIELD[1] + 24, VIEWPORT["width"], VIEWPORT["height"])}
 # How long, in real time, the display may take to set its renderer up again.
 RECOVERY_TIMEOUT_S = 60
 # How long, in real time, the display has to download its pictures again.
@@ -1359,7 +1382,7 @@ def compare_renderers(shots, scenes):
     for name in scenes:
         webgpu = shots / "webgpu" / f"{name}.png"
         webgl = shots / "webgl" / f"{name}.png"
-        largest, count = difference(webgpu, webgl, shots / "diff" / f"{name}.png")
+        largest, count = difference(webgpu, webgl, shots / "diff" / f"{name}.png", UNCOMPARED.get(name))
         verdict = "ok" if largest <= RENDERER_TOLERANCE else "FAILED"
         print(f"{name}: WebGPU and WebGL 2 differ by up to {largest} at {count} pixels: {verdict}")
         if verdict != "ok":
@@ -1408,14 +1431,19 @@ def compare_revisions(baseline, current, scenes):
     return failures
 
 
-def difference(a, b, diff_path):
+def difference(a, b, diff_path, uncompared=None):
     """The largest difference of a color component between images `a` and
-    `b`, and the number of pixels that differ. If any do, writes an image
-    of where to `diff_path`."""
+    `b`, and the number of pixels that differ, but in the rectangle
+    `uncompared`, if any, in CSS pixels. If any do, writes an image of
+    where to `diff_path`."""
     first = Image.open(a).convert("RGB")
     second = Image.open(b).convert("RGB")
     if first.size != second.size:
         raise SystemExit(f"{a} and {b} differ in size")
+    if uncompared is not None:
+        box = tuple(DEVICE_SCALE * value for value in uncompared)
+        first.paste((0, 0, 0), box)
+        second.paste((0, 0, 0), box)
     diff = ImageChops.difference(first, second)
     largest = max(high for _, high in diff.getextrema())
     if largest == 0:

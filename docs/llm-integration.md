@@ -105,7 +105,12 @@ of layers that the display plays on its own clock:
   to the field as the field takes the focus. Otherwise nothing moves
   while the field is idle.
 - **While the model works**, waiting or streaming, a sheen of a few
-  colors, the app's among them, moves along the field, again and again.
+  colors, the app's among them, moves along the field, again and again,
+  and a few embers, small glows in the same colors, rise out of the
+  field, over it and the conversation, and fade. They stop
+  when the work ends or fails, and while the app asks its user. The
+  home screen draws no particles of its own any more: a glow means the
+  agent is at work.
 - **While the model waits for the user's reply**, the field glows
   slowly in the app's color, brightening and dimming over a few
   seconds, beside the "Reply…" placeholder. Nothing flashes fast.

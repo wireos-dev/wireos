@@ -356,11 +356,12 @@ test("a refusal is said in the line", async () => {
   );
 });
 
-/** The rectangles of the gradients drawn now. */
+/** The rectangles of the gradients drawn now, but the embers', which
+ * are blended additively (`embers.test.ts`). */
 function gradients(harness: Harness): number[] {
   return harness.bench
     .draw()
-    .filter((drawn) => drawn.kind === "gradient")
+    .filter((drawn) => drawn.kind === "gradient" && drawn.blend !== "add")
     .map((drawn) => drawn.rect?.[0] ?? Number.NaN);
 }
 
