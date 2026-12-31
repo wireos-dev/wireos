@@ -98,6 +98,10 @@ sequenceDiagram
    name, glyph, color, and hosts are checked ([below](#what-an-app-may-claim-to-be)).
    The bundle is copied out of the work directory and the app is put in
    the registry, with the permission `net` and nothing else.
+   A model that answers in words before a `finish` succeeded is told
+   once that the app is not on the home screen, and 5 rounds before
+   the last that the rounds run out and to build and finish
+   ([where the rounds go](experiments/round-cap.md)).
 6. **The cost** of each request, as OpenRouter reports it, is added up;
    past $2 for one prompt the agent stops and says so. What is sent is
    kept cacheable as the [LLM integration](llm-integration.md#caching)

@@ -68,6 +68,10 @@ each experiment, in [`experiments/`](experiments):
   ending a long round of reasoning and telling the model to write,
   against the runs before; on by default since, and
   `WIREOS_AGENT_WRITE_NUDGE=0` turns it off
+- [Where the 40 rounds of an app go](experiments/round-cap.md): why
+  "黃社長的美食地圖" made no app, one tool call a round and an answer
+  without `finish`; the model told to batch its edits, when its rounds
+  run out, and when it has not finished; and the cap itself
 
 ## Elsewhere
 
