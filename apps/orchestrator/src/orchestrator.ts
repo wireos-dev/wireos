@@ -53,7 +53,9 @@ export type Msg = CardMsg;
 // The measures and times here, in logical pixels and milliseconds, were
 // picked by eye for the demo; nothing was measured for them.
 
-export const BACKGROUND_COLOR = 0x0d1017;
+/** The background: the near black of the launcher service's bar,
+ * `BAR_COLOR`. */
+export const BACKGROUND_COLOR = 0x0d1015;
 /** The color at the top left of the background, which grows darker
  * toward `BACKGROUND_COLOR` at the bottom right. */
 const BACKGROUND_TOP_COLOR = 0x1c2233;

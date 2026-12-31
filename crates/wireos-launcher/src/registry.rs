@@ -150,7 +150,7 @@ pub const LAUNCHER_APP: RegisteredApp = RegisteredApp {
 pub const ORCHESTRATOR_APP: RegisteredApp = RegisteredApp {
     name: "Orchestrator",
     face: Face::Glyph(""),
-    color: 0x0d1017,
+    color: 0x0d1015,
     program: "orchestrator",
     kind: Kind::Program,
     repository: WIREOS,
