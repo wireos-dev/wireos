@@ -42,7 +42,13 @@ import {
 } from "viewwire";
 import type { AppInfo, AppsArea, AppsEvent, OpenApp } from "wireos";
 import { Icon, type IconMsg } from "./icon.ts";
-import { type Item, folderIconRect, homeItems, tileRect } from "./items.ts";
+import {
+  type Item,
+  appOf,
+  folderIconRect,
+  homeItems,
+  tileRect,
+} from "./items.ts";
 import {
   type Metrics,
   fit,
@@ -50,6 +56,7 @@ import {
   homeTransform,
   metrics,
 } from "./layout.ts";
+import { type DismissNotice, type NoticeText, notice } from "./notice.ts";
 import {
   type CloseFolder,
   FolderPanel,
@@ -114,6 +121,7 @@ const VIGNETTE_OUTER_OPACITY = 0.6;
 export type Msg =
   | IconMsg
   | CloseFolder
+  | DismissNotice
   /** The system gave the apps a user can open, and which is open. */
   | {
       readonly kind: "listed";
@@ -132,6 +140,13 @@ export interface Asked {
   /** Whether the system has said, since it was asked, that the app
    * opened. */
   opened: boolean;
+}
+
+/** The apps of `item` that cannot be started, by their ids. */
+function unavailableIds(item: Item): string {
+  const apps = item.kind === "app" ? [item.app] : item.apps;
+  const unavailable = apps.filter((app) => app.unavailable !== undefined);
+  return unavailable.map((app) => app.id).join(",");
 }
 
 function zoom(durationMs: number): Transition {
@@ -164,10 +179,18 @@ export class Launcher implements App<Msg> {
    * answered; `undefined` once it is. */
   private early: AppsEvent[] | undefined = [];
   private send: (message: Msg) => void = () => {};
+  /** What the notice says, while it shows: why the app whose icon was
+   * tapped cannot be started. */
+  private shownNotice: NoticeText | undefined;
 
   /** A launcher app that asks `area`, the area `apps` of the system
    * channel, for the apps and to open one. */
   constructor(private readonly area: AppsArea) {}
+
+  /** What the notice says, if it shows. */
+  get noticeShown(): NoticeText | undefined {
+    return this.shownNotice;
+  }
 
   /** The app that is open and not closing, if any. */
   get running(): string | undefined {
@@ -261,6 +284,9 @@ export class Launcher implements App<Msg> {
       case "closeFolder":
         this.openFolder = undefined;
         break;
+      case "dismissNotice":
+        this.shownNotice = undefined;
+        break;
       case "refused":
         this.asked.delete(message.asked);
         // An app the system said opened is open, whoever asked: the
@@ -289,6 +315,18 @@ export class Launcher implements App<Msg> {
   private open(id: string): void {
     const icon = this.tile(id);
     if (this.running !== undefined || !icon) {
+      return;
+    }
+    // The system would refuse it: it says why instead. The list is
+    // asked for again, since the app may have become available, as
+    // when its image was built since.
+    const app = appOf(this.items, id);
+    if (app?.unavailable !== undefined) {
+      this.shownNotice = {
+        title: `${app.name} cannot open`,
+        body: app.unavailable,
+      };
+      this.list();
       return;
     }
     this.slot = { id, closing: false };
@@ -365,12 +403,14 @@ export class Launcher implements App<Msg> {
 
   /** The icons of `items`, each with its order, at the size the
    * viewport gives them. An icon is keyed by its size, so that icons
-   * of another size, after the screen turned, are made anew. */
+   * of another size, after the screen turned, are made anew, and by
+   * which of its apps cannot be started, so that an icon is grayed out
+   * or in color again when the list says so. */
   private icons(items: readonly (readonly [Item, number])[]): Keyed<Msg> {
     const m: Metrics = metrics(this.viewport);
     return new Keyed(
       items.map(([item, order]) => [
-        `${m.tile}/${order}`,
+        `${m.tile}/${order}/${unavailableIds(item)}`,
         new Icon(item, order, m),
       ]),
     );
@@ -454,6 +494,7 @@ export class Launcher implements App<Msg> {
         element(particles, { sizing: Sizing.FILL }),
         this.home(),
         folders,
+        this.shownNotice && notice(this.shownNotice, this.viewport[0]),
       ],
     });
   }

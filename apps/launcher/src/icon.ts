@@ -33,7 +33,7 @@ import {
 } from "viewwire";
 import { ICON_OPACITY, SHINE_STAGGER_MS, glassTile } from "./glass.ts";
 import type { AppInfo } from "wireos";
-import { type Item, itemColor, itemName } from "./items.ts";
+import { type Item, appColor, itemColor, itemName } from "./items.ts";
 import { type Metrics, WIDE } from "./layout.ts";
 
 /** A light gray, softer than white over the dark background. */
@@ -79,6 +79,11 @@ export const JELLY_KEYFRAMES: readonly (readonly [number, number])[] = [
   [0.66, 1.05],
   [0.85, 0.98],
 ];
+
+/** Opacity of the icon of an app that cannot be started, its name
+ * included, as a fraction of its usual opacity: picked so that it reads
+ * as out of use, as a disabled control does, and can still be read. */
+export const UNAVAILABLE_OPACITY = 0.5;
 
 /** What an icon sends when it is tapped. */
 export type IconMsg =
@@ -160,7 +165,7 @@ function smallTiles(
         scale: [SMALL_TILE_SCALE, SMALL_TILE_SCALE],
         anchor: [0, 0],
       },
-      backgroundColor: hex(app.color),
+      backgroundColor: hex(appColor(app)),
       cornerRadius: m.cornerRadius,
       pointerTransparent: true,
     });
@@ -197,6 +202,7 @@ export class Icon implements WidgetView<IconMsg> {
         : smallTiles(ui, item.apps, m);
     const delay = this.order * SHINE_STAGGER_MS;
     this.layers = glassTile(ui, itemColor(item), content, delay, m);
+    ui.set(this.layers.tile, { opacity: this.opacity });
     const label = ui.createLayer({
       frame: rect(0, m.tile, m.tile, m.labelHeight),
       text: {
@@ -205,6 +211,7 @@ export class Icon implements WidgetView<IconMsg> {
         horizontalAlignment: HorizontalAlignment.CENTER,
       },
       textColor: hex(LABEL_COLOR),
+      opacity: this.unavailable ? UNAVAILABLE_OPACITY : 1,
     });
     ui.setChildren(layer, [this.layers.tile, label]);
   }
@@ -253,6 +260,17 @@ export class Icon implements WidgetView<IconMsg> {
   /** An icon stands for the same item for as long as it is shown. */
   reconcileWidget(): void {}
 
+  /** Whether the icon is of an app that cannot be started. */
+  private get unavailable(): boolean {
+    const { item } = this;
+    return item.kind === "app" && item.app.unavailable !== undefined;
+  }
+
+  /** The tile's opacity when it is not pressed. */
+  private get opacity(): number {
+    return this.unavailable ? UNAVAILABLE_OPACITY * ICON_OPACITY : ICON_OPACITY;
+  }
+
   private get glass(): Gloss {
     if (!this.layers) {
       throw new Error("the icon is not mounted");
@@ -262,7 +280,7 @@ export class Icon implements WidgetView<IconMsg> {
 
   /** Shows the tile pressed or not. */
   private showPressed(ui: SceneProxy, pressed: boolean): void {
-    const opacity = pressed ? PRESSED_OPACITY * ICON_OPACITY : ICON_OPACITY;
+    const opacity = pressed ? PRESSED_OPACITY * this.opacity : this.opacity;
     ui.set(this.glass.tile, { opacity });
   }
 

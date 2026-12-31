@@ -8,6 +8,28 @@ import { folderTileRect, homeTileRect, metrics } from "./layout.ts";
 /** A gray glass, as a folder's tile is on a tablet. */
 export const FOLDER_COLOR = 0x8a93a3;
 
+/** The tile of an app that cannot be started: a cool gray, so that no
+ * app's own color is taken for it. */
+export const UNAVAILABLE_COLOR = 0x5a606b;
+
+/** The color of an app's tile, as 0xrrggbb: gray if it cannot be
+ * started. */
+export function appColor(app: AppInfo): number {
+  return app.unavailable === undefined ? app.color : UNAVAILABLE_COLOR;
+}
+
+/** The app `id` among `items`, on the home screen or in a folder. */
+export function appOf(items: readonly Item[], id: string): AppInfo | undefined {
+  for (const item of items) {
+    const apps = item.kind === "app" ? [item.app] : item.apps;
+    const found = apps.find((app) => app.id === id);
+    if (found) {
+      return found;
+    }
+  }
+  return undefined;
+}
+
 /** What an icon stands for. */
 export type Item =
   | { readonly kind: "app"; readonly app: AppInfo }
@@ -25,7 +47,7 @@ export function itemName(item: Item): string {
 
 /** The color of an item's tile, as 0xrrggbb. */
 export function itemColor(item: Item): number {
-  return item.kind === "app" ? item.app.color : FOLDER_COLOR;
+  return item.kind === "app" ? appColor(item.app) : FOLDER_COLOR;
 }
 
 /** The icons on the home screen for `apps`, in order: a folder is where
