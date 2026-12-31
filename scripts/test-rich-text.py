@@ -294,13 +294,18 @@ window.__rt = {
     const offset = after ? at + text.length : at;
     getSelection().setBaseAndExtent(node, offset, node, offset);
   },
-  // The middle of `text` on the screen, or of a checklist item's box.
+  // The middle of `text` on the screen, or of the ring of the checklist
+  // item that holds it, as display.css draws it: the item's ::before,
+  // in the item's CSS pixels, which the field's transform scales.
   point: ([text, box]) => {
     const [node, at] = __rt.find(text);
     if (box) {
       const item = node.parentElement.closest('li');
       const rect = item.getBoundingClientRect();
-      return [rect.left + 6, rect.top + rect.height / 2];
+      const ring = getComputedStyle(item, '::before');
+      const scale = rect.width / item.offsetWidth;
+      const middle = (start, size) => (parseFloat(ring[start]) + parseFloat(ring[size]) / 2) * scale;
+      return [rect.left + middle('left', 'width'), rect.top + middle('top', 'height')];
     }
     const range = document.createRange();
     range.setStart(node, at);

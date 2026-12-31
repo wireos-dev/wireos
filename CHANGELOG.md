@@ -49,6 +49,13 @@ one-line summary.
 
 ### Changed
 
+- Notes' checklist boxes are drawn as Apple Notes draws them: a thin
+  gray ring a little taller than a capital, centered on the item's
+  first line, and, checked, a disc of Notes' yellow with a white check
+  beside gray text, instead of a small ○ or ◉. On a touch screen the
+  place a tap checks an item is 44 pixels wide and high at the body
+  text of 16. The web display draws them so in every rich text field,
+  in the color of the field's new accent.
 - The server does not start without a cache directory it can use,
   `--cache-dir` or systemd's `CACHE_DIRECTORY`, and says why.
 - While writing an app, `edit_file` takes several replacements, `edits`,
