@@ -93,6 +93,8 @@ const PANEL_PADDING = 6;
 const PANEL_COLOR = rgba(0.2, 0.22, 0.27, 0.78);
 export const PANEL_BLUR = 30;
 const PANEL_RADIUS = 12;
+/** The panel's shadow, which lifts it off the app. */
+const PANEL_SHADOW = shadow(rgba(0, 0, 0, 0.45), 0, 10, 30);
 /** The dimming of the app behind an open system menu: light, so that the
  * app stays readable. */
 const SCRIM_COLOR = rgba(0, 0, 0, 0.18);
@@ -105,7 +107,7 @@ const LOOKS: RowLooks = {
   hover: rgba(1, 1, 1, 0.08),
   pressed: rgba(1, 1, 1, 0.16),
 };
-const FONT_SIZE = 15;
+export const FONT_SIZE = 15;
 /** The size of a group's heading and of the app's name, smaller than an
  * item's. */
 const HEADING_SIZE = 12;
@@ -136,7 +138,7 @@ export const KEY_WIDTH = 18;
  * `MODIFIER_GAP`. `Ctrl` is as wide as the display measures it. */
 const COMMAND_WIDTH = 18;
 /** The space between a modifier and the key's column. */
-const MODIFIER_GAP = 4;
+export const MODIFIER_GAP = 4;
 /** The mark of a checked item, and of the item of a radio group that is
  * checked. */
 export const CHECK = "\u2713";
@@ -157,6 +159,8 @@ const ENTER: Transition = {
   durationMs: 140,
   easing: { x1: 0.2, y1: 0.9, x2: 0.3, y2: 1 },
 };
+/** The scale the panel grows from as it enters. */
+const ENTER_SCALE = 0.96;
 
 /** The system menu that is open. */
 interface Open {
@@ -567,14 +571,14 @@ export class SystemUi implements App<Msg> {
         style: {
           ...frosted({ blur: PANEL_BLUR, tint: PANEL_COLOR }),
           cornerRadius: PANEL_RADIUS,
-          shadow: shadow(rgba(0, 0, 0, 0.45), 0, 10, 30),
+          shadow: PANEL_SHADOW,
           opacity: 1,
           transform: { scale: [1, 1], anchor: [1, 0] },
         },
         animate: ENTER,
         enterFrom: {
           opacity: 0,
-          transform: { scale: [0.96, 0.96], anchor: [1, 0] },
+          transform: { scale: [ENTER_SCALE, ENTER_SCALE], anchor: [1, 0] },
         },
         children: [owner, this.entries(children)],
       },

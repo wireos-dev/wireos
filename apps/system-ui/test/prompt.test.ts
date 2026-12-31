@@ -16,7 +16,9 @@ import {
   PILL_MARGIN,
   PILL_MARK,
   PILL_MAX_WIDTH,
+  PLACEHOLDER_ALPHA,
   SHEEN_MS,
+  TEXT_PADDING,
   UNDO,
   VISIBLE_LINES,
   conversationLines,
@@ -425,13 +427,13 @@ test("while the field waits for a prompt, a rainbow slides through its placehold
   expect(crossing?.center).toBeCloseTo(0.5, 3);
   const [x, y, , height] = crossing?.drawn.rect ?? [];
   const [fieldX = 0, fieldY = 0, , fieldHeight = 0] = field.rect;
-  expect(x).toBe(fieldX + 10);
+  expect(x).toBe(fieldX + TEXT_PADDING.x);
   expect((y ?? 0) + (height ?? 0) / 2).toBeCloseTo(fieldY + fieldHeight / 2, 0);
   // The words in the gray of a placeholder, but for the rainbow's six
   // colors between.
   const stops = crossing?.drawn.gradient?.stops ?? [];
   expect(stops.length).toBe(FIELD_RAINBOW.length + 2);
-  expect(stops[0]?.[1][3]).toBeCloseTo(0.45, 6);
+  expect(stops[0]?.[1][3]).toBeCloseTo(PLACEHOLDER_ALPHA, 6);
   expect(stops[1]?.[1][0]).toBeCloseTo(FIELD_RAINBOW[0]?.red ?? 0, 6);
   // Out of sight the rest of the time.
   const after = rainbow(harness, middle + FIELD_SHINE_SWEEP_MS + 100);

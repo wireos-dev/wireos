@@ -119,7 +119,7 @@ const MISSING_PADDING = 10;
 /** The space between the field's edges and its text: the default of
  * ViewWire's TextField, given here so that the placeholder's label lines
  * up with the text, at the same space from the left. */
-const TEXT_PADDING = { x: 10, y: 8 } as const;
+export const TEXT_PADDING = { x: 10, y: 8 } as const;
 /** The opacity of a field without a key, grayed out. */
 const MISSING_OPACITY = 0.5;
 
@@ -169,7 +169,8 @@ const DIM = hex(0x8b93a1);
 /** The gray of a placeholder: the text's color at the opacity that the
  * web display's stylesheet gives the control's placeholder, 0.45, so
  * that the label in its place looks the same. */
-const PLACEHOLDER = { ...TEXT, alpha: 0.45 };
+export const PLACEHOLDER_ALPHA = 0.45;
+const PLACEHOLDER = { ...TEXT, alpha: PLACEHOLDER_ALPHA };
 /** The rainbow that slides through the placeholder's letters, from red
  * to violet: light tints, which read on the field's dark grounds at
  * least as well as the placeholder's gray, so that the words stay
@@ -205,6 +206,14 @@ const GLOW_BRIGHT_BLUR = 14;
 const GLOW_DIM_ALPHA = 0.15;
 const GLOW_DIM_BLUR = 4;
 const SHEEN: Transition = { durationMs: SHEEN_MS, plays: "forever" };
+/** The sheen's band, from its start to its end: transparent, the app's
+ * color, white, a violet, and transparent again, each stop at its place
+ * across the band and its opacity. Picked by eye. */
+const SHEEN_ACCENT_STOP = 0.35;
+const SHEEN_ACCENT_ALPHA = 0.35;
+const SHEEN_WHITE = rgba(1, 1, 1, 0.28);
+const SHEEN_VIOLET_STOP = 0.65;
+const SHEEN_VIOLET = rgba(0.55, 0.45, 1, 0.3);
 /** How long after every band of light's moment the rainbow slides
  * through the empty field's placeholder: after the band has crossed the
  * home screen's icons, one after another, which with the six icons the
@@ -275,6 +284,11 @@ export function lowCacheText(
     : undefined;
 }
 
+/** How much more than a prompt's cost the connection's total must be to
+ * be said apart: far under what is shown, a ten-thousandth of a dollar,
+ * so that only the rounding of floating-point sums is ignored. */
+const COST_EPSILON = 1e-9;
+
 /** What a prompt cost, as the line under the field says it: the model,
  * the tokens, the share of the prompts' tokens that the provider read
  * from its cache, the dollars, and the connection's total when there
@@ -294,7 +308,7 @@ export function costText(
     parts.push(share.text);
   }
   parts.push(dollars(usage.cost));
-  if (total.cost > usage.cost + 1e-9) {
+  if (total.cost > usage.cost + COST_EPSILON) {
     parts.push(`${dollars(total.cost)} in all`);
   }
   return parts.filter((part) => part !== "").join(" \u00b7 ");
@@ -706,9 +720,9 @@ export class PromptArea {
                 [0, 0.5],
                 [1, 0.5],
                 [0, rgba(1, 1, 1, 0)],
-                [0.35, { ...accent, alpha: 0.35 }],
-                [0.5, rgba(1, 1, 1, 0.28)],
-                [0.65, rgba(0.55, 0.45, 1, 0.3)],
+                [SHEEN_ACCENT_STOP, { ...accent, alpha: SHEEN_ACCENT_ALPHA }],
+                [0.5, SHEEN_WHITE],
+                [SHEEN_VIOLET_STOP, SHEEN_VIOLET],
                 [1, rgba(1, 1, 1, 0)],
               ),
               transform: { translate: [width, 0, 0] },

@@ -2,6 +2,8 @@ import { expect, test } from "bun:test";
 import { Commands, SCROLL_REPORT_INTERVAL } from "viewwire";
 import {
   CHECK,
+  FONT_SIZE,
+  MODIFIER_GAP,
   DOT,
   FADE_HEIGHT,
   PANEL_BLUR,
@@ -235,8 +237,8 @@ test("a shortcut is not cut off by wider fonts, such as a Mac's", () => {
   }
   harness.bench.now += 500;
   const [x, , width] = harness.bench.rectOf("Ctrl");
-  expect(width).toBe(4 * 15);
-  expect(x + width).toBe(key[0] - 4);
+  expect(width).toBe("Ctrl".length * FONT_SIZE);
+  expect(x + width).toBe(key[0] - MODIFIER_GAP);
   expect(harness.bench.rectOf("0")).toEqual(key);
 });
 
