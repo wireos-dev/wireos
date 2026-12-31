@@ -23,8 +23,11 @@ import {
   size,
 } from "viewwire";
 
-/** How high a row is. */
+/** How high a row is, in logical pixels: picked near the rows of
+ * macOS's menus, 22 points, with room for a finger. */
 export const ROW_HEIGHT = 32;
+/** How fast a row lights up under the pointer and fades back: picked so
+ * that the light follows the pointer at once and leaves gently. */
 const LOOK_IN: Transition = { durationMs: 80, easing: easing.EASE_OUT };
 const LOOK_OUT: Transition = { durationMs: 160, easing: easing.EASE_OUT };
 

@@ -80,6 +80,10 @@ export type Msg =
   /** The system menu's entries are scrolled to here. */
   | { readonly kind: "scrolled"; readonly position: ScrollPosition };
 
+// The measures here are in logical pixels. Unless a comment says where
+// one comes from, it was picked for the look, near macOS's menus, and
+// nothing was measured for it.
+
 /** The width of the panel, and the space around it. */
 export const PANEL_WIDTH = 248;
 export const PANEL_MARGIN = 8;
@@ -89,6 +93,8 @@ const PANEL_PADDING = 6;
 const PANEL_COLOR = rgba(0.2, 0.22, 0.27, 0.78);
 export const PANEL_BLUR = 30;
 const PANEL_RADIUS = 12;
+/** The dimming of the app behind an open system menu: light, so that the
+ * app stays readable. */
 const SCRIM_COLOR = rgba(0, 0, 0, 0.18);
 const TEXT_COLOR = hex(0xe6e9ef);
 const DIM_COLOR = hex(0x6b7280);
@@ -100,7 +106,28 @@ const LOOKS: RowLooks = {
   pressed: rgba(1, 1, 1, 0.16),
 };
 const FONT_SIZE = 15;
+/** The size of a group's heading and of the app's name, smaller than an
+ * item's. */
 const HEADING_SIZE = 12;
+/** A row's corners, its highlight's. */
+const ROW_RADIUS = 6;
+/** The space at each side of a row's contents. */
+const ROW_PADDING = 8;
+/** The column of an item's check mark, wide enough for one mark of
+ * `FONT_SIZE`. */
+const MARK_WIDTH = 20;
+/** The space at the sides of the app's name and of a group's heading,
+ * and above and below them. */
+const HEADING_PADDING_X = 10;
+const OWNER_PADDING_Y = 6;
+const HEADING_PADDING_Y = 4;
+/** The space between the app's color and its name. */
+const OWNER_GAP = 8;
+/** The dot of the app's color before its name, a circle:
+ * picked to sit beside the name. */
+const OWNER_DOT = 10;
+/** The height of a rule between groups: one logical pixel, a hairline. */
+const RULE_HEIGHT = 1;
 /** The column of a shortcut's key, in which the key is centered, so that
  * the keys of the rows line up whatever the fonts measure; a key is one
  * character. */
@@ -108,6 +135,7 @@ export const KEY_WIDTH = 18;
 /** The column of `⌘`, right of which the key's column begins after
  * `MODIFIER_GAP`. `Ctrl` is as wide as the display measures it. */
 const COMMAND_WIDTH = 18;
+/** The space between a modifier and the key's column. */
 const MODIFIER_GAP = 4;
 /** The mark of a checked item, and of the item of a radio group that is
  * checked. */
@@ -122,7 +150,9 @@ export const DOT = "\u25cf";
 export const FADE_HEIGHT = 28;
 const FADE_COLOR = rgba(0.24, 0.26, 0.31, 0.88);
 
-/** The panel fades in and grows a little from under the button. */
+/** The panel fades in and grows a little from under the button, quickly,
+ * as a menu should, with the launcher's easing of a thing thrown into
+ * place. */
 const ENTER: Transition = {
   durationMs: 140,
   easing: { x1: 0.2, y1: 0.9, x2: 0.3, y2: 1 },
@@ -384,34 +414,37 @@ export class SystemUi implements App<Msg> {
       {
         sizing: { width: "fill", height: ROW_HEIGHT },
         style: {
-          cornerRadius: 6,
+          cornerRadius: ROW_RADIUS,
           backgroundColor:
             this.highlighted === item.id ? HIGHLIGHT_COLOR : rgba(0, 0, 0, 0),
         },
-        children: element(new Row({ padding: Insets.symmetric(8, 0) }), {
-          sizing: Sizing.FILL,
-          style: { pointerTransparent: true },
-          children: [
-            element(
-              new Label(mark, {
-                font,
-                color,
-                alignment: HorizontalAlignment.CENTER,
-              }),
-              {
-                sizing: { width: 20, height: "fit" },
+        children: element(
+          new Row({ padding: Insets.symmetric(ROW_PADDING, 0) }),
+          {
+            sizing: Sizing.FILL,
+            style: { pointerTransparent: true },
+            children: [
+              element(
+                new Label(mark, {
+                  font,
+                  color,
+                  alignment: HorizontalAlignment.CENTER,
+                }),
+                {
+                  sizing: { width: MARK_WIDTH, height: "fit" },
+                  style: { pointerTransparent: true },
+                },
+              ),
+              element(new Label(item.label, { font, color }), {
+                sizing: { width: "fill", height: "fit" },
                 style: { pointerTransparent: true },
-              },
-            ),
-            element(new Label(item.label, { font, color }), {
-              sizing: { width: "fill", height: "fit" },
-              style: { pointerTransparent: true },
-            }),
-            ...(shortcut === undefined
-              ? []
-              : this.shortcut(shortcut, enabled, modifier)),
-          ],
-        }),
+              }),
+              ...(shortcut === undefined
+                ? []
+                : this.shortcut(shortcut, enabled, modifier)),
+            ],
+          },
+        ),
       },
     );
   }
@@ -468,7 +501,7 @@ export class SystemUi implements App<Msg> {
 
   private rule(): View<Msg> {
     return element(new Stack(), {
-      sizing: { width: "fill", height: 1 },
+      sizing: { width: "fill", height: RULE_HEIGHT },
       style: { backgroundColor: RULE_COLOR, pointerTransparent: true },
     });
   }
@@ -479,14 +512,20 @@ export class SystemUi implements App<Msg> {
    * row is squeezed or left out. */
   private panel(open: Open): View<Msg> {
     const owner = element<Msg>(
-      new Row({ gap: 8, padding: Insets.symmetric(10, 6) }),
+      new Row({
+        gap: OWNER_GAP,
+        padding: Insets.symmetric(HEADING_PADDING_X, OWNER_PADDING_Y),
+      }),
       {
         sizing: { width: "fill", height: "fit" },
         style: { pointerTransparent: true },
         children: [
           element(new Stack(), {
-            sizing: { width: 10, height: 10 },
-            style: { backgroundColor: hex(open.app.color), cornerRadius: 5 },
+            sizing: { width: OWNER_DOT, height: OWNER_DOT },
+            style: {
+              backgroundColor: hex(open.app.color),
+              cornerRadius: OWNER_DOT / 2,
+            },
           }),
           this.heading(open.app.name, TEXT_COLOR),
         ],
@@ -501,7 +540,10 @@ export class SystemUi implements App<Msg> {
       children.push(this.rule());
       children.push(
         element(
-          new Stack({ padding: Insets.symmetric(10, 4), horizontal: "start" }),
+          new Stack({
+            padding: Insets.symmetric(HEADING_PADDING_X, HEADING_PADDING_Y),
+            horizontal: "start",
+          }),
           {
             sizing: { width: "fill", height: "fit" },
             style: { pointerTransparent: true },

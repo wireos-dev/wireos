@@ -17,7 +17,12 @@ export const NARROW_ADVANCE = 0.55;
 export const WIDE_ADVANCE = 1;
 
 /** Whether `character` takes a full em: CJK, kana, Hangul, full-width
- * forms, and emoji. */
+ * forms, and emoji. The ranges are Unicode's blocks: Hangul Jamo; CJK
+ * Radicals Supplement to Yi Radicals; Hangul Syllables; CJK
+ * Compatibility Ideographs; CJK Compatibility Forms; the full-width forms
+ * of Halfwidth and Fullwidth Forms, in two parts; Miscellaneous Symbols
+ * and Pictographs to Symbols and Pictographs Extended-A, the emoji; and
+ * the Supplementary and Tertiary Ideographic Planes. */
 export function isWide(character: string): boolean {
   const code = character.codePointAt(0) ?? 0;
   return (

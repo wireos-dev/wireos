@@ -40,6 +40,7 @@ import {
   TextField,
   type Transition,
   type View,
+  easing,
   element,
   frosted,
   hex,
@@ -64,14 +65,41 @@ export type PromptMsg =
   | { readonly kind: "expand" }
   | { readonly kind: "undo" };
 
+// The measures here are in logical pixels. Unless a comment says where
+// one comes from, it was picked for the look, near the sizes of the
+// controls of iOS and macOS, and nothing was measured for it.
+
+/** The height of the field under an app: a line of `FONT_SIZE` with
+ * room above and below. */
 export const FIELD_HEIGHT = 36;
+/** The height of a line of the conversation: about 1.3 times
+ * `FONT_SIZE`. */
 export const LINE_HEIGHT = 18;
 const FONT_SIZE = 14;
+/** The size of the line under the field, smaller than the field's. */
 const STATUS_SIZE = 12;
+/** The space around the strip's contents, and between them. */
 const MARGIN = 8;
-/** The most lines the conversation shows before it scrolls. */
+/** The most lines the conversation shows before it scrolls: picked to
+ * leave most of the app in sight. */
 export const VISIBLE_LINES = 6;
+/** The side of the conversation's close button. */
 const CLOSE_WIDTH = 28;
+/** The close button's corners. */
+const CLOSE_RADIUS = 6;
+/** The conversation's card: the space inside it and between the text
+ * and the close button, its blur, its corners, and its shadow. */
+const CARD_PADDING = 12;
+const CARD_GAP = 4;
+const CARD_BLUR = 24;
+const CARD_RADIUS = 12;
+const CARD_SHADOW = shadow(rgba(0, 0, 0, 0.35), 0, 6, 20);
+/** The corners of the field under an app, and of the Undo button. */
+const FIELD_RADIUS = 10;
+/** The space at each side of the words in a field without a key. */
+const MISSING_PADDING = 10;
+/** The opacity of a field without a key, grayed out. */
+const MISSING_OPACITY = 0.5;
 
 /** The home screen's field, where the user describes an app for a model
  * to write (WireOS's design decision 35): a pill, as a phone's search
@@ -80,6 +108,21 @@ export const PILL_HEIGHT = 48;
 /** At most this wide, and this far from the sides of the screen. */
 export const PILL_MAX_WIDTH = 640;
 export const PILL_MARGIN = 24;
+/** At least this wide, however narrow the screen: room for the mark and
+ * a few words. */
+const PILL_MIN_WIDTH = 120;
+/** The pill's shadow, which lifts it off the home screen. */
+const PILL_SHADOW = shadow(rgba(0, 0, 0, 0.35), 0, 6, 18);
+/** The space before the pill's mark, inside its rounded end, and after
+ * the text; and between the mark and the text. */
+const PILL_PADDING_LEFT = 16;
+const PILL_PADDING_RIGHT = 12;
+const PILL_MARK_GAP = 4;
+/** The size of the mark, larger than the text beside it. */
+const PILL_MARK_SIZE = 18;
+/** The space at each side of the line under the pill, so that it stays
+ * under the pill's straight part. */
+const PILL_STATUS_INSET = 16;
 /** What the pill's leading mark is. */
 export const PILL_MARK = "\u2726";
 const PILL = rgba(0.13, 0.14, 0.18, 0.78);
@@ -109,16 +152,25 @@ const CARD = rgba(0.16, 0.18, 0.22, 0.9);
 const FIELD = rgba(1, 1, 1, 0.1);
 const CLEAR = rgba(0, 0, 0, 0);
 
-/** The sheen's colors, and how long it takes to cross the field. */
+/** How long the sheen takes to cross the field: picked to read as work
+ * going on, not as an alarm. */
 export const SHEEN_MS = 1800;
-/** How long the glow takes to brighten; it dims as long. */
+/** The width of the sheen's band, as a share of the field's. */
+const SHEEN_SHARE = 0.4;
+/** How long the glow takes to brighten; it dims as long. Picked a
+ * little faster than the sheen, so that asking looks unlike working. */
 export const GLOW_MS = 1400;
+/** The glow's opacity and blur at its brightest and at its dimmest. */
+const GLOW_BRIGHT_ALPHA = 0.85;
+const GLOW_BRIGHT_BLUR = 14;
+const GLOW_DIM_ALPHA = 0.15;
+const GLOW_DIM_BLUR = 4;
 const SHEEN: Transition = { durationMs: SHEEN_MS, plays: "forever" };
 const GLOW: Transition = {
   durationMs: GLOW_MS,
   plays: "forever",
   autoreverse: true,
-  easing: { x1: 0.42, y1: 0, x2: 0.58, y2: 1 },
+  easing: easing.EASE_IN_OUT,
 };
 
 /** The conversation's scroll view, to show its end. */
@@ -180,6 +232,8 @@ export function costText(
   usage: PromptUsage,
   total: { readonly cost: number },
 ): string {
+  // Below a cent, four decimals, so that a cheap prompt does not read
+  // as $0.000; above, three, a tenth of a cent.
   const dollars = (cost: number) =>
     `$${cost < 0.01 ? cost.toFixed(4) : cost.toFixed(3)}`;
   const tokens = usage.tokens.toLocaleString("en-US");
@@ -417,7 +471,7 @@ export class PromptArea {
     width: number,
     wrapIn: (message: PromptMsg) => Msg,
   ): View<Msg> {
-    const inner = width - 2 * MARGIN - 24 - CLOSE_WIDTH;
+    const inner = width - 2 * MARGIN - 2 * CARD_PADDING - CLOSE_WIDTH;
     const lines = conversationLines(view.exchanges, inner);
     const shown = Math.min(Math.max(lines.length, 1), VISIBLE_LINES);
     const label = (line: Line) =>
@@ -443,18 +497,22 @@ export class PromptArea {
       new Button<Msg>(
         "\u2715",
         { background: CLEAR, pressedBackground: FIELD, text: DIM },
-        { onTap: wrapIn({ kind: "collapse" }), cornerRadius: 6 },
+        { onTap: wrapIn({ kind: "collapse" }), cornerRadius: CLOSE_RADIUS },
       ),
       { sizing: { width: CLOSE_WIDTH, height: CLOSE_WIDTH } },
     );
     return element<Msg>(
-      new Row({ padding: Insets.all(12), gap: 4, vertical: "start" }),
+      new Row({
+        padding: Insets.all(CARD_PADDING),
+        gap: CARD_GAP,
+        vertical: "start",
+      }),
       {
         sizing: { width: "fill", height: "fit" },
         style: {
-          ...frosted({ blur: 24, tint: CARD }),
-          cornerRadius: 12,
-          shadow: shadow(rgba(0, 0, 0, 0.35), 0, 6, 20),
+          ...frosted({ blur: CARD_BLUR, tint: CARD }),
+          cornerRadius: CARD_RADIUS,
+          shadow: CARD_SHADOW,
         },
         children: [scroll, close],
       },
@@ -467,7 +525,7 @@ export class PromptArea {
     width: number,
     wrapIn: (message: PromptMsg) => Msg,
     height = FIELD_HEIGHT,
-    radius = 10,
+    radius = FIELD_RADIUS,
   ): View<Msg> {
     const missing = view.keyMissing === true;
     const placeholder = missing
@@ -485,7 +543,12 @@ export class PromptArea {
     const input = missing
       ? element<Msg>(
           new Row({
-            padding: { left: 10, right: 10, top: 0, bottom: 0 },
+            padding: {
+              left: MISSING_PADDING,
+              right: MISSING_PADDING,
+              top: 0,
+              bottom: 0,
+            },
             vertical: "center",
           }),
           {
@@ -525,9 +588,23 @@ export class PromptArea {
     const glow =
       view.state === "asking"
         ? {
-            style: { shadow: shadow({ ...accent, alpha: 0.85 }, 0, 0, 14) },
+            style: {
+              shadow: shadow(
+                { ...accent, alpha: GLOW_BRIGHT_ALPHA },
+                0,
+                0,
+                GLOW_BRIGHT_BLUR,
+              ),
+            },
             animate: GLOW,
-            enterFrom: { shadow: shadow({ ...accent, alpha: 0.15 }, 0, 0, 4) },
+            enterFrom: {
+              shadow: shadow(
+                { ...accent, alpha: GLOW_DIM_ALPHA },
+                0,
+                0,
+                GLOW_DIM_BLUR,
+              ),
+            },
           }
         : {};
     const ground = element<Msg>(new Stack(), {
@@ -536,12 +613,13 @@ export class PromptArea {
       style: {
         backgroundColor: view.place === "home" ? PILL : FIELD,
         cornerRadius: radius,
-        ...(missing ? { opacity: 0.5 } : {}),
+        ...(missing ? { opacity: MISSING_OPACITY } : {}),
         ...glow.style,
       },
     });
-    // A band of colors that moves along the field, again and again.
-    const band = Math.round(width * 0.4);
+    // A band of colors that moves along the field, again and again: the
+    // app's color, white, and a violet, fading in and out at its ends.
+    const band = Math.round(width * SHEEN_SHARE);
     const sheen =
       view.state === "working"
         ? element<Msg>(new Stack(), {
@@ -567,14 +645,22 @@ export class PromptArea {
       view.place === "home"
         ? element<Msg>(
             new Row({
-              gap: 4,
-              padding: { left: 16, right: 12, top: 0, bottom: 0 },
+              gap: PILL_MARK_GAP,
+              padding: {
+                left: PILL_PADDING_LEFT,
+                right: PILL_PADDING_RIGHT,
+                top: 0,
+                bottom: 0,
+              },
             }),
             {
               sizing: { width: "fill", height },
               children: [
                 element<Msg>(
-                  new Label(PILL_MARK, { font: { size: 18 }, color: accent }),
+                  new Label(PILL_MARK, {
+                    font: { size: PILL_MARK_SIZE },
+                    color: accent,
+                  }),
                   { style: { pointerTransparent: true } },
                 ),
                 input,
@@ -607,7 +693,7 @@ export class PromptArea {
       new Button<Msg>(
         UNDO,
         { background: FIELD, pressedBackground: STRIP, text: TEXT },
-        { onTap: wrapIn({ kind: "undo" }), cornerRadius: 10 },
+        { onTap: wrapIn({ kind: "undo" }), cornerRadius: FIELD_RADIUS },
       ),
       { sizing: { width: UNDO_WIDTH, height: FIELD_HEIGHT } },
     );
@@ -635,11 +721,12 @@ export class PromptArea {
   ): View<Msg> {
     const pillWidth = Math.max(
       Math.min(width - 2 * PILL_MARGIN, PILL_MAX_WIDTH),
-      120,
+      PILL_MIN_WIDTH,
     );
+    const statusWidth = pillWidth - 2 * PILL_STATUS_INSET;
     const line = wrap(
-      this.status(view, pillWidth - 32),
-      pillWidth - 32,
+      this.status(view, statusWidth),
+      statusWidth,
       STATUS_SIZE,
       1,
     )[0];
@@ -658,7 +745,7 @@ export class PromptArea {
     );
     const pill = element<Msg>(new Stack(), {
       sizing: { width: pillWidth, height: PILL_HEIGHT },
-      style: { shadow: shadow(rgba(0, 0, 0, 0.35), 0, 6, 18) },
+      style: { shadow: PILL_SHADOW },
       children: this.field(
         view,
         pillWidth,
