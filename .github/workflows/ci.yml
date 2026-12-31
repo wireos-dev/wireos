@@ -128,13 +128,15 @@ jobs:
       # this step has been seen to pass here, its failure does not fail
       # the job: the next step says so in the run's summary instead.
       # Once it passes, remove continue-on-error and the two conditions,
-      # and build the system with the ports above.
+      # and build the system with the ports above. It builds
+      # linux-ports/ghostty, the Terminal, which the tests start; not
+      # linux-ports/st, which is kept as the reference and not registered.
       - name: Build the ports (allowed to fail)
         id: ports
         continue-on-error: true
         run: |
           podman --version
-          ./scripts/make-ports.sh linux-ports/st
+          ./scripts/make-ports.sh linux-ports/ghostty
       - name: Say that the ports were not built
         if: steps.ports.outcome != 'success'
         run: |
@@ -142,4 +144,6 @@ jobs:
           echo "**The ports were not built**, so the Terminal was neither built nor tested in this run." >> "$GITHUB_STEP_SUMMARY"
       - name: Test the Terminal in its image
         if: steps.ports.outcome == 'success'
-        run: cargo test -p wireos-launcher --locked -- image terminal
+        # The tests that start the Terminal from its image, and those of
+        # the seccomp filter it runs under.
+        run: cargo test -p wireos-launcher --locked -- image terminal seccomp
