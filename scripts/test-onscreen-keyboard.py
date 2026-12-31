@@ -122,6 +122,18 @@ KEYBOARD_HEIGHT = 400
 # about a quarter of a row's, are enough to say it is seen.
 SCROLL_COMMAND = "seq 200; printf '\\033[41m%80s\\033[0m\\n' ''"
 RED_ROW_LEAST = 8_000
+# As the owner saw it on an iPad: the screen full of output, the
+# cursor's line at the bottom, and then the keyboard brought up. The
+# prompt, the cursor's line, is made pure green, a 24-bit color that
+# nothing else draws, by PS1, before SCROLL_COMMAND fills the screen and
+# leaves the red row just above it. PROMPT_LEAST green pixels, in device
+# pixels, about a fifth of the prompt's ten cells, are enough to say it
+# is seen; a pixel is green with more green than GREEN_LEAST and less
+# red and blue than OTHER_LEAST, out of 255.
+FULL_COMMAND = "PS1='\\[\\033[48;2;0;255;0m\\]          \\[\\033[0m\\] '; clear; " + SCROLL_COMMAND
+PROMPT_LEAST = 1_500
+GREEN_LEAST = 200
+OTHER_LEAST = 60
 
 # The row of keys that the Terminal draws above a soft keyboard, as the
 # port's files/wireos/keybar.c lays it out: 44 CSS pixels high, at the
@@ -189,6 +201,23 @@ def ran(page, before, out):
     while True:
         shot = page.screenshot(path=str(out))
         if red_pixels(shot) - before > RED_PIXELS_LEAST:
+            return True
+        if time.monotonic() > deadline:
+            return False
+        time.sleep(0.5)
+
+
+def green_pixels(png):
+    return sum(1 for r, g, b in pixels(png) if g > GREEN_LEAST and r < OTHER_LEAST and b < OTHER_LEAST)
+
+
+def prompt_seen(page, out):
+    """Whether the green prompt is drawn above the keyboard, within ANSWER_S."""
+    visible = page.evaluate("visualViewport.offsetTop + visualViewport.height")
+    clip = {"x": 0, "y": 0, "width": page.viewport_size["width"], "height": visible}
+    deadline = time.monotonic() + ANSWER_S
+    while True:
+        if green_pixels(page.screenshot(clip=clip, path=str(out))) > PROMPT_LEAST:
             return True
         if time.monotonic() > deadline:
             return False
@@ -333,14 +362,18 @@ def run(url, out):
         open_terminal(page, url, page.touchscreen.tap, out)
         full = canvas_bottom(page)
         page.touchscreen.tap(*INSIDE_TERMINAL)
+        # The screen fills with output before the keyboard is up, and the
+        # cursor's line, the prompt, is on its bottom row.
+        page.keyboard.insert_text(FULL_COMMAND)
+        page.keyboard.insert_text("\n")
+        check(prompt_seen(page, out / "full.png"), "the prompt is on the screen before the keyboard", failures)
         # The keyboard comes up for the control's focus.
         page.evaluate("window.keyboardUp = true; visualViewport.dispatchEvent(new Event('resize'))")
         visible = page.evaluate("visualViewport.offsetTop + visualViewport.height")
         wait_for(lambda: canvas_bottom(page) <= visible)
         check(canvas_bottom(page) <= visible, "the canvas ends above the keyboard", failures)
-        page.keyboard.insert_text(SCROLL_COMMAND)
-        page.keyboard.insert_text("\n")
-        check(red_row_seen(page, out / "keyboard.png"), "the shell's last line is above the keyboard", failures)
+        check(prompt_seen(page, out / "keyboard.png"), "the cursor's line is above the keyboard", failures)
+        check(red_row_seen(page, out / "keyboard.png"), "the line above the cursor's is above it too", failures)
         check_row(page, out, failures)
         page.evaluate("window.keyboardUp = false; visualViewport.dispatchEvent(new Event('resize'))")
         page.touchscreen.tap(*ON_THE_BAR)
