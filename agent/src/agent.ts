@@ -376,6 +376,7 @@ export function systemPrompt(prompt: Prompt, instructions?: string): string {
     "A tool that changes data asks the user in the app first. If the user declines, say so in a few words and do not try again.",
     "Answer in one or two short sentences, in the language of the user's prompt, without Markdown.",
     "When you need something from the user to go on, ask one short question, ending with a question mark.",
+    "When the request leaves open what only the user can say, such as which items they want or what to call them, ask before you change anything: do not choose for the user.",
     "When the work is done, say what was done and stop: end with no question and no offer, since a question waits for a reply.",
   ];
   if (instructions !== undefined) {

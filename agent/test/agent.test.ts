@@ -293,6 +293,10 @@ test("the system's prompt names the app, and says tools give data", () => {
   expect(text).toContain("Look data up with the tools");
 });
 
+test("the system's prompt says to ask what only the user can say", () => {
+  expect(systemPrompt(prompt("x"))).toContain("do not choose for the user");
+});
+
 test("an app's instructions come last in the system's prompt, framed as the app's", () => {
   const text = systemPrompt(prompt("x"), "Look the day up first.");
   const lines = text.split("\n");
