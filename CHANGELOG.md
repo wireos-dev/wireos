@@ -79,6 +79,10 @@ one-line summary.
 
 ### Changed
 
+- A wheel or a trackpad settles a toggle, a pager, or any gesture value
+  with snap points on one of them half a second after it stops turning,
+  instead of leaving it between two, and the app hears the snap point
+  ([ViewWire's design decision 38](https://github.com/wireos-dev/viewwire/blob/main/docs/design-decisions.md#38-a-wheel-settles-a-value-with-snap-points-once-it-stops-turning)).
 - Notes fits its toolbar on a phone. Where its two rows do not fit,
   as at 390 logical pixels wide or beside the lists on a tablet, the
   editor shows the toolbar of Apple Notes on an iPhone: one row of the
