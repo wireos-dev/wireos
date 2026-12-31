@@ -13,6 +13,13 @@ one-line summary.
 
 ## [Unreleased]
 
+### Fixed
+
+- On an iPad without a keyboard, the Terminal's cursor line stays above
+  the on-screen keyboard: while the keyboard is up for keys, the
+  display's drawing area ends above it, and the Terminal has fewer rows
+  until it goes away (ViewWire).
+
 ## [0.9.0] - 2026-12-31
 
 DeepSeek V4.1 Flash, the default model now, writes apps again, in up to

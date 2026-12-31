@@ -344,15 +344,17 @@ Work on a port itself is in
 - [ ] An accessory row of keys over the on-screen keyboard for the
   Terminal, as Termius has: Esc, Tab, Ctrl, the arrows, and the like,
   which iOS's keyboard lacks. (P2)
-- [ ] Keep the Terminal's cursor line above the on-screen keyboard,
-  which covers the bottom of the screen: the viewport the display
-  reports could shrink to the visual viewport while the keyboard is
-  up. Check on an iPad what Safari does first. Safari already moves the
-  page for the home screen's field that writes apps, a text field with
-  a control of its own; the Terminal's hidden control sits at the top
-  left, so nothing moves for it. Raised by the owner on 2026-12-31: on
-  an iPad without a keyboard the Terminal cannot be used without it.
-  (P1)
+- [x] Keep the Terminal's cursor line above the on-screen keyboard,
+  which covers the bottom of the screen: while the keyboard is up for
+  keys, the display's drawing area ends where the visual viewport does
+  ([ViewWire's design decision 34](https://github.com/wireos-dev/viewwire/blob/main/docs/design-decisions.md#34-the-drawing-area-ends-above-the-soft-keyboard-that-keys-brought-up)),
+  and `scripts/test-onscreen-keyboard.py` checks it with a visual
+  viewport made smaller. Raised by the owner on 2026-12-31: on an iPad
+  without a keyboard the Terminal cannot be used without it. (P1)
+- [ ] See on a real iPad that the Terminal's rows shrink when the
+  on-screen keyboard comes up and grow back when it goes away, with the
+  keyboard's key that hides it too, and that Safari does not pan the
+  page as well. (P1)
 - [ ] Show an IME's composition in the Terminal while it is in
   progress: the display sends its text only once it ends, and until
   then the text is seen only in the IME's candidates. Needs text input
