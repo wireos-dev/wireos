@@ -29,12 +29,18 @@ use crate::system_channel::SystemLink;
 
 /// How many times a resident app is started again within
 /// [`RESTART_WINDOW`] before the service gives up on it.
+/// Both picked: enough to ride out a crash or two, and few enough that an
+/// app that fails at once is given up on within seconds, not looped.
 pub const MAX_RESTARTS: usize = 3;
 const RESTART_WINDOW: Duration = Duration::from_secs(10);
 
 /// What is shown when the home app cannot be kept running.
 pub const GIVEN_UP: &str = "The home screen cannot be started.";
+/// The launcher app's light gray of a label.
 const MESSAGE_COLOR: u32 = 0xc4cad4;
+/// The size of that message: 17, the body text of iOS's Human Interface
+/// Guidelines, as the bar's.
+const MESSAGE_FONT_SIZE: f32 = 17.0;
 
 /// The app while it runs.
 struct Running {
@@ -204,7 +210,7 @@ impl Resident {
             return;
         };
         let text = Text::new(given_up)
-            .font(Font::new("sans-serif", 17.0))
+            .font(Font::new("sans-serif", MESSAGE_FONT_SIZE))
             .align(HorizontalAlignment::Center);
         let message = ui.create_layer(
             Props::new()

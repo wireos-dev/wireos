@@ -27,6 +27,8 @@ fn grow(ui: &mut SceneProxy, fade: LayerId, zoom: LayerId, frame: Rect, icon: Re
         fade,
         Props::new().opacity(0.0),
         Props::new().opacity(1.0),
+        // Fades in over the middle of the growth, picked so that the icon
+        // turns into the app on its way rather than at either end.
         Transition::new(OPEN_MS / 2, easing::EASE_OUT).delay(OPEN_MS / 6),
     );
     ui.set(zoom, Props::new().transform(Transform::IDENTITY));
@@ -107,6 +109,8 @@ impl AppSlot {
     /// Starts shrinking the slot, whose frame is `frame`, onto `icon`,
     /// and fading it out.
     pub fn close(&mut self, ui: &mut SceneProxy, frame: Rect, icon: Rect) {
+        // Gone by half way, picked so that what lands on the icon is the
+        // copy of the icon, not the app.
         let fade = Transition::new(CLOSE_MS / 2, easing::EASE_IN);
         ui.animate(self.fade, Props::new().opacity(0.0), fade);
         self.shrink_to(ui, frame, icon);

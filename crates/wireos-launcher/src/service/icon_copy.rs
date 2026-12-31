@@ -16,7 +16,9 @@ use crate::registry::{Face, RegisteredApp};
 /// What the launcher app draws on an icon's tile, as fractions of the
 /// tile's size, which the copy is drawn by: the size of one glyph, the
 /// size of each of four and the space around the four, and the corners'
-/// radius, about the proportion of a tablet's app icons.
+/// radius, about the 22.5% of iOS's and iPadOS's app icons. The glyphs'
+/// measures were picked for the look; see `apps/launcher/src/icon.ts`
+/// and `layout.ts`, which these must equal.
 const GLYPH_FONT_SIZE: f32 = 0.42;
 const QUAD_FONT_SIZE: f32 = 0.27;
 const QUAD_INSET: f32 = 0.21;

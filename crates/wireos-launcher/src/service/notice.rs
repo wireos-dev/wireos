@@ -16,18 +16,31 @@ pub const DEMO_VARIABLE: &str = "WIREOS_DEMO";
 /// you close the web page.", in lines, since a text layer does not wrap.
 pub const DEMO_TITLE: &str = "Demo version";
 pub const DEMO_LINES: [&str; 2] = ["All app data will be lost", "once you close the web page."];
+/// The height of a line of the notice: about 1.4 times [`FONT_SIZE`].
 const LINE_HEIGHT: f32 = 24.0;
 
+/// An alert of iOS's: white, its label color, and its system blue.
 const PANEL_COLOR: u32 = 0xffffff;
 const TEXT_COLOR: u32 = 0x1c1c1e;
 const BUTTON_COLOR: u32 = 0x007aff;
 const BUTTON_TEXT_COLOR: u32 = 0xffffff;
+/// The panel, in logical pixels: picked to hold the title, the two lines,
+/// and the button with [`MARGIN`] around them. In a viewport too narrow
+/// for it and the margins, it is narrower.
 const PANEL_WIDTH: f32 = 360.0;
 const PANEL_HEIGHT: f32 = 168.0;
+/// The space around the panel's contents, and at least between the panel
+/// and the edges of the viewport: picked.
 const MARGIN: f32 = 16.0;
+/// The OK button: picked.
 const BUTTON_WIDTH: f32 = 120.0;
 const BUTTON_HEIGHT: f32 = 40.0;
+/// The body text of iOS's Human Interface Guidelines.
 const FONT_SIZE: f32 = 17.0;
+/// The panel's corners, about those of iOS's alert, and the button's:
+/// picked.
+const PANEL_RADIUS: f32 = 14.0;
+const BUTTON_RADIUS: f32 = 8.0;
 
 /// Whether the environment says the system runs as a public demo.
 pub fn demo_from_env() -> bool {
@@ -64,7 +77,7 @@ impl Notice {
         let panel = ui.create_layer(
             Props::new()
                 .background_color(hex(PANEL_COLOR))
-                .corner_radius(14.0),
+                .corner_radius(PANEL_RADIUS),
         );
         let title = Font::new("sans-serif", FONT_SIZE).weight(600);
         let body = Font::new("sans-serif", FONT_SIZE);
@@ -87,7 +100,7 @@ impl Notice {
         let button = ui.create_layer(
             Props::new()
                 .background_color(hex(BUTTON_COLOR))
-                .corner_radius(8.0)
+                .corner_radius(BUTTON_RADIUS)
                 .text(
                     Text::new("OK")
                         .font(Font::new("sans-serif", FONT_SIZE).weight(600))

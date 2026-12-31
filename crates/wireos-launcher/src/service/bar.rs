@@ -12,10 +12,15 @@ use super::{BAR_HEIGHT, CLOSE_MS, OPEN_MS, PRESSED_OPACITY};
 
 const BAR_COLOR: u32 = 0x0d1015;
 const BAR_TEXT_COLOR: u32 = 0xe6e9ef;
+/// The Home button, at the left end of the bar, in logical pixels: room
+/// for "‹ Home" at [`FONT_SIZE`], picked with a margin for a finger.
 const HOME_BUTTON_WIDTH: f32 = 112.0;
-/// The menu button, at the right end of the bar.
+/// The menu button, at the right end of the bar: picked wider than
+/// Apple's least tap target of 44 points.
 pub const MENU_BUTTON_WIDTH: f32 = 64.0;
 const MENU_BUTTON_TEXT: &str = "\u{2022}\u{2022}\u{2022}";
+/// The size of the bar's text: 17, the body text of iOS's Human Interface
+/// Guidelines.
 const FONT_SIZE: f32 = 17.0;
 
 /// What a pointer event on the bar did.
@@ -125,12 +130,16 @@ impl Bar {
             .font(Font::new("sans-serif", FONT_SIZE).weight(600))
             .align(HorizontalAlignment::Center);
         ui.set(self.title, Props::new().text(title));
+        // In the middle of the app's growth, picked so that the bar comes
+        // in once the app is large enough to be its bar's.
         let fade = Transition::new(OPEN_MS / 2, easing::EASE_OUT).delay(OPEN_MS / 3);
         ui.animate(self.bar, Props::new().opacity(1.0), fade);
     }
 
     /// Fades the bar out, as the app closes. It keeps the app's name.
     pub fn hide(&mut self, ui: &mut SceneProxy) {
+        // In the first third of the app's shrinking, picked so that the
+        // bar is gone before the app is small.
         let fade = Transition::new(CLOSE_MS / 3, easing::EASE_IN);
         ui.animate(self.bar, Props::new().opacity(0.0), fade);
     }

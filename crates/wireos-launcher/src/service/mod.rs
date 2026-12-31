@@ -86,10 +86,13 @@ pub use resident::{GIVEN_UP, MAX_RESTARTS, Resident};
 pub use slot::AppSlot;
 pub use start::{GivenFile, Nothing, Processes, Start, Started};
 
-/// The height of the bar above an open app.
+/// The height of the bar above an open app, in logical pixels: picked a
+/// little above Apple's least tap target of 44 points, for its buttons.
 pub const BAR_HEIGHT: f32 = 48.0;
 /// How long an app takes to grow out of its icon, and to shrink back
 /// into it. The launcher app moves the home screen in the same time.
+/// Picked for the feel, near iOS's opening of an app, a little under
+/// half a second, and closing a little faster than opening, as there.
 pub const OPEN_MS: u32 = 420;
 pub const CLOSE_MS: u32 = 360;
 /// Fast at first and settling gently, like something thrown into place.
@@ -100,19 +103,23 @@ const ZOOM_EASING: CubicBezier = CubicBezier {
     y2: 1.0,
 };
 /// Opacity of an icon on the home screen, which the copy of one has when
-/// it lies over it.
+/// it lies over it: the launcher app's `ICON_OPACITY`.
 const ICON_OPACITY: f32 = 0.8;
-/// Opacity of a pressed button, as a fraction of its usual opacity.
+/// Opacity of a pressed button, as a fraction of its usual opacity: the
+/// launcher app's `PRESSED_OPACITY`.
 const PRESSED_OPACITY: f32 = 0.6;
 
 /// The height of the prompt field's strip under an app that has tools,
 /// while a model is set: the system UI draws it, and the app's slot is
-/// shorter by it (design decision 34).
+/// shorter by it (design decision 34). It is the system UI's strip, in
+/// `apps/system-ui/src/prompt.ts`: its `FIELD_HEIGHT` of 36, the line of
+/// 16 above it, and margins of 4 above and 8 below.
 pub const PROMPT_HEIGHT: f32 = 64.0;
 
 /// The height of the home screen's field that generates apps, and the
 /// space under it, at the bottom of the system UI's viewport (design
-/// decision 35).
+/// decision 35): the system UI's `PILL_HEIGHT` of 48, the line of its
+/// status under it, and margins; picked.
 pub const HOME_PROMPT_HEIGHT: f32 = 96.0;
 
 /// What stands for the home screen's field among the indexes of the
@@ -145,7 +152,8 @@ fn menu_anchor(width: f32) -> Rect {
 
 /// The transform that shrinks a layer with frame `from` onto `to`.
 pub fn fit(from: Rect, to: Rect) -> Transform {
-    // Displays reject infinite scales, so an empty slot is treated as tiny.
+    // Displays reject infinite scales, so an empty slot is treated as one
+    // logical pixel wide and high.
     let (width, height) = (from.width.max(1.0), from.height.max(1.0));
     Transform::new()
         .scale(to.width / width, to.height / height)
@@ -164,6 +172,7 @@ const POLL_INTERVAL: Duration = Duration::from_millis(8);
 /// How many requests of each app are answered in one pass. The
 /// rest wait for the next, a few milliseconds later, so that an app that
 /// keeps sending does not keep the service from its apps and its input.
+/// Picked, not measured: well above what an app sends in a frame.
 pub const MAX_REQUESTS_PER_PASS: usize = 32;
 
 /// The service's own layers.

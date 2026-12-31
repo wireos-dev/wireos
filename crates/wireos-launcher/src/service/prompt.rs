@@ -20,7 +20,9 @@ use crate::generator::tools::PREFIX as GENERATOR_ID;
 use crate::settings::{MODEL, SYSTEM, system_declaration};
 use crate::system_channel::{INVALID_PARAMS, system_ui};
 
-/// How many of the agent's messages are taken in one pass.
+/// How many of the agent's messages are taken in one pass: picked, as
+/// [`super::MAX_REQUESTS_PER_PASS`] was, so that a chatty agent does not
+/// keep the service from the apps.
 const MAX_AGENT_MESSAGES_PER_PASS: usize = 64;
 
 impl Service {
