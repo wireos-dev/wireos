@@ -28,7 +28,9 @@ import {
   type WidgetView,
   easing,
   hex,
+  radialGradient,
   rect,
+  rgba,
   size,
 } from "viewwire";
 import { ICON_OPACITY, SHINE_STAGGER_MS, glassTile } from "./glass.ts";
@@ -36,8 +38,22 @@ import type { AppInfo } from "wireos";
 import { type Item, appColor, itemColor, itemName } from "./items.ts";
 import { type Metrics, WIDE } from "./layout.ts";
 
-/** A light gray, softer than white over the dark background. */
-const LABEL_COLOR = 0xc4cad4;
+/** White, as iOS and macOS draw the names under the icons on a
+ * wallpaper, which reads on the photo's blue sky as a light gray
+ * would not. */
+const LABEL_COLOR = 0xffffff;
+/** The soft dark shadow under a label, which keeps white text legible
+ * on the bright parts of the photo, the snow and the haze near the
+ * horizon, as iOS's and macOS's labels are shadowed. The protocol has no
+ * shadow for text, only for a layer's frame, and draws that outside the
+ * frame alone, so it is a radial gradient behind the text instead: black
+ * at `LABEL_HALO_ALPHA` in the middle, clear at the label's edges, over
+ * `LABEL_HALO_WIDTH` of the label's width, centered, and its whole
+ * height. A blurred copy of the glyphs would hug them closer; this
+ * reads as the same soft shadow at the size of a label. Picked by eye
+ * on the photo. */
+const LABEL_HALO_ALPHA = 0.26;
+const LABEL_HALO_WIDTH = 0.85;
 /** The measures of a tile's face, as fractions of the tile's size, the
  * same as the launcher service draws the copy of an icon with
  * (`icon_copy.rs`): the size of one glyph, and the size of each of four
@@ -213,7 +229,19 @@ export class Icon implements WidgetView<IconMsg> {
       textColor: hex(LABEL_COLOR),
       opacity: this.unavailable ? UNAVAILABLE_OPACITY : 1,
     });
-    ui.setChildren(layer, [this.layers.tile, label]);
+    const haloWidth = LABEL_HALO_WIDTH * m.tile;
+    const halo = ui.createLayer({
+      frame: rect((m.tile - haloWidth) / 2, m.tile, haloWidth, m.labelHeight),
+      backgroundGradient: radialGradient(
+        [0.5, 0.5],
+        [0.5, 0.5],
+        [0, rgba(0, 0, 0, LABEL_HALO_ALPHA)],
+        [1, rgba(0, 0, 0, 0)],
+      ),
+      opacity: this.unavailable ? UNAVAILABLE_OPACITY : 1,
+      pointerTransparent: true,
+    });
+    ui.setChildren(layer, [this.layers.tile, halo, label]);
   }
 
   measure(): Size {

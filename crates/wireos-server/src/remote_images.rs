@@ -35,7 +35,7 @@ use crate::disk_cache::{DiskCache, sha256_hex};
 
 /// An image published on another server.
 pub struct RemoteImage {
-    /// Where this server serves it, such as `/images/andromeda.jpg`.
+    /// Where this server serves it, such as `/images/fuji.jpg`.
     pub path: &'static str,
     /// Where it is downloaded from.
     pub source: &'static str,
@@ -45,22 +45,23 @@ pub struct RemoteImage {
     pub max_width: u32,
 }
 
-/// "Andromeda galaxy 2023" by Taavi Niittee, released under CC0, from
-/// <https://commons.wikimedia.org/wiki/File:Andromeda_galaxy_2023.jpg>.
-/// The original is 9363 by 6162 pixels, 11,589,959 bytes; 6016 wide
-/// covers a 6K screen. Its SHA-256 was computed from a download on
-/// 2026-12-31, whose SHA-1 was the one Wikimedia Commons' API gives for
-/// the file, 4b9fdc22f89b9740c53101c59af40f19129775e8. A new photo, or a
-/// new upload of this one, needs its own hash here.
-pub const ANDROMEDA: RemoteImage = RemoteImage {
+/// Mount Fuji over Lake Kawaguchi, with reeds in front, a photo by
+/// Justin Chuang under CC BY 4.0
+/// (<https://creativecommons.org/licenses/by/4.0/>), published in the
+/// `media` repository, whose README credits it. The original is 8192 by
+/// 5464 pixels, 7,360,839 bytes, its metadata removed; 6016 wide covers a
+/// 6K screen. Its SHA-256 was computed with `sha256sum` from a download
+/// of `source` on 2026-12-31. The file is never replaced there: a new
+/// photo gets a new name in `media`, and its own hash here.
+pub const FUJI: RemoteImage = RemoteImage {
     path: wireos_launcher::BACKGROUND_IMAGE,
-    source: "https://upload.wikimedia.org/wikipedia/commons/1/10/Andromeda_galaxy_2023.jpg",
-    sha256: "898f9820011ef3d030083df93c0afee37a11e96e1dbd49188ee6457f17ee1328",
+    source: "https://raw.githubusercontent.com/wireos-dev/media/main/launcher-background-fuji.jpg",
+    sha256: "4d980c5c49f2195718782dd6f05517c084ce07bf22e26ff453c66c23a1c47296",
     max_width: 6016,
 };
 
 /// Every image the server serves: the launcher's background.
-pub const IMAGES: &[&RemoteImage] = &[&ANDROMEDA];
+pub const IMAGES: &[&RemoteImage] = &[&FUJI];
 
 /// Largest download accepted, and largest file read from the cache, in
 /// bytes.

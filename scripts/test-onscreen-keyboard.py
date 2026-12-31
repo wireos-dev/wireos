@@ -85,9 +85,9 @@ OPEN_TRIES = 3
 # A square of the screen, in CSS pixels, below the folder's panel, that
 # the Terminal fills with its flat background once it is open, and that
 # the home screen's photograph shows otherwise. The background is one
-# color, and lighter than the night sky's black: its channels add up to
-# more than FLAT_LEAST, out of 765, and differ by at most FLAT_SPREAD
-# over the square.
+# color, not black: its channels add up to more than FLAT_LEAST, out of
+# 765, and differ by at most FLAT_SPREAD over the square, where the
+# photograph shows reeds, whose sums there differ by hundreds.
 TERMINAL_PROBE = {"x": 560, "y": 960, "width": 40, "height": 40}
 FLAT_LEAST = 60
 FLAT_SPREAD = 6

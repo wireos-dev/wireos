@@ -1171,7 +1171,7 @@ def server(tree, home=LAUNCHER, extra=None, clock=None):
         wait_until_served(url + "/")
         # The launcher's background photo is downloaded when the server
         # starts; it is served once it is ready.
-        wait_until_served(url + "/images/andromeda.jpg", timeout_s=120)
+        wait_until_served(url + "/images/fuji.jpg", timeout_s=120)
         yield url
     finally:
         process.terminate()

@@ -6,11 +6,11 @@
 //! program, or its container image, at the revision `world.lock` names;
 //! changing the registry while the system runs is planned.
 
-/// The Andromeda galaxy behind the home screen, which the display
+/// The photo of Mount Fuji behind the home screen, which the display
 /// downloads from the server. The launcher app names it, in
 /// `apps/launcher/src/launcher.ts`; the server serves it under the name
 /// here. A test sees that the two agree.
-pub const BACKGROUND_IMAGE: &str = "/images/andromeda.jpg";
+pub const BACKGROUND_IMAGE: &str = "/images/fuji.jpg";
 
 /// What an icon shows on its tile.
 #[derive(Clone, Copy)]
@@ -134,7 +134,9 @@ const LINUX_PORTS: &str = "https://github.com/wireos-dev/linux-ports";
 pub const LAUNCHER_APP: RegisteredApp = RegisteredApp {
     name: "Launcher",
     face: Face::Glyph(""),
-    color: 0x161a21,
+    // The launcher app's BACKGROUND_COLOR, the deep blue of its photo's
+    // sky, which fills its slot until it draws.
+    color: 0x2f5f9f,
     program: "launcher",
     kind: Kind::Program,
     repository: WIREOS,

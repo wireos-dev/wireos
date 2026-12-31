@@ -386,8 +386,8 @@ set it for each app, not the unit for all.
 
 ### The cache of the background photo
 
-The server downloads the home screen's background photo from Wikimedia
-Commons, and keeps the original, as downloaded, in a directory of the
+The server downloads the home screen's background photo from the
+`media` repository on GitHub, at `raw.githubusercontent.com`, and keeps the original, as downloaded, in a directory of the
 service's: `/var/cache/wireos` when installed, the unit's
 `CacheDirectory=`, mode 700, owned by `wireos`; `out/cache` with
 `scripts/start-world.sh`. The server pins the photo's SHA-256 in its

@@ -1,7 +1,7 @@
-// The home screen: what it shows, its background, and its particles.
+// The home screen: what it shows, and its background.
 
 import { expect, test } from "bun:test";
-import { BACKGROUND_IMAGE, PARTICLE_COUNT } from "../src/launcher.ts";
+import { BACKGROUND_IMAGE } from "../src/launcher.ts";
 import { ITEMS } from "./apps.ts";
 import { Harness } from "./harness.ts";
 
@@ -9,9 +9,9 @@ test("nothing of the icons is drawn until the system has listed the apps", async
   const harness = new Harness();
   harness.rest();
   expect(harness.bench.texts()).toEqual([]);
-  // The background and the particles are there already.
+  // The background and its shade are there already.
   const gradients = harness.draw().filter((one) => one.kind === "gradient");
-  expect(gradients.length).toBe(1 + PARTICLE_COUNT);
+  expect(gradients.length).toBe(1);
   await harness.system.answerList();
   expect(harness.findText("Calculator").length).toBe(1);
 });
@@ -25,44 +25,25 @@ test("home shows the calculator and the folder", async () => {
   expect(harness.launcher.running).toBeUndefined();
 });
 
-test("the background is a downloaded galaxy under everything", async () => {
+test("the background is a downloaded photo under everything", async () => {
   const harness = await Harness.listed();
   const [first, second] = harness.draw();
-  // The background color, then the galaxy over it, before anything
+  // The background color, then the photo over it, before anything
   // else.
   expect(first?.kind).toBe("fill");
   expect(second).toMatchObject({ kind: "image", url: BACKGROUND_IMAGE });
 });
 
-test("particles move on the home screen and rest while an app runs", async () => {
+test("no particles drift behind the icons, and the top of the photo is shaded", async () => {
   const harness = await Harness.listed();
-  const { bench } = harness;
-  expect(bench.display.isAnimating(bench.now)).toBe(true);
   const drawn = harness.draw();
+  // The shade, from the top down, over the photo and under everything.
+  expect(drawn[2]).toMatchObject({ kind: "gradient", blend: "normal" });
+  expect(drawn[2]?.shape?.start?.[1]).toBe(0);
+  expect(drawn[2]?.color?.[3]).toBeGreaterThan(0);
+  // The other gradients are the icons': each one's rim, reflection, and
+  // band of light, and the shadow under its label. The glow of particles
+  // is the system UI's now, while the agent works.
   const glows = drawn.filter((one) => one.kind === "gradient");
-  // The background's vignette and each icon's rim, reflection, and band
-  // of light are gradients too; the light the dome focuses is clear
-  // until a mouse lights it, so it is not drawn.
-  expect(glows.length).toBe(1 + PARTICLE_COUNT + 3 * ITEMS.length);
-  // The icons are drawn over them.
-  const firstGlow = drawn.findIndex((one) => one.kind === "gradient");
-  const firstIcon = drawn.findIndex((one) => one.text === "Calculator");
-  expect(firstGlow).toBeLessThan(firstIcon);
-
-  harness.tapText("Calculator");
-  // Once the app is open, nothing animates, so the display can rest.
-  expect(bench.display.isAnimating(bench.now)).toBe(false);
-  expect(harness.draw().filter((one) => one.kind === "gradient").length).toBe(
-    1,
-  );
-  // They gather again, behind the icons, when it closes.
-  harness.close("calculator");
-  expect(bench.display.isAnimating(bench.now)).toBe(true);
-  const after = harness.draw();
-  expect(after.filter((one) => one.kind === "gradient").length).toBe(
-    glows.length,
-  );
-  expect(after.findIndex((one) => one.kind === "gradient")).toBeLessThan(
-    after.findIndex((one) => one.text === "Calculator"),
-  );
+  expect(glows.length).toBe(1 + 4 * ITEMS.length);
 });

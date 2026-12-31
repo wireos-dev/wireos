@@ -725,8 +725,8 @@ journalctl -u wireos -b     # since the machine booted
 
 The server says where it listens, when the background photo is ready,
 and whether it came from the cache or was downloaded, such as
-`Prepared /images/andromeda.jpg from the cache,
-/var/cache/wireos/sha256-898f…`, a cached file it discarded and why,
+`Prepared /images/fuji.jpg from the cache,
+/var/cache/wireos/sha256-4d98…`, a cached file it discarded and why,
 and when each launcher service starts and ends, and why, such as
 `launcher 74100 ended: the display went away`, with how many displays
 are connected then, such as `2 connections open`. A launcher service says

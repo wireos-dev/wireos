@@ -15,6 +15,15 @@ one-line summary.
 
 ### Changed
 
+- The home screen's background is a daytime photo of Mount Fuji over
+  Lake Kawaguchi, by Justin Chuang under CC BY 4.0, in place of the
+  Andromeda galaxy. The server downloads it from the `media` repository
+  on GitHub, at `raw.githubusercontent.com`, instead of Wikimedia
+  Commons, and checks its SHA-256 as before. For the bright sky, the
+  icons' names are white over a soft dark shadow, as on iOS and macOS,
+  instead of light gray, and a light shade over the top of the photo
+  replaces the dark vignette at its edges. The glowing particles no
+  longer drift behind the icons all the time.
 - The AI agent is asked to give an AI-generated app a vibrant color
   theme, a background of rich color with bright accents, instead of a
   near-black one, and the reference's examples show such colors.

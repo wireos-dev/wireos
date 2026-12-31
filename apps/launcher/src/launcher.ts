@@ -13,11 +13,12 @@
 // fades, centered on the app's icon, as if the display were flying into
 // it, and it comes back when the app closes.
 //
-// Behind the icons, glowing particles drift and breathe. When an app
-// opens they burst: they fly off the screen, growing and fading, and
-// while it runs they are hidden and cost nothing. When it closes they
-// gather back. They stay behind the app: nothing here is drawn above
-// another app.
+// Behind the icons is a photo of Mount Fuji over Lake Kawaguchi, by
+// Justin Chuang under CC BY 4.0, which the server downloads (its
+// `remote_images.rs` credits it). Nothing moves behind the icons: the
+// glowing particles that drifted over the night sky of the photo before
+// it are shown by the system UI now, and only while the AI agent works,
+// rising out of its field.
 
 import {
   type App,
@@ -26,7 +27,6 @@ import {
   IDENTITY,
   Keyed,
   Label,
-  Particles,
   type Rect,
   Sizing,
   type Style,
@@ -36,7 +36,7 @@ import {
   element,
   frosted,
   hex,
-  radialGradient,
+  linearGradient,
   rgba,
   unreachable,
 } from "viewwire";
@@ -64,20 +64,12 @@ import {
   Screen,
 } from "./screens.ts";
 
-/** A dark blue gray, near the night sky of the photo. */
-const BACKGROUND_COLOR = 0x161a21;
-/** The Andromeda galaxy behind everything, which the display downloads
- * from the server; until it has, the background color shows. */
-export const BACKGROUND_IMAGE = "/images/andromeda.jpg";
-/** How many particles drift behind the icons: picked to fill a screen
- * without crowding it. */
-export const PARTICLE_COUNT = 40;
-/** The seed that picks the particles' sizes, places, and timing: any
- * whole number of 32 bits does; picked, and kept so that the home screen
- * looks the same every time. */
-const PARTICLE_SEED = 1;
-/** Blue, violet, teal, and amber halos. */
-const PARTICLE_COLORS = [0x7fb2ff, 0x9d7bff, 0x5ee0d0, 0xffc56b].map(hex);
+/** The deep blue of the photo's sky, sampled at its top, so that the
+ * screen does not change much when the photo comes. */
+const BACKGROUND_COLOR = 0x2f5f9f;
+/** The photo of Mount Fuji behind everything, which the display
+ * downloads from the server; until it has, the background color shows. */
+export const BACKGROUND_IMAGE = "/images/fuji.jpg";
 /** How long the service takes to open and to close an app, which the
  * home screen moves with: the same as `OPEN_MS` and `CLOSE_MS` of the
  * launcher service's `service/mod.rs`. */
@@ -90,7 +82,7 @@ const ZOOM_EASING: CubicBezier = { x1: 0.2, y1: 0.9, x2: 0.3, y2: 1.0 };
  * picked to be seen without the icons leaving the screen. */
 export const HOME_ZOOM = 1.15;
 /** An open folder's panel: frosted white glass over the dimmed home
- * screen, which blurs the icons and the particles behind it. */
+ * screen, which blurs the icons and the photo behind it. */
 const FOLDER_PANEL_COLOR = rgba(1, 1, 1, 0.16);
 /** The radius of the panel's blur, in logical pixels: picked so that the
  * icons behind it are shapes of color, as behind iPadOS's folder. */
@@ -106,15 +98,14 @@ const FOLDER_TITLE_FONT_SIZE = 0.34;
 /** How long a folder takes to open and to close: picked a little shorter
  * than opening an app, `OPEN_MS`, since less moves. */
 export const FOLDER_MS = 320;
-/** The darkening toward the edges of the background, so that the galaxy
- * stays behind the icons and the particles: its center, a little above
- * the middle, where the icons are, and its radii, as fractions of the
- * screen, and the black's opacity at the center and at the radii. All
- * picked by eye. */
-const VIGNETTE_CENTER: readonly [number, number] = [0.5, 0.45];
-const VIGNETTE_RADII: readonly [number, number] = [0.8, 0.8];
-const VIGNETTE_INNER_OPACITY = 0.15;
-const VIGNETTE_OUTER_OPACITY = 0.6;
+/** A shade over the top of the photo, black at `SCRIM_TOP_OPACITY` at
+ * the top and clear at `SCRIM_END`, a share of the screen's height, so
+ * that the white labels of the first rows stand out on the sky, as iOS
+ * shades a bright wallpaper under its status bar. It replaces the dark
+ * vignette that the night sky of the photo before had at its edges,
+ * which made the corners of a daytime sky look dull. Picked by eye. */
+const SCRIM_TOP_OPACITY = 0.22;
+const SCRIM_END = 0.55;
 
 /** What the launcher app's widgets and the system send it. */
 export type Msg =
@@ -451,18 +442,8 @@ export class Launcher implements App<Msg> {
     });
   }
 
-  /** Behind the icons, the particles drift; when an app opens they
-   * burst, and when it closes they gather. */
+  /** The photo, shaded at the top, the icons, and the open folder. */
   view(): View<Msg> {
-    const particles = new Particles(
-      PARTICLE_COUNT,
-      PARTICLE_COLORS,
-      PARTICLE_SEED,
-      {
-        scattered: this.running !== undefined,
-        gatherMs: CLOSE_MS,
-      },
-    );
     const folders = this.items.map(
       (item) =>
         item.kind === "folder" && this.folderScreen(item.name, item.apps),
@@ -471,18 +452,14 @@ export class Launcher implements App<Msg> {
       style: {
         backgroundColor: hex(BACKGROUND_COLOR),
         backgroundImage: BACKGROUND_IMAGE,
-        backgroundGradient: radialGradient(
-          VIGNETTE_CENTER,
-          VIGNETTE_RADII,
-          [0, rgba(0, 0, 0, VIGNETTE_INNER_OPACITY)],
-          [1, rgba(0, 0, 0, VIGNETTE_OUTER_OPACITY)],
+        backgroundGradient: linearGradient(
+          [0.5, 0],
+          [0.5, SCRIM_END],
+          [0, rgba(0, 0, 0, SCRIM_TOP_OPACITY)],
+          [1, rgba(0, 0, 0, 0)],
         ),
       },
-      children: [
-        element(particles, { sizing: Sizing.FILL }),
-        this.home(),
-        folders,
-      ],
+      children: [this.home(), folders],
     });
   }
 }

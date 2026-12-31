@@ -761,7 +761,7 @@ def server(faketime, rate, clip, out, clock=None):
     url = f"http://127.0.0.1:{port}"
     try:
         shots.wait_until_served(url + "/")
-        shots.wait_until_served(url + "/images/andromeda.jpg", timeout_s=120)
+        shots.wait_until_served(url + "/images/fuji.jpg", timeout_s=120)
         yield url, (cujs.Log(log) if log else None)
     finally:
         process.terminate()
