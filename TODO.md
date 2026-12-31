@@ -4,6 +4,97 @@ Planned work, grouped by area. `[x]` marks a done item, `[ ]` an open one.
 Priorities: `(P1)` next, `(P2)` later, `(P3)` only if time allows,
 `(P4)` kept in mind but not planned.
 
+## v1.0: accounts and user sessions
+
+Registering, signing in, a user session that outlives the connection,
+and each user's data, for a local run and the installed service. The
+owner's goal for v1.0, set on 2026-12-30 and started on 2026-12-31; the
+design is the draft [Accounts and user sessions](docs/accounts-and-sessions.md),
+pending open questions 16 to 23. This section replaces, once built, the
+items on signing in, user sessions, and the settings store in a file
+below.
+
+- [ ] The owner decides open questions 16 to 23, and each answer
+  becomes a design decision. (P1)
+- [ ] Measure a user session's memory with Calendar, Reminders, Notes,
+  the Terminal, and the agent open, idle and in use, to set
+  `USER_SESSION_MEMORY_MAX` and `MAX_USER_SESSIONS`, in an experiment
+  of its own. (P1)
+- [ ] Try nested bubblewrap: a launcher service in a sandbox of its own
+  that starts apps in theirs, under the installed unit's filters, in an
+  experiment of its own
+  ([open question 21](docs/open-questions.md#21-how-are-users-kept-apart-on-one-server)). (P1)
+- [ ] The state directory: `--state-dir`, `StateDirectory=wireos` with
+  mode 0700 in the unit, `.state/` for a local run, ignored by git and
+  refused by `check-tracked.sh`, kept by `make-clean.sh`, and
+  `uninstall-world.sh --purge`. (P1)
+- [ ] `accounts.sqlite` in the server: accounts, passwords hashed with
+  Argon2id, sign-ins kept as hashes, invitations, and the commands
+  `wireos-server account` to reset a password and make a link. (P1)
+- [ ] The sign-in pages, `/signin`, `/setup/`, `/invite/`, `/reset/`,
+  and `/signout`, in plain HTML, with the cookie, the origin check on
+  every `POST`, `frame-ancestors 'none'`, and the warning on plain HTTP
+  beyond loopback. (P1)
+- [ ] Limits on guessing, for each account and each address, a bound on
+  hashes at once, and `--trusted-proxy`. (P1)
+- [ ] `/` and `/ws` for signed-in browsers only, and `WIREOS_AUTH=none`
+  for tests and development, on loopback only. (P1)
+- [ ] A local run: `start-world.sh` makes `.config/state.key`, passes
+  `.state/`, and prints a link that signs in as the owner. (P1)
+- [ ] A mirror of the scene graph in ViewWire's `Session`, and a new
+  display sent a snapshot of it: a design decision in `viewwire`, with
+  tests that a display attached later draws the same scene. (P1)
+- [ ] The server keeps one user session for each account, attaches a
+  connection to it, and detaches it when the connection ends or stops
+  answering the server's WebSocket pings; the control channel to the
+  launcher service, with `session.attached`, `session.detached`, and
+  `session.end`. (P1)
+- [ ] One display at a time: a second connection takes the session
+  over, and the web display shows why it was closed and does not
+  reconnect. (P1)
+- [ ] Limits of memory and tasks for each user session, on the cgroup
+  `launcher-N`, and `--max-sessions`, with a page that says the server
+  is full; list their tests in Security. (P1)
+- [ ] Settings in `users/ID/settings.sqlite`, through the `Store`
+  trait. (P1)
+- [ ] The area `storage` of the system channel, with the permission
+  `storage`, in `ts/` and in linux-ports' `lib/wireos-c`, with its
+  limits. (P1)
+- [ ] Calendar, Reminders, and Notes keep their data in storage, and
+  stop relying on design decision 27 for it. (P1)
+- [ ] The user's own OpenRouter API key kept for the account in
+  `secrets.sqlite`, encrypted under the key of the secrets, given to
+  the service as a credential. (P1)
+- [ ] The public demo: anonymous cookies, a detached session kept for
+  `DEMO_DETACHED_LIFETIME`, nothing written, and limits in all and for
+  each address. (P1)
+- [ ] Passkeys, where the page is a secure context, beside the
+  password; added and removed in the Settings app. (P2)
+- [ ] Account in the Settings app: the account's name, sign-out, "Sign
+  out and close all apps", the browsers signed in, and invitations for
+  the owner. (P2)
+- [ ] A port's home: `files/PROGRAM/` bound at its home for a port
+  that asks, measured and shown, with a warning past its share; the
+  Terminal first. (P2)
+- [ ] Keep an AI-generated app the user chooses to keep, its versions
+  under `generated/` and its data in storage
+  ([open question 13](docs/open-questions.md#13-what-of-ai-generated-apps-is-not-decided)). (P2)
+- [ ] Each launcher service in a sandbox of its own, with its user's
+  directory alone, once nested bubblewrap is shown to work. (P2)
+- [ ] `wireos-server backup DIR`, which copies every database of the
+  state directory while the server runs. (P2)
+- [ ] Google Calendar sync: a process of the system's that holds the
+  user's Google token and reconciles Google's events with Calendar's
+  documents; Google linked from the Settings app. After v1.0's
+  accounts. (P2)
+- [ ] A user's own export and deletion of their data, from the
+  Settings app. (P3)
+- [ ] Several displays of one user at once
+  ([open question 4](docs/open-questions.md#4-how-do-several-displays-share-one-launcher-process)). (P3)
+- [ ] Sign in with Google, on the table of linked identities. (P4)
+- [ ] User sessions that survive a restart of the server, in a daemon
+  apart from the web server. (P4)
+
 ## Processes
 
 - [x] Move the launcher and the demo server here from the ViewWire
