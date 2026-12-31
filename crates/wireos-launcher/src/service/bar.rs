@@ -10,6 +10,8 @@ use viewwire_sdk::{
 
 use super::{BAR_HEIGHT, CLOSE_MS, OPEN_MS, PRESSED_OPACITY};
 
+/// The bar's ground, near black, and its text, the light gray of the
+/// system UI's `TEXT_COLOR`: picked.
 const BAR_COLOR: u32 = 0x0d1015;
 const BAR_TEXT_COLOR: u32 = 0xe6e9ef;
 /// The Home button, at the left end of the bar, in logical pixels: room

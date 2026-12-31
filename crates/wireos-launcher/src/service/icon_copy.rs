@@ -26,6 +26,10 @@ const QUAD_INSET: f32 = 0.21;
 /// fractions of the tile's size; the same as the launcher app's.
 pub const TRIO: [(f32, f32, f32); 3] = [(0.42, 0.56, 0.6), (0.71, 0.33, 0.32), (0.72, 0.73, 0.26)];
 const TILE_CORNER_RADIUS: f32 = 0.225;
+/// How long the copy takes to vanish once the app covers it: a
+/// millisecond, the shortest a transition can be given in, so that it is
+/// hidden at once, after [`OPEN_MS`].
+const HIDE_MS: u32 = 1;
 
 /// The size of the tile that is the rectangle `icon`, which the launcher
 /// app sent: a tile is square.
@@ -160,7 +164,7 @@ impl IconCopy {
         ui.animate(
             self.copy,
             Props::new().opacity(0.0),
-            Transition::new(1, easing::LINEAR).delay(OPEN_MS),
+            Transition::new(HIDE_MS, easing::LINEAR).delay(OPEN_MS),
         );
     }
 

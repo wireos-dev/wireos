@@ -41,6 +41,14 @@ const FONT_SIZE: f32 = 17.0;
 /// picked.
 const PANEL_RADIUS: f32 = 14.0;
 const BUTTON_RADIUS: f32 = 8.0;
+/// The dimming of everything behind the notice: darker than the system
+/// menu's, since nothing behind the notice can be used until it is gone.
+/// Picked.
+const SCRIM_ALPHA: f32 = 0.55;
+/// The space above the title, beyond [`MARGIN`], and between the title
+/// and the lines under it: picked.
+const TITLE_TOP: f32 = 4.0;
+const TITLE_GAP: f32 = 8.0;
 
 /// Whether the environment says the system runs as a public demo.
 pub fn demo_from_env() -> bool {
@@ -140,15 +148,14 @@ impl Notice {
             self.scrim,
             Props::new()
                 .frame(scrim)
-                .background_color(rgba(0.0, 0.0, 0.0, 0.55)),
+                .background_color(rgba(0.0, 0.0, 0.0, SCRIM_ALPHA)),
         );
         let panel = panel_frame((width, height));
         ui.set(self.panel, Props::new().frame(panel));
         let inner = panel.width - 2.0 * MARGIN;
         for (index, &line) in self.text.iter().enumerate() {
-            // A gap of 8 between the title and the lines.
-            let gap = if index == 0 { 0.0 } else { 8.0 };
-            let y = MARGIN + 4.0 + index as f32 * LINE_HEIGHT + gap;
+            let gap = if index == 0 { 0.0 } else { TITLE_GAP };
+            let y = MARGIN + TITLE_TOP + index as f32 * LINE_HEIGHT + gap;
             ui.set(
                 line,
                 Props::new().frame(rect(MARGIN, y, inner.max(0.0), LINE_HEIGHT)),
