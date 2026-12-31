@@ -70,6 +70,16 @@ one-line summary.
 
 ### Changed
 
+- Notes fits its toolbar on a phone. Where its two rows do not fit,
+  as at 390 logical pixels wide or beside the lists on a tablet, the
+  editor shows the toolbar of Apple Notes on an iPhone: one row of the
+  back button, Aa, the checklist, and Delete, and Aa opens a panel of
+  the blocks, each in a font like its own, the styles, and the lists
+  with outdent and indent. It fits down to 320 wide, and on a phone
+  every button is 44 high. Undo and redo are in the system menu there.
+- Notes' checklist button is a ring with a check, as Apple Notes' is,
+  to match the round items it makes, instead of "☐". It is drawn with
+  views, so it looks the same in every font and renderer.
 - Notes' checklist boxes are drawn as Apple Notes draws them: a thin
   gray ring a little taller than a capital, centered on the item's
   first line, and, checked, a disc of Notes' yellow with a white check

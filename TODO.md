@@ -75,9 +75,10 @@ Priorities: `(P1)` next, `(P2)` later, `(P3)` only if time allows,
   `create_reminder`, as of no meaning, rather than refuse it: DeepSeek
   V4.1 Flash sent it in 2 of 11 runs of R12 and made every reminder a
   second time without it. (P3)
-- [ ] Fit Notes' toolbar of rich text styles on a phone: at 390 logical
+- [x] Fit Notes' toolbar of rich text styles on a phone: at 390 logical
   pixels wide it runs off the screen, as the screenshots of the
-  checklist's boxes showed on 2026-12-31. (P2)
+  checklist's boxes showed on 2026-12-31. Done as Apple Notes on an
+  iPhone does it, with Aa and a panel of formats. (P2)
 - [ ] On an iPad, bring up the on-screen keyboard for New Note in
   Notes. The app focuses the new note's editor when it hears the tap,
   a round trip later, and iOS's Safari shows its keyboard only for a
