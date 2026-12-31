@@ -31,11 +31,13 @@ one-line summary.
   anything, for what only the user can say, such as which items they
   want, and not to choose for them.
 - While the field where the user talks to the AI agent waits for a
-  prompt, under an app or on the home screen, a band of light glints
-  across it every half minute, just after the band that crosses the
-  home screen's icons, so that the eye finds it. All the bands sweep
-  in step with the display's clock, so an icon made again, such as
-  after a folder closes, no longer starts its own band anew.
+  prompt, under an app or on the home screen, a rainbow slides through
+  the letters of its placeholder every half minute, just after the band
+  of light that crosses the home screen's icons, so that the eye finds
+  it; the letters stay gray around the rainbow, so they read all
+  along. All the bands sweep in step with the display's clock, so an
+  icon made again, such as after a folder closes, no longer starts its
+  own band anew.
 - The server keeps the home screen's background photo on disk, so
   that a restart does not download its 11 MB again, and starts with it
   while Wikimedia Commons cannot be reached: in `/var/cache/wireos`,

@@ -6,6 +6,7 @@ import {
   ASKING_LINES,
   CHANGE_PLACEHOLDER,
   FIELD_HEIGHT,
+  FIELD_RAINBOW,
   FIELD_SHINE_DELAY_MS,
   FIELD_SHINE_SWEEP_MS,
   GLOW_MS,
@@ -64,17 +65,17 @@ const USAGE = {
 test("the field is at the bottom, in its strip, and sends what is typed", async () => {
   const harness = new Harness();
   show(harness, view("idle"));
-  const field = harness.bench.field("Ask Calendar\u2026");
+  const field = harness.field("Ask Calendar\u2026");
   const [, y, , height] = field.rect;
   expect(height).toBe(FIELD_HEIGHT);
   expect(y).toBeGreaterThan(600 - 64);
   expect(y + height).toBeLessThanOrEqual(600);
-  harness.bench.typeInto("Ask Calendar\u2026", "Lunch with Amy on Friday");
+  harness.typeInto("Ask Calendar\u2026", "Lunch with Amy on Friday");
   harness.bench.submit();
   harness.bench.sync();
   expect(harness.system.said).toEqual(["prompt Lunch with Amy on Friday"]);
   // The field is cleared, and an empty one sends nothing.
-  expect(harness.bench.field("Ask Calendar\u2026").value).toBe("");
+  expect(harness.field("Ask Calendar\u2026").value).toBe("");
   harness.bench.submit();
   expect(harness.system.said.length).toBe(1);
 });
@@ -325,7 +326,7 @@ test("a question of the model asks for a reply in the same field", () => {
 test("the field keeps the keyboard focus while the model works and asks, for the reply", () => {
   const harness = new Harness();
   show(harness, view("idle"));
-  harness.bench.typeInto("Ask Calendar\u2026", "Lunch with Amy");
+  harness.typeInto("Ask Calendar\u2026", "Lunch with Amy");
   harness.bench.submit();
   harness.bench.sync();
   const focused = harness.bench.display.keyboardFocus;
@@ -343,7 +344,7 @@ test("a refusal is said in the line", async () => {
   harness.system.refuse =
     "systemUi.prompt: a prompt in this app is not done yet";
   show(harness, view("idle"));
-  harness.bench.typeInto("Ask Calendar\u2026", "Again");
+  harness.typeInto("Ask Calendar\u2026", "Again");
   harness.bench.submit();
   await Promise.resolve();
   await Promise.resolve();
@@ -353,28 +354,31 @@ test("a refusal is said in the line", async () => {
   );
 });
 
-/** Whether `drawn` is a band of light, ViewWire's `Shine`: added to
- * what is beneath, in five stops. */
-function isShine(drawn: Drawn): boolean {
-  return drawn.blend === "add" && drawn.stops === 5;
-}
-
-/** The rectangles of the gradients drawn now, but the band of light's. */
+/** The rectangles of the gradients drawn now. */
 function gradients(harness: Harness): number[] {
   return harness.bench
     .draw()
-    .filter((drawn) => drawn.kind === "gradient" && !isShine(drawn))
+    .filter((drawn) => drawn.kind === "gradient")
     .map((drawn) => drawn.rect?.[0] ?? Number.NaN);
 }
 
-/** Where the band of light's gradient starts across the field, in
- * fractions of its width, at `time`, if there is a band. */
-function shine(harness: Harness, time: number): number[] {
+/** The placeholder's label at `time`, if the system UI draws it, and
+ * where the middle of its rainbow is across it, in fractions of its
+ * width. */
+function rainbow(
+  harness: Harness,
+  time: number,
+): { readonly drawn: Drawn; readonly center: number } | undefined {
   harness.bench.now = time;
-  return harness.bench
+  const drawn = harness.bench
     .draw()
-    .filter(isShine)
-    .map((drawn) => drawn.shape?.start?.[0] ?? Number.NaN);
+    .find((one) => one.kind === "text" && one.gradient !== undefined);
+  const shape = drawn?.gradient?.shape;
+  if (drawn === undefined || shape === undefined) {
+    return undefined;
+  }
+  const { start = [Number.NaN], end = [Number.NaN] } = shape;
+  return { drawn, center: ((start[0] ?? 0) + (end[0] ?? 0)) / 2 };
 }
 
 /** The colors of the shadows drawn now. */
@@ -406,38 +410,61 @@ test("while the model works, a sheen moves along the field, and stops after", ()
   expect(gradients(harness)).toEqual([]);
 });
 
-test("while the field waits for a prompt, a band of light glints across it every half minute", () => {
+test("while the field waits for a prompt, a rainbow slides through its placeholder every half minute", () => {
   const harness = new Harness();
   show(harness, view("idle"));
+  // The placeholder is the system UI's label, beneath the field, whose
+  // own is empty, where the field's own would be.
+  expect(harness.placeholder()).toBe("Ask Calendar\u2026");
+  const field = harness.field("Ask Calendar\u2026");
+  expect(field.placeholder).toBe("");
   // After every band's moment, at a whole multiple of the period, and
-  // the icons' bands; part way across in the middle of its sweep.
+  // the icons' bands; across the middle of the words halfway through.
   const middle = SHINE_PERIOD_MS + FIELD_SHINE_DELAY_MS;
-  const [crossing = Number.NaN] = shine(
-    harness,
-    middle + FIELD_SHINE_SWEEP_MS / 2,
-  );
-  expect(crossing).toBeGreaterThan(0);
-  expect(crossing).toBeLessThan(1);
+  const crossing = rainbow(harness, middle + FIELD_SHINE_SWEEP_MS / 2);
+  expect(crossing?.center).toBeCloseTo(0.5, 3);
+  const [x, y, , height] = crossing?.drawn.rect ?? [];
+  const [fieldX = 0, fieldY = 0, , fieldHeight = 0] = field.rect;
+  expect(x).toBe(fieldX + 10);
+  expect((y ?? 0) + (height ?? 0) / 2).toBeCloseTo(fieldY + fieldHeight / 2, 0);
+  // The words in the gray of a placeholder, but for the rainbow's six
+  // colors between.
+  const stops = crossing?.drawn.gradient?.stops ?? [];
+  expect(stops.length).toBe(FIELD_RAINBOW.length + 2);
+  expect(stops[0]?.[1][3]).toBeCloseTo(0.45, 6);
+  expect(stops[1]?.[1][0]).toBeCloseTo(FIELD_RAINBOW[0]?.red ?? 0, 6);
   // Out of sight the rest of the time.
-  const [after = Number.NaN] = shine(harness, middle + 2000);
-  expect(after).toBeGreaterThan(1);
-  // A field shown again, later, glints at the same moments.
+  const after = rainbow(harness, middle + FIELD_SHINE_SWEEP_MS + 100);
+  expect(after?.center).toBeGreaterThan(1.5);
+  // No band of light crosses the field.
+  expect(gradients(harness)).toEqual([]);
+  // A field shown again, later, slides it at the same moments.
   show(harness, undefined);
   harness.bench.now = 12_345;
   show(harness, view("idle"));
-  const again = shine(harness, middle + FIELD_SHINE_SWEEP_MS / 2);
-  expect(again[0] ?? Number.NaN).toBeCloseTo(crossing, 6);
+  const again = rainbow(harness, middle + FIELD_SHINE_SWEEP_MS / 2);
+  expect(again?.center).toBeCloseTo(crossing?.center ?? Number.NaN, 6);
+  // With the focus, the field's own placeholder is back, and the label
+  // gone, until it loses the focus.
+  const shown = harness.field("Ask Calendar\u2026").layer;
+  harness.bench.typeInto(shown, "");
+  expect(harness.placeholder()).toBeUndefined();
+  expect(harness.bench.field("Ask Calendar\u2026").layer).toBe(shown);
+  harness.bench.blurField();
+  harness.bench.sync();
+  expect(harness.placeholder()).toBe("Ask Calendar\u2026");
   // Not while there is a draft, while the model works or asks, or
   // without a key.
-  harness.bench.typeInto("Ask Calendar\u2026", "lunch");
-  expect(shine(harness, middle)).toEqual([]);
+  harness.typeInto("Ask Calendar\u2026", "lunch");
+  harness.bench.blurField();
+  expect(rainbow(harness, middle)).toBeUndefined();
   show(harness, view("working", [exchange("x", "")]));
-  expect(shine(harness, middle)).toEqual([]);
+  expect(rainbow(harness, middle)).toBeUndefined();
   show(harness, view("asking", [exchange("x", "Which day?")], USAGE));
-  expect(shine(harness, middle)).toEqual([]);
+  expect(rainbow(harness, middle)).toBeUndefined();
   const harnessWithoutKey = new Harness();
   show(harnessWithoutKey, { ...view("idle"), model: "", keyMissing: true });
-  expect(shine(harnessWithoutKey, middle)).toEqual([]);
+  expect(rainbow(harnessWithoutKey, middle)).toBeUndefined();
 });
 
 test("while the model waits for a reply, the field glows slowly in the app's color", () => {
@@ -461,7 +488,7 @@ test("while the model waits for a reply, the field glows slowly in the app's col
 test("on the home screen the field is a pill, centered near the bottom, that asks for an app", () => {
   const harness = new Harness();
   show(harness, { ...view("idle"), place: "home", height: 96 });
-  const field = harness.bench.field("Create an app for me\u2026");
+  const field = harness.field("Create an app for me\u2026");
   const [x, y, width] = field.rect;
   // Centered with margins, near the bottom, and never under a screen's edge.
   expect(x).toBeGreaterThanOrEqual(PILL_MARGIN);
@@ -474,7 +501,7 @@ test("on the home screen the field is a pill, centered near the bottom, that ask
   // Presses beside the pill go through to the home screen.
   expect(harness.bench.display.hitTest(10, 580, harness.bench.now)).toBe(0);
   expect(harness.bench.display.hitTest(400, 300, harness.bench.now)).toBe(0);
-  harness.bench.typeInto("Create an app for me\u2026", "a tip calculator");
+  harness.typeInto("Create an app for me\u2026", "a tip calculator");
   harness.bench.submit();
   harness.bench.sync();
   expect(harness.system.said).toEqual(["prompt a tip calculator"]);
@@ -540,8 +567,8 @@ test("under an AI-generated app the field changes it, and an undo beside it goes
   show(harness, change);
   // No undo before a change.
   expect(harness.texts()).not.toContain(UNDO);
-  const whole = harness.bench.field(CHANGE_PLACEHOLDER).rect[2];
-  harness.bench.typeInto(CHANGE_PLACEHOLDER, "make the background yellow");
+  const whole = harness.field(CHANGE_PLACEHOLDER).rect[2];
+  harness.typeInto(CHANGE_PLACEHOLDER, "make the background yellow");
   harness.bench.submit();
   harness.bench.sync();
   expect(harness.system.said).toEqual(["prompt make the background yellow"]);
@@ -550,7 +577,7 @@ test("under an AI-generated app the field changes it, and an undo beside it goes
   expect(harness.texts()).not.toContain(UNDO);
   show(harness, { ...change, canUndo: true });
   expect(harness.texts()).toContain(UNDO);
-  const [x, y, width] = harness.bench.field(CHANGE_PLACEHOLDER).rect;
+  const [x, y, width] = harness.field(CHANGE_PLACEHOLDER).rect;
   expect(width).toBeLessThan(whole);
   const [undoX, undoY] = harness.bench.rectOf(UNDO);
   expect(undoX).toBeGreaterThan(x + width);

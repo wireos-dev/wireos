@@ -23,10 +23,14 @@
 // sheen of a few colors moves along the field; while the model waits
 // for the user's reply, the field glows slowly in the app's color. Both
 // are animations of layers, which the display plays on its own clock.
-// While it waits for a prompt, empty, a band of light glints across it
-// every half minute, just after the band that crosses the home screen's
-// icons, as ViewWire's every band does at the same moments, so that the
-// eye finds the field.
+// While it waits for a prompt, empty and without the focus, a rainbow
+// slides through the letters of its placeholder every half minute, just
+// after the band of light that crosses the home screen's icons, at the
+// moments every band of ViewWire's sweeps, so that the eye finds the
+// field. The platform's control draws a placeholder, which no layer can
+// color, so the placeholder is then a label of the system UI's, beneath
+// the control, in the place and the gray of the control's own, which
+// comes back as the field takes the focus.
 //
 // Without an OpenRouter API key the field is still shown, grayed out,
 // with nothing to type in, and says that the key is missing and where to
@@ -43,7 +47,7 @@ import {
   Row,
   ScrollView,
   ScrollId,
-  Shine,
+  ShineLabel,
   Stack,
   TextField,
   type Transition,
@@ -68,6 +72,7 @@ import { widthOf, wrap } from "./wrap.ts";
 /** What the prompt's widgets send. */
 export type PromptMsg =
   | { readonly kind: "draft"; readonly text: string }
+  | { readonly kind: "focus"; readonly focused: boolean }
   | { readonly kind: "submit" }
   | { readonly kind: "collapse" }
   | { readonly kind: "expand" }
@@ -111,6 +116,10 @@ const CARD_SHADOW = shadow(rgba(0, 0, 0, 0.35), 0, 6, 20);
 const FIELD_RADIUS = 10;
 /** The space at each side of the words in a field without a key. */
 const MISSING_PADDING = 10;
+/** The space between the field's edges and its text: the default of
+ * ViewWire's TextField, given here so that the placeholder's label lines
+ * up with the text, at the same space from the left. */
+const TEXT_PADDING = { x: 10, y: 8 } as const;
 /** The opacity of a field without a key, grayed out. */
 const MISSING_OPACITY = 0.5;
 
@@ -157,6 +166,23 @@ const UNDO_WIDTH = 64;
 
 const TEXT = hex(0xe6e9ef);
 const DIM = hex(0x8b93a1);
+/** The gray of a placeholder: the text's color at the opacity that the
+ * web display's stylesheet gives the control's placeholder, 0.45, so
+ * that the label in its place looks the same. */
+const PLACEHOLDER = { ...TEXT, alpha: 0.45 };
+/** The rainbow that slides through the placeholder's letters, from red
+ * to violet: light tints, which read on the field's dark grounds at
+ * least as well as the placeholder's gray, so that the words stay
+ * legible while it passes. Picked by eye, after Material Design's A100
+ * and A200 tints. */
+export const FIELD_RAINBOW = [
+  hex(0xff8a80),
+  hex(0xffbe76),
+  hex(0xffe57f),
+  hex(0xa5f2a0),
+  hex(0x80d8ff),
+  hex(0xc3a6ff),
+];
 const FAILED = hex(0xff8a80);
 /** The cache share in the line under the field, when it is low. */
 const CACHE_LOW = hex(0xff5f57);
@@ -179,17 +205,18 @@ const GLOW_BRIGHT_BLUR = 14;
 const GLOW_DIM_ALPHA = 0.15;
 const GLOW_DIM_BLUR = 4;
 const SHEEN: Transition = { durationMs: SHEEN_MS, plays: "forever" };
-/** How long after every band of light's moment the band crosses the
- * empty field: after the band has crossed the home screen's icons, one
- * after another, which with the six icons the system comes with is the
- * launcher's SHINE_STAGGER_MS of 80 ms five times and a sweep of 350
- * ms, 750 ms, rounded up. Picked for that order; the system UI does not
- * know how many icons there are. */
+/** How long after every band of light's moment the rainbow slides
+ * through the empty field's placeholder: after the band has crossed the
+ * home screen's icons, one after another, which with the six icons the
+ * system comes with is the launcher's SHINE_STAGGER_MS of 80 ms five
+ * times and a sweep of 350 ms, 750 ms, rounded up. Picked for that
+ * order; the system UI does not know how many icons there are. */
 export const FIELD_SHINE_DELAY_MS = 800;
-/** How long the band takes to cross the field: slower than across an
- * icon, since the field is wider, and far quicker than the sheen, so
- * that it reads as a glint and not as work. Picked by eye. */
-export const FIELD_SHINE_SWEEP_MS = 600;
+/** How long the rainbow takes to cross the placeholder: long enough for
+ * its colors to be seen moving through the letters, and quicker than
+ * the sheen, so that it reads as a glint and not as work. Picked by
+ * eye. */
+export const FIELD_SHINE_SWEEP_MS = 1200;
 const GLOW: Transition = {
   durationMs: GLOW_MS,
   plays: "forever",
@@ -328,6 +355,8 @@ export function doneSteps(done: readonly string[]): string[] {
 export class PromptArea {
   view: PromptView | undefined;
   draft = "";
+  /** Whether the field has the keyboard focus. */
+  focused = false;
   expanded = false;
   refusal: string | undefined;
   /** Whether the conversation was open when the app began to ask its
@@ -564,37 +593,60 @@ export class PromptArea {
             : view.place === "change"
               ? CHANGE_PLACEHOLDER
               : `Ask ${view.app.name}\u2026`;
+    // Waiting for a prompt, empty and without the focus, the
+    // placeholder is a label that a rainbow slides through now and then,
+    // beneath the control, whose own placeholder is then empty.
+    const shimmers =
+      view.state === "idle" && !missing && this.draft === "" && !this.focused;
+    const font = { size: FONT_SIZE };
+    const field = element<Msg>(
+      new TextField<Msg>(this.draft, {
+        id: FIELD_ID,
+        placeholder: shimmers ? "" : placeholder,
+        font,
+        color: TEXT,
+        padding: TEXT_PADDING,
+        onChange: (text) => wrapIn({ kind: "draft", text }),
+        onFocus: (focused) => wrapIn({ kind: "focus", focused }),
+        onSubmit: () => wrapIn({ kind: "submit" }),
+      }),
+      { sizing: { width: "fill", height } },
+    );
+    const words = (label: View<Msg>[], padding: number) =>
+      element<Msg>(
+        new Row({
+          padding: { left: padding, right: padding, top: 0, bottom: 0 },
+          vertical: "center",
+        }),
+        {
+          sizing: { width: "fill", height },
+          style: { pointerTransparent: true },
+          children: label,
+        },
+      );
+    const shimmer = new ShineLabel(placeholder, {
+      font,
+      color: PLACEHOLDER,
+      colors: FIELD_RAINBOW,
+      delayMs: FIELD_SHINE_DELAY_MS,
+      sweepMs: FIELD_SHINE_SWEEP_MS,
+    });
     // Without a key, nothing to type in: the words alone, grayed out.
+    // With one, the label's place is there in every state, so that the
+    // field stays the same field, and keeps the focus, as it comes and
+    // goes.
     const input = missing
-      ? element<Msg>(
-          new Row({
-            padding: {
-              left: MISSING_PADDING,
-              right: MISSING_PADDING,
-              top: 0,
-              bottom: 0,
-            },
-            vertical: "center",
-          }),
-          {
-            sizing: { width: "fill", height },
-            style: { pointerTransparent: true },
-            children: element<Msg>(
-              new Label(placeholder, { font: { size: FONT_SIZE }, color: DIM }),
-            ),
-          },
+      ? words(
+          [element<Msg>(new Label(placeholder, { font, color: DIM }))],
+          MISSING_PADDING,
         )
-      : element<Msg>(
-          new TextField<Msg>(this.draft, {
-            id: FIELD_ID,
-            placeholder,
-            font: { size: FONT_SIZE },
-            color: TEXT,
-            onChange: (text) => wrapIn({ kind: "draft", text }),
-            onSubmit: () => wrapIn({ kind: "submit" }),
-          }),
-          { sizing: { width: "fill", height } },
-        );
+      : element<Msg>(new Stack({ horizontal: "start" }), {
+          sizing: { width: "fill", height },
+          children: [
+            words(shimmers ? [element<Msg>(shimmer)] : [], TEXT_PADDING.x),
+            field,
+          ],
+        });
     const accent = missing ? DIM : hex(view.app.color);
     // The cues are keyed by the state, so that each starts its animation
     // as the state begins; the text field is not, so that it stays the
@@ -644,9 +696,7 @@ export class PromptArea {
     });
     // A band of colors that moves along the field, again and again: the
     // app's color, white, and a violet, fading in and out at its ends.
-    // Or, while it waits for a prompt, empty, the glint now and then.
     const band = Math.round(width * SHEEN_SHARE);
-    const waiting = view.state === "idle" && !missing && this.draft === "";
     const sheen =
       view.state === "working"
         ? element<Msg>(new Stack(), {
@@ -666,15 +716,7 @@ export class PromptArea {
             animate: SHEEN,
             enterFrom: { transform: { translate: [-band, 0, 0] } },
           })
-        : waiting
-          ? element<Msg>(
-              new Shine({
-                delayMs: FIELD_SHINE_DELAY_MS,
-                sweepMs: FIELD_SHINE_SWEEP_MS,
-              }),
-              { sizing: { width: "fill", height } },
-            )
-          : element<Msg>(new Stack(), { sizing: { width: 0, height: 0 } });
+        : element<Msg>(new Stack(), { sizing: { width: 0, height: 0 } });
     // The pill has a mark before the text, inside its rounded end.
     const text =
       view.place === "home"

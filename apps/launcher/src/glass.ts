@@ -5,9 +5,9 @@
 // A lens magnifies the icon's face, a gradient lights the dome and
 // darkens its rim, and every half minute a band of light sweeps across
 // it, from one icon to the next, at the moments when every band of
-// ViewWire's sweeps, the system UI's over its field included, which
-// follows the icons'. The display runs all of it; the app sends nothing
-// while it plays.
+// ViewWire's sweeps, the rainbow through the system UI's field
+// included, which follows the icons'. The display runs all of it; the
+// app sends nothing while it plays.
 
 import { Gloss, type LayerId, type SceneProxy, hex } from "viewwire";
 import { type Metrics, WIDE } from "./layout.ts";

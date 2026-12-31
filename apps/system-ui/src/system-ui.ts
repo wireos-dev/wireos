@@ -335,6 +335,9 @@ export class SystemUi implements App<Msg> {
       case "draft":
         this.prompt.draft = message.text;
         break;
+      case "focus":
+        this.prompt.focused = message.focused;
+        break;
       case "submit": {
         const text = this.prompt.submit();
         if (text !== undefined) {

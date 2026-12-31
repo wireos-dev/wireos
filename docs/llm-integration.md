@@ -85,14 +85,25 @@ answers in the same field**, with no dialog:
 The field says what the agent is doing without words, with animations
 of layers that the display plays on its own clock:
 
-- **While the field waits for a prompt**, empty, with a key, a band of
-  light glints across it every half minute, at the moments when the
-  band crosses the home screen's icons, just after the last, so that
-  the eye finds where to talk to the agent. Every band of ViewWire's
-  sweeps at the same moments, in step with the display's clock
+- **While the field waits for a prompt**, empty, with a key, and
+  without the focus, a rainbow slides through the letters of its
+  placeholder every half minute, "Ask Calendar…" or "Create an app for
+  me…", at the moments when the band of light crosses the home screen's
+  icons, just after the last, so that the eye finds where to talk to
+  the agent. The letters are a window onto the rainbow as it passes
+  behind them, and stay gray around it, so that they read all along.
+  Every band of ViewWire's sweeps at the same moments, in step with the
+  display's clock
   ([ViewWire's design decision 35](https://github.com/wireos-dev/viewwire/blob/main/docs/design-decisions.md#35-an-animation-that-repeats-forever-can-play-in-step-with-the-displays-clock)),
   so the launcher app and the system UI, two processes, need not talk
-  to each other for it. Otherwise nothing moves while the field is idle.
+  to each other for it. The browser draws a field's own placeholder,
+  which no layer can color, so the system UI draws the placeholder
+  then, as ViewWire's `ShineLabel`, a label filled with a moving
+  gradient
+  ([ViewWire's design decision 36](https://github.com/wireos-dev/viewwire/blob/main/docs/design-decisions.md#36-text-can-be-filled-with-a-gradient)),
+  beneath the field, whose own placeholder is empty, and gives it back
+  to the field as the field takes the focus. Otherwise nothing moves
+  while the field is idle.
 - **While the model works**, waiting or streaming, a sheen of a few
   colors, the app's among them, moves along the field, again and again.
 - **While the model waits for the user's reply**, the field glows

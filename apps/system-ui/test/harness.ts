@@ -1,7 +1,7 @@
 // The system UI on the display's real scene, with what stands in for
 // the system.
 
-import { Bench } from "viewwire/testing";
+import { Bench, type DisplayTextField } from "viewwire/testing";
 import type {
   MenuEntry,
   ShortcutModifier,
@@ -103,9 +103,42 @@ export class Harness {
     this.bench.now += 500;
   }
 
-  /** The texts drawn now. */
+  /** The texts drawn now, but the prompt field's placeholder while the
+   * system UI draws it, as the label filled with a rainbow's gradient
+   * that `placeholder` gives. */
   texts(): string[] {
-    return this.bench.texts();
+    return this.bench
+      .draw()
+      .filter((drawn) => drawn.kind === "text" && drawn.gradient === undefined)
+      .map((drawn) => drawn.text ?? "");
+  }
+
+  /** The prompt field's placeholder, if the system UI draws it now
+   * beneath the field, in place of the field's own. */
+  placeholder(): string | undefined {
+    const label = this.bench
+      .draw()
+      .find((drawn) => drawn.kind === "text" && drawn.gradient !== undefined);
+    return label?.text;
+  }
+
+  /** The text field that shows `placeholder`, as its own or with the
+   * system UI's label beneath it, or whose value it is. */
+  field(placeholder: string): DisplayTextField {
+    if (this.placeholder() !== placeholder) {
+      return this.bench.field(placeholder);
+    }
+    const [field, ...more] = this.bench.fields();
+    if (field === undefined || more.length > 0 || field.placeholder !== "") {
+      throw new Error(`no one field beneath ${JSON.stringify(placeholder)}`);
+    }
+    return field;
+  }
+
+  /** Types `value` into the field that `field` names, as `Bench.typeInto`
+   * does. */
+  typeInto(field: string, value: string): void {
+    this.bench.typeInto(this.field(field).layer, value);
   }
 
   /** Presses a key and lets it go. */
