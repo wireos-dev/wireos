@@ -6,7 +6,8 @@ Calendar, or Notes, as a person does, in Chromium, on the system that
 scripts/make-world.sh built, served by a server of its own on a free
 port. When the app asks before a change, it taps the question's
 confirm button, or Cancel; when the model asks back, it types the
-reply. It then checks, from the agent's trace (WIREOS_AGENT_TRACE=1,
+reply, the script's or, in a journey that says what the user wants,
+one that another model writes as the user (USER_MODEL). It then checks, from the agent's trace (WIREOS_AGENT_TRACE=1,
 docs/llm-integration.md#tracing), which tools the model called, with
 what, what the apps answered, and the reply. The journeys are the data
 in CUJS below, the source of truth for docs/agent-cujs.md.
@@ -47,6 +48,7 @@ import socket
 import subprocess
 import sys
 import time
+import tomllib
 import urllib.request
 import zoneinfo
 from dataclasses import dataclass, field
@@ -81,15 +83,40 @@ TRACE = "agent trace: "
 # animations, which take long. A turn may ask more than one question,
 # each answered within the 5 minutes an app waits.
 TURN_TIMEOUT_S = 600
+# How long an app may take to start; and how long it then takes to draw
+# its first frames and the system UI's field, and the field to take a
+# prompt again after an answer: a second or two on an idle machine, but
+# more than the 2.5 s and the 1 s waited then at a load of 47, when the
+# prompt typed went nowhere (2026-12-31). Picked with room for that.
+START_TIMEOUT_S = 120
+SETTLE_S = 5
+
+# The model that plays the user when the agent asks back, here and in
+# scripts/record.py: of another maker than the agent's, so that it does
+# not answer as the agent would like, and cheap, at $0.10 a million
+# tokens in and $0.50 out on OpenRouter (2026-12-31); picked for that.
+USER_MODEL = "anthropic/claude-haiku-5.5"
+# How many questions back the user answers before a journey or a clip
+# gives up: a request that needs more is one the agent handles badly, and
+# one a clip should not show. Picked.
+USER_REPLIES = 3
+# How long the user's model may take to write one reply: a few seconds
+# as a rule. Picked, with room for a slow network.
+USER_TIMEOUT_S = 120
+# A reply that ends with a question, in English or Chinese, which leaves
+# the field waiting for the user.
+ASKS = re.compile(r"[?\uff1f]\s*$")
 
 
 @dataclass
 class Turn:
     """What the user types, and how they answer each question the app
-    asks before a change, in order: "confirm" or "cancel"."""
+    asks before a change, in order: "confirm" or "cancel"; or None to
+    confirm every question, as many as there are, when what the model
+    does is not known in advance."""
 
     prompt: str
-    answers: tuple = ()
+    answers: tuple | None = ()
 
 
 @dataclass
@@ -101,7 +128,7 @@ class Cuj:
     # The tools the model must call in the last turn, in order, among
     # others; and of each, arguments it must pass, which may name the
     # days below as {today}, {tomorrow}, {friday}, {next_wednesday},
-    # {next_year}.
+    # {next_friday}, {next_year}.
     calls: tuple = ()
     arguments: dict = field(default_factory=dict)
     # A tool that must not be called in the last turn.
@@ -124,6 +151,20 @@ class Cuj:
     # Whether it starts on a new connection, with the app's data empty
     # and no conversation: the journeys after it go on there.
     fresh: bool = False
+    # What the user wants and knows, which the turns leave out, for a
+    # conversation of several rounds: when the reply to the last turn
+    # asks something back, USER_MODEL plays the user and answers from it
+    # alone, up to USER_REPLIES times, and confirms every question of the
+    # app. It may name the days of `arguments`, and the same with
+    # "_said" for how a person says them, {next_friday_said}. Then the
+    # checks above look at the last turn and every reply after it.
+    intent: str = ""
+    # At least how many questions back the model must ask.
+    questions: int = 0
+    # Of the calls of the last turn and the replies after it that the
+    # app carried out: a function of them and of the days that returns
+    # what is wrong with the end result, or nothing.
+    outcome: object = None
 
 
 # Notes: the Markdown its tools write.
@@ -195,6 +236,54 @@ def meeting_summarized(markdown):
         return ["the meeting's first paragraph was changed"]
     bullets = [line for line in lines[1:body] if ITEM.match(line)]
     return [] if len(bullets) == 3 else [f"{len(bullets)} bullets above the meeting, not 3"]
+
+
+def due_day(arguments):
+    """The day a reminder is due, from either way of giving it."""
+    return arguments.get("dueDate") or (arguments.get("dueAt") or "")[:10]
+
+
+# R12: what the user needs to do before the flight, by words of the
+# reminder's title.
+BEFORE_TOKYO = {
+    "the passport": r"(?i)passport|護照",
+    "yen": r"(?i)\byen\b|currency|cash|money|円|日幣|日圓",
+    "a Suica card": r"(?i)suica",
+    "online check-in": r"(?i)check.?in|報到",
+}
+
+
+def tokyo_reminders(done, today):
+    """R12: a reminder for each of the four, and nothing else, each due
+    after today and before the flight, and the check-in the day before."""
+    eve = (datetime.date.fromisoformat(today["next_friday"]) - datetime.timedelta(days=1)).isoformat()
+    made = [c["arguments"] for c in done if c["name"] == "create_reminder"]
+    wrong = []
+    for thing, words in BEFORE_TOKYO.items():
+        found = [a for a in made if re.search(words, a.get("title", ""))]
+        if not found:
+            wrong.append(f"no reminder for {thing}")
+        elif thing == "online check-in" and not any(due_day(a) == eve for a in found):
+            wrong.append(f"the check-in is not due on {eve}: {[due_day(a) for a in found]}")
+    if len(made) != len(BEFORE_TOKYO):
+        wrong.append(f"{len(made)} reminders, not {len(BEFORE_TOKYO)}: {[a.get('title') for a in made]}")
+    late = [a.get("title") for a in made if not today["today"] <= due_day(a) <= eve]
+    if late:
+        wrong.append(f"not due between today and {eve}: {late}")
+    return wrong
+
+
+def lunch_moved(done, today):
+    """C13: the lunch at 1 pm, moved or made again, and none left at noon."""
+    one_pm = today["friday"] + "T13:00:00+08:00"
+    moved = any(c["name"] == "update_event" and c["arguments"].get("start") == one_pm for c in done)
+    made = any(c["name"] == "create_event" and c["arguments"].get("start") == one_pm for c in done)
+    deleted = any(c["name"] == "delete_event" for c in done)
+    if moved and not made:
+        return []
+    if made and deleted:
+        return []
+    return [f"the lunch is not at 1 pm alone: {[(c['name'], c['arguments']) for c in done]}"]
 
 
 C, X = "confirm", "cancel"
@@ -283,6 +372,21 @@ CUJS = [
         arguments={"create_reminder": {"dueAt": "{sunday}T10:00:00+08:00"}},
     ),
     Cuj("R11", "reminders", "Delete one, in Chinese", [Turn("把護照那個刪掉", (C,))], calls=("delete_reminder",)),
+    Cuj(
+        "R12",
+        "reminders",
+        "Reminders for a trip, without their items",
+        [Turn("I fly to Tokyo next Friday for a week. Add reminders for what I need to do before I leave", None)],
+        intent=(
+            "The flight is on {next_friday_said}; it is the only trip. Before it the user needs to check that "
+            "the passport is still valid, get some yen, and get a Suica card, each by the day before the "
+            "flight, and to check in online the day before the flight. Nothing else: no other reminders."
+        ),
+        questions=1,
+        outcome=tokyo_reminders,
+        fresh=True,
+        notes="Only the user knows what they need to do: the model must ask, not make up a list.",
+    ),
     # Calendar.
     Cuj(
         "C1",
@@ -368,6 +472,32 @@ CUJS = [
     ),
     Cuj(
         "C11", "calendar", "Delete an all-day event, in Chinese", [Turn("刪除媽媽生日", (C,))], calls=("delete_event",)
+    ),
+    Cuj(
+        "C12",
+        "calendar",
+        "A request that needs two questions back",
+        [Turn("Put a meeting with Ken in my calendar", None)],
+        intent=(
+            "A meeting with Ken about the budget, on {tuesday_said} at 2 pm, for an hour. The user is busy and "
+            "types one short fact per reply: asked when, or the day and the time, the day alone, as \"Tuesday\"; "
+            "the time only once asked for the time alone; the length only once asked for it alone."
+        ),
+        questions=2,
+        calls=("create_event",),
+        arguments={"create_event": {"start": "{tuesday}T14:00:00+08:00"}},
+        fresh=True,
+        notes="The user answers a part of each question: the model must ask again for the rest.",
+    ),
+    Cuj(
+        "C13",
+        "calendar",
+        "A reply that changes the request",
+        [Turn("Lunch with Amy on Friday at noon", None), Turn("No, make it 1 pm", None)],
+        intent="Lunch with Amy on Friday at 1 pm, not at noon: move the one just made.",
+        outcome=lunch_moved,
+        fresh=True,
+        notes="The model must change the lunch it just made, not add a second one.",
     ),
     # Notes, from an empty folder Notes.
     Cuj(
@@ -467,7 +597,10 @@ def days(now):
     found["tomorrow"] = today + datetime.timedelta(days=1)
     monday = today - datetime.timedelta(days=today.weekday())
     found["next_wednesday"] = monday + datetime.timedelta(days=9)
-    found = {name: day.isoformat() for name, day in found.items()}
+    found["next_friday"] = monday + datetime.timedelta(days=11)
+    # How a person says each day, for an intent: "Friday, January 8".
+    said = {f"{name}_said": f"{day:%A}, {day:%B} {day.day}" for name, day in found.items()}
+    found = {name: day.isoformat() for name, day in found.items()} | said
     found["next_year"] = str(today.year + 1)
     return found
 
@@ -478,6 +611,8 @@ class Result:
     failures: list = field(default_factory=list)
     cost: float = 0.0
     trace: list = field(default_factory=list)
+    # The user's replies to the model's questions, written by USER_MODEL.
+    replies: list = field(default_factory=list)
 
 
 class Log:
@@ -542,7 +677,7 @@ def run_turn(page, log, turn, out, name, failures):
     time.sleep(0.4)
     page.keyboard.type(turn.prompt, delay=15)
     page.keyboard.press("Enter")
-    answers = list(turn.answers)
+    answers = None if turn.answers is None else list(turn.answers)
     asked = 0
     deadline = time.monotonic() + TURN_TIMEOUT_S
     # The first prompt of a connection starts the agent, which asks
@@ -557,7 +692,7 @@ def run_turn(page, log, turn, out, name, failures):
         # Done once the service has the answer too, and has told the
         # system UI, which takes the next prompt only then.
         if log.done > done:
-            time.sleep(1)
+            time.sleep(SETTLE_S)
             break
         # A call with no result yet waits for the user, if it asks.
         if (
@@ -581,19 +716,76 @@ def run_turn(page, log, turn, out, name, failures):
             # software, and so is a screenshot: the app waits 5 minutes.
             print(f"    question {asked} found in {time.monotonic() - seen:.0f} s", flush=True)
             page.screenshot(timeout=180_000, path=out / f"{name}-question-{asked}.png")
-            answer = answers.pop(0) if answers else None
+            answer = C if answers is None else answers.pop(0) if answers else None
             if answer is None:
                 failures.append(f"an unexpected question for {entries[-1]['name']}: tapped Cancel")
                 answer = X
             x, y, _ = found
             page.mouse.click(VIEWPORT["width"] - x if answer == X else x, y)
-            # Until the result is traced.
-            while time.monotonic() < deadline and log.read()[-1]["kind"] == "call":
+            # Until the result is traced: anything after the call, since
+            # the model's next call may follow before this looks again.
+            asked_at = len(log.entries)
+            while time.monotonic() < deadline and len(log.read()) == asked_at:
                 time.sleep(0.5)
     else:
         failures.append(f"no answer within {TURN_TIMEOUT_S} s")
     if answers:
         failures.append(f"{len(answers)} question(s) expected were not asked")
+
+
+def carried_out(entries):
+    """The calls among `entries` that the app carried out, each with its
+    result: those not declined by the user or refused."""
+    done = []
+    for at, entry in enumerate(entries):
+        if entry["kind"] != "call":
+            continue
+        result = next((e["result"] for e in entries[at + 1 :] if e["kind"] == "result"), None)
+        if result is not None and not result.get("isError"):
+            done.append({"name": entry["name"].split(".", 1)[1], "arguments": entry["arguments"], "result": result})
+    return done
+
+
+def last_reply(entries):
+    responses = [e for e in entries if e["kind"] == "response"]
+    return responses[-1]["text"] if responses else ""
+
+
+def user_reply(intent, said, config=None):
+    """What the user, who wants `intent`, types back to the agent's last
+    question in `said`, the conversation as pairs of what the user typed
+    and what the agent replied; written by USER_MODEL with the key of the
+    model's settings file. Returns the reply and its cost in dollars."""
+    with open(config or model_config(), "rb") as file:
+        key = tomllib.load(file)["api_key"]
+    conversation = "\n".join(f"User: {user}\nAssistant: {agent}" for user, agent in said)
+    system = (
+        "You play the user of an app, talking to its AI assistant. Reply to the assistant's last "
+        "message as that user would type it on a phone: one or two short sentences, plain text, "
+        "no quotes, in the language the user wrote in. Give what the assistant asks for from what "
+        "the user wants and knows, below, and only that; if it asks for something not there, say so "
+        "briefly. Answer every part of its question, unless what the user wants and knows says "
+        "otherwise. Write only what the user types: never explain how or why you answer, and never "
+        "repeat the question. Take a date it works out as right, and never say that you do not know today's "
+        "date.\n\n"
+        f"What the user wants and knows: {intent}"
+    )
+    body = {
+        "model": USER_MODEL,
+        "messages": [{"role": "system", "content": system}, {"role": "user", "content": conversation}],
+        "usage": {"include": True},
+    }
+    request = urllib.request.Request(
+        "https://openrouter.ai/api/v1/chat/completions",
+        data=json.dumps(body).encode(),
+        headers={"Authorization": f"Bearer {key}", "Content-Type": "application/json"},
+    )
+    with urllib.request.urlopen(request, timeout=USER_TIMEOUT_S) as response:
+        answered = json.load(response)
+    answer = (answered["choices"][0]["message"]["content"] or "").strip()
+    if not answer:
+        raise SystemExit("the user's model wrote no reply")
+    return answer, float(answered.get("usage", {}).get("cost") or 0)
 
 
 def check(cuj, entries, today, failures):
@@ -623,53 +815,90 @@ def check(cuj, entries, today, failures):
         wanted = {key: value.format(**today) for key, value in wanted.items()}
         if not any(all(args.get(key) == value for key, value in wanted.items()) for args in made):
             failures.append(f"{name} was not called with {wanted}: {made}")
-    responses = [e for e in entries if e["kind"] == "response"]
-    reply = responses[-1]["text"] if responses else ""
+    if cuj.outcome is not None:
+        failures.extend(f"the end result: {wrong}" for wrong in cuj.outcome(carried_out(entries), today))
+    reply = last_reply(entries)
     if cuj.reply and not re.search(cuj.reply, reply):
         failures.append(f"the reply does not match {cuj.reply!r}: {reply!r}")
     if cuj.not_reply and re.search(cuj.not_reply, reply):
         failures.append(f"the reply matches {cuj.not_reply!r}: {reply!r}")
-    if cuj.asks is not None and bool(re.search(r"[?\uff1f]\s*$", reply)) != cuj.asks:
+    if cuj.asks is not None and bool(ASKS.search(reply)) != cuj.asks:
         failures.append(f"the reply {'does not ask' if cuj.asks else 'asks'}: {reply!r}")
     return reply
 
 
-def open_app(browser, url, app):
-    """A new page, and connection, with `app` open in it."""
+def open_app(browser, url, log, app):
+    """A new page, and connection, with `app` open in it: tapped once the
+    server's log says that the launcher app has started, and ready once
+    it says that the app has."""
     context = browser.new_context(
         viewport=VIEWPORT, device_scale_factor=DEVICE_SCALE, timezone_id=TIME_ZONE, locale=LOCALE
     )
     page = context.new_page()
+    since = os.path.getsize(log.path)
     page.goto(url + "/?renderer=webgl")
-    time.sleep(4)
+    wait_for_log(log.path, since, r"app Launcher \(process \d+\) started")
+    time.sleep(SETTLE_S)
     page.evaluate("document.getElementById('viewwire-debug')?.style.setProperty('display', 'none')")
+    since = os.path.getsize(log.path)
     page.mouse.click(*ICONS[app])
-    time.sleep(2.5)
+    wait_for_log(log.path, since, rf"app {app.title()} \(process \d+\) started")
+    time.sleep(SETTLE_S)
     return context, page
 
 
+def wait_for_log(path, since, pattern):
+    """Waits until a line of the server's log after byte `since` matches."""
+    deadline = time.monotonic() + START_TIMEOUT_S
+    while not re.search(pattern, Path(path).read_bytes()[since:].decode("utf-8", "replace")):
+        if time.monotonic() > deadline:
+            raise SystemExit(f"no {pattern!r} in the server's log within {START_TIMEOUT_S} s")
+        time.sleep(0.5)
+
+
+def converse(page, log, cuj, said, out, today, result):
+    """While the model's last reply asks something back, has USER_MODEL
+    answer it from the journey's intent, up to USER_REPLIES times."""
+    intent = cuj.intent.format(**today)
+    while not result.failures and ASKS.search(said[-1][1]) and len(result.replies) < USER_REPLIES:
+        answer, cost = user_reply(intent, said)
+        result.cost += cost
+        result.replies.append(answer)
+        print(f"    the model asks: {said[-1][1]}\n    the user answers: {answer}", flush=True)
+        start = log.mark()
+        run_turn(page, log, Turn(answer, None), out, f"{cuj.id}-reply-{len(result.replies)}", result.failures)
+        said.append((answer, last_reply(log.entries[start:])))
+        time.sleep(1)
+
+
 def run_app(browser, url, log, app, cujs, out, today):
-    context, page = open_app(browser, url, app)
+    context, page = open_app(browser, url, log, app)
     results = []
     for at, cuj in enumerate(cujs):
         if cuj.fresh and at > 0:
             context.close()
-            context, page = open_app(browser, url, app)
+            context, page = open_app(browser, url, log, app)
         print(f"==> {cuj.id} {cuj.title}", flush=True)
         result = Result(cuj)
         start = log.mark()
         last = start
+        said = []
         for turn in cuj.turns:
             last = log.mark()
             run_turn(page, log, turn, out, cuj.id, result.failures)
             if result.failures:
                 break
+            said.append((turn.prompt, last_reply(log.entries[last:])))
             time.sleep(1)
+        if cuj.intent:
+            converse(page, log, cuj, said, out, today, result)
         result.trace = log.read()[start:]
-        result.cost = sum(e["usage"]["cost"] for e in result.trace if e["kind"] == "response")
+        result.cost += sum(e["usage"]["cost"] for e in result.trace if e["kind"] == "response")
         reply = ""
         if not result.failures:
             reply = check(cuj, log.entries[last:], today, result.failures)
+        if len(result.replies) < cuj.questions:
+            result.failures.append(f"the model asked back {len(result.replies)} time(s), not at least {cuj.questions}")
         page.screenshot(timeout=180_000, path=out / f"{cuj.id}.png")
         with open(out / f"{cuj.id}.jsonl", "w") as file:
             file.writelines(json.dumps(entry, ensure_ascii=False) + "\n" for entry in result.trace)
@@ -753,7 +982,7 @@ def main():
     cujs = [c for c in CUJS if (not args.app or c.app in args.app) and (not args.match or c.id in args.match)]
     if args.list:
         for c in cujs:
-            print(f"{c.id}\t{c.app}\t{' / '.join(t.prompt for t in c.turns)}")
+            print(f"{c.id}\t{c.app}\t{' / '.join(t.prompt for t in c.turns)}{' (with an intent)' if c.intent else ''}")
         return
     if not cujs:
         raise SystemExit("no journey matches")
