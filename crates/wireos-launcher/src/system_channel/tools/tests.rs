@@ -36,16 +36,15 @@ fn answer(id: &Value, result: Value) -> AppResponse {
     }
 }
 
+fn discover_with(apps: &[ToolApp], relay: &mut Relay, now: Instant) -> Steps {
+    let message = json!({"jsonrpc": "2.0", "id": "a", "method": "server/discover", "params": {"_meta": meta()}});
+    relay.request(message.to_string().as_bytes(), apps, now)
+}
+
 #[test]
-fn discover_is_answered_by_the_service() {
+fn discover_without_apps_is_answered_by_the_service() {
     let mut relay = Relay::new();
-    let steps = ask(
-        &mut relay,
-        json!("a"),
-        "server/discover",
-        json!({"_meta": meta()}),
-        Instant::now(),
-    );
+    let steps = discover_with(&[], &mut relay, Instant::now());
     assert!(steps.to_apps.is_empty());
     let response = parsed(&steps.response.unwrap());
     assert_eq!(response["id"], "a");
@@ -53,10 +52,96 @@ fn discover_is_answered_by_the_service() {
         response["result"]["supportedVersions"],
         json!([PROTOCOL_VERSION])
     );
+    assert_eq!(response["result"]["instructions"], INSTRUCTIONS);
     assert_eq!(
         response["result"]["_meta"][SERVER_INFO_KEY]["name"],
         "wireos"
     );
+}
+
+#[test]
+fn the_instructions_of_the_one_app_in_scope_are_passed_on_as_they_came() {
+    let mut relay = Relay::new();
+    let steps = discover_with(&[CALENDAR], &mut relay, Instant::now());
+    assert!(steps.response.is_none());
+    let [to] = steps.to_apps.as_slice() else {
+        panic!("one message");
+    };
+    assert_eq!(to.index, 3);
+    let sent = parsed(&to.message);
+    assert_eq!(sent["method"], "server/discover");
+    assert_eq!(sent["params"]["_meta"], meta());
+    let result = json!({"instructions": "Look the day up first.", "capabilities": {}});
+    let response = parsed(
+        &relay
+            .response(3, answer(&sent["id"], result))
+            .unwrap()
+            .unwrap(),
+    );
+    assert_eq!(response["id"], "a");
+    assert_eq!(response["result"]["instructions"], "Look the day up first.");
+    // The service's own, not the app's.
+    assert_eq!(response["result"]["capabilities"], json!({"tools": {}}));
+    assert_eq!(
+        response["result"]["_meta"][SERVER_INFO_KEY]["name"],
+        "wireos"
+    );
+    assert!(!relay.is_waiting());
+}
+
+#[test]
+fn an_app_without_instructions_gives_none() {
+    let mut relay = Relay::new();
+    let steps = discover_with(&[CALENDAR], &mut relay, Instant::now());
+    let sent = parsed(&steps.to_apps[0].message);
+    let result = json!({"instructions": 42});
+    let response = parsed(
+        &relay
+            .response(3, answer(&sent["id"], result))
+            .unwrap()
+            .unwrap(),
+    );
+    assert!(response["result"].get("instructions").is_none());
+}
+
+#[test]
+fn the_instructions_of_several_apps_follow_the_services_under_their_programs() {
+    let mut relay = Relay::new();
+    let now = Instant::now();
+    let steps = discover_with(&[CALENDAR, NOTES], &mut relay, now);
+    let sent: Vec<Value> = steps.to_apps.iter().map(|to| parsed(&to.message)).collect();
+    let notes = json!({"instructions": "Read long notes in parts."});
+    assert_eq!(relay.response(5, answer(&sent[1]["id"], notes)), Ok(None));
+    let calendar = json!({"instructions": "Look the day up first."});
+    let response = parsed(
+        &relay
+            .response(3, answer(&sent[0]["id"], calendar))
+            .unwrap()
+            .unwrap(),
+    );
+    assert_eq!(
+        response["result"]["instructions"],
+        format!(
+            "{INSTRUCTIONS}\n\nThe tools of calendar: Look the day up first.\n\nThe tools of notes: Read long notes in parts."
+        )
+    );
+}
+
+#[test]
+fn discover_is_answered_without_an_app_that_does_not_answer() {
+    let mut relay = Relay::new();
+    let now = Instant::now();
+    let steps = discover_with(&[CALENDAR, NOTES], &mut relay, now);
+    let sent = parsed(&steps.to_apps[1].message);
+    let notes = json!({"instructions": "Read long notes in parts."});
+    assert_eq!(relay.response(5, answer(&sent["id"], notes)), Ok(None));
+    let responses = relay.expire(now + ANSWER_WITHIN);
+    let response = parsed(&responses[0]);
+    assert_eq!(
+        response["result"]["instructions"],
+        format!("{INSTRUCTIONS}\n\nThe tools of notes: Read long notes in parts.")
+    );
+    assert!(relay.stopped(3, now).is_empty());
 }
 
 #[test]

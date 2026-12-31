@@ -350,6 +350,35 @@ fn the_system_ui_is_told_while_the_app_asks_its_user() {
 }
 
 #[test]
+fn a_prompt_is_given_the_instructions_of_its_app_alone() {
+    let mut prompting = Prompting::new(Some(model()));
+    prompting.harness.open("calendar");
+    let mut calendar = prompting.harness.start.channel_of("calendar");
+    prompting.prompt("Lunch");
+    let mut agent = prompting.harness.start.agent();
+    let first = arrived(&mut prompting.harness, &mut agent);
+    let prompt = first[1]["params"]["prompt"].as_u64().unwrap();
+    let meta = json!({PROMPT_KEY: prompt, "io.modelcontextprotocol/clientCapabilities": {}});
+    let discover =
+        json!({"jsonrpc": "2.0", "id": 7, "method": "server/discover", "params": {"_meta": meta}});
+    agent.send(discover.to_string().as_bytes());
+    let asked = arrived(&mut prompting.harness, &mut calendar);
+    assert_eq!(asked[0]["method"], "server/discover");
+    assert!(asked[0]["params"]["_meta"].get(PROMPT_KEY).is_none());
+    // No other app is asked, or started to be.
+    assert!(prompting.harness.start.of("notes").is_empty());
+    let result = json!({"instructions": "Look the day up first."});
+    let answer = json!({"jsonrpc": "2.0", "id": asked[0]["id"], "result": result});
+    calendar.send(answer.to_string().as_bytes());
+    let discovered = arrived(&mut prompting.harness, &mut agent);
+    assert_eq!(discovered[0]["id"], 7);
+    assert_eq!(
+        discovered[0]["result"]["instructions"],
+        "Look the day up first."
+    );
+}
+
+#[test]
 fn an_agent_that_stops_fails_its_prompts_and_is_started_again() {
     let mut prompting = Prompting::new(Some(model()));
     prompting.harness.open("calendar");

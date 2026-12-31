@@ -4,9 +4,11 @@
 //! The agent's requests come here, and here they become the requests the
 //! service sends to the apps on their system channels: `tools/list` to
 //! every app with the permission `tools`, whose tools are merged into
-//! one list, each name prefixed with the app's program and a dot, and a
-//! `tools/call` to the app the tool's name begins with, under the app's
-//! own name for it. The apps' responses come back here, and become the
+//! one list, each name prefixed with the app's program and a dot;
+//! `server/discover` to the same apps, whose `instructions`, how to use
+//! their tools, are passed on (design decision 41); and a `tools/call`
+//! to the app the tool's name begins with, under the app's own name for
+//! it. The apps' responses come back here, and become the
 //! agent's. Nothing here reads, writes, or starts an app: the service
 //! does, with what [`Relay`] says.
 //!
@@ -143,6 +145,14 @@ enum Waiting {
     /// The tools of the apps that have not answered `tools/list` yet,
     /// and those of the apps that have.
     List { apps: Vec<usize>, tools: Vec<Value> },
+    /// The apps that have not answered `server/discover` yet, how many
+    /// were asked, and the instructions of those that have answered,
+    /// with their entry and program.
+    Discover {
+        apps: Vec<usize>,
+        asked: usize,
+        instructions: Vec<(usize, &'static str, String)>,
+    },
     /// The answer of the app the tool is of.
     Call,
 }
@@ -267,7 +277,7 @@ impl Relay {
             }
         };
         match method.as_str() {
-            "server/discover" => Steps::respond(discover(&id)),
+            "server/discover" => self.discover(id, params, apps, now),
             "tools/list" => self.list(id, params, apps, now),
             "tools/call" => self.call(id, params, apps, now),
             _ => Steps::respond(error(&id, METHOD_NOT_FOUND, "unknown method")),
@@ -335,6 +345,34 @@ impl Relay {
         let to_apps = apps
             .iter()
             .map(|&app| self.send(app, "tools/list", &params, request))
+            .collect();
+        Steps {
+            to_apps,
+            response: None,
+        }
+    }
+
+    /// Asks every app in `apps` for its instructions, which the agent is
+    /// answered with once all have answered or the time is up.
+    fn discover(
+        &mut self,
+        id: Value,
+        params: Map<String, Value>,
+        apps: &[ToolApp],
+        now: Instant,
+    ) -> Steps {
+        if apps.is_empty() {
+            return Steps::respond(discovered(&id, 0, Vec::new()));
+        }
+        let waiting = Waiting::Discover {
+            apps: apps.iter().map(|app| app.index).collect(),
+            asked: apps.len(),
+            instructions: Vec::new(),
+        };
+        let request = self.wait(id, waiting, now + ANSWER_WITHIN);
+        let to_apps = apps
+            .iter()
+            .map(|&app| self.send(app, "server/discover", &params, request))
             .collect();
         Steps {
             to_apps,
@@ -420,6 +458,24 @@ impl Relay {
                 }
                 apps.is_empty()
             }
+            Waiting::Discover {
+                apps, instructions, ..
+            } => {
+                apps.retain(|&waiting| waiting != index);
+                match response.answer {
+                    Answer::Result(ref result) => {
+                        if let Some(text) = result.get("instructions").and_then(Value::as_str)
+                            && !text.trim().is_empty()
+                        {
+                            instructions.push((index, sent.program, text.to_owned()));
+                        }
+                    }
+                    Answer::Error(_) => {
+                        eprintln!("{} did not answer server/discover", sent.program)
+                    }
+                }
+                apps.is_empty()
+            }
         };
         if !done {
             return Ok(None);
@@ -435,6 +491,11 @@ impl Relay {
                 }
             },
             Waiting::List { tools, .. } => listed(&pending.id, tools),
+            Waiting::Discover {
+                asked,
+                instructions,
+                ..
+            } => discovered(&pending.id, asked, instructions),
         }))
     }
 
@@ -464,6 +525,11 @@ impl Relay {
             });
             responses.push(match pending.waiting {
                 Waiting::List { tools, .. } => listed(&pending.id, tools),
+                Waiting::Discover {
+                    asked,
+                    instructions,
+                    ..
+                } => discovered(&pending.id, asked, instructions),
                 Waiting::Call => error(
                     &pending.id,
                     INTERNAL_ERROR,
@@ -490,7 +556,9 @@ impl Relay {
             let Some(pending) = self.pending.get_mut(&request) else {
                 continue;
             };
-            if let Waiting::List { apps, .. } = &mut pending.waiting {
+            if let Waiting::List { apps, .. } | Waiting::Discover { apps, .. } =
+                &mut pending.waiting
+            {
                 apps.retain(|&waiting| waiting != index);
                 if !apps.is_empty() {
                     continue;
@@ -503,15 +571,39 @@ impl Relay {
     }
 }
 
-/// The response to `server/discover`, which the service answers itself.
-fn discover(id: &Value) -> Vec<u8> {
-    let result = json!({
+/// What the service says of its tools when it stands for several apps,
+/// or none.
+const INSTRUCTIONS: &str =
+    "The tools of the apps of WireOS. Each tool's name begins with its app's.";
+
+/// The response to `server/discover`, for `asked` apps, with the
+/// `instructions` of those that gave any. For one app, its
+/// instructions are passed on as they came, so that the service, scoped
+/// to one app, is that app's MCP server to the agent; for several, each
+/// app's follow the service's own, under its program.
+fn discovered(id: &Value, asked: usize, mut instructions: Vec<(usize, &str, String)>) -> Vec<u8> {
+    instructions.sort_by_key(|&(index, _, _)| index);
+    let text = if asked == 1 {
+        instructions.pop().map(|(_, _, text)| text)
+    } else {
+        let apps = instructions
+            .iter()
+            .map(|(_, program, text)| format!("\n\nThe tools of {program}: {text}"));
+        Some(
+            std::iter::once(INSTRUCTIONS.to_owned())
+                .chain(apps)
+                .collect(),
+        )
+    };
+    let mut result = json!({
         "supportedVersions": [PROTOCOL_VERSION],
         "capabilities": {"tools": {}},
-        "instructions": "The tools of the apps of WireOS. Each tool's name begins with its app's.",
         "ttlMs": TOOLS_TTL_MS,
         "cacheScope": "private",
     });
+    if let Some(text) = text {
+        result["instructions"] = Value::String(text);
+    }
     let Value::Object(result) = result else {
         unreachable!("an object")
     };

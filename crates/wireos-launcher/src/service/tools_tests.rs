@@ -200,9 +200,19 @@ fn an_app_cannot_call_the_area_tools() {
 }
 
 #[test]
-fn discover_needs_no_app() {
+fn discover_asks_the_apps_for_their_instructions() {
     let mut harness = harness();
-    let responses = ask(&mut harness, 1, "server/discover", json!({"_meta": meta()}));
-    assert_eq!(responses[0]["result"]["capabilities"], json!({"tools": {}}));
-    assert!(harness.start.of("calendar").is_empty());
+    assert!(ask(&mut harness, 1, "server/discover", json!({"_meta": meta()})).is_empty());
+    for (program, text) in [("calendar", "Look the day up."), ("notes", "")] {
+        let mut app = harness.start.channel_of(program);
+        let asked = app.received();
+        assert_eq!(asked[0]["method"], "server/discover");
+        let result = json!({"instructions": text});
+        let answer = json!({"jsonrpc": "2.0", "id": asked[0]["id"], "result": result});
+        app.send(answer.to_string().as_bytes());
+    }
+    let responses = responses(&mut harness);
+    let instructions = responses[0]["result"]["instructions"].as_str().unwrap();
+    assert!(instructions.ends_with("\n\nThe tools of calendar: Look the day up."));
+    assert!(!instructions.contains("notes"), "{instructions}");
 }
