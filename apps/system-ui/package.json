@@ -1,7 +1,7 @@
 {
   "name": "system-ui",
   "description": "The system UI: what WireOS draws over every app, such as the menu of the app in front.",
-  "version": "0.9.1",
+  "version": "0.9.2",
   "private": true,
   "type": "module",
   "license": "MIT",

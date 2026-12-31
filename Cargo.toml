@@ -7,7 +7,7 @@ members = ["crates/*"]
 exclude = ["world", "out"]
 
 [workspace.package]
-version = "0.9.1"
+version = "0.9.2"
 edition = "2024"
 license = "MIT"
 repository = "https://github.com/wireos-dev/wireos"
