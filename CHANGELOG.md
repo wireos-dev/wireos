@@ -38,6 +38,9 @@ one-line summary.
   along. All the bands sweep in step with the display's clock, so an
   icon made again, such as after a folder closes, no longer starts its
   own band anew.
+- Calendar's glossy "+" button glints at the same moment as the
+  rainbow through the field under it, after the home screen's icons,
+  instead of at the moment of the first icon.
 - The server keeps the home screen's background photo on disk, so
   that a restart does not download its 11 MB again, and starts with it
   while Wikimedia Commons cannot be reached: in `/var/cache/wireos`,
