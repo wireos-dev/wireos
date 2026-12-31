@@ -1372,6 +1372,74 @@ def _(e):
     e.expect("# T\n## abc\nd")
 
 
+@scenario("typing at once after a toolbar command", variants=("mouse", "touch", "slow"))
+def _(e):
+    # The keys come before the app has given the editor the focus back:
+    # the display holds them until it does, and then they follow the
+    # command, in order.
+    lines(e, "a")
+    e.tool("heading", settle=False)
+    e.type("bc", settle=False)
+    e.press("Enter", settle=False)
+    e.type("d")
+    e.expect("# T\n## abc\nd")
+
+
+@scenario("a note typed with toolbar taps in between and no wait", variants=TAPS)
+def _(e):
+    # The demo clip's note, which lost the first key after each tap. Not
+    # in the slow variant, and a tool tapped after another waits until the
+    # first gave the editor the focus back: keys typed between two tools
+    # tapped before the first is answered come before the second's
+    # command, as crates/viewwire-web/src/held.rs in ViewWire says.
+    back = "() => document.activeElement === __rt.editor()"
+    e.type("Trip", settle=False)
+    e.press("Enter", settle=False)
+    e.type("Flight ", settle=False)
+    e.tool("bold", settle=False)
+    e.type("Friday", settle=False)
+    e.page.wait_for_function(back)
+    e.tool("bold", settle=False)
+    e.press("Enter", settle=False)
+    e.type("Before I go", settle=False)
+    e.tool("heading", settle=False)
+    e.press("Enter", settle=False)
+    e.type("- Passport", settle=False)
+    e.press("Enter", settle=False)
+    e.type("Charger", settle=False)
+    e.press("Enter", settle=False)
+    e.press("Enter", settle=False)
+    e.type("Packing", settle=False)
+    e.tool("heading", settle=False)
+    e.press("Enter", settle=False)
+    e.page.wait_for_function(back)
+    e.tool("checklist", settle=False)
+    e.type("Jacket", settle=False)
+    e.press("Enter", settle=False)
+    e.type("Camera")
+    e.expect(
+        "# Trip\nFlight **Friday**\n## Before I go\n- Passport\n- Charger\n"
+        "## Packing\n- [ ] Jacket\n- [ ] Camera"
+    )
+
+
+@scenario("typing at once after New Note", variants=("mouse", "touch", "slow"))
+def _(e):
+    # New Note gives the new note's editor the focus, a round trip later:
+    # what is typed before then goes into it.
+    if e.page.evaluate("() => __rt.shown()"):
+        e.tap_at(*BACK)
+        e.settle()
+    # The editor is built once, from the new note's text, before the keys
+    # typed meanwhile go into it.
+    e.rebuilds = e.counted("rebuilds") + 1
+    e.tap_at(*NEW_NOTE)
+    e.type("Trip", settle=False)
+    e.press("Enter", settle=False)
+    e.type("Tokyo")
+    e.expect("# Trip\nTokyo")
+
+
 @scenario("a note closed right after typing", variants=RACES)
 def _(e):
     lines(e, "milk")
