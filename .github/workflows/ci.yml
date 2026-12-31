@@ -88,9 +88,9 @@ jobs:
           done
           XDG_RUNTIME_DIR=/run/user/$(id -u) systemd-run --user --scope --quiet -p Delegate=yes \
             sh -c 'cat /proc/self/cgroup; cat /sys/fs/cgroup$(cut -d: -f3 /proc/self/cgroup)/cgroup.controllers'
-      # The ports are built in the steps after the checks, which may
-      # fail: see there. Until they are built, the tests that start the
-      # Terminal from its image skip themselves, and say so.
+      # The ports are built in the steps after the checks: see there.
+      # Until they are built, the tests that start the Terminal from its
+      # image skip themselves, and say so.
       - name: Build the whole system from source, without the ports
         run: ./scripts/make-world.sh --without-ports
       - name: Check every repository
@@ -122,28 +122,20 @@ jobs:
         run: |
           echo "::warning title=The rich text editor was not tested::scripts/test-rich-text.py failed or could not run; see its step."
           echo "**The rich text editor was not tested**, or a scenario failed: see the step of scripts/test-rich-text.py." >> "$GITHUB_STEP_SUMMARY"
-      # NOT VERIFIED ON THIS RUNNER. A port is built in a container
-      # image with rootless podman, which was tried with podman 5.4 on
-      # Debian 13 only; the runner has an older podman of its own. Until
-      # this step has been seen to pass here, its failure does not fail
-      # the job: the next step says so in the run's summary instead.
-      # Once it passes, remove continue-on-error and the two conditions,
-      # and build the system with the ports above. It builds
+      # A port is built in a container image with rootless podman. This
+      # step was allowed to fail until it had passed on the runner's own
+      # podman, which it did in every run from 2026-12-31 to 2027-01-01;
+      # now a port that does not build fails the job. It builds
       # linux-ports/ghostty, the Terminal, which the tests start; not
       # linux-ports/st, which is kept as the reference and not registered.
-      - name: Build the ports (allowed to fail)
-        id: ports
-        continue-on-error: true
+      # It runs after the checks, which start the Terminal's tests
+      # without its image and skip them, so that a broken port does not
+      # hide the other repositories' results.
+      - name: Build the ports
         run: |
           podman --version
           ./scripts/make-ports.sh linux-ports/ghostty
-      - name: Say that the ports were not built
-        if: steps.ports.outcome != 'success'
-        run: |
-          echo "::warning title=The ports were not built::scripts/make-ports.sh failed, so the Terminal was neither built nor tested in this run."
-          echo "**The ports were not built**, so the Terminal was neither built nor tested in this run." >> "$GITHUB_STEP_SUMMARY"
       - name: Test the Terminal in its image
-        if: steps.ports.outcome == 'success'
         # The tests that start the Terminal from its image, and those of
         # the seccomp filter it runs under.
         run: cargo test -p wireos-launcher --locked -- image terminal seccomp

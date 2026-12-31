@@ -334,7 +334,7 @@ Work on a port itself is in
 - [ ] See that the tests of the resource limits run in CI, where a
   systemd manager for the runner's user is started with lingering: the
   step is allowed to fail, and the tests skip themselves without it. (P2)
-- [ ] Build the ports in CI and fail the job when they do not build:
+- [x] Build the ports in CI and fail the job when they do not build:
   the step is allowed to fail until it has been seen to pass on the
   runner's podman. (P1)
 - [ ] Keep an app's standard output and standard error out of the
@@ -616,7 +616,7 @@ and run on Bun, each built into one executable
   `linux-ports/ghostty`; it now builds `linux-ports/ghostty`, in 4 min
   40 s on the runner on 2026-12-31, and runs the tests of the seccomp
   filter too. (P2)
-- [ ] CI: the ports step has passed on the runner, so make it required:
+- [x] CI: the ports step has passed on the runner, so make it required:
   remove its `continue-on-error` and the two conditions, as its comment
   says. (P2)
 - [x] End-to-end tests of the rich text editor in Chromium and WebKit
