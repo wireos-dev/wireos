@@ -60,15 +60,19 @@ Priorities: `(P1)` next, `(P2)` later, `(P3)` only if time allows,
 - [ ] Run OpenClaw as an app in a container. (P1)
 - [ ] A prompt under an app is a conversation of several rounds: the
   model asks when it lacks what it needs, and the user's reply, and the
-  next, carry on with what was said, up to `MAX_MESSAGES`. It works
-  (R10, C10), but only one question back is tested: write the journeys
-  of [Journeys still to write](docs/agent-cujs.md#journeys-still-to-write)
-  with two questions back and a reply that changes the request, and a
-  request without its items ("Add reminders for what I need to do
-  before I fly to Tokyo"), where a question is right. The demo clip's
-  Reminders scene answers such a question with "Yes, please", which
-  the model cannot act on: answer it with the items. The owner set it
-  P1 on 2026-12-31. (P1)
+  next, carry on with what was said, up to `MAX_MESSAGES`. The journeys
+  R12, C12, and C13 test it with a user played by a model, and the
+  Reminders scene of `scripts/record.py` answers from an intent. On
+  2026-12-31 DeepSeek V4.1 Flash passed them 4, 2 (of 3 with the final
+  check), and 6 times of 6
+  ([Results](docs/agent-cujs.md#2026-12-31-conversations)), not yet
+  reliably. Left: it booked over an event it had made two prompts
+  earlier, and said so only afterwards (C12, 2 of 6); it made up a list
+  instead of asking (R12, 1 of 6); and it set an event's time zone again
+  in a second `update_event`, which the user must save twice (C13, 3 of
+  6). Fix them in the tools or the system prompt for every app, not for
+  these journeys, such as a clash said by `create_event`, then run them
+  again. The owner set it P1 on 2026-12-31. (P1)
 - [ ] On an iPad, bring up the on-screen keyboard for New Note in
   Notes. The app focuses the new note's editor when it hears the tap,
   a round trip later, and iOS's Safari shows its keyboard only for a

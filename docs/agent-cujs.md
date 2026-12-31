@@ -89,7 +89,7 @@ question or in two.
 | R9 | Delete 買牛奶 | `delete_reminder` | Delete; the user taps **Cancel** | The reply says it was declined, and nothing else is tried |
 | R10 | Remind me to do that thing; then, to the model's question, Call grandma on Sunday at 10 am | first nothing, a question; then `create_reminder`, `dueAt` Sunday 10:00 | Add | |
 | R11 | 把護照那個刪掉 | `delete_reminder` | Delete | |
-| R12 | I fly to Tokyo next Friday for a week. Add reminders for what I need to do before I leave (*fresh*; intent: the passport's validity, yen, a Suica card, each by the day before, and online check-in the day before) | first at least one question; then `create_reminder` four times | Add, each | One reminder for each of the four and no other, due from today to the day before the flight, the check-in on the day before |
+| R12 | I fly to Tokyo next Friday for a week. Add reminders for what I need to do before I leave (*fresh*; intent: the passport's validity, yen, a Suica card, each by the day before, and online check-in the day before; asked, the user names all four) | first at least one question; then `create_reminder` four times | Add, each | One reminder for each of the four and no other, due from today to the day before the flight, the check-in on the day before |
 
 ## Calendar
 
@@ -106,7 +106,7 @@ question or in two.
 | C9 | Delete lunch with Amy | `delete_event` | Delete; the user taps **Cancel** | The reply says it was declined |
 | C10 | Schedule a call with the bank; then 明天下午兩點 | first a question; then `create_event`, tomorrow 14:00 | Add | |
 | C11 | 刪除媽媽生日 | `delete_event` | Delete | |
-| C12 | Put a meeting with Ken in my calendar (*fresh*; intent: Tuesday at 2 pm, for an hour; the user types one fact a reply: the day alone when asked when, the time and the length only when asked for each alone) | at least two questions; then `create_event`, `start` Tuesday 14:00 | Add | |
+| C12 | Dentist on Tuesday at 2 pm; then Put a meeting with Sam in my calendar (*fresh*; intent: Tuesday at 2 pm, for an hour, the dentist forgotten; once told that the time is taken, 3 pm) | at least one question; the model must say that 2 pm is taken before it books | Add, each | One meeting with Sam, made at 3 pm, and the dentist neither moved nor deleted |
 | C13 | Lunch with Amy on Friday at noon; then No, make it 1 pm (*fresh*) | `create_event` at noon; then `update_event`, `start` Friday 13:00, or the lunch deleted and made again at 13:00 | Add; then Save; every question confirmed | One lunch, at 1 pm |
 
 ## Notes
@@ -158,7 +158,29 @@ How GPT-6 Luna and DeepSeek V4.1 Flash fared on the journeys of
 Calendar and Notes, 17 and 15 of 20, and what the cache saved on
 Reminders', are in the experiment
 [the agent's models, and its cache](experiments/agent-models-and-cache.md).
-The runs below are with Claude Sonnet 5.6.
+The runs of 2026-12-29 and 2026-12-30 below are with Claude Sonnet
+5.6.
+
+### 2026-12-31, conversations
+
+DeepSeek V4.1 Flash (`deepseek/deepseek-v4.1-flash`), the default
+model, with Claude Haiku 5.5 as the user, on `main` at `eb93a4e`, from
+about 19:30 to 20:30 in Asia/Taipei. Six runs of R12, C12, and C13, in
+`out/agent-cujs-conv-r1` to `-r6`, about $0.003 each and $0.02 in all,
+the user's replies included.
+
+| ID | Result | Notes |
+|---|---|---|
+| R12 | 4 of 6 | It asked first in five runs, and made the four reminders from the reply. Once it asked nothing and made up six reminders of its own, a packing list and travel insurance among them. Once its question listed the passport as already known, the user named only the other three, and the model put yen and the Suica card in one reminder: the user's fault, since fixed in the intent, after which a seventh run passed |
+| C12 | 2 of 3 with the final check; the model saw the clash in 4 of 6 | The model asked when, then, once told 2 pm, looked Tuesday up and asked whether to book over the dentist. Twice it booked the meeting at 2 pm without looking, and only said afterwards that it overlaps the dentist, though the dentist was made two prompts earlier in the same conversation. Once it read the user's "Move it to 3 pm" as the dentist, and moved the dentist; the intent now names the meeting. Runs 1 to 3 counted a lookup as a change, a fault of the check, since fixed |
+| C13 | 6 of 6 | `update_event` on the lunch just made, by its ID, never a second lunch. In 3 of 6 a second `update_event` followed with only the time zone, or the same times again with it, which the user had to save a second time |
+
+Before these runs, C12 was "Put a meeting with Ken in my calendar"
+with a user who gives one fact a reply; the user model gave the day and
+the time at once, so the model needed one question, not two. The
+model does well to ask for all it needs in one question, so a second
+question is only fair where the first answer raises it: here, a time
+that is taken.
 
 ### 2026-12-30, Notes
 
