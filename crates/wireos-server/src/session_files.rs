@@ -220,4 +220,59 @@ mod tests {
         drop(session);
         fs::remove_dir_all(parent).unwrap();
     }
+
+    #[test]
+    fn a_name_is_at_most_six_digits() {
+        let (files, parent) = files();
+        let session = files.create().unwrap();
+        let token = session.url().trim_start_matches("/session/").to_owned();
+        for name in ["123456.png", "1234567.png", ".png", "+1.png", "1.png.png"] {
+            fs::write(session.dir.join(name), PNG_MAGIC).unwrap();
+        }
+        assert!(files.read(&token, "123456.png").is_some());
+        for name in ["1234567.png", ".png", "+1.png", "1.png.png"] {
+            assert!(files.read(&token, name).is_none(), "{name}");
+        }
+        drop(session);
+        fs::remove_dir_all(parent).unwrap();
+    }
+
+    #[test]
+    fn the_directories_are_the_users_alone_and_a_stale_one_is_replaced() {
+        use std::os::unix::fs::PermissionsExt;
+        let (files, parent) = files();
+        fs::write(files.root.join("left-over"), b"x").unwrap();
+        let files = SessionFiles::new(&parent).unwrap();
+        assert!(!files.root.join("left-over").exists());
+        let session = files.create().unwrap();
+        for dir in [&files.root, &session.dir] {
+            let mode = fs::metadata(dir).unwrap().permissions().mode();
+            assert_eq!(mode & 0o777, 0o700, "{}", dir.display());
+        }
+        drop(session);
+        fs::remove_dir_all(parent).unwrap();
+    }
+
+    #[tokio::test]
+    async fn a_picture_is_served_as_a_png_that_is_not_kept_or_sniffed() {
+        let (files, parent) = files();
+        let session = files.create().unwrap();
+        let token = session.url().trim_start_matches("/session/").to_owned();
+        fs::write(session.dir.join("7.png"), PNG_MAGIC).unwrap();
+        let get = |name: &str| {
+            serve(
+                State(files.clone()),
+                UrlPath((token.clone(), name.to_owned())),
+            )
+        };
+        let response = get("7.png").await;
+        assert_eq!(response.status(), StatusCode::OK);
+        let headers = response.headers();
+        assert_eq!(headers[header::CONTENT_TYPE], "image/png");
+        assert_eq!(headers[header::CACHE_CONTROL], "no-store");
+        assert_eq!(headers[header::X_CONTENT_TYPE_OPTIONS], "nosniff");
+        assert_eq!(get("8.png").await.status(), StatusCode::NOT_FOUND);
+        drop(session);
+        fs::remove_dir_all(parent).unwrap();
+    }
 }
