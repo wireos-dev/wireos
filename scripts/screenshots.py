@@ -129,7 +129,7 @@ REVISION_TOLERANCE = 1
 # The home screen as the registry arranges it, in
 # crates/wireos-launcher/src/registry.rs: the apps on it and the folders,
 # in order, and the apps in each folder. An icon is found by its name.
-HOME = ["Calendar", "Reminders", "Notes", "Utilities", "Demo", "Settings"]
+HOME = ["Calendar", "Reminders", "Notes", "Clock", "Weather", "Utilities", "Demo", "Settings"]
 FOLDERS = {"Utilities": ["Calculator", "Terminal"], "Demo": ["Cards", "Controls", "List"]}
 # Where the launcher app puts the middle of the first icon on the home
 # screen, in the viewport above, and the middle of the first row of a
@@ -419,6 +419,19 @@ def key(label):
     return Click(*CALCULATOR_KEYS[label])
 
 
+# Clock's Timer, the last of its tabs below its title.
+CLOCK_TIMER = (377, 129)
+
+
+# The service's question about a host, Allow at the right of its two
+# buttons: PANEL_WIDTH, PANEL_HEIGHT, MARGIN, BUTTON_HEIGHT, and GAP in
+# crates/wireos-launcher/src/net/grant.rs, the panel centered.
+GRANT_ALLOW = (
+    (VIEWPORT["width"] + 380) / 2 - 18 - (380 - 2 * 18 - 12) / 4,
+    (VIEWPORT["height"] + 196) / 2 - 18 - 40 / 2,
+)
+
+
 # The prompt field under an app with tools, at the bottom of the
 # screen: apps/system-ui/src/prompt.ts.
 PROMPT_FIELD = (VIEWPORT["width"] / 2, VIEWPORT["height"] - 26)
@@ -605,6 +618,37 @@ SCENES = {
         *phone_note(SMALL_PHONE_NOTES, SMALL_PHONE_NEW_NOTE),
         Click(*PHONE_FORMATS),
         Wait(800),
+    ],
+    "clock": [Wait(500), *open_app("Clock"), Wait(1500)],
+    "clock-timer": [Wait(500), *open_app("Clock"), Wait(1500), Click(*CLOCK_TIMER), Wait(800)],
+    # Weather asks for its first host, a question the service draws.
+    "weather-asking": [Wait(500), *open_app("Weather"), Wait(1500), Idle(1.0), Wait(700)],
+    # Allowed, Weather fetches from Open-Meteo through the fetcher, over
+    # the real network: the forecast can change between the two
+    # renderers' runs, which then differ.
+    "weather": [
+        Wait(500),
+        *open_app("Weather"),
+        Wait(1500),
+        Idle(1.0),
+        Wait(700),
+        Click(*GRANT_ALLOW),
+        Idle(5.0),
+        Wait(1500),
+    ],
+    # The next hours and the week, scrolled to.
+    "weather-week": [
+        Wait(500),
+        *open_app("Weather"),
+        Wait(1500),
+        Idle(1.0),
+        Wait(700),
+        Click(*GRANT_ALLOW),
+        Idle(5.0),
+        Wait(1500),
+        Move(350, 400),
+        Wheel(0, 400),
+        Wait(1500),
     ],
     # The Settings app as it opens, at the system's own settings, with
     # the models to choose, on a server with no key.
@@ -993,6 +1037,8 @@ FIXED_CLOCK = {
         "phone-calendar-week",
         "phone-prompt-rainbow",
         "desktop-notes",
+        "clock",
+        "clock-timer",
     )
 }
 TIME_ZONE = "Asia/Taipei"
