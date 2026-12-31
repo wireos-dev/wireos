@@ -149,8 +149,13 @@ Chromium and WebKit
 it opens Notes in each browser, on a server of its own on a free port,
 and edits notes as a person does, with the pointer, with touch, with
 the keyboard, and with each message of the WebSocket delayed. It checks
-the Markdown the display gave the app, and the Markdown of the note
-opened again. Playwright's browsers are downloaded once; WebKit needs
+the Markdown the display gave the app, the Markdown of the note opened
+again, and that what the editor draws is what the Markdown says. With
+`--matrix` it also changes every block of the toolbar into every other,
+with a style across
+([ViewWire's document of the commands](https://github.com/wireos-dev/viewwire/blob/main/docs/rich-text-commands.md)),
+which adds two hours or more: run it after a change to what the
+commands do. Playwright's browsers are downloaded once; WebKit needs
 libraries of the system, which `install-deps` installs with `sudo`:
 
 ```sh
@@ -160,6 +165,7 @@ uv run --with playwright scripts/test-rich-text.py               # builds the wo
 uv run --with playwright scripts/test-rich-text.py --no-build    # with out/ as it is
 uv run --with playwright scripts/test-rich-text.py --local --engine webkit -k toolbar
 uv run --with playwright scripts/test-rich-text.py --list        # the scenarios
+uv run --with playwright scripts/test-rich-text.py --no-build --matrix -k "matrix: title" --variant mouse
 ```
 
 CI runs it once a day on main, and in a run started by hand with

@@ -21,6 +21,10 @@ again from one scenario to the next:
   seed, so that a failure happens again with the same seed; in Chromium
   with its CPU slowed down too.
 
+The matrix, every block of the toolbar changed into every other on one
+line and on one of two, with a style across, runs only with --matrix:
+it adds 648 runs in the two browsers to the others, two hours or more.
+
 The system is built with scripts/make-world.sh --without-ports; with
 --local, from the checkouts under world/ as they are. --url tests a
 server that runs already instead, and builds nothing.
@@ -448,17 +452,20 @@ class Scenario:
     # fixed, which the TODO list of ViewWire records: a failure there is
     # reported as known and does not fail the run.
     known: dict = field(default_factory=dict)
+    # Whether it is one of the matrix of blocks, which runs only with
+    # --matrix.
+    matrix: bool = False
 
 
 SCENARIOS: list = []
 
 
-def scenario(name, variants=("mouse",), engines=("chromium", "webkit"), fresh=False, known=None):
+def scenario(name, variants=("mouse",), engines=("chromium", "webkit"), fresh=False, known=None, matrix=False):
     """Registers a scenario, run in each of `variants` in each of
     `engines`."""
 
     def register(run):
-        SCENARIOS.append(Scenario(name, run, tuple(variants), tuple(engines), fresh, known or {}))
+        SCENARIOS.append(Scenario(name, run, tuple(variants), tuple(engines), fresh, known or {}, matrix))
         return run
 
     return register
@@ -1586,7 +1593,7 @@ def matrix_scenario(start, target, style):
     `target`, the style toggled, and the line changed back to `start`;
     after each step, the Markdown and what is drawn are checked."""
 
-    @scenario(f"matrix: {start} to {target}, with {style}", variants=("mouse", "touch", "mac"))
+    @scenario(f"matrix: {start} to {target}, with {style}", variants=("mouse", "touch", "mac"), matrix=True)
     def _(e):
         lines(e, "x y")
         line = Line("body", [("x ", frozenset()), ("y", frozenset())])
@@ -1622,7 +1629,7 @@ def two_lines_scenario(start, target):
     made `start` again together; after each step, the Markdown and what
     is drawn are checked."""
 
-    @scenario(f"two lines: {start}, then {target} on one")
+    @scenario(f"two lines: {start}, then {target} on one", matrix=True)
     def _(e):
         lines(e, "a", "b")
         first, second = Line("body", [("a", frozenset())]), Line("body", [("b", frozenset())])
@@ -1945,6 +1952,11 @@ def main():
     parser.add_argument("--variant", action="append", choices=VARIANTS, help="run only this variant (repeatable)")
     parser.add_argument("-k", dest="match", action="append", help="run only scenarios whose name has this (repeatable)")
     parser.add_argument("--list", action="store_true", help="list the scenarios and their variants")
+    parser.add_argument(
+        "--matrix",
+        action="store_true",
+        help="also run the matrix of every block changed into every other, which takes hours",
+    )
     parser.add_argument("--seed", type=int, default=1, help="seed of the slow variant's delays")
     parser.add_argument("--local", action="store_true", help="build the checkouts under world/ as they are")
     parser.add_argument("--no-build", action="store_true", help="use the existing build in out/")
@@ -1953,7 +1965,10 @@ def main():
     args = parser.parse_args()
 
     scenarios = [
-        s for s in SCENARIOS if not args.match or any(m.lower() in s.name.lower() for m in args.match)
+        s
+        for s in SCENARIOS
+        if (args.matrix or not s.matrix)
+        and (not args.match or any(m.lower() in s.name.lower() for m in args.match))
     ]
     if args.variant:
         scenarios = [
