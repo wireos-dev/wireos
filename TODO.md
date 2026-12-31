@@ -337,7 +337,7 @@ Work on a port itself is in
 - [x] Build the ports in CI and fail the job when they do not build:
   the step is allowed to fail until it has been seen to pass on the
   runner's podman. (P1)
-- [ ] Keep an app's standard output and standard error out of the
+- [x] Keep an app's standard output and standard error out of the
   server's log, or mark and limit them: a shell can write there. (P2)
 - [ ] The clipboard: copy from the Terminal and paste into it. The
   Terminal selects now, but the protocol has no way to reach the
@@ -493,7 +493,7 @@ The home screen of cards
   [design decision 23](docs/design-decisions.md#23-an-apps-system-menu-is-data-and-the-system-ui-draws-it):
   the system UI as an app, the bar kept in the service, the bounds of
   a system menu. Confirmed on 2026-12-29. (P1)
-- [ ] A screenshot scene of the Terminal's system menu in
+- [x] A screenshot scene of the Terminal's system menu in
   `scripts/screenshots.py`; Notes' is the scene `system-menu`. (P2)
 - [x] Frosted glass on an open folder's panel and on the system menu,
   and the launcher's icons drawn with ViewWire's gloss. (P2)

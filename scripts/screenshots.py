@@ -557,6 +557,16 @@ SCENES = {
         Idle(0.5),
         Wait(800),
     ],
+    # The Terminal's system menu at full size, its font size, with the
+    # Terminal dark behind it.
+    "system-menu-terminal": [
+        Wait(500),
+        *open_app("Terminal"),
+        Idle(1.5),
+        Wait(1500),
+        Click(*MENU_BUTTON),
+        Wait(800),
+    ],
     # The Terminal's, dark behind it, in a window made shorter still
     # once the Terminal is open, scrolled partway.
     "system-menu-terminal-short": [
