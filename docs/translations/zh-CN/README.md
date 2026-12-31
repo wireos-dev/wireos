@@ -6,6 +6,11 @@
 
 > 本文译自英文版 README。内容以英文版为准，译文可能落后于英文版。
 
+**整个 AI agent 都是开源的，完全由你掌控。** 它的 prompt、能调用的工具、运行时所在的 sandbox，
+以及编写 app 的 harness，全都在这些 repository 里，采用 MIT 许可证。你可以在自己的 server 上运行
+它们，并自己选择模型：现在可以用 OpenRouter 上的任何模型，之后也可以用 self-hosted 的
+open-weight LLM。
+
 **试用演示：<https://demo.wireos.dev>**。AI agent 在里面有两种用法。WireOS 原生 app
 Calendar、Reminders 和 Notes 下方各有一个提示栏：说出要做什么，例如“周五中午和 Amy
 吃午饭”，agent 就会用这个 app 的工具去做。在主屏幕上用一行字描述你想要的 app，agent 就会
