@@ -9,13 +9,12 @@
 **试用演示：<https://demo.wireos.dev>**。AI agent 在里面有两种用法。WireOS 原生 app
 Calendar、Reminders 和 Notes 下方各有一个提示栏：说出要做什么，例如“周五中午和 Amy
 吃午饭”，agent 就会用这个 app 的工具去做。在主屏幕上用一行字描述你想要的 app，agent 就会
-写出它、构建它，并在沙箱里运行。演示里还有功能完整的终端 Ghostty，移植自 Linux
-世界；计算器；以及几个带实时动画的演示 app。
+写出它、构建它，并在沙箱里运行。
 
 [![WireOS 导览：Calendar 的月、周、日视图，一边输入一边自动成为列表的笔记，以及运行 fastfetch、从系统菜单切换 theme 的 Terminal](https://raw.githubusercontent.com/wireos-dev/media/main/tour-small-v0_7_0-dev.webp)](https://demo.wireos.dev)
 
 > [!WARNING]
-> **WireOS 还处于早期阶段，会有 bug。** 演示和代码都可能出问题，发现了请告诉我们。也欢迎自己动手修复：任何一个 [仓库](https://github.com/wireos-dev) 都欢迎 pull request，如何构建和检查改动请见 [构建与运行](../../building-and-running.md)。
+> **WireOS 还处于早期阶段，会有 bug。** 演示和代码都可能出问题，发现了请告诉我们。也欢迎自己动手修复，如何构建和检查改动请见 [构建与运行](../../building-and-running.md)。
 >
 > [报告 Bug](https://github.com/wireos-dev/wireos/discussions/new?category=bugs) · [建议功能](https://github.com/wireos-dev/wireos/discussions/new?category=ideas) · [提供反馈](https://github.com/wireos-dev/wireos/discussions/new?category=general)
 
@@ -66,8 +65,6 @@ WireOS 是一个研究项目，目标是快速进行“AI 与操作系统集成�
 播放；拖拽和滚动直接在设备上移动图层，不必等服务器。
 
 WireOS 还处在早期阶段。它打算做成什么样，请看[文档](../../overview.md)。
-
-> App 和显示端也可以在同一台机器上运行，就像 X11 在 Linux 桌面上那样。
 
 ## 为什么要做这件事？
 
