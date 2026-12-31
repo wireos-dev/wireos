@@ -21,9 +21,9 @@ toml = { version = "1.2.3", default-features = false, features = ["parse", "serd
 wireos-launcher = { path = "crates/wireos-launcher" }
 # ViewWire is used at a pinned revision; move all of them together.
 # scripts/make-world.sh builds the web display from the same revision.
-viewwire-sdk = { git = "https://github.com/wireos-dev/viewwire", rev = "c8ff8f9ee35c83d1538c185d83092e3849e33945" }
-viewwire-display = { git = "https://github.com/wireos-dev/viewwire", rev = "c8ff8f9ee35c83d1538c185d83092e3849e33945" }
-viewwire-protocol = { git = "https://github.com/wireos-dev/viewwire", rev = "c8ff8f9ee35c83d1538c185d83092e3849e33945" }
+viewwire-sdk = { git = "https://github.com/wireos-dev/viewwire", rev = "2795a10abdfaf5a21710d9adc418ee2d6c5669a1" }
+viewwire-display = { git = "https://github.com/wireos-dev/viewwire", rev = "2795a10abdfaf5a21710d9adc418ee2d6c5669a1" }
+viewwire-protocol = { git = "https://github.com/wireos-dev/viewwire", rev = "2795a10abdfaf5a21710d9adc418ee2d6c5669a1" }
 
 [workspace.lints.rust]
 unsafe_op_in_unsafe_fn = "deny"
