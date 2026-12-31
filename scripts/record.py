@@ -76,11 +76,14 @@ import asyncio
 import contextlib
 import importlib
 import io
+import json
 import math
 import os
 import re
 import subprocess
 import sys
+import tomllib
+import urllib.request
 import time
 from dataclasses import dataclass
 from pathlib import Path
@@ -165,6 +168,14 @@ MP4_CRF = 20
 # (2026-12-31). Picked at more than three times the largest, and far under
 # a machine's memory.
 ENCODER_MEMORY = "2G"
+# The model that plays the user when the agent asks back: of another
+# maker than the agent's, so that it does not answer as the agent would
+# like, and cheap, at $0.10 a million tokens in and $0.50 out on
+# OpenRouter (2026-12-31); picked for that.
+USER_MODEL = "anthropic/claude-haiku-5.5"
+# How many questions back the user answers before the clip gives up: a
+# request that needs more is a request the clip should not show. Picked.
+USER_REPLIES = 3
 
 
 @dataclass
@@ -240,14 +251,16 @@ class Prompt:
     model has answered, tapping the confirm button of each question the
     app asks before a change, `pause_ms` after it is drawn. The model's
     answer is not known in advance: it may ask back, as a reply that ends
-    with a question, to which `answer`, if any, is typed."""
+    with a question. Then another model, USER_MODEL, plays the user, who
+    wants `intent`, and writes the reply that is typed, `read_ms` after
+    the question is drawn in full; up to USER_REPLIES times."""
 
     text: str
     ms: int = 45
     pause_ms: int = 700
-    # What the user types if the model asks back, `read_ms` after its
-    # question is answered in full.
-    answer: str = ""
+    # What the user wants and knows, which `text` leaves out: the user's
+    # model answers the agent's questions from it alone.
+    intent: str = ""
     read_ms: int = 2500
 
 
@@ -424,7 +437,10 @@ CLIPS = {
         Hold(1000),
         Prompt(
             "I fly to Tokyo next Friday for a week. Add reminders for what I need to do before I leave",
-            answer="Yes, please",
+            intent=(
+                "The flight is next Friday. Before it I need to check that my passport is valid, "
+                "exchange money for yen, get a Suica card, and do the online check-in the day before."
+            ),
             pause_ms=500,
         ),
         Hold(1200),
@@ -576,7 +592,10 @@ AI_TOUR = {
         Hold(1300),
         Prompt(
             "I fly to Tokyo next Friday for a week. Add reminders for what I need to do before I leave",
-            answer="Yes, please",
+            intent=(
+                "The flight is next Friday. Before it I need to check that my passport is valid, "
+                "exchange money for yen, get a Suica card, and do the online check-in the day before."
+            ),
             pause_ms=500,
         ),
         Hold(1200),
@@ -865,11 +884,13 @@ async def record_clip(url, steps, frames, args, log=None, clock=None):
                 for _ in range(max(round(ms / frame_ms), 1)):
                     await frame()
 
-        async def prompt(step, text=None):
+        async def prompt(step, text=None, said=None):
             """Asks the model, and answers the app's questions, until the
-            service says that the prompt is done."""
+            service says that the prompt is done; `said` is the
+            conversation so far, the user's text and the agent's reply."""
             nonlocal cost
             text = step.text if text is None else text
+            said = [] if said is None else said
             if log is None:
                 raise SystemExit("a Prompt needs the server's log: list the clip in WITH_MODEL")
             await glide(*shots.PROMPT_FIELD, 450)
@@ -906,9 +927,14 @@ async def record_clip(url, steps, frames, args, log=None, clock=None):
             cost += spent
             reply = [e["text"] for e in log.entries[first:] if e["kind"] == "response"][-1:]
             print(f"the model answered, for ${spent:.4f}: {reply}", flush=True)
-            if step.answer and text != step.answer and re.search(r"[?\uff1f]\s*$", "".join(reply)):
+            said.append((text, "".join(reply)))
+            if step.intent and re.search(r"[?\uff1f]\s*$", "".join(reply)):
+                if len(said) > USER_REPLIES:
+                    raise SystemExit(f"the agent asked back more than {USER_REPLIES} times: {reply}")
+                answer = user_reply(step, said)
+                print(f"the user answers: {answer}", flush=True)
                 await hold(step.read_ms)
-                await prompt(step, step.answer)
+                await prompt(step, answer, said)
 
         async def cut_wait(until, card_ms):
             """Photographs no frame until `until()` is true, with the
@@ -1015,6 +1041,35 @@ async def record_clip(url, steps, frames, args, log=None, clock=None):
     if log is not None:
         print(f"the model cost ${cost:.4f} in all")
     return pointer
+
+
+def user_reply(step, said):
+    """What the user, who wants `step.intent`, types back to the agent's
+    last question in `said`, written by USER_MODEL with the key of the
+    model's settings file."""
+    with open(cujs.model_config(), "rb") as file:
+        key = tomllib.load(file)["api_key"]
+    conversation = "\n".join(f"User: {user}\nAssistant: {agent}" for user, agent in said)
+    system = (
+        "You play the user of an app, talking to its AI assistant. Reply to the assistant's last "
+        "message as that user would type it on a phone: one or two short sentences, plain text, "
+        "no quotes, in the language the user wrote in. Give what the assistant asks for from what "
+        "the user wants and knows, below, and only that; if it asks for something not there, say so "
+        "briefly. Answer every part of its question. Take a date it works out as right, and never "
+        "say that you do not know today's date.\n\n"
+        f"What the user wants and knows: {step.intent}"
+    )
+    body = {"model": USER_MODEL, "messages": [{"role": "system", "content": system}, {"role": "user", "content": conversation}]}
+    request = urllib.request.Request(
+        "https://openrouter.ai/api/v1/chat/completions",
+        data=json.dumps(body).encode(),
+        headers={"Authorization": f"Bearer {key}", "Content-Type": "application/json"},
+    )
+    with urllib.request.urlopen(request, timeout=120) as response:
+        answer = json.load(response)["choices"][0]["message"]["content"].strip()
+    if not answer:
+        raise SystemExit("the user's model wrote no reply")
+    return answer
 
 
 def encode(out, name, fps):
