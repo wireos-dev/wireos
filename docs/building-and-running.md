@@ -748,6 +748,13 @@ certificate from Let's Encrypt by itself, on Debian or Ubuntu:
 3. Replace `/etc/caddy/Caddyfile` with:
 
    ```
+   {
+       # The admin API on a Unix socket that only the user caddy can
+       # reach, not on 127.0.0.1:2019, which every process of the
+       # machine can.
+       admin unix//var/lib/caddy/admin.sock
+   }
+
    demo.example.com {
        encode zstd gzip {
            # Caddy's default types, plus WebAssembly.
@@ -770,6 +777,20 @@ certificate from Let's Encrypt by itself, on Debian or Ubuntu:
    `reverse_proxy` forwards the `Host` header unchanged, which the
    server needs: it rejects a WebSocket whose `Origin` does not match
    `Host`.
+
+   `admin` moves Caddy's admin API off its default, `localhost:2019`,
+   which takes the whole configuration from any process of the machine
+   with no authentication: one that reaches the loopback, such as the
+   agent, whose sandbox shares the network
+   ([Security](security.md#what-is-not-protected-yet)), could replace
+   the proxy in front of every user. On the socket, in the user caddy's
+   home directory of mode 700, only that user and root reach it, and
+   `systemctl reload caddy` uses it. On a Caddy that already runs with
+   the default, load the new file once through the old address, since
+   the socket does not exist yet:
+   `sudo -u caddy caddy reload --config /etc/caddy/Caddyfile --address 127.0.0.1:2019`.
+   Then `ss -ltn | grep 2019` shows nothing, and
+   `curl http://127.0.0.1:2019/config/` fails.
 
 4. Run the server on that local port only, so that it is reachable
    through the proxy alone. Installed as a service

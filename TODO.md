@@ -558,6 +558,10 @@ and run on Bun, each built into one executable
   names, and no others, and give it storage for each user. An
   AI-generated app reaches the hosts it declared and the user allowed,
   through the area `net`; the other apps have no network. (P2)
+- [ ] Give the agent no network of its own: it reaches the server's
+  loopback, the private network, and the cloud's metadata server
+  through `--share-net` today; an allowlist tunnel to OpenRouter over a
+  Unix socket is proposed. (P1)
 - [ ] Step 5, for the Terminal first: a seccomp filter of its own, a
   denylist after Docker's default profile, so that agents that need a
   shell, such as OpenClaw and Hermes Agent, still run in it; a program

@@ -636,6 +636,17 @@ everything `nosuid`. `privilege_tests` tries it from inside each.
   launcher services and the server have no limits either. The
   display's limit of 50,000 layers is shared by the launcher service,
   the launcher app, and the apps, with no quota for each. Step 2 below.
+- **The agent's sandbox shares the machine's network.** It reaches,
+  besides OpenRouter, the server's loopback (the server itself, and
+  any service listening there, such as a reverse proxy's admin API,
+  which [Serving it over HTTPS](building-and-running.md#serving-it-over-https)
+  moves to a Unix socket), the private network, and a cloud's metadata
+  server, which on Google Cloud hands out the VM's service account
+  tokens; this was tried on 2026-12-31. Its code talks to OpenRouter
+  only, and a model's answer cannot make it fetch an address, so this
+  matters once its code is compromised, or once it fetches pages for a
+  model. Until it has a network of its own, give the VM no service
+  account, or one with no roles.
 - **Disk I/O is not limited.** An app can write only to memory, but
   can read its files as fast as the disk allows.
 - **An app has no network access of its own.** An AI-generated app
