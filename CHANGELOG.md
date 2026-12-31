@@ -48,6 +48,10 @@ one-line summary.
   texts it takes the presses of: models had spent trials finding a
   clear layer over the whole screen that took every press
   ([the experiment](docs/experiments/round-cap.md)).
+- A trial of an AI-generated app flips a toggle that it taps, and
+  moves any other gesture value a tap moves, as a display does: the
+  trial had sent the tap to the app alone, so a `Toggle` never flipped
+  in a trial, and a model took its toggles out for it.
 
 ### Fixed
 

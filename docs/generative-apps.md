@@ -89,7 +89,9 @@ sequenceDiagram
 4. **The trial** starts the bundle as the app will run, in its sandbox,
    in a scene of its own that nobody sees, at the size of the screen,
    and performs the actions the model asked for: tap a text, tap a
-   point, type into a field, wait. It answers the model with what is
+   point, type into a field, wait. A tap goes to the scene first, as on
+   a display, so that it flips a toggle and moves the other gesture
+   values that a display moves by itself, and then to the app. It answers the model with what is
    drawn, as text: each box, gradient, picture, and text with its
    frame and color, and each text field, 160 lines at most; and with
    what the app wrote to its standard error. A tap after which the

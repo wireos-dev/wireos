@@ -15,8 +15,8 @@ use std::time::{Duration, Instant};
 use serde_json::{Value, json};
 use viewwire_display::{DrawCommand, Scene};
 use viewwire_sdk::{
-    LayerId, PointerEvent, PointerPhase, SceneGraphApp, SceneProxy, TextFieldEvent,
-    TextFieldEventKind,
+    GestureEvent, GesturePhase, LayerId, PointerEvent, PointerPhase, SceneGraphApp, SceneProxy,
+    TextFieldEvent, TextFieldEventKind,
 };
 
 use super::log::AppLog;
@@ -270,9 +270,47 @@ impl Trial {
         self.tapped = Some((std::mem::take(&mut self.before), missed));
         let layer = hit.and_then(LayerId::from_wire);
         self.pointer += 1;
-        for phase in [PointerPhase::Down, PointerPhase::Up] {
+        for (phase, on_display) in [
+            (PointerPhase::Down, viewwire_display::PointerPhase::Down),
+            (PointerPhase::Up, viewwire_display::PointerPhase::Up),
+        ] {
+            // As a display does: the scene follows the press first, which
+            // flips a toggle or moves another gesture value by itself,
+            // and the app hears the press and then what it moved.
+            self.scene
+                .pointer(on_display, self.pointer, hit, (x, y), self.now_ms());
             let event = PointerEvent::new(phase, self.pointer, x, y, layer);
             self.app.pointer(&mut self.ui, &event);
+            self.send_gestures();
+        }
+        // A finger leaves after it is lifted: no hover look stays.
+        self.scene.pointer(
+            viewwire_display::PointerPhase::Leave,
+            self.pointer,
+            None,
+            (x, y),
+            self.now_ms(),
+        );
+    }
+
+    /// Tells the app of the gesture values that taps moved.
+    fn send_gestures(&mut self) {
+        for moved in self.scene.take_gesture_events() {
+            let Some(layer) = LayerId::from_wire(moved.layer) else {
+                continue;
+            };
+            let phase = match moved.phase {
+                viewwire_display::GesturePhase::Began => GesturePhase::Began,
+                viewwire_display::GesturePhase::Changed => GesturePhase::Changed,
+                viewwire_display::GesturePhase::Ended => GesturePhase::Ended,
+            };
+            let event = GestureEvent {
+                phase,
+                layer,
+                value: moved.value,
+                span: moved.span,
+            };
+            self.app.gesture(&mut self.ui, &event);
         }
     }
 
@@ -568,7 +606,7 @@ impl Trial {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use viewwire_sdk::{Props, Text, hex, rect};
+    use viewwire_sdk::{GestureValue, Props, Text, hex, rect};
 
     /// An app with a button, "Add", that counts its taps in "Count N",
     /// and, if `covered`, a clear layer over the whole screen that takes
@@ -613,14 +651,43 @@ mod tests {
         }
     }
 
-    fn tried(covered: bool, actions: Vec<Action>) -> Report {
-        let app = Adding {
-            covered,
-            add: None,
-            count: None,
-            taps: 0,
-        };
-        let mut trial = Trial::start(Box::new(app), None, None, (700.0, 413.0), actions);
+    /// An app with a switch as ViewWire's Toggle makes it: a gesture
+    /// value with snap points at 0 and 1 that a tap moves to the next,
+    /// which the display flips by itself and tells the app of.
+    struct Switching {
+        label: Option<LayerId>,
+    }
+
+    impl SceneGraphApp for Switching {
+        fn start(&mut self, ui: &mut SceneProxy) {
+            let (width, height) = ui.viewport();
+            let root = ui.create_layer(Props::new().frame(rect(0.0, 0.0, width, height)));
+            let switch = ui.create_layer(Props::new().frame(rect(10.0, 10.0, 52.0, 32.0)));
+            let label = ui.create_layer(
+                Props::new()
+                    .frame(rect(10.0, 60.0, 100.0, 40.0))
+                    .text(Text::new("Off")),
+            );
+            ui.set_children(root, &[switch, label]);
+            ui.set_root(root);
+            let value = GestureValue::horizontal(0.0, 52.0, 0.0)
+                .relative()
+                .snap_points(&[0.0, 1.0])
+                .tap_to_next_snap_point();
+            ui.set_gesture_value(switch, value);
+            self.label = Some(label);
+        }
+
+        fn gesture(&mut self, ui: &mut SceneProxy, event: &GestureEvent) {
+            if event.phase == GesturePhase::Ended {
+                let text = Text::new(if event.value > 0.5 { "On" } else { "Off" });
+                ui.set(self.label.expect("started"), Props::new().text(text));
+            }
+        }
+    }
+
+    fn run(app: Box<dyn SceneGraphApp>, actions: Vec<Action>) -> Report {
+        let mut trial = Trial::start(app, None, None, (700.0, 413.0), actions);
         let deadline = Instant::now() + Duration::from_secs(20);
         loop {
             if let Some(report) = trial.poll() {
@@ -629,6 +696,30 @@ mod tests {
             assert!(Instant::now() < deadline, "the trial did not end");
             std::thread::sleep(Duration::from_millis(5));
         }
+    }
+
+    fn tried(covered: bool, actions: Vec<Action>) -> Report {
+        let app = Adding {
+            covered,
+            add: None,
+            count: None,
+            taps: 0,
+        };
+        run(Box::new(app), actions)
+    }
+
+    #[test]
+    fn a_tap_moves_a_gesture_value_as_on_a_display() {
+        let report = run(
+            Box::new(Switching { label: None }),
+            vec![Action::TapAt(36.0, 26.0), Action::TapAt(36.0, 26.0)],
+        );
+        let screens: Vec<&str> = report.text.split("The screen ").skip(1).collect();
+        assert_eq!(screens.len(), 3, "{}", report.text);
+        for (screen, shown) in screens.iter().zip(["Off", "On", "Off"]) {
+            assert!(screen.contains(&format!("text {shown:?}")), "{screen}");
+        }
+        assert!(!report.text.contains("Problem"), "{}", report.text);
     }
 
     #[test]
