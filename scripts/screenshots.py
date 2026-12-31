@@ -196,6 +196,16 @@ class Wait:
 
 
 @dataclass
+class At:
+    """Lets the page's time pass until it reads `ms` milliseconds since
+    the page was loaded, drawing one frame at the end, as Wait does: for
+    a moment of an animation that plays in step with the display's
+    clock, whatever time the steps before took."""
+
+    ms: int
+
+
+@dataclass
 class Move:
     """Moves the mouse to (x, y)."""
 
@@ -323,6 +333,7 @@ SCENE_DEVICES = {
     "phone-calendar": PHONE,
     "phone-calendar-week": PHONE,
     "phone-prompt-confirm-tall": PHONE,
+    "phone-prompt-rainbow": PHONE,
 }
 # The safe-area insets that the scenes drawn on a phone have.
 SCENE_SAFE_AREAS = {name: PHONE_SAFE_AREA for name in SCENE_DEVICES}
@@ -416,6 +427,17 @@ def confirm_tall(field, line):
     ]
 
 
+# The moment halfway through the rainbow's slide through the prompt
+# field's placeholder in the second period of every band of light, after
+# the first, which the opening of an app hides: ViewWire's
+# SHINE_PERIOD_MS, 30 s, then FIELD_SHINE_DELAY_MS, 800 ms, and half of
+# FIELD_SHINE_SWEEP_MS, 1200 ms, in apps/system-ui/src/prompt.ts.
+RAINBOW_MS = 30_000 + 800 + 1200 // 2
+# The moment halfway through the band of light across Calendar's glossy
+# "+" button in that period: CREATE_SHINE_DELAY_MS, 800 ms, in
+# builtin-apps' calendar, and half of ViewWire's SHINE_SWEEP_MS, 350 ms.
+GLOSS_GLINT_MS = 30_000 + 800 + 350 // 2
+
 SCENES = {
     "home": [Wait(1000)],
     # On a phone, with a model set, so that the prompt field is shown
@@ -437,6 +459,8 @@ SCENES = {
     ],
     "hover": [Wait(500), Move(*icon("Calendar")), Wait(1000)],
     "calendar": [Wait(500), *open_app("Calendar"), Wait(1500)],
+    # The band of light across Calendar's glossy "+" button.
+    "calendar-glint": [Wait(500), *open_app("Calendar"), Wait(1500), At(GLOSS_GLINT_MS)],
     "calendar-week": [
         Wait(500),
         *open_app("Calendar"),
@@ -671,12 +695,23 @@ SCENES = {
         Idle(GENERATE_S),
         Wait(1500),
     ],
-    # The home screen's field, with a model set, as the band of light
-    # glints across it, a little after the band crossed the icons: every
-    # band sweeps in step with the display's clock, which starts with
-    # the page, FIELD_SHINE_DELAY_MS past it, and a third of
+    # The home screen's field, with a model set, as the rainbow slides
+    # through its placeholder, a little after the band crossed the icons:
+    # every band sweeps in step with the display's clock, which starts
+    # with the page, FIELD_SHINE_DELAY_MS past it, and half of
     # FIELD_SHINE_SWEEP_MS, in apps/system-ui/src/prompt.ts.
-    "prompt-glint": [Wait(1000)],
+    "prompt-glint": [At(800 + 1200 // 2)],
+    # The field under Calendar, halfway through the rainbow, on a laptop
+    # and on a phone.
+    "prompt-rainbow": [Wait(500), *open_app("Calendar"), Wait(1500), At(RAINBOW_MS)],
+    "phone-prompt-rainbow": [
+        Wait(500),
+        Click(*PHONE_CALENDAR),
+        Wait(1500),
+        Idle(1.0),
+        Wait(1000),
+        At(RAINBOW_MS),
+    ],
     # Calendar on a server with no OpenRouter API key: the prompt field
     # is there, grayed out, and says that the key is missing.
     "key-missing": [Wait(500), *open_app("Calendar"), Wait(1500)],
@@ -870,7 +905,7 @@ def fake_model():
 # these scenes start the apps without a sandbox, which would keep it out.
 FIXED_CLOCK = {
     name: "2026-12-16 10:20:00"
-    for name in ("calendar-week", "phone-calendar", "phone-calendar-week")
+    for name in ("calendar-week", "phone-calendar", "phone-calendar-week", "phone-prompt-rainbow")
 }
 TIME_ZONE = "Asia/Taipei"
 FAKETIME = Path("/usr/lib/x86_64-linux-gnu/faketime/libfaketime.so.1")
@@ -1119,6 +1154,10 @@ async def shoot_scene(browser, url, steps, path, time_zone=None, device=None, sa
         for step in steps:
             if isinstance(step, Wait):
                 await advance(page, step.ms, step=step.ms)
+            elif isinstance(step, At):
+                now = await page.evaluate("performance.now()")
+                left = max(step.ms - now, 0)
+                await advance(page, left, step=max(left, 1))
             elif isinstance(step, Move):
                 await page.mouse.move(step.x, step.y)
                 # Movement is reported with the next frame.
