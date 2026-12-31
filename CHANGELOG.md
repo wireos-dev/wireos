@@ -102,6 +102,8 @@ one-line summary.
 
 ### Fixed
 
+- Calendar and Reminders counted the days of the years 1 to 99 as those
+  of 1901 to 1999, so that the day after 0050-12-31 was 1951-01-01.
 - A bundle of an AI-generated app that its build left as a symbolic
   link was followed when the app was tried and kept, to whatever file
   of the machine it named. The build's sandbox runs none of the model's

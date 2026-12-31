@@ -582,6 +582,13 @@ and run on Bun, each built into one executable
   few and known. (P2)
 - [ ] Decide which Linux user each process runs as
   ([open question 2](docs/open-questions.md#2-which-linux-user-does-each-process-run-as)). (P2)
+- [ ] An app can grow the launcher service's layers past its own, and
+  so fill the scene of the user's session, which the display then
+  refuses whole: a root that has a parent, whose parent the app then
+  removes, stays in the launcher service while the app's scene, which
+  checks what the app sends, drops it. Fix it in ViewWire's
+  `RemoteApp` or the display, as its TODO.md says. Found by a random
+  test on 2026-12-31. (P1)
 
 ## Quality
 
