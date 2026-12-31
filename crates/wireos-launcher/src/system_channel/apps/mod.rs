@@ -54,15 +54,27 @@ impl Apps {
     }
 
     /// Answers the request for `action`, the part of the method's name
-    /// after `apps.`.
+    /// after `apps.`, as if every app could be started.
     pub fn handle(
         &mut self,
         action: &str,
         params: &Map<String, Value>,
     ) -> Result<Outcome, Failure> {
+        self.handle_with(action, params, &|_| None)
+    }
+
+    /// Answers the request for `action`, where `unavailable` says why an
+    /// app cannot be started, if it cannot: the list says so of it, and
+    /// opening it is refused with that.
+    pub fn handle_with(
+        &mut self,
+        action: &str,
+        params: &Map<String, Value>,
+        unavailable: &dyn Fn(&RegisteredApp) -> Option<String>,
+    ) -> Result<Outcome, Failure> {
         match action {
             "list" => {
-                let mut result = json!({"apps": self.list()});
+                let mut result = json!({"apps": self.list(unavailable)});
                 // For a launcher app that is started while an app is
                 // open: the events of that app's opening went to the
                 // one before it.
@@ -72,13 +84,13 @@ impl Apps {
                 }
                 Ok(Outcome::of(result))
             }
-            "open" => self.open(params),
+            "open" => self.open(params, unavailable),
             "setIcon" => self.set_icon(params),
             _ => Err(no_such_method()),
         }
     }
 
-    fn list(&self) -> Vec<Value> {
+    fn list(&self, unavailable: &dyn Fn(&RegisteredApp) -> Option<String>) -> Vec<Value> {
         self.registry
             .iter()
             .map(|app| {
@@ -96,13 +108,23 @@ impl Apps {
                 if let Some(folder) = app.folder {
                     listed["folder"] = folder.into();
                 }
+                if let Some(why) = unavailable(app) {
+                    listed["unavailable"] = why.into();
+                }
                 listed
             })
             .collect()
     }
 
-    fn open(&mut self, params: &Map<String, Value>) -> Result<Outcome, Failure> {
+    fn open(
+        &mut self,
+        params: &Map<String, Value>,
+        unavailable: &dyn Fn(&RegisteredApp) -> Option<String>,
+    ) -> Result<Outcome, Failure> {
         let (index, icon) = self.app_and_icon(params)?;
+        if let Some(why) = unavailable(&self.registry[index]) {
+            return Err(Failure::new(REFUSED, format!("apps.open: {why}")));
+        }
         let mut events = Vec::new();
         match self.slot {
             // What was asked for is so already: the user opened the app

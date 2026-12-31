@@ -887,6 +887,8 @@ impl Service {
         let key = self.key_state();
         let settings = &mut self.settings;
         let apps = &mut self.apps;
+        let start = &*self.start;
+        let unavailable = |entry: &RegisteredApp| start.unavailable(entry);
         let shown = self.menu_shown.is_some();
         let menu = self.open.as_ref().and_then(|open| open.menu.as_ref());
         let menu = menu.filter(|_| shown);
@@ -894,7 +896,7 @@ impl Service {
             permissions,
             request,
             |permission, action, params| match permission {
-                Permission::Apps => apps.handle(action, params),
+                Permission::Apps => apps.handle_with(action, params, &unavailable),
                 Permission::Menu => menu::handle(action, params),
                 Permission::SystemUi => system_ui::handle(action, params, menu, prompt),
                 Permission::Tools => Err(no_such_method()),

@@ -17,7 +17,7 @@ use crate::registry::{
     Kind, RegisteredApp, apps_dir, generator_beside, generator_dir, images_beside, images_dir,
     settings_beside,
 };
-use crate::sandbox::{BuildStep, Sandbox};
+use crate::sandbox::{BuildStep, SANDBOX_VARIABLE, Sandbox};
 use crate::seccomp::Profile;
 use crate::settings::{self, Declaration, load};
 use crate::system_channel::SystemLink;
@@ -88,6 +88,16 @@ pub trait Start: Send {
             io::ErrorKind::Unsupported,
             "no fetcher is started here",
         ))
+    }
+
+    /// Why the app of `entry` cannot be started here, said for the
+    /// administrator with what to do about it, or `None` if it can be
+    /// tried: an app from an image that is not built, or that needs a
+    /// sandbox that is turned off. The home screen shows it on the app's
+    /// icon, and opening the app is refused with it.
+    fn unavailable(&self, entry: &RegisteredApp) -> Option<String> {
+        let _ = entry;
+        None
     }
 
     /// Whether apps can be generated here: whether the generator's kit
@@ -334,6 +344,17 @@ impl Start for Processes {
         FetcherLink::spawn(&mut command, cgroup).map_err(|error| self.sandbox.explain(error))
     }
 
+    /// Looked at each time it is asked, which is when the launcher app
+    /// lists the apps or opens one: an image can be built while the
+    /// system runs. What is wrong with an image that is there is said in
+    /// the log in full.
+    fn unavailable(&self, entry: &RegisteredApp) -> Option<String> {
+        let Kind::Image { port } = entry.kind else {
+            return None;
+        };
+        image_unavailable(entry.name, port, self.sandbox, &self.images)
+    }
+
     /// Asked on every frame, and so looked at once.
     fn can_generate(&self) -> bool {
         *self.can_generate.get_or_init(|| {
@@ -431,6 +452,30 @@ impl Start for Processes {
     }
 }
 
+/// Why the app `name`, from the image of the port `port` in `images`,
+/// cannot be started in `sandbox`, if it cannot. The screen is told
+/// what to do, not where the server keeps its files: the log has the
+/// path of what is missing.
+fn image_unavailable(name: &str, port: &str, sandbox: Sandbox, images: &Path) -> Option<String> {
+    if sandbox == Sandbox::None {
+        return Some(format!(
+            "{name} runs only in the sandbox, which {SANDBOX_VARIABLE}=none turns off: \
+             start the server without it."
+        ));
+    }
+    let error = Image::find(images, port).err()?;
+    // Not there at all: never built, as by `make-world.sh --without-ports`.
+    if std::fs::symlink_metadata(images.join(port)).is_err() {
+        return Some(format!(
+            "{name}'s image is not built: run scripts/make-ports.sh {port}."
+        ));
+    }
+    eprintln!("{name} cannot be opened: {error}");
+    Some(format!(
+        "{name}'s image is incomplete: build it again with scripts/make-ports.sh {port}."
+    ))
+}
+
 /// What is shown for an app that could not be started.
 pub struct Nothing;
 
@@ -459,5 +504,62 @@ mod tests {
         drop(second);
         assert!(!gone.exists());
         assert_eq!(std::fs::read_to_string(kept).unwrap(), "size = 15\n");
+    }
+
+    /// A directory of images, removed with the value.
+    struct Images(PathBuf);
+
+    impl Drop for Images {
+        fn drop(&mut self) {
+            let _ = std::fs::remove_dir_all(&self.0);
+        }
+    }
+
+    #[test]
+    fn an_image_that_is_not_built_or_incomplete_or_without_a_sandbox_is_unavailable() {
+        let name = format!("wireos-launcher-{}-unavailable", std::process::id());
+        let images = Images(std::env::temp_dir().join(name));
+        let dir = images.0.join("ports/st");
+        std::fs::create_dir_all(dir.join("rootfs")).unwrap();
+        let unavailable = |sandbox| image_unavailable("St", "ports/st", sandbox, &images.0);
+
+        let incomplete = "St's image is incomplete: build it again with \
+                          scripts/make-ports.sh ports/st.";
+        assert_eq!(unavailable(Sandbox::Bubblewrap).unwrap(), incomplete);
+        let manifest = "name = \"st\"\nprogram = \"/usr/bin/st\"\n\
+                        uid = \"1000\"\ngid = \"1000\"\nhome = \"/home/app\"\n";
+        std::fs::write(dir.join("manifest.toml"), manifest).unwrap();
+        assert_eq!(unavailable(Sandbox::Bubblewrap), None);
+        // The sandbox is said first: building the image would not help.
+        let unsandboxed = unavailable(Sandbox::None).unwrap();
+        assert_eq!(
+            unsandboxed,
+            "St runs only in the sandbox, which WIREOS_SANDBOX=none turns off: \
+             start the server without it."
+        );
+
+        std::fs::remove_dir_all(&images.0).unwrap();
+        let not_built = "St's image is not built: run scripts/make-ports.sh ports/st.";
+        assert_eq!(unavailable(Sandbox::Bubblewrap).unwrap(), not_built);
+        // Nothing of the server's directories is shown on the screen.
+        let shown = [incomplete, not_built, &unsandboxed];
+        assert!(
+            !shown
+                .iter()
+                .any(|said| said.contains(&*images.0.to_string_lossy()))
+        );
+    }
+
+    #[test]
+    fn a_program_is_never_said_to_be_unavailable_and_an_image_is() {
+        let name = format!("wireos-launcher-{}-registry", std::process::id());
+        let images = Images(std::env::temp_dir().join(name));
+        let processes = Processes::new(images.0.join("bin"), Sandbox::Bubblewrap);
+        let unavailable = |app: &RegisteredApp| processes.unavailable(app);
+        let calculator = crate::registry::registered("calculator");
+        assert_eq!(unavailable(calculator), None);
+        let terminal = crate::registry::registered("ghostty");
+        let said = unavailable(terminal).unwrap();
+        assert!(said.contains("not built"), "{said}");
     }
 }

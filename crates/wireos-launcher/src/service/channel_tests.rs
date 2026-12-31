@@ -115,6 +115,32 @@ fn the_launcher_app_is_refused_what_is_not_its_area_or_not_a_request() {
 }
 
 #[test]
+fn an_app_that_cannot_be_started_is_listed_so_and_never_started() {
+    let mut harness = Harness::new();
+    let why = "Terminal's image is not built: run scripts/make-ports.sh linux-ports/ghostty.";
+    let unavailable = ("ghostty", why.to_owned());
+    harness.start.unavailable.lock().unwrap().push(unavailable);
+    let received = harness.ask("apps.list", json!({}));
+    let listed = received[0]["result"]["apps"].as_array().unwrap();
+    let terminal = listed.iter().find(|app| app["id"] == "ghostty").unwrap();
+    assert_eq!(terminal["unavailable"], why);
+
+    let received = harness.open("ghostty");
+    assert_eq!(received[0]["error"]["message"], format!("apps.open: {why}"));
+    assert!(events(&received).is_empty());
+    assert!(harness.start.of("ghostty").is_empty());
+    assert!(
+        harness.service.open.is_none(),
+        "nothing grows out of its icon"
+    );
+    // Once it can be, it opens.
+    harness.start.unavailable.lock().unwrap().clear();
+    let received = harness.open("ghostty");
+    assert_eq!(events(&received), one("apps.opened", "ghostty"));
+    assert_eq!(harness.start.of("ghostty").len(), 1);
+}
+
+#[test]
 fn a_launcher_app_whose_message_is_too_long_is_stopped_and_started_again() {
     let mut harness = Harness::new();
     harness.open("calculator");

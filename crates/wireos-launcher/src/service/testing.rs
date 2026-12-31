@@ -346,6 +346,9 @@ pub struct StandIns {
     /// Whether apps can be generated, so that the home screen has its
     /// field.
     pub generating: Arc<AtomicBool>,
+    /// The programs of the apps that cannot be started, as of an image
+    /// that is not built, each with why.
+    pub unavailable: Arc<Mutex<Vec<(&'static str, String)>>>,
 }
 
 impl StandIns {
@@ -381,6 +384,14 @@ impl StandIns {
 }
 
 impl Start for StandIns {
+    fn unavailable(&self, entry: &RegisteredApp) -> Option<String> {
+        let unavailable = self.unavailable.lock().unwrap();
+        let found = unavailable
+            .iter()
+            .find(|(program, _)| *program == entry.program);
+        found.map(|(_, why)| why.clone())
+    }
+
     fn can_generate(&self) -> bool {
         self.generating.load(Ordering::Relaxed)
     }

@@ -327,3 +327,43 @@ fn garbage_is_answered_and_changes_nothing() {
         assert_eq!((answer.action, apps.slot()), (None, None));
     }
 }
+
+#[test]
+fn an_app_that_cannot_be_started_is_listed_with_why_and_not_opened() {
+    let mut apps = Apps::new(APPS);
+    let why = "Terminal's image is not built: run scripts/make-ports.sh linux-ports/ghostty.";
+    let unavailable = |app: &RegisteredApp| (app.program == "ghostty").then(|| why.to_owned());
+    let ask_with = |apps: &mut Apps, method: &str, params: Value| {
+        let request = json!({"jsonrpc": "2.0", "id": 1, "method": method, "params": params});
+        answer(
+            &[Permission::Apps],
+            request.to_string().as_bytes(),
+            |_, action, params| apps.handle_with(action, params, &unavailable),
+        )
+    };
+    let listed = decoded(&ask_with(&mut apps, "apps.list", json!({})).response);
+    let listed = listed["result"]["apps"].as_array().unwrap().clone();
+    let entry = |id: &str| listed.iter().find(|app| app["id"] == id).unwrap().clone();
+    assert_eq!(entry("ghostty")["unavailable"], why);
+    // Every other app is as it was: the field is left out.
+    assert!(entry("calculator").get("unavailable").is_none());
+
+    let answer = ask_with(
+        &mut apps,
+        "apps.open",
+        json!({"id": "ghostty", "icon": icon()}),
+    );
+    assert_eq!(answer.action, None);
+    assert!(answer.events.is_empty());
+    assert_eq!(apps.slot(), None);
+    let error = &decoded(&answer.response)["error"];
+    assert_eq!(error["code"], -32000);
+    assert_eq!(error["message"], format!("apps.open: {why}"));
+    // Another app opens.
+    let answer = ask_with(
+        &mut apps,
+        "apps.open",
+        json!({"id": "calculator", "icon": icon()}),
+    );
+    assert_eq!(events(&answer.events), one("apps.opened", "calculator"));
+}
