@@ -389,6 +389,20 @@ under `crates/wireos-launcher/src/` unless they say otherwise.
   each call of its list, `clone` with a namespace's flag, and
   `personality` but for its five values, kills a call of i386, 32-bit
   Arm, or x32, and allows the rest.
+- `seccomp_tests::the_seccomp_filter_is_installed_and_its_descriptor_closed`:
+  in the Terminal's sandbox, one more filter than the tests have, and
+  no descriptor 9.
+- `seccomp_tests::what_the_seccomp_filter_denies_fails_with_eperm`:
+  `mount`, `unshare`, `setns`, `clone` with `CLONE_NEWUSER`, `keyctl`,
+  `userfaultfd`, `io_uring_setup`, `perf_event_open`, `bpf`, and
+  `personality` with `ADDR_NO_RANDOMIZE` fail with `EPERM`, each with
+  arguments that would otherwise give another answer; `clone3` fails
+  with `ENOSYS`.
+- `seccomp_tests::a_system_call_of_another_architecture_kills_the_program`:
+  a call of x32, and one of i386 through `int 0x80`, end the program
+  with `SIGSYS`.
+- `seccomp_tests::under_the_seccomp_filter_a_shell_and_its_programs_still_work`:
+  pipes, processes in the background, `timeout`, `ps`, and `setarch`.
 - `image::tests`: a manifest whose program or home directory could leave
   the image, whose user is root, or that is a symbolic link, is refused.
 - `settings::tests::a_directory_of_choices_that_is_or_passes_through_a_link_is_refused`,

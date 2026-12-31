@@ -29,6 +29,8 @@ mod registry;
 mod runtime_files;
 mod sandbox;
 mod seccomp;
+#[cfg(all(test, target_os = "linux"))]
+mod seccomp_tests;
 pub mod service;
 pub mod settings;
 pub mod system_channel;
