@@ -602,6 +602,11 @@ and run on Bun, each built into one executable
 ## Quality
 
 - [x] CI: build the whole system and test the launcher and the apps. (P1)
+- [ ] The launcher service's test
+  `service::prompt_tests::an_agent_that_stops_fails_its_prompts_and_is_started_again`
+  is flaky: it failed once in CI on 2027-01-01, the prompt still
+  "working" where "idle" was expected, and passed when the run was
+  repeated and 5 times of 5 on this machine. Find the race. (P2)
 - [ ] The WebGPU and WebGL 2 renderers differ at hairlines and lines
   at fractions of a pixel: by up to 19 at Calendar's month grid, and
   by up to 93 at its week's grid, so `scripts/screenshots.py` fails
