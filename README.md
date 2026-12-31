@@ -4,16 +4,6 @@
 
 [繁體中文](docs/translations/zh-TW/README.md) · [简体中文](docs/translations/zh-CN/README.md)
 
-> [!WARNING]
-> **WireOS is at an early stage, and it has bugs.** Expect things to
-> break, in the demo and in the code; please report what you find. You
-> are welcome to fix it yourself, too: a pull request to any of the
-> [repositories](https://github.com/wireos-dev) is welcome, and
-> [Building and running](docs/building-and-running.md) says how to
-> build and check a change.
->
-> [Report a Bug](https://github.com/wireos-dev/wireos/discussions/new?category=bugs) · [Suggest a Feature](https://github.com/wireos-dev/wireos/discussions/new?category=ideas) · [Give Feedback](https://github.com/wireos-dev/wireos/discussions/new?category=general)
-
 **Try the demo: <https://demo.wireos.dev>**. An AI agent works in it
 in two ways. Under Calendar, Reminders, and Notes, native WireOS apps,
 is a prompt field: say what to do, such as "Lunch with Amy on Friday
@@ -24,6 +14,16 @@ functional terminal, Ghostty, ported from the Linux world; a
 calculator; and a few demo apps with live animations.
 
 [![A tour of WireOS: Calendar in month, week, and day, a note whose list is made as it is typed, and the Terminal running fastfetch, with themes from its system menu](https://raw.githubusercontent.com/wireos-dev/media/main/tour-small-v0_7_0-dev.webp)](https://demo.wireos.dev)
+
+> [!WARNING]
+> **WireOS is at an early stage, and it has bugs.** Expect things to
+> break, in the demo and in the code; please report what you find. You
+> are welcome to fix it yourself, too: a pull request to any of the
+> [repositories](https://github.com/wireos-dev) is welcome, and
+> [Building and running](docs/building-and-running.md) says how to
+> build and check a change.
+>
+> [Report a Bug](https://github.com/wireos-dev/wireos/discussions/new?category=bugs) · [Suggest a Feature](https://github.com/wireos-dev/wireos/discussions/new?category=ideas) · [Give Feedback](https://github.com/wireos-dev/wireos/discussions/new?category=general)
 
 WireOS is a research project for fast experiments in the UX of AI
 integration with the OS. Every app runs on a server in the cloud, and

@@ -6,11 +6,6 @@
 
 > 本文译自英文版 README。内容以英文版为准，译文可能落后于英文版。
 
-> [!WARNING]
-> **WireOS 还处于早期阶段，会有 bug。** 演示和代码都可能出问题，发现了请告诉我们。也欢迎自己动手修复：任何一个 [仓库](https://github.com/wireos-dev) 都欢迎 pull request，如何构建和检查改动请见 [构建与运行](../../building-and-running.md)。
->
-> [报告 Bug](https://github.com/wireos-dev/wireos/discussions/new?category=bugs) · [建议功能](https://github.com/wireos-dev/wireos/discussions/new?category=ideas) · [提供反馈](https://github.com/wireos-dev/wireos/discussions/new?category=general)
-
 **试用演示：<https://demo.wireos.dev>**。AI agent 在里面有两种用法。WireOS 原生 app
 Calendar、Reminders 和 Notes 下方各有一个提示栏：说出要做什么，例如“周五中午和 Amy
 吃午饭”，agent 就会用这个 app 的工具去做。在主屏幕上用一行字描述你想要的 app，agent 就会
@@ -18,6 +13,11 @@ Calendar、Reminders 和 Notes 下方各有一个提示栏：说出要做什么�
 世界；计算器；以及几个带实时动画的演示 app。
 
 [![WireOS 导览：Calendar 的月、周、日视图，一边输入一边自动成为列表的笔记，以及运行 fastfetch、从系统菜单切换 theme 的 Terminal](https://raw.githubusercontent.com/wireos-dev/media/main/tour-small-v0_7_0-dev.webp)](https://demo.wireos.dev)
+
+> [!WARNING]
+> **WireOS 还处于早期阶段，会有 bug。** 演示和代码都可能出问题，发现了请告诉我们。也欢迎自己动手修复：任何一个 [仓库](https://github.com/wireos-dev) 都欢迎 pull request，如何构建和检查改动请见 [构建与运行](../../building-and-running.md)。
+>
+> [报告 Bug](https://github.com/wireos-dev/wireos/discussions/new?category=bugs) · [建议功能](https://github.com/wireos-dev/wireos/discussions/new?category=ideas) · [提供反馈](https://github.com/wireos-dev/wireos/discussions/new?category=general)
 
 WireOS 是一个研究项目，目标是快速进行“AI 与操作系统集成”的 UX 实验。所有 app
 都运行在云端服务器上，手机、平板或电脑上的浏览器则是它的远程显示端（display）。
