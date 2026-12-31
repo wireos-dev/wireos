@@ -127,6 +127,9 @@ one-line summary.
 
 ### Fixed
 
+- A note in Notes that begins with a code block whose fence is longer
+  than three backticks, as the display now writes around a line of
+  backticks, no longer shows the fence as its title.
 - A tool's `date-time` argument with an offset past `+23:59`, or a leap
   second, passed the check of the `wireos` package's MCP server and
   then read as no time at all, which Calendar and Reminders would have
