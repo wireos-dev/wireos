@@ -13,6 +13,7 @@
 //! built and run by the same rules as any app, never in this process.
 
 mod build;
+mod emoji;
 mod files;
 mod log;
 pub mod tools;
@@ -133,14 +134,17 @@ impl AppSpec {
         }
         let icon = text("icon");
         let icon_chars = icon.chars().count();
-        // An emoji is drawn in its own colors, a blot on a tinted icon.
-        let emoji = icon
-            .chars()
-            .any(|c| matches!(c, '\u{1f000}'..='\u{1faff}' | '\u{2600}'..='\u{27bf}' | '\u{fe0f}'));
-        if icon_chars == 0 || icon_chars > 2 || !icon.chars().all(shown_char) || emoji {
+        if icon_chars == 0 || icon_chars > 2 || !icon.chars().all(shown_char) {
             return Err(
                 "the icon is 1 or 2 characters: a letter, digit, or symbol, no emoji".into(),
             );
+        }
+        if let Some(c) = icon.chars().find(|&c| emoji::is_emoji(c)) {
+            return Err(format!(
+                "the icon may not hold {c:?} (U+{:04X}): it is an emoji, or drawn as one on some \
+                 screens. Use a letter, a digit, or a symbol such as \u{2605}, \u{2713}, or %",
+                c as u32
+            ));
         }
         let color = text("color");
         let color = color

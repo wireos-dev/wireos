@@ -171,7 +171,7 @@ impl Tool {
                 "type": "object",
                 "properties": {
                     "name": {"type": "string", "description": "The app's name under its icon: 1 to 20 characters"},
-                    "icon": {"type": "string", "description": "What the icon shows: 1 or 2 characters, a letter, digit, or symbol drawn in one color, such as \"\u{23f1}\" or \"Tc\"; no emoji"},
+                    "icon": {"type": "string", "description": "What the icon shows: 1 or 2 characters, a letter, digit, or symbol drawn in one color, such as \"\u{2605}\", \"%\", or \"Tc\"; no emoji, nor a symbol that some screens draw as one, such as \u{2600} or \u{2714}"},
                     "color": {"type": "string", "description": "The icon's color, #rrggbb, dark enough that white text reads on it"},
                     "hosts": {
                         "type": "array",

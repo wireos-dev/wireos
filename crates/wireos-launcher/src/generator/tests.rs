@@ -15,6 +15,11 @@ fn a_spec_is_checked_before_it_is_on_the_home_screen() {
     assert_eq!(spec.name, "Tip Calculator");
     assert_eq!(spec.color, 0x2f6fde);
     assert_eq!(spec.hosts, ["api.open-meteo.com"]);
+    // Symbols drawn as text, which are not emoji, are icons.
+    for icon in ["\u{2713}", "\u{2605}", "\u{263e}", "Tc"] {
+        let args = json!({"name": "Tips", "icon": icon, "color": "#2f6fde"});
+        assert!(AppSpec::parse(&args, &[]).is_ok(), "{icon}");
+    }
     let bad = [
         (
             json!({"name": "", "icon": "%", "color": "#2f6fde"}),
@@ -42,7 +47,15 @@ fn a_spec_is_checked_before_it_is_on_the_home_screen() {
         ),
         (
             json!({"name": "Tips", "icon": "\u{1f600}", "color": "#2f6fde"}),
-            "no emoji",
+            "an emoji",
+        ),
+        (
+            json!({"name": "Tips", "icon": "\u{2600}", "color": "#2f6fde"}),
+            "drawn as one",
+        ),
+        (
+            json!({"name": "Tips", "icon": "\u{2605}\u{fe0f}", "color": "#2f6fde"}),
+            "U+FE0F",
         ),
         (
             json!({"name": "Tips", "icon": "%", "color": "2f6fde"}),

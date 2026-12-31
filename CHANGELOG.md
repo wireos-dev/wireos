@@ -37,6 +37,12 @@ one-line summary.
   none made if one does not apply exactly once. A change of layout had
   taken the model one edit a round
   ([the experiment](docs/experiments/round-cap.md)).
+- The icon of an AI-generated app may be a symbol such as ✓, ★, or ☾:
+  only emoji and the symbols that iOS draws as emoji, such as ☀, ☁,
+  ✔, and ⏱ (Unicode's `Emoji` and `Emoji_Component`), are refused,
+  where all of U+2600 to U+27BF was, and the refusal names the
+  character. The tool's own example had been ⏱, which iOS draws as an
+  emoji and is refused now; it is ★.
 
 ### Fixed
 

@@ -407,7 +407,9 @@ cookie once there are logins.
 Built: a name of 1 to 20 characters with no control, format, or
 direction-override character, and not "Settings", "System",
 "System UI", "Launcher", "Home", "WireOS", or any registered app's,
-whatever the case; a glyph of one or two characters, no emoji; a color
+whatever the case; a glyph of one or two characters, with no emoji and
+no symbol that iOS draws as one, such as ☀ or ✔, though ✓ and ★ are
+glyphs; a color
 dark enough for white text; hosts that are names, not addresses. Open:
 a mark on the icon that says the app was generated, which the launcher
 app would draw.
