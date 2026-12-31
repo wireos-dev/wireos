@@ -245,7 +245,7 @@ An app with the permission `tools` is an MCP server, of MCP's revision
 2026-07-28
 ([design decision 30](design-decisions.md#30-mcp-travels-on-the-system-channel-and-the-launcher-service-merges-the-apps-tools)).
 The app calls no method of the area: **the service sends the requests**,
-`tools/list` and `tools/call`, with `id`s of its own, and the app answers
+`tools/list`, `tools/call`, and `server/discover`, with `id`s of its own, and the app answers
 each with one response, as the service answers the app's. Every request
 carries MCP's `_meta`, with the protocol version and the client's
 capabilities. `wireos/mcp`'s `McpServer` answers them, and the app's
@@ -270,6 +270,22 @@ The service is one MCP server for the agent, which reaches the apps
 only through it: it lists every app's tools under the app's program and
 a dot, such as `calendar.create_event`, and passes a call to the app
 the name begins with, starting it hidden if it is not running.
+
+**An app says how to use its tools** in MCP's `instructions`, which it
+returns from `server/discover`, a request the service sends it as it
+sends `tools/list`; `wireos/mcp`'s `McpServer` returns the
+`instructions` of its `ServerInfo`, at most 2048 characters
+(`MAX_INSTRUCTIONS`). They are what a user of the tools needs beyond
+each tool's description, such as Calendar's: look the day up for an
+event at the same time before adding one. The service passes the
+instructions of a prompt's app on to the agent, which gives them to
+the model as the app's, under the system's rules
+([design decision 41](design-decisions.md#41-an-app-tells-the-agent-how-to-use-its-tools-in-mcps-instructions-which-the-model-is-given-as-the-apps)).
+
+```json
+{"jsonrpc": "2.0", "id": 2, "method": "server/discover", "params": {"_meta": {"io.modelcontextprotocol/protocolVersion": "2026-07-28", "io.modelcontextprotocol/clientCapabilities": {}}}}
+{"jsonrpc": "2.0", "id": 2, "result": {"resultType": "complete", "supportedVersions": ["2026-07-28"], "capabilities": {"tools": {}}, "instructions": "The user's calendar. …", "ttlMs": 3600000, "cacheScope": "public"}}
+```
 
 ## The area `settings`
 

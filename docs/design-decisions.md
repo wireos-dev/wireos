@@ -1246,7 +1246,9 @@ and the launcher service talk, which answers part of
   answers no request the service made stops the app, as other broken
   input does.
 - **The service is one MCP server for the agent.** It answers
-  `server/discover` itself, and `tools/list` with the tools of every app
+  `server/discover` itself (since
+  [decision 41](#41-an-app-tells-the-agent-how-to-use-its-tools-in-mcps-instructions-which-the-model-is-given-as-the-apps)
+  it asks the apps for their `instructions`), and `tools/list` with the tools of every app
   that has `tools`, each named with the app's program and a dot before
   the app's own name, such as `calendar.create_event`. A `tools/call`
   goes to the app the name begins with, under the app's own name, and
@@ -1788,3 +1790,72 @@ image of its own
 ([open question 14](open-questions.md#14-how-do-agents-that-need-a-shell-such-as-openclaw-run)).
 `tests/run-image.sh` of `linux-ports` starts an image without it, so
 the image tests there do not check it; the launcher service's tests do.
+
+## 41. An app tells the agent how to use its tools in MCP's `instructions`, which the model is given as the app's
+
+**Decided:** 2026-12-31, for v0.9.0
+
+An app's tools each have a description, but some of what a user of
+the tools needs spans several of them: look the day up before adding
+an event, or ask which reminders before making any. The journeys of
+2026-12-31 ([Results](agent-cujs.md#2026-12-31-conversations)) showed
+a model that booked over an event it had made itself, and one that
+made up a list it should have asked for. The owner's rule: the system
+prompt, which every app shares, stays general and is never tuned to
+one app or one journey; but each app is its own MCP server, which
+already offers its own API, and how to use that API is part of its
+documentation. So an app may say it, as MCP's servers do, and every
+app the same way.
+
+- **MCP's own field.** An app declares its instructions as MCP's server
+  `instructions`, which `server/discover` returns, in the revision
+  2026-07-28 that the system speaks (`initialize` in earlier ones).
+  With the `wireos` package, it is `instructions` in the `ServerInfo`
+  of `new McpServer(...)`, beside the tools added to the same server.
+  Calendar, Reminders, and Notes declare theirs so, and nothing of any
+  app's text is in the agent or the launcher service.
+- **The service relays `server/discover`** to the apps in scope, as it
+  does `tools/list` (decision 30, which had it answered by the service
+  alone). Scoped to one app, the app of a prompt, it passes on that
+  app's `instructions` as they came, and so is that app's MCP server
+  to the agent; for several, the app's follow its own line, each under
+  its program. The rest of the result, the capabilities and the
+  server's name, is the service's.
+- **The agent asks with every prompt**, beside `tools/list`, and goes
+  on without them if the request fails. It puts them last in the
+  system prompt, after the system's rules, between
+  `<app-instructions>` tags, after a line that says that the app wrote
+  them, not the user or WireOS, and that they are followed on how to
+  use the tools, as the tools' descriptions are, and never over the
+  rules above. The tags are taken out of the app's text, so that it
+  cannot end its frame. They stay the same from one prompt to the next,
+  and so are read from the provider's cache with the rest of the
+  system prompt.
+- **At most 2048 characters** (`MAX_INSTRUCTIONS` of `wireos/mcp`,
+  which refuses a longer text when the server is made, and
+  `MAX_APP_INSTRUCTIONS` of the agent, which cuts one that came by
+  another way): twice what the model is given of a tool's
+  description, a few short paragraphs.
+- **Untrusted, as a tool's description is.** What they can steer is the
+  model of a prompt in that app, which reaches only that app's tools,
+  which the app already controls, and whose changes the app asks the
+  user about in its own UI. They cannot reach another app's prompt:
+  the service sends a prompt's `server/discover` to its app alone.
+- **What goes in them** is what any user of the app's tools needs, not
+  what one journey checks.
+
+**How it maps to MCP.** One to one: an app is an MCP server whose
+`server/discover` carries `instructions`, and whose `tools/list`
+carries the tools with their descriptions. If WireOS's apps are
+reached over MCP from outside
+([open question 26](open-questions.md#26-can-an-assistant-outside-wireos-such-as-groks-app-use-its-apps-over-mcp)),
+an endpoint scoped to one app passes both on as they are, and one for
+every app gives the merged form above, as an MCP gateway does.
+
+| Alternative | Why not |
+|---|---|
+| The rules of each app in the agent's system prompt | The shared harness tuned to apps it knows, which an AI-generated app could not join; the owner's rule forbids it |
+| A field of WireOS's own, in `tools/list`'s `_meta` or a message of the system channel | MCP has the field already; a second would break the mapping to MCP, and a client of MCP would never read it |
+| Only in the tools' descriptions | A description is cut to 1024 characters, and says what one tool does, not which to call before another |
+| The instructions as a user's message | They would move with the conversation and be trimmed with it, and read as the user's words |
+| Instructions in the system prompt without a frame | An app's text could pose as the system's rules |

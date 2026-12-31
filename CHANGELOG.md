@@ -15,6 +15,21 @@ one-line summary.
 
 ### Added
 
+- An app tells the AI agent how to use its tools in MCP's
+  `instructions`, which its `server/discover` returns and the launcher
+  service now passes on: the agent gives them to the model at the end
+  of the system prompt, framed as the app's own and under the system's
+  rules, 2048 characters at most. Calendar says to look the day up for
+  an event at the same time before adding or moving one, and to make a
+  change in one call; Reminders, to ask which reminders when the user
+  does not say
+  ([design decision 41](docs/design-decisions.md#41-an-app-tells-the-agent-how-to-use-its-tools-in-mcps-instructions-which-the-model-is-given-as-the-apps)).
+- Calendar's `create_event` and `update_event` list in `overlaps` the
+  events at the same time, and the question in Calendar names them, so
+  that the user sees a clash before saying yes.
+- The agent's system prompt tells the model to ask, before it changes
+  anything, for what only the user can say, such as which items they
+  want, and not to choose for them.
 - While the field where the user talks to the AI agent waits for a
   prompt, under an app or on the home screen, a band of light glints
   across it every half minute, just after the band that crosses the
@@ -87,6 +102,12 @@ one-line summary.
 
 ### Fixed
 
+- Calendar's `update_event` with a new time but no time zone kept the
+  times but set the event's zone to UTC, and models called it a second
+  time to put the zone back, which the user had to confirm twice. What
+  is left out now stays: the zone, the start, and with a new start the
+  event's length; a call that would change nothing asks nothing and
+  says so.
 - On an iPad without a keyboard, the Terminal's cursor line stays above
   the on-screen keyboard: while the keyboard is up for keys, the
   display's drawing area ends above it, and the Terminal has fewer rows

@@ -611,6 +611,12 @@ under `crates/wireos-launcher/src/` unless they say otherwise.
   `a_response_to_nothing_stops_the_app_and_the_agent_is_answered_for_it`.
 - `system_channel::tools::tests::a_response_is_told_from_a_request_and_checked`,
   `what_is_not_a_request_or_names_no_app_is_refused`.
+- `service::prompt_tests::a_prompt_is_given_the_instructions_of_its_app_alone`:
+  a prompt's `server/discover` goes to its app and no other.
+- `agent/test/agent.test.ts`, "an app's instructions are cut, and
+  cannot end their frame", and "an app's instructions come last in the
+  system's prompt, framed as the app's": an app's text cannot pose as
+  the system's rules.
 - `service::key_tests`: only the open app that asks gets the keys, and a
   key that names a layer of the service is dropped.
 - `service::report_tests::a_text_size_of_a_layer_of_the_service_or_a_removed_app_is_dropped`.
