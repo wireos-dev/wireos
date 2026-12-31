@@ -202,6 +202,11 @@ no worse, within the spread of one run each. Every app was made.
 The experiment cost about $1.81 in all, below the $3 it was given:
 $1.80 in the runs, and $0.015 in sending run 5's last request again.
 
+## Decision
+
+The owner, on 2026-12-31: merge changes 1 to 5, and raise the cap to
+80 rounds. The other proposals below are open.
+
 ## Proposals
 
 - **Keep changes 1 to 5.** The last round with `finish` alone (4) is

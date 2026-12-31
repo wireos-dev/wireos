@@ -15,6 +15,9 @@ one-line summary.
 
 ### Changed
 
+- Writing an app takes at most 80 rounds with the model, from 40: an
+  app of some size needed more, and the $2 of a prompt still bounds the
+  spend ([the experiment](docs/experiments/round-cap.md)).
 - A round of writing an app is capped at 32,000 tokens, from 16,000,
   or at what the model's provider takes if less. A round cut off at
   its cap while the model still thought is carried into the next, its

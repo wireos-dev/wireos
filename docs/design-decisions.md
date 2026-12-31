@@ -1499,7 +1499,8 @@ model writes it; [AI-generated apps](generative-apps.md) has the design.
 - **The model is the system's setting**, the same as under an app
   ([design decision 36](#36-the-model-is-a-setting-of-the-system-and-the-file-keeps-only-the-key));
   until then it was configurable apart, `generator_model` in the file
-  or `WIREOS_GENERATOR_MODEL`. A budget of $2 and 40 rounds a prompt.
+  or `WIREOS_GENERATOR_MODEL`. A budget of $2 and 40 rounds a prompt (80 since 2026-12-31,
+  [the experiment](experiments/round-cap.md)).
 - **The user's location is SFO** until there is a real one.
 
 | Alternative | Why not |

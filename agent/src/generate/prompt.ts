@@ -21,8 +21,12 @@ export const USER_LOCATION = {
 } as const;
 
 /** How many times the model is asked for one prompt that generates an
- * app, at most. */
-export const MAX_GENERATE_ROUNDS = 40;
+ * app, at most: twice the 40 that the longest runs reached, as
+ * measured in docs/experiments/round-cap.md, where 7 of 18 runs of one
+ * app used 35 to 40. It bounds the time, about 11 s a round, more than
+ * the spend, which `GENERATE_BUDGET` bounds. The owner chose 80 on
+ * 2026-12-31. */
+export const MAX_GENERATE_ROUNDS = 80;
 
 /** What one prompt that generates an app may cost, in US dollars, as
  * OpenRouter reports it; the model is not asked again past it. */

@@ -50,7 +50,7 @@ sequenceDiagram
     participant T as Trial
     U->>S: systemUi.prompt "a tip calculator"
     S->>A: agent.prompt {kind: "generate"}
-    loop at most 40 rounds, $2
+    loop at most 80 rounds, $2
         A->>M: chat completion, with the reference and the tools
         M-->>A: write_file / edit_file / build_and_try / finish
         A->>S: tools/call generator.*
@@ -302,7 +302,7 @@ turns off its baseline, DFG, FTL, and regular-expression JITs with it.
 | The app pretends to be the system | A question of its own that looks like the system's, a name like Settings | It draws only in its slot, under the bar; the system's question is drawn by the service over the bar; names of the system and of registered apps are refused ([below](#what-an-app-may-claim-to-be)) |
 | Prompt injection of the model | A fetched page, or an API's answer, read by the model while it writes | The model sees only what its trials draw, never a fetch's body, since a trial fetches nothing; what a tool returns is data, as the system prompt says |
 | The build reaches the network or the machine | A `postinstall`, a macro, an import of a package | No package is installed (`--no-install`), macros are off (`--no-macros`), the build has no network, sees only the kit read-only and the sources, and writes only its `out` |
-| The model is made to spend | A description that loops | 40 rounds and $2 for one prompt, 12 apps a session |
+| The model is made to spend | A description that loops | 80 rounds and $2 for one prompt, 12 apps a session |
 | The key leaks | An app asks for it | Only the agent holds it; an AI-generated app is given nothing, not in its environment (`--clearenv`), its files, or its messages |
 
 ### The sandbox (proposal)
@@ -418,7 +418,7 @@ prompt injection, and the model can write files.
 
 ### Cost (proposal)
 
-$2 for one prompt, 40 rounds, 32,000 tokens a completion, 12 apps a
+$2 for one prompt, 80 rounds, 32,000 tokens a completion, 12 apps a
 session, all constants. Open: a budget per day, per user, and whether
 the user is told the cost before a model that costs more is used.
 
