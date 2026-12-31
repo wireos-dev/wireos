@@ -13,19 +13,35 @@ use viewwire_sdk::{
     hex, rect, rgba,
 };
 
-/// How long the question shows before a tap answers it.
+/// How long the question shows before a tap answers it: picked, longer
+/// than a tap meant for what was under it takes to land.
 pub const MIN_SHOWN: Duration = Duration::from_millis(600);
 /// What the buttons say.
 pub const ALLOW: &str = "Allow";
 pub const DONT_ALLOW: &str = "Don\u{2019}t allow";
 
+// The panel's measures, in logical pixels, picked near an alert of iOS's
+// dark appearance; nothing was measured for them.
 const PANEL_WIDTH: f32 = 380.0;
 const PANEL_HEIGHT: f32 = 196.0;
 const MARGIN: f32 = 18.0;
+/// About 1.4 times [`FONT_SIZE`].
 const LINE_HEIGHT: f32 = 24.0;
 const BUTTON_HEIGHT: f32 = 40.0;
 const GAP: f32 = 12.0;
+/// The body text of iOS's Human Interface Guidelines.
 const FONT_SIZE: f32 = 17.0;
+/// The smaller line under the host.
+const NOTE_FONT_SIZE: f32 = 14.0;
+const PANEL_RADIUS: f32 = 16.0;
+const BUTTON_RADIUS: f32 = 10.0;
+/// iOS's dark appearance: the panel, a secondary button, the system blue,
+/// the yellow that marks the host, and the secondary label.
+const PANEL_COLOR: u32 = 0x1c1c1e;
+const REFUSE_COLOR: u32 = 0x3a3a3c;
+const ALLOW_COLOR: u32 = 0x0a84ff;
+const HOST_COLOR: u32 = 0xffd60a;
+const NOTE_COLOR: u32 = 0xa1a1a6;
 
 /// The question's layers, while it shows.
 pub struct GrantPanel {
@@ -64,7 +80,7 @@ fn button(ui: &mut SceneProxy, text: &str, background: u32, color: u32) -> Layer
     ui.create_layer(
         Props::new()
             .background_color(hex(background))
-            .corner_radius(10.0)
+            .corner_radius(BUTTON_RADIUS)
             .text(
                 Text::new(text)
                     .font(Font::new("sans-serif", FONT_SIZE).weight(600))
@@ -81,8 +97,8 @@ impl GrantPanel {
         let scrim = ui.create_layer(Props::new());
         let panel = ui.create_layer(
             Props::new()
-                .background_color(hex(0x1c1c1e))
-                .corner_radius(16.0),
+                .background_color(hex(PANEL_COLOR))
+                .corner_radius(PANEL_RADIUS),
         );
         let body = Font::new("sans-serif", FONT_SIZE);
         let lines = vec![
@@ -92,16 +108,16 @@ impl GrantPanel {
                 body.clone().weight(600),
                 0xffffff,
             ),
-            text_layer(ui, host, Font::new("monospace", FONT_SIZE), 0xffd60a),
+            text_layer(ui, host, Font::new("monospace", FONT_SIZE), HOST_COLOR),
             text_layer(
                 ui,
                 "for this session, to fetch data or pictures.",
-                Font::new("sans-serif", 14.0),
-                0xa1a1a6,
+                Font::new("sans-serif", NOTE_FONT_SIZE),
+                NOTE_COLOR,
             ),
         ];
-        let refuse = button(ui, DONT_ALLOW, 0x3a3a3c, 0xffffff);
-        let allow = button(ui, ALLOW, 0x0a84ff, 0xffffff);
+        let refuse = button(ui, DONT_ALLOW, REFUSE_COLOR, 0xffffff);
+        let allow = button(ui, ALLOW, ALLOW_COLOR, 0xffffff);
         let children: Vec<LayerId> = lines.iter().copied().chain([refuse, allow]).collect();
         ui.set_children(panel, &children);
         ui.set_children(scrim, &[panel]);
