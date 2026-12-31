@@ -498,3 +498,59 @@ What is open:
   is still; read the app's log.
 - **Whether the end-to-end tests here move to it**, in place of
   Playwright.
+
+## 26. Can an assistant outside WireOS, such as Grok's app, use its apps over MCP?
+
+Raised by the owner on 2026-12-31: if all of WireOS were reached over
+MCP, could the Grok app on an Android phone operate it? (Numbers 16 to
+25 are taken by the drafts on the branches `1.0/accounts` and
+`1.1/apps`.)
+
+Question 15 is a coding agent that develops apps; this one is a user's
+own assistant that uses them, in place of the prompt field under an
+app. It is the reverse of
+[decision 34](design-decisions.md#34-a-model-is-reached-by-an-agent-process-of-the-systems-and-acts-only-through-the-launcher-services-tools):
+the model is not the system's, and the user talks to it outside WireOS.
+
+What is there already: an app declares its tools over the system
+channel, and the agent calls them only through the launcher service.
+An MCP endpoint would answer `tools/list` and `tools/call` with the
+same tools, the built-in apps' and an AI-generated app's alike, so an
+app a user has just had written is one the assistant can use.
+
+What third-party guides say of Grok, not checked against xAI's own
+documentation or on a phone: it takes a custom remote MCP server over
+Streamable HTTP at a public HTTPS address, on paid plans, added at
+grok.com; whether the Android app can add one, or only use one added
+on the web, they disagree.
+
+What is open:
+
+- **A session with no display.** An app lives only while a display is
+  connected; a call from the assistant comes when none is. It needs
+  sessions that outlive the WebSocket connection, and apps that run
+  with no display, v1.0's work.
+- **Authentication.** MCP's authorization is OAuth 2.1, and a connector
+  asks for it: it needs users to sign in, v1.0's work too, and a token
+  scoped to one user's session.
+- **Confirmation.** A tool that writes asks the user on the app's
+  screen today, "Add this reminder?", and there is no screen. MCP's
+  elicitation would ask in the assistant, if the assistant supports it;
+  or the user grants a tool in advance, in the permission store that
+  the plan for permissions proposes; or a write is refused while no
+  display is connected.
+- **Privacy and injection.** The user's calendar, reminders, and notes
+  go to the assistant's provider, and the model's context is not the
+  system's: what it was told by a web page or an email reaches the
+  tools. [Security](security.md) must say what is protected, and the
+  user must see which assistant may call which app.
+- **What WireOS is then.** With every action over MCP and nothing
+  drawn, WireOS is one more MCP server, and UI streaming, its reason to
+  exist, is unused. A mixed design keeps it: the assistant acts over
+  MCP, and a result carries a link that opens the app on a display,
+  where the user sees and changes what was done.
+
+A first experiment, once v1.0's sign-in and sessions are there: an
+endpoint at `/mcp` that offers Reminders' tools only, refuses a write
+while no display is connected, and is tried from Grok on the web and
+on Android.
