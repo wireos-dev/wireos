@@ -102,9 +102,12 @@ impl SessionFiles {
             return None;
         }
         let dir = self.lock().get(token)?.clone();
+        // Without O_NONBLOCK, opening a FIFO that the fetcher made would
+        // wait for a writer for good; with it, the FIFO opens and is
+        // refused below as what is not a regular file.
         let mut file = fs::OpenOptions::new()
             .read(true)
-            .custom_flags(libc::O_NOFOLLOW)
+            .custom_flags(libc::O_NOFOLLOW | libc::O_NONBLOCK)
             .open(dir.join(name))
             .ok()?;
         let metadata = file.metadata().ok()?;
@@ -180,6 +183,41 @@ mod tests {
         assert_ne!(one.url(), two.url());
         assert_eq!(one.url().len(), "/session/".len() + 32);
         drop((one, two));
+        fs::remove_dir_all(parent).unwrap();
+    }
+
+    /// The fetcher, which writes the directory, is the process most likely
+    /// to be attacked, through the pictures it decodes: what it can put
+    /// there must not make the server wait or read without end.
+    #[test]
+    fn a_fifo_a_directory_or_a_file_too_large_is_not_served_and_never_waited_for() {
+        let (files, parent) = files();
+        let session = files.create().unwrap();
+        let token = session.url().trim_start_matches("/session/").to_owned();
+        let fifo = std::ffi::CString::new(session.dir.join("1.png").as_os_str().as_encoded_bytes())
+            .unwrap();
+        // SAFETY: fifo is a valid NUL-terminated string.
+        assert_eq!(unsafe { libc::mkfifo(fifo.as_ptr(), 0o600) }, 0);
+        fs::create_dir(session.dir.join("2.png")).unwrap();
+        let large = File::create(session.dir.join("3.png")).unwrap();
+        large.set_len(MAX_FILE + 1).unwrap();
+        fs::write(session.dir.join("4.png"), PNG_MAGIC).unwrap();
+        let (sender, receiver) = std::sync::mpsc::channel();
+        let reader = files.clone();
+        std::thread::spawn(move || {
+            let read: Vec<bool> = ["1.png", "2.png", "3.png", "4.png"]
+                .iter()
+                .map(|name| reader.read(&token, name).is_some())
+                .collect();
+            let _ = sender.send(read);
+        });
+        // Generous: the reads take microseconds, and a FIFO without a
+        // writer would block for good.
+        let read = receiver
+            .recv_timeout(std::time::Duration::from_secs(10))
+            .expect("no read waits for a writer");
+        assert_eq!(read, [false, false, false, true]);
+        drop(session);
         fs::remove_dir_all(parent).unwrap();
     }
 }

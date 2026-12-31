@@ -102,6 +102,9 @@ one-line summary.
 
 ### Fixed
 
+- A FIFO named as a picture in a session's directory, which only a
+  compromised fetcher could make, held a thread of the server for good
+  when the picture was asked for. The server no longer waits on it.
 - The fetcher took as public an IPv6 address in the rest of `::/8`,
   such as `::2` or `::ffff:0:a00:1`, and one under the NAT64 prefix
   that a network chooses for itself, `64:ff9b:1::/48`, which reaches

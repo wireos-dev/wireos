@@ -580,7 +580,8 @@ under `crates/wireos-launcher/src/` unless they say otherwise.
   refused, a picture is re-encoded as PNG, and what is not a PNG, JPEG,
   GIF, or WebP is refused.
 - `wireos-server`'s `session_files::tests`: only a PNG of a running
-  session is served, under a long random token.
+  session is served, under a long random token; a FIFO, a directory, or
+  a file too large is not, and a FIFO is never waited on.
 
 ### Descriptors and the links to apps
 
