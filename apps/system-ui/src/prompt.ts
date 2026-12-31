@@ -112,8 +112,9 @@ const CARD_GAP = 4;
 const CARD_BLUR = 24;
 const CARD_RADIUS = 12;
 const CARD_SHADOW = shadow(rgba(0, 0, 0, 0.35), 0, 6, 20);
-/** The corners of the field under an app, and of the Undo button. */
-const FIELD_RADIUS = 10;
+/** The corners of the field under an app, and of the Undo button: those
+ * of the text fields in Settings and the built-in apps' sheets. */
+const FIELD_RADIUS = 8;
 /** The space at each side of the words in a field without a key. */
 const MISSING_PADDING = 10;
 /** The space between the field's edges and its text: the default of
@@ -133,8 +134,9 @@ export const PILL_MARGIN = 24;
 /** At least this wide, however narrow the screen: room for the mark and
  * a few words. */
 const PILL_MIN_WIDTH = 120;
-/** The pill's shadow, which lifts it off the home screen. */
-const PILL_SHADOW = shadow(rgba(0, 0, 0, 0.35), 0, 6, 18);
+/** The pill's shadow, which lifts it off the home screen: the card's,
+ * so that the two lift alike. */
+const PILL_SHADOW = CARD_SHADOW;
 /** The space before the pill's mark, inside its rounded end, and after
  * the text; and between the mark and the text. */
 const PILL_PADDING_LEFT = 16;

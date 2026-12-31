@@ -92,7 +92,9 @@ const PANEL_PADDING = 6;
  * text reads over anything, and on a display that cannot blur. */
 const PANEL_COLOR = rgba(0.2, 0.22, 0.27, 0.78);
 export const PANEL_BLUR = 30;
-const PANEL_RADIUS = 12;
+/** The panel's corners: those of the built-in apps' sheets and the
+ * launcher's notices, `SHEET_RADIUS` and `PANEL_RADIUS` there. */
+const PANEL_RADIUS = 14;
 /** The panel's shadow, which lifts it off the app. */
 const PANEL_SHADOW = shadow(rgba(0, 0, 0, 0.45), 0, 10, 30);
 /** The dimming of the app behind an open system menu: light, so that the
