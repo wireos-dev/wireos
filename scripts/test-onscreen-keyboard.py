@@ -11,6 +11,13 @@ what was typed: a command that paints a block of red cells, which a
 screenshot shows. It also checks that a click with the mouse leaves the
 control alone, and that a tap on the bar takes its focus away.
 
+Chromium shows no on-screen keyboard, so the test puts one in, as
+Safari on iOS does: it covers the bottom of the screen and shrinks the
+visual viewport, which the page replaces before it loads, and leaves
+the layout viewport as it was. It then checks that the canvas ends
+above it, and that the line the shell writes last, a row of red cells,
+is drawn there, where the user sees it.
+
 It runs the system that scripts/make-world.sh built, which must include
 the port linux-ports/ghostty, on a server of its own on a free port, or
 the server at --url, which runs already. --web-dir serves another web
@@ -95,6 +102,35 @@ OTHER_MOST = 140
 # than the bar's or an icon's red.
 RED_PIXELS_LEAST = 100_000
 
+# The height of the on-screen keyboard put in, in CSS pixels: about an
+# iPad's upright, with its row of suggestions, picked to cover the
+# Terminal's last lines by far.
+KEYBOARD_HEIGHT = 400
+# The command typed with the keyboard up: lines enough to scroll the
+# screen, then one row of red cells, which is drawn just above the
+# prompt, at the bottom of the Terminal. The row is the iPad's width,
+# about 80 cells, and RED_ROW_LEAST of its red pixels, in device pixels,
+# about a quarter of a row's, are enough to say it is seen.
+SCROLL_COMMAND = "seq 200; printf '\\033[41m%80s\\033[0m\\n' ''"
+RED_ROW_LEAST = 8_000
+
+# Replaces the page's visual viewport with one that a keyboard of the
+# given height shrinks while `window.keyboardUp` is set: as Safari on
+# iOS does, the layout viewport and window.innerHeight stay as they are.
+FAKE_VISUAL_VIEWPORT = """
+(() => {
+  const real = window.visualViewport;
+  const fake = new EventTarget();
+  for (const name of ["offsetLeft", "offsetTop", "pageLeft", "pageTop", "width", "scale"]) {
+    Object.defineProperty(fake, name, { get: () => real[name] });
+  }
+  Object.defineProperty(fake, "height", {
+    get: () => real.height - (window.keyboardUp ? %d : 0),
+  });
+  Object.defineProperty(window, "visualViewport", { get: () => fake });
+})();
+""" % KEYBOARD_HEIGHT
+
 
 def pixels(png):
     """The (r, g, b) of each pixel of a screenshot."""
@@ -116,6 +152,23 @@ def ran(page, before, out):
         if time.monotonic() > deadline:
             return False
         time.sleep(0.5)
+
+
+def red_row_seen(page, out):
+    """Whether the red row is drawn above the keyboard, within ANSWER_S."""
+    visible = page.evaluate("visualViewport.offsetTop + visualViewport.height")
+    clip = {"x": 0, "y": 0, "width": page.viewport_size["width"], "height": visible}
+    deadline = time.monotonic() + ANSWER_S
+    while True:
+        if red_pixels(page.screenshot(clip=clip, path=str(out))) > RED_ROW_LEAST:
+            return True
+        if time.monotonic() > deadline:
+            return False
+        time.sleep(0.5)
+
+
+def canvas_bottom(page):
+    return page.evaluate("document.getElementById('viewwire').getBoundingClientRect().bottom")
 
 
 def focused(page):
@@ -192,6 +245,29 @@ def run(url, out):
         page.touchscreen.tap(*ON_THE_BAR)
         check(focused(page) != "viewwire-keys", "a tap on the bar puts the keyboard away", failures)
         # Its session ends, and its Terminal with it.
+        context.close()
+
+        # With a finger and an on-screen keyboard over the bottom of the
+        # screen.
+        context = browser.new_context(**playwright.devices[DEVICE])
+        context.add_init_script(FAKE_VISUAL_VIEWPORT)
+        page = context.new_page()
+        page.set_default_timeout(SCREENSHOT_TIMEOUT_MS)
+        open_terminal(page, url, page.touchscreen.tap, out)
+        full = canvas_bottom(page)
+        page.touchscreen.tap(*INSIDE_TERMINAL)
+        # The keyboard comes up for the control's focus.
+        page.evaluate("window.keyboardUp = true; visualViewport.dispatchEvent(new Event('resize'))")
+        visible = page.evaluate("visualViewport.offsetTop + visualViewport.height")
+        wait_for(lambda: canvas_bottom(page) <= visible)
+        check(canvas_bottom(page) <= visible, "the canvas ends above the keyboard", failures)
+        page.keyboard.insert_text(SCROLL_COMMAND)
+        page.keyboard.insert_text("\n")
+        check(red_row_seen(page, out / "keyboard.png"), "the shell's last line is above the keyboard", failures)
+        page.evaluate("window.keyboardUp = false; visualViewport.dispatchEvent(new Event('resize'))")
+        page.touchscreen.tap(*ON_THE_BAR)
+        wait_for(lambda: canvas_bottom(page) == full)
+        check(canvas_bottom(page) == full, "the canvas fills the page once the keyboard is away", failures)
         context.close()
 
         # With a mouse, as with an iPad's trackpad: keys come from the

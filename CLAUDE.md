@@ -103,7 +103,7 @@ takes the plain name.
 | `scripts/test-agent-cujs.py` | Runs the [agent's CUJs](docs/agent-cujs.md) in Chromium against a real model, with the key of `.config/openrouter.toml`, with the agent's trace, and checks what the model called and replied. It costs money, so it is not part of `check.sh` or CI |
 | `scripts/test-generated-apps.py` | Writes AI-generated apps through the home screen's field in Chromium, with a real model, and takes screenshots of each for a person to judge. It costs money, so it is not part of `check.sh` or CI |
 | `scripts/test-rich-text.py` | Tests the rich text editor end to end: edits notes in Notes in Chromium and WebKit, with the pointer, touch, the keyboard, and a slow network, and checks the Markdown the app is given and keeps |
-| `scripts/test-onscreen-keyboard.py` | Tests that the Terminal can be typed into without a physical keyboard: taps it in Chromium as an iPad, types as an on-screen keyboard does, and checks that the shell ran it |
+| `scripts/test-onscreen-keyboard.py` | Tests that the Terminal can be typed into without a physical keyboard: taps it in Chromium as an iPad, types as an on-screen keyboard does, and checks that the shell ran it, and that its last line stays above a keyboard that shrinks the visual viewport |
 
 ## Build and run
 

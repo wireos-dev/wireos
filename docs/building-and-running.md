@@ -181,7 +181,9 @@ Chromium as an iPad with a touch screen, types as an on-screen keyboard
 does, with input events and no key events, and checks from a
 screenshot that the shell ran what was typed; and that a click with the
 mouse leaves the hidden control alone and a tap on the bar takes its
-focus away. It runs what `make-world.sh` built, which must include
+focus away. With a keyboard put in that shrinks the visual viewport, as
+Safari's does on iOS, it checks that the canvas ends above it and that
+the shell's last line is drawn there. It runs what `make-world.sh` built, which must include
 `linux-ports/ghostty`, on a server of its own, or the one at `--url`,
 and leaves its screenshots in `out/onscreen-keyboard/`:
 
