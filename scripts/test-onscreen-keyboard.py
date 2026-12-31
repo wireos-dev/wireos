@@ -163,6 +163,20 @@ READ_KEYS = (
     "clear; stty raw -echo; k=$(head -c 3 | od -An -tx1 | tr -d ' \\n'); stty sane; "
     "[ \"$k\" = 030463 ] && " + COMMAND
 )
+# A phone's width in CSS pixels, an iPhone 15's, where the row, 17 keys
+# of 48, 816 wide, does not fit and is dragged sideways from the left
+# edge. PgDn, the last key, is off the screen until the row is dragged
+# by more than 816 - 48 - 390 = 378; two drags of DRAG_STEP each take it
+# to its end, 816 - 390 = 426 from the start, where PgDn's middle is at
+# 390 - 24. The drags start and end inside the screen.
+PHONE = {"width": 390, "height": 844}
+DRAG_STEP = 340
+# What the shell runs to read the four bytes of PgDn, ESC [ 6 ~, and
+# paint the red of COMMAND only if they came, and nothing before them.
+READ_PGDN = (
+    "clear; stty raw -echo; k=$(head -c 4 | od -An -tx1 | tr -d ' \\n'); stty sane; "
+    "[ \"$k\" = 1b5b367e ] && " + COMMAND
+)
 # A command that runs long, which Ctrl and c is to stop: the red of
 # COMMAND after it shows that the shell is back.
 SLEEP_COMMAND = "clear; sleep 100"
@@ -248,6 +262,22 @@ def key_point(page, name):
     return (ROW_LEFT + KEY_WIDTH * KEYS.index(name) + KEY_WIDTH // 2, canvas_bottom(page) - ROW_HEIGHT // 2)
 
 
+def drag(page, start, end, steps=10):
+    """A finger dragged from start to end, as touch events, which
+    Playwright's touchscreen has no call for."""
+    cdp = page.context.new_cdp_session(page)
+
+    def touch(kind, x, y):
+        points = [] if kind == "touchEnd" else [{"x": x, "y": y}]
+        cdp.send("Input.dispatchTouchEvent", {"type": kind, "touchPoints": points})
+
+    touch("touchStart", *start)
+    for i in range(1, steps + 1):
+        touch("touchMove", start[0] + (end[0] - start[0]) * i / steps, start[1] + (end[1] - start[1]) * i / steps)
+    touch("touchEnd", *end)
+    cdp.detach()
+
+
 def cap_color(page):
     """The average color of the square of the Ctrl key's cap."""
     x, y, width, height = CAP_PROBE
@@ -325,6 +355,28 @@ def open_terminal(page, url, tap, out):
     raise SystemExit(f"the Terminal did not open: see {out / 'not-open.png'}")
 
 
+def check_phone_row(page, out, failures):
+    """Checks that the row, wider than a phone, is dragged to show its
+    last key, and that the drags type nothing."""
+    page.set_viewport_size(PHONE)
+    time.sleep(2)
+    page.keyboard.insert_text(READ_PGDN)
+    page.keyboard.insert_text("\n")
+    time.sleep(1)
+    before = red_pixels(page.screenshot())
+    y = canvas_bottom(page) - ROW_HEIGHT // 2
+    for _ in range(2):
+        drag(page, (PHONE["width"] - 20, y), (PHONE["width"] - 20 - DRAG_STEP, y))
+        time.sleep(0.5)
+    page.screenshot(path=str(out / "phone-row-dragged.png"))
+    page.touchscreen.tap(PHONE["width"] - KEY_WIDTH // 2, y)
+    check(
+        ran(page, before, out / "phone-row.png"),
+        "on a phone the row is dragged to PgDn, and the drags type nothing",
+        failures,
+    )
+
+
 def run(url, out):
     out.mkdir(parents=True, exist_ok=True)
     failures = []
@@ -381,6 +433,8 @@ def run(url, out):
         check(prompt_seen(page, out / "keyboard.png"), "the cursor's line is above the keyboard", failures)
         check(red_row_seen(page, out / "keyboard.png"), "the line above the cursor's is above it too", failures)
         check_row(page, out, failures)
+        check_phone_row(page, out, failures)
+        page.set_viewport_size(playwright.devices[DEVICE]["viewport"])
         page.evaluate("window.keyboardUp = false; visualViewport.dispatchEvent(new Event('resize'))")
         page.touchscreen.tap(*ON_THE_BAR)
         wait_for(lambda: canvas_bottom(page) == full)
@@ -407,6 +461,11 @@ def check_row(page, out, failures):
     """Checks the row of keys over the keyboard, which is up."""
     tap = page.touchscreen.tap
     check(cap_is(page, CAP_GRAY), "the row of keys is shown above the keyboard, Ctrl off", failures)
+    # The row fits the iPad, centered, and a drag leaves it there.
+    y = canvas_bottom(page) - ROW_HEIGHT // 2
+    drag(page, (600, y), (300, y))
+    time.sleep(1)
+    check(cap_is(page, CAP_GRAY), "a row that fits the screen stays centered when dragged", failures)
     # Ctrl locks: c and d are control keys, and c a plain c once Ctrl is
     # tapped again.
     page.keyboard.insert_text(READ_KEYS)
