@@ -61,14 +61,17 @@ export const DEFAULT_MAX_ITEMS = 1024;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
 const DATE_TIME =
-  /^(\d{4})-(\d{2})-(\d{2})[Tt](\d{2}):(\d{2}):(\d{2})(\.\d{1,9})?([Zz]|[+-]\d{2}:\d{2})$/;
+  /^(\d{4})-(\d{2})-(\d{2})[Tt](\d{2}):(\d{2}):(\d{2})(\.\d{1,9})?(?:[Zz]|[+-](\d{2}):(\d{2}))$/;
 
 /** Whether year, month, and day name a day of the calendar. */
 function isDay(year: number, month: number, day: number): boolean {
   if (month < 1 || month > 12 || day < 1) {
     return false;
   }
-  return day <= new Date(Date.UTC(year, month, 0)).getUTCDate();
+  // Not Date.UTC, which reads the years 0 to 99 as 1900 to 1999.
+  const last = new Date(0);
+  last.setUTCFullYear(year, month, 0);
+  return day <= last.getUTCDate();
 }
 
 function hasFormat(value: string, format: StringFormat): boolean {
@@ -81,12 +84,17 @@ function hasFormat(value: string, format: StringFormat): boolean {
     }
     case "date-time": {
       const match = DATE_TIME.exec(value);
+      // A leap second, which RFC 3339 allows, is refused: JavaScript's
+      // time has none, and reads one as no time at all.
       return (
         match !== null &&
         isDay(+match[1]!, +match[2]!, +match[3]!) &&
         +match[4]! < 24 &&
         +match[5]! < 60 &&
-        +match[6]! < 61
+        +match[6]! < 60 &&
+        +(match[8] ?? 0) < 24 &&
+        +(match[9] ?? 0) < 60 &&
+        Number.isFinite(Date.parse(value))
       );
     }
   }

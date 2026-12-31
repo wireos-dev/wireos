@@ -107,6 +107,11 @@ one-line summary.
 
 ### Fixed
 
+- A tool's `date-time` argument with an offset past `+23:59`, or a leap
+  second, passed the check of the `wireos` package's MCP server and
+  then read as no time at all, which Calendar and Reminders would have
+  kept. Such a time is refused now, and so is any the runtime cannot
+  read; a date of the years 0 to 99 is checked as itself.
 - Calendar and Reminders counted the days of the years 1 to 99 as those
   of 1901 to 1999, so that the day after 0050-12-31 was 1951-01-01.
 - A bundle of an AI-generated app that its build left as a symbolic

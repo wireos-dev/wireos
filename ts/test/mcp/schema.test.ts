@@ -67,6 +67,30 @@ test("each wrong argument is named by its path, never quoted", () => {
   }
 });
 
+test("a date-time is one that JavaScript reads as a time", () => {
+  for (const start of [
+    "2026-12-29T12:30:00+99:99",
+    "2026-12-29T12:30:00+24:00",
+    "2026-12-29T12:30:00-05:60",
+    "2026-12-31T23:59:60Z",
+  ]) {
+    expect(invalid(EVENT, { title: "x", start }), start).toBe(
+      "/start must be a date-time",
+    );
+  }
+  for (const start of [
+    "2026-12-29T12:30:00+23:59",
+    "2026-12-29t12:30:00.123456789z",
+    "0004-02-29T00:00:00Z",
+  ]) {
+    expect(invalid(EVENT, { title: "x", start }), start).toBeUndefined();
+    expect(Number.isFinite(Date.parse(start)), start).toBe(true);
+  }
+  // The leap day of the year 0 is a day, which Date.UTC would read as
+  // 1900's, which had none.
+  expect(invalid(EVENT, { title: "x", day: "0000-02-29" })).toBeUndefined();
+});
+
 test("nothing is unbounded, and inherited names are not properties", () => {
   const free: Schema = {
     type: "object",
