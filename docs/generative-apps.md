@@ -108,7 +108,11 @@ sequenceDiagram
    rounds and is read from the cache in the others, and the same way
    each time. The model's [reasoning](llm-integration.md#reasoning) is
    given back to it in each round after, and dropped with the files and
-   trials before the newest cut.
+   trials before the newest cut. A round is capped at 32,000 tokens; one
+   cut off at its cap while the model still thought is carried into the
+   next, and one that has reasoned past two thirds of its cap with
+   nothing written is ended and the model told to write the code now
+   ([reasoning](llm-integration.md#reasoning)).
 
 ## Changing an app
 

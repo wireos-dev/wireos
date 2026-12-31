@@ -276,7 +276,7 @@ app, are started in the same sandbox, with these differences:
 
 | Process | Differs in |
 |---|---|
-| An AI-generated app | Its files are its bundle, as `/app/app.js`, and the generator's Bun, as `/app/bun`, both read-only, and nothing else of the kit; its environment has `BUN_JSC_useJIT=0`, so it runs without a JIT ([design decision 35](design-decisions.md#35-a-model-writes-an-app-from-a-description-which-is-built-offline-and-runs-as-an-untrusted-app-without-a-jit)) |
+| An AI-generated app | Its files are its bundle, as `/app/app.js`, and the generator's Bun, as `/app/bun`, both read-only, and nothing else of the kit; of the machine's `/usr`, `/lib`, and `/bin`, only Bun's ELF interpreter and the libraries it loads, bound one by one, which `runtime_files.rs` asks the interpreter for: no shell, no other program, no setuid file ([design decision 37](design-decisions.md#37-an-ai-generated-app-sees-its-runtimes-libraries-and-nothing-else-of-usr)); its environment has `BUN_JSC_useJIT=0`, so it runs without a JIT ([design decision 35](design-decisions.md#35-a-model-writes-an-app-from-a-description-which-is-built-offline-and-runs-as-an-untrusted-app-without-a-jit)) |
 | The agent | The machine's network, and of `/etc` only what a resolver and TLS read: `resolv.conf`, `hosts`, `nsswitch.conf`, and the like, and the certificate authorities; its key comes on its standard input |
 | The fetcher | The same network and files as the agent, and the session's directory of pictures, writable, at `/images` |
 | The build | The kit, read-only at `/kit`, the sources, read-only, the bundle's directory, writable, and 16 MiB of `/tmp` in memory; no network; at most 90 s |
