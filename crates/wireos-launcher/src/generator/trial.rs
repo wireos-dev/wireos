@@ -34,6 +34,17 @@ pub const MAX_WAIT_MS: u64 = 10_000;
 /// The most lines of a description of the screen.
 pub const MAX_LINES: usize = 160;
 
+/// How far apart, in logical pixels, the points are that a tap which
+/// changed nothing is hit-tested at, along its row and column, to find
+/// how far the layer that took it reaches. Picked: the report gives
+/// whole pixels, and 2 keeps a screen of 1000 by 1000 to 1000 tests.
+const SCAN_STEP: f32 = 2.0;
+/// The most texts that a report of such a tap names as covered by the
+/// layer that took it, and the most characters of each. Picked to keep
+/// the line short; one or two are enough to recognize the place.
+const COVERED_TEXTS: usize = 3;
+const COVERED_CHARS: usize = 30;
+
 /// What the model asks to do to the app as it is tried.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Action {
@@ -128,6 +139,11 @@ pub struct Trial {
     /// Problems with the actions, such as a text that is not drawn.
     problems: Vec<String>,
     pointer: u32,
+    /// The screen as it was described before the action being taken.
+    before: String,
+    /// The last tap, if it is not yet known whether it changed the
+    /// screen: the screen before it, and what to say if it did not.
+    tapped: Option<(String, String)>,
 }
 
 /// What came of a trial.
@@ -166,6 +182,8 @@ impl Trial {
             seen: Vec::new(),
             problems: Vec::new(),
             pointer: 0,
+            before: String::new(),
+            tapped: None,
         };
         trial.apply();
         trial
@@ -196,8 +214,14 @@ impl Trial {
             return None;
         }
         let described = self.describe();
+        if let Some((before, missed)) = self.tapped.take()
+            && before == described
+        {
+            self.problems.push(missed);
+        }
         self.seen
             .push(format!("The screen {}:\n{described}", self.last));
+        self.before = described;
         let Some(action) = self.actions.pop_front() else {
             return Some(self.report(true));
         };
@@ -241,7 +265,10 @@ impl Trial {
 
     fn tap(&mut self, x: f32, y: f32) {
         let now = self.now_ms();
-        let layer = self.scene.hit_test(x, y, now).and_then(LayerId::from_wire);
+        let hit = self.scene.hit_test(x, y, now);
+        let missed = self.what_took(x, y, hit);
+        self.tapped = Some((std::mem::take(&mut self.before), missed));
+        let layer = hit.and_then(LayerId::from_wire);
         self.pointer += 1;
         for phase in [PointerPhase::Down, PointerPhase::Up] {
             let event = PointerEvent::new(phase, self.pointer, x, y, layer);
@@ -295,6 +322,83 @@ impl Trial {
             }
             Action::Wait(_) => {}
         }
+    }
+
+    /// What to say of a tap at `x`, `y`, which went to the layer `hit`,
+    /// if it changes nothing on the screen: which layer took it, as far
+    /// as it takes presses along the tap's row and column, and the texts
+    /// whose presses it takes, so that a layer drawn over others, which
+    /// takes their presses, is found at once.
+    fn what_took(&self, x: f32, y: f32, hit: Option<u32>) -> String {
+        let tap = format!("the tap at {x:.0},{y:.0} changed nothing on the screen");
+        let Some(hit) = hit else {
+            return format!("{tap}: no layer is there");
+        };
+        let now = self.now_ms();
+        let (width, height) = self.ui.viewport();
+        let takes = |x: f32, y: f32| self.scene.hit_test(x, y, now) == Some(hit);
+        // How far from (x, y) the layer still takes presses, stepping
+        // by (dx, dy) to the screen's edge.
+        let reach = |dx: f32, dy: f32| {
+            let (mut far_x, mut far_y) = (x, y);
+            loop {
+                let (next_x, next_y) = (far_x + dx, far_y + dy);
+                let inside = (0.0..width).contains(&next_x) && (0.0..height).contains(&next_y);
+                if !inside || !takes(next_x, next_y) {
+                    return (far_x, far_y);
+                }
+                (far_x, far_y) = (next_x, next_y);
+            }
+        };
+        let (left, _) = reach(-SCAN_STEP, 0.0);
+        let (right, _) = reach(SCAN_STEP, 0.0);
+        let (_, top) = reach(0.0, -SCAN_STEP);
+        let (_, bottom) = reach(0.0, SCAN_STEP);
+        // The far points are the last ones that hit; the layer reaches
+        // up to the next step.
+        let right = (right + SCAN_STEP).min(width);
+        let bottom = (bottom + SCAN_STEP).min(height);
+        let whole = left <= 0.0 && top <= 0.0 && right >= width && bottom >= height;
+        let mut text = format!(
+            "{tap}: it went to a layer that takes presses from {left:.0},{top:.0} to \
+             {right:.0},{bottom:.0}{}",
+            if whole { ", the whole screen" } else { "" }
+        );
+        let covered: Vec<String> = (self.drawn().iter())
+            .filter_map(|command| match command {
+                DrawCommand::Text { quad, text, .. } if !text.content.is_empty() => {
+                    let [cx, cy, _, w] =
+                        quad.transform.project(quad.width / 2.0, quad.height / 2.0);
+                    let (cx, cy) = (cx / w, cy / w);
+                    let near = (cx - x).abs() < 0.5 && (cy - y).abs() < 0.5;
+                    (!near && takes(cx, cy)).then(|| {
+                        let content: String = text.content.chars().take(COVERED_CHARS).collect();
+                        format!("{content:?}")
+                    })
+                }
+                _ => None,
+            })
+            .collect();
+        if !covered.is_empty() {
+            let named: Vec<&str> = covered
+                .iter()
+                .take(COVERED_TEXTS)
+                .map(String::as_str)
+                .collect();
+            let more = covered.len().saturating_sub(COVERED_TEXTS);
+            let _ = write!(
+                text,
+                ", and the presses on the texts {}{}: if it is drawn over them, make it \
+                 pointerTransparent or smaller",
+                named.join(", "),
+                if more > 0 {
+                    format!(" and {more} more")
+                } else {
+                    String::new()
+                }
+            );
+        }
+        text
     }
 
     /// The middle of the drawn text that is `text`, or else of the first
@@ -458,5 +562,127 @@ impl Trial {
     /// Stops the app.
     pub fn stop(self) {
         drop(self);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use viewwire_sdk::{Props, Text, hex, rect};
+
+    /// An app with a button, "Add", that counts its taps in "Count N",
+    /// and, if `covered`, a clear layer over the whole screen that takes
+    /// every press, as a model's app had.
+    struct Adding {
+        covered: bool,
+        add: Option<LayerId>,
+        count: Option<LayerId>,
+        taps: u32,
+    }
+
+    impl SceneGraphApp for Adding {
+        fn start(&mut self, ui: &mut SceneProxy) {
+            let (width, height) = ui.viewport();
+            let screen = rect(0.0, 0.0, width, height);
+            let root = ui.create_layer(Props::new().frame(screen).background_color(hex(0x101418)));
+            let add = ui.create_layer(
+                Props::new()
+                    .frame(rect(10.0, 10.0, 100.0, 40.0))
+                    .text(Text::new("Add")),
+            );
+            let count = ui.create_layer(
+                Props::new()
+                    .frame(rect(10.0, 60.0, 200.0, 40.0))
+                    .text(Text::new("Count 0")),
+            );
+            let mut children = vec![add, count];
+            if self.covered {
+                children.push(ui.create_layer(Props::new().frame(screen)));
+            }
+            ui.set_children(root, &children);
+            ui.set_root(root);
+            (self.add, self.count) = (Some(add), Some(count));
+        }
+
+        fn pointer(&mut self, ui: &mut SceneProxy, event: &PointerEvent) {
+            if event.phase == PointerPhase::Up && event.layer == self.add {
+                self.taps += 1;
+                let text = Text::new(&format!("Count {}", self.taps));
+                ui.set(self.count.expect("started"), Props::new().text(text));
+            }
+        }
+    }
+
+    fn tried(covered: bool, actions: Vec<Action>) -> Report {
+        let app = Adding {
+            covered,
+            add: None,
+            count: None,
+            taps: 0,
+        };
+        let mut trial = Trial::start(Box::new(app), None, None, (700.0, 413.0), actions);
+        let deadline = Instant::now() + Duration::from_secs(20);
+        loop {
+            if let Some(report) = trial.poll() {
+                return report;
+            }
+            assert!(Instant::now() < deadline, "the trial did not end");
+            std::thread::sleep(Duration::from_millis(5));
+        }
+    }
+
+    #[test]
+    fn a_tap_that_changes_nothing_says_which_layer_took_it() {
+        let report = tried(
+            true,
+            vec![Action::TapText("Add".into()), Action::TapAt(650.0, 400.0)],
+        );
+        let problems: Vec<&str> = (report.text.lines())
+            .filter_map(|line| line.strip_prefix("Problem: "))
+            .collect();
+        assert_eq!(problems.len(), 2, "{}", report.text);
+        assert_eq!(
+            problems[0],
+            "the tap at 60,30 changed nothing on the screen: it went to a layer that takes \
+             presses from 0,0 to 700,413, the whole screen, and the presses on the texts \
+             \"Count 0\": if it is drawn over them, make it pointerTransparent or smaller"
+        );
+        assert!(
+            problems[1].starts_with("the tap at 650,400 changed nothing"),
+            "{}",
+            problems[1]
+        );
+        assert!(!report.text.contains("Count 1"), "{}", report.text);
+    }
+
+    #[test]
+    fn a_tap_that_changes_the_screen_or_hits_nothing_is_said_so() {
+        let report = tried(
+            false,
+            vec![
+                Action::TapText("Add".into()),
+                Action::TapAt(400.0, 300.0),
+                Action::TapAt(-5.0, 10.0),
+            ],
+        );
+        assert!(report.text.contains("Count 1"), "{}", report.text);
+        assert!(!report.text.contains("tap at 60,30"), "{}", report.text);
+        // A tap on the background changes nothing, and no text is
+        // covered: each label takes its own presses.
+        assert!(
+            report.text.contains(
+                "Problem: the tap at 400,300 changed nothing on the screen: it went to a layer \
+                 that takes presses from 0,0 to 700,413, the whole screen\n"
+            ),
+            "{}",
+            report.text
+        );
+        assert!(
+            report.text.contains(
+                "Problem: the tap at -5,10 changed nothing on the screen: no layer is there"
+            ),
+            "{}",
+            report.text
+        );
     }
 }

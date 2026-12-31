@@ -88,7 +88,8 @@ impl Tool {
                  app on a screen no one sees and describes what it drew, after it starts and after \
                  each action: tap a text, tap at x and y, type into a text field by its \
                  placeholder (and press Enter with submit), or wait. Returns the compiler's \
-                 errors, or what the app wrote to its standard error and the screen. The app has \
+                 errors, or what the app wrote to its standard error and the screen; for a tap \
+                 that changed nothing, the layer that took it. The app has \
                  no network while it is tried. Call it after every change, before finish."
             }
             Tool::Finish => {

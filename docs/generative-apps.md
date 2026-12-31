@@ -92,8 +92,12 @@ sequenceDiagram
    point, type into a field, wait. It answers the model with what is
    drawn, as text: each box, gradient, picture, and text with its
    frame and color, and each text field, 160 lines at most; and with
-   what the app wrote to its standard error. Every fetch fails in a
-   trial.
+   what the app wrote to its standard error. A tap after which the
+   screen is described the same says which layer took it, how far
+   along the tap's row and column that layer takes presses, and up to
+   3 texts whose presses it takes too, so that a layer drawn over
+   others is found at once; an app whose screen changes by itself,
+   such as a timer's, is not told. Every fetch fails in a trial.
 5. **`finish`** names the app, its glyph, its color, and the hosts it
    fetches from. It is refused unless the last build was tried, and the
    name, glyph, color, and hosts are checked ([below](#what-an-app-may-claim-to-be)).

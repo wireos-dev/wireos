@@ -43,6 +43,11 @@ one-line summary.
   where all of U+2600 to U+27BF was, and the refusal names the
   character. The tool's own example had been ⏱, which iOS draws as an
   emoji and is refused now; it is ★.
+- A trial of an AI-generated app says, of a tap that changed nothing
+  on the screen, which layer took it, how far it reaches, and which
+  texts it takes the presses of: models had spent trials finding a
+  clear layer over the whole screen that took every press
+  ([the experiment](docs/experiments/round-cap.md)).
 
 ### Fixed
 
