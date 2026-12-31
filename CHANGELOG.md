@@ -131,6 +131,10 @@ one-line summary.
 
 ### Fixed
 
+- A tap on the Terminal no longer selects a cell when the finger moves
+  a little: a selection starts once a press has moved more than 10
+  pixels. On an iPad one tap brings the on-screen keyboard up again,
+  in Chrome and in a web app on the home screen.
 - A note in Notes that begins with a code block whose fence is longer
   than three backticks, as the display now writes around a line of
   backticks, no longer shows the fence as its title.
