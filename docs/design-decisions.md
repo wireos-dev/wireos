@@ -7,7 +7,10 @@ Each decision is numbered and dated with the day it was made.
 
 ## 1. Four repositories, and a repository may hold several apps
 
-**Decided:** 2026-12-25
+**Decided:** 2026-12-25; a fifth, `linux-ports`, added by
+[decision 18](#18-ports-are-a-repository-of-recipes-and-their-sources-are-under-out).
+`wireos-dev.github.io` and `media` came later, outside the system,
+with no version
 
 - `viewwire` is the library: the protocol, the display, the web display,
   and `viewwire-sdk`, which apps are written with.
@@ -77,7 +80,10 @@ records the app's repository, since the long-term goal is to build the
 whole system from source. The revision to build was part of the entry at
 first and is now in `world.lock`
 ([decision 8](#8-one-file-names-the-revision-of-every-other-repository)).
-Adding and removing apps at runtime is planned (P2).
+Adding and removing apps at runtime is planned (P2). An AI-generated
+app is the one exception so far: it is added to the session's registry
+while the system runs
+([decision 35](#35-a-model-writes-an-app-from-a-description-which-is-built-offline-and-runs-as-an-untrusted-app-without-a-jit)).
 
 ## 6. Apps in other languages, Python first
 
