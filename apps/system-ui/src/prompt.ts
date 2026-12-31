@@ -121,7 +121,7 @@ const MISSING_PADDING = 10;
  * ViewWire's TextField, given here so that the placeholder's label lines
  * up with the text, at the same space from the left. */
 export const TEXT_PADDING = { x: 10, y: 8 } as const;
-/** The opacity of a field without a key, grayed out. */
+/** The opacity of the field under an app without a key, grayed out. */
 const MISSING_OPACITY = 0.5;
 
 /** The home screen's field, where the user describes an app for a model
@@ -137,6 +137,10 @@ const PILL_MIN_WIDTH = 120;
 /** The pill's shadow, which lifts it off the home screen: the card's,
  * so that the two lift alike. */
 const PILL_SHADOW = CARD_SHADOW;
+/** The blur of what is behind the pill, so that the photo's reeds do not
+ * show through it sharp behind its words: the card's, so that the two
+ * look alike. */
+const PILL_BLUR = CARD_BLUR;
 /** The space before the pill's mark, inside its rounded end, and after
  * the text; and between the mark and the text. */
 const PILL_PADDING_LEFT = 16;
@@ -168,6 +172,18 @@ const UNDO_WIDTH = 64;
 
 const TEXT = hex(0xe6e9ef);
 const DIM = hex(0x8b93a1);
+/** The line under the home screen's pill, which is on the photo: a
+ * lighter gray than `DIM`, in a capsule of dark frosted glass, whose
+ * blur and tint calm the reeds behind it, and whose padding and round
+ * ends fit the line's font. Picked by eye on the photo. */
+const ON_PHOTO = hex(0xc9ced8);
+const CAPSULE = rgba(0.08, 0.09, 0.12, 0.55);
+const CAPSULE_BLUR = 16;
+const CAPSULE_PADDING_X = 10;
+const CAPSULE_PADDING_Y = 3;
+/** Larger than half the capsule's height, which the display clamps it
+ * to, so that its ends are round. */
+const CAPSULE_RADIUS = STATUS_SIZE * 2;
 /** The gray of a placeholder: the text's color at the opacity that the
  * web display's stylesheet gives the control's placeholder, 0.45, so
  * that the label in its place looks the same. */
@@ -491,22 +507,60 @@ export class PromptArea {
     }
   }
 
-  /** The line under the field, `line`, in one label, or in three when
-   * it ends with a low cache share, which is drawn in red. */
+  /** The line under the field, `line`. On the home screen's photo,
+   * `onPhoto`, it is in a capsule of dark frosted glass, as wide as its
+   * words and lighter, which keeps it legible on the busy reeds of the
+   * photo. */
   private statusLine<Msg>(
     view: PromptView,
     line: string,
     centered: boolean,
+    onPhoto = false,
   ): View<Msg> {
-    const label = (text: string, color: Line["color"], fill: boolean) =>
+    if (!onPhoto || line === "") {
+      return this.statusWords<Msg>(view, line, centered, DIM, "fill");
+    }
+    const words = this.statusWords<Msg>(view, line, centered, ON_PHOTO, "fit");
+    const capsule = element<Msg>(
+      new Row({
+        padding: Insets.symmetric(CAPSULE_PADDING_X, CAPSULE_PADDING_Y),
+      }),
+      {
+        sizing: { width: "fit", height: "fit" },
+        style: {
+          ...frosted({ blur: CAPSULE_BLUR, tint: CAPSULE }),
+          cornerRadius: CAPSULE_RADIUS,
+          pointerTransparent: true,
+        },
+        children: words,
+      },
+    );
+    return element<Msg>(new Row({ horizontal: "center" }), {
+      sizing: { width: "fill", height: "fill" },
+      style: { pointerTransparent: true },
+      children: capsule,
+    });
+  }
+
+  /** The words of the line under the field, `line`, in `color`, in one
+   * label, or in three when it ends with a low cache share, which is
+   * drawn in red; as wide as the line, or as the words. */
+  private statusWords<Msg>(
+    view: PromptView,
+    line: string,
+    centered: boolean,
+    color: Line["color"],
+    width: "fill" | "fit",
+  ): View<Msg> {
+    const label = (text: string, tint: Line["color"], fill: boolean) =>
       element<Msg>(
         new Label(text, {
           font: { size: STATUS_SIZE },
-          color,
+          color: tint,
           ...(centered ? { alignment: HorizontalAlignment.CENTER } : {}),
         }),
         {
-          sizing: { width: fill ? "fill" : "fit", height: "fit" },
+          sizing: { width: fill ? width : "fit", height: "fit" },
           style: { pointerTransparent: true },
         },
       );
@@ -515,19 +569,19 @@ export class PromptArea {
     // and not words of the reply before it.
     const at = low === undefined ? -1 : line.lastIndexOf(low);
     if (low === undefined || at < 0) {
-      return label(line, DIM, true);
+      return label(line, color, true);
     }
     const before = line.slice(0, at);
     const after = line.slice(at + low.length);
     const parts = [
-      ...(before === "" ? [] : [label(before, DIM, false)]),
+      ...(before === "" ? [] : [label(before, color, false)]),
       label(low, CACHE_LOW, false),
-      ...(after === "" ? [] : [label(after, DIM, false)]),
+      ...(after === "" ? [] : [label(after, color, false)]),
     ];
     return element<Msg>(
       new Row({ horizontal: centered ? "center" : "start" }),
       {
-        sizing: { width: "fill", height: "fit" },
+        sizing: { width, height: "fit" },
         style: { pointerTransparent: true },
         children: parts,
       },
@@ -705,8 +759,13 @@ export class PromptArea {
       ...glow,
       style: {
         backgroundColor: view.place === "home" ? PILL : FIELD,
+        ...(view.place === "home" ? { backdropBlur: PILL_BLUR } : {}),
         cornerRadius: radius,
-        ...(missing ? { opacity: MISSING_OPACITY } : {}),
+        // The pill keeps its glass, which a fainter pill would lose on
+        // the photo; its words and mark are gray.
+        ...(missing && view.place !== "home"
+          ? { opacity: MISSING_OPACITY }
+          : {}),
         ...glow.style,
       },
     });
@@ -833,7 +892,7 @@ export class PromptArea {
           width: pillWidth,
           height: view.height - PILL_HEIGHT - 2 * MARGIN,
         },
-        children: this.statusLine<Msg>(view, line ?? "", true),
+        children: this.statusLine<Msg>(view, line ?? "", true, true),
       },
     );
     const pill = element<Msg>(new Stack(), {

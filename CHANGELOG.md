@@ -24,6 +24,10 @@ one-line summary.
   instead of light gray, and a light shade over the top of the photo
   replaces the dark vignette at its edges. The glowing particles no
   longer drift behind the icons all the time.
+- The home screen's prompt field blurs the photo behind it, and keeps
+  its glass without an OpenRouter API key instead of being made
+  fainter; the line under it is lighter, in a capsule of dark frosted
+  glass. Both stay legible on the photo's reeds.
 - The AI agent is asked to give an AI-generated app a vibrant color
   theme, a background of rich color with bright accents, instead of a
   near-black one, and the reference's examples show such colors.
