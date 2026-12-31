@@ -269,7 +269,10 @@ def main():
     parser.add_argument("--no-build", action="store_true", help="use the existing build in out/")
     parser.add_argument("--repeat", type=int, default=1, help="generate each idea this many times")
     parser.add_argument("--out", type=Path, default=ROOT / "out" / "generated-apps")
+    parser.add_argument("--time-zone", default=TIME_ZONE, help="the browser's time zone, which the model is told")
+    parser.add_argument("--locale", default=LOCALE, help="the browser's locale")
     args = parser.parse_args()
+    globals().update(TIME_ZONE=args.time_zone, LOCALE=args.locale)
     ideas = [Idea("custom", args.idea)] if args.idea else [i for i in IDEAS if not args.match or i.id in args.match]
     if not ideas:
         raise SystemExit("no idea matches")
