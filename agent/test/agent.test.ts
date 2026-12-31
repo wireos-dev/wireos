@@ -2,6 +2,7 @@ import { afterEach, expect, test } from "bun:test";
 import {
   Agent,
   CUT_OFF,
+  LAST_ROUND,
   FINAL_ROUNDS,
   MAX_MESSAGES,
   MAX_ROUNDS,
@@ -390,6 +391,32 @@ test("a generation that answers in words before finish succeeded is told so, onc
   expect(answer.text).toBe("I cannot make it work.");
   const sent = fake?.asked[2]?.body["messages"] as ChatMessage[];
   expect(sent.at(-1)?.content).toBe(NOT_FINISHED);
+});
+
+test("the last round of a generation offers finish alone, and what was last tried goes on the home screen", async () => {
+  const loop = { calls: [{ name: "list_events", arguments: "{}" }] };
+  const run = agent(
+    [
+      ...Array.from({ length: MAX_GENERATE_ROUNDS - 1 }, () => loop),
+      finishCall,
+    ],
+    fakeService(undefined, WITH_FINISH),
+  );
+  const answer = await run.prompt({ ...prompt("a timer"), kind: "generate" });
+  expect(answer.requests).toBe(MAX_GENERATE_ROUNDS);
+  const names = (round: number) =>
+    (fake?.asked[round]?.body["tools"] as { function: { name: string } }[]).map(
+      (tool) => tool.function.name,
+    );
+  expect(names(MAX_GENERATE_ROUNDS - 2)).toContain("list_events");
+  expect(names(MAX_GENERATE_ROUNDS - 1)).toEqual(["finish"]);
+  const sent = fake?.asked[MAX_GENERATE_ROUNDS - 1]?.body[
+    "messages"
+  ] as ChatMessage[];
+  expect(sent.at(-1)?.content).toBe(LAST_ROUND);
+  expect(answer.text).toBe(
+    `The app is on the home screen as it was last built and tried, but the model used its ${MAX_GENERATE_ROUNDS} rounds before it said it was done.`,
+  );
 });
 
 test("a generation that answers in words after finish succeeded is not told", async () => {

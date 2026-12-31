@@ -101,6 +101,14 @@ export function roundsLeft(rounds: number): string {
   return `Only ${rounds} rounds are left for this app. Stop improving it: if the files changed since the last build, call build_and_try now; then call finish as soon as the app builds and runs, even if it is not perfect.`;
 }
 
+/** What the model is told in the last round of writing an app that is
+ * not on the home screen yet, which offers it `finish` alone: in a run
+ * of DeepSeek V4.1 Flash told by `roundsLeft` to finish, it edited and
+ * built to the 40th round with an app that had run since its 20th, and
+ * nothing was put on the home screen (docs/experiments/round-cap.md). */
+export const LAST_ROUND =
+  "This is the last round: call finish now. The app goes on the home screen as it was last built and tried.";
+
 /** What the model is told of tool calls whose arguments a cut-off
  * completion left unfinished, which are not called. */
 export function cutOffCalls(names: readonly string[], generating: boolean) {
@@ -542,6 +550,16 @@ export class Agent {
         if (generating && requests === maxRounds - FINAL_ROUNDS) {
           history.push({ role: "user", content: roundsLeft(FINAL_ROUNDS) });
         }
+        // The last round of an app not yet on the home screen offers
+        // finish alone, so that what was last built and tried is kept.
+        const lastRound =
+          generating &&
+          requests === maxRounds - 1 &&
+          !putOnHome &&
+          tools.some((tool) => tool.function.function.name === "finish");
+        if (lastRound) {
+          history.push({ role: "user", content: LAST_ROUND });
+        }
         const system = generating ? generatorPrompt() : systemPrompt(prompt);
         const messages: ChatMessage[] = [
           { role: "system", content: system },
@@ -550,7 +568,11 @@ export class Agent {
         requests += 1;
         streamed = 0;
         shown = { text: shown.text };
-        const offered = tools.map((tool) => tool.function);
+        const offered = tools
+          .filter(
+            (tool) => !lastRound || tool.function.function.name === "finish",
+          )
+          .map((tool) => tool.function);
         this.trace({
           prompt: prompt.prompt,
           kind: "request",
@@ -711,6 +733,8 @@ export class Agent {
     }
     if (overBudget) {
       text = `Stopped: this app reached its budget of $${this.generateBudget.toFixed(2)}.`;
+    } else if (!finished && putOnHome) {
+      text = `The app is on the home screen as it was last built and tried, but the model used its ${maxRounds} rounds before it said it was done.`;
     } else if (!finished) {
       text = `Stopped after ${maxRounds} rounds with the model.`;
     }
