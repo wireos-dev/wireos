@@ -295,6 +295,10 @@ test("the system's prompt names the app, and says tools give data", () => {
 
 test("the system's prompt says to ask what only the user can say", () => {
   expect(systemPrompt(prompt("x"))).toContain("do not choose for the user");
+  // `asks` reads only the reply's end.
+  expect(systemPrompt(prompt("x"))).toContain(
+    "nothing after its question mark",
+  );
 });
 
 test("an app's instructions come last in the system's prompt, framed as the app's", () => {
