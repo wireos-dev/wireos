@@ -351,9 +351,15 @@ Work on a port itself is in
 - [x] A phone's or a tablet's on-screen keyboard in the Terminal: a tap
   on it brings the keyboard up, and the web display sends what is
   typed as keys, text from an IME's composition among it. (P1)
-- [ ] An accessory row of keys over the on-screen keyboard for the
+- [x] An accessory row of keys over the on-screen keyboard for the
   Terminal, as Termius has: Esc, Tab, Ctrl, the arrows, and the like,
-  which iOS's keyboard lacks. (P2)
+  which iOS's keyboard lacks, with Ctrl, Alt, and Shift that lock
+  until tapped again, as the owner chose on 2026-12-31
+  ([linux-ports/ghostty's decision 11](https://github.com/wireos-dev/linux-ports/blob/main/ports/ghostty/decisions.md#11-a-row-of-terminal-keys-above-a-soft-keyboard-drawn-by-the-terminal-with-modifiers-that-lock)). (P2)
+- [ ] See the Terminal's row of keys on a real iPad and iPhone: that it
+  comes up with the on-screen keyboard and not with a physical one,
+  that a tap on it leaves the keyboard up, that a drag moves it, and
+  that Ctrl stays blue and on until tapped again. (P1)
 - [x] Keep the Terminal's cursor line above the on-screen keyboard,
   which covers the bottom of the screen: while the keyboard is up for
   keys, the display's drawing area ends where the visual viewport does

@@ -31,6 +31,15 @@ one-line summary.
   anything, for what only the user can say, such as which items they
   want, and not to choose for them, and to end a reply that asks with
   its question, which is how the system UI knows it waits for a reply.
+- The Terminal shows a row of keys above an iPad's or a phone's
+  on-screen keyboard, as Termius does: Esc, Ctrl, Alt, Tab, the arrows,
+  Shift, `|`, `~`, `/`, `-`, Home, End, PgUp, and PgDn, 44 points high,
+  dragged sideways where it is wider than the screen. Ctrl, Alt, and
+  Shift lock: a tap turns one on, blue, for every key that follows,
+  until it is tapped again. Arrows held repeat. The row shows only
+  while a soft keyboard is up, which the display now reports to every
+  app, with the height it covers (ViewWire's design decision 37), and
+  the Terminal's rows end above it.
 - While the field where the user talks to the AI agent waits for a
   prompt, under an app or on the home screen, a rainbow slides through
   the letters of its placeholder every half minute, just after the band
