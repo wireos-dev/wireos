@@ -25,7 +25,8 @@ pub(super) struct Networking {
     /// Where the session's pictures go, and the path they are served
     /// at, if the server serves them.
     session: Option<(PathBuf, String)>,
-    /// The hosts each generated app declared, by its index.
+    /// The hosts each AI-generated app declared, by its index. A built-in
+    /// app's are in its entry in the registry.
     declared: HashMap<usize, Vec<String>>,
 }
 
@@ -98,12 +99,16 @@ impl Service {
             return true;
         }
         let in_front = asker == Asker::Open && self.menu_shown.is_none();
-        let hosts = self
-            .networking
-            .declared
-            .get(&index)
-            .cloned()
-            .unwrap_or_default();
+        // An AI-generated app's hosts are those it declared; a built-in
+        // app's are in its entry.
+        let hosts = match self.networking.declared.get(&index) {
+            Some(declared) => declared.clone(),
+            None => self.registry[index]
+                .hosts
+                .iter()
+                .map(|host| (*host).to_owned())
+                .collect(),
+        };
         let waiting = Waiting {
             index,
             id: parsed.id,

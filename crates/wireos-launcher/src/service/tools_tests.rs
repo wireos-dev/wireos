@@ -19,6 +19,7 @@ const fn app(program: &'static str, permissions: &'static [Permission]) -> Regis
         folder: None,
         permissions,
         keeps_running: true,
+        hosts: &[],
     }
 }
 

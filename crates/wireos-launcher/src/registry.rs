@@ -66,6 +66,10 @@ pub struct RegisteredApp {
     /// an app that keeps its data in memory, which would otherwise be
     /// lost (design decision 27).
     pub keeps_running: bool,
+    /// The hosts an app with [`Permission::Net`] may fetch from, each of
+    /// which the user is asked about once in a session. An AI-generated
+    /// app declares its own when it is finished, and has none here.
+    pub hosts: &'static [&'static str],
 }
 
 impl RegisteredApp {
@@ -103,7 +107,8 @@ pub enum Permission {
     SettingsEditor,
     /// Fetching from the internet through the system, which asks the
     /// user once for each host (design decision 35): for an app a model
-    /// generated, which has no network of its own.
+    /// generated, which has no network of its own, and for a built-in
+    /// app that names its hosts in its entry, such as Weather.
     Net,
 }
 
@@ -141,6 +146,7 @@ pub const LAUNCHER_APP: RegisteredApp = RegisteredApp {
     folder: None,
     permissions: &[Permission::Apps],
     keeps_running: false,
+    hosts: &[],
 };
 
 /// The orchestrator's entry in the registry: the home screen that is
@@ -157,6 +163,7 @@ pub const ORCHESTRATOR_APP: RegisteredApp = RegisteredApp {
     folder: None,
     permissions: &[],
     keeps_running: false,
+    hosts: &[],
 };
 
 /// The system UI's entry in the registry: the app that draws what the
@@ -174,6 +181,7 @@ pub const SYSTEM_UI_APP: RegisteredApp = RegisteredApp {
     folder: None,
     permissions: &[Permission::SystemUi],
     keeps_running: false,
+    hosts: &[],
 };
 
 /// The home apps: each can be the home screen, and one of them is, for
@@ -224,6 +232,7 @@ pub const APPS: &[RegisteredApp] = &[
         // An AI agent reaches its events through its tools.
         permissions: &[Permission::Tools, Permission::Settings],
         keeps_running: true,
+        hosts: &[],
     },
     // Its reminders are in memory too, and its alarms go off only while
     // it runs.
@@ -237,6 +246,7 @@ pub const APPS: &[RegisteredApp] = &[
         folder: None,
         permissions: &[Permission::Tools, Permission::Settings],
         keeps_running: true,
+        hosts: &[],
     },
     // Its notes are Markdown files, in memory as well.
     RegisteredApp {
@@ -251,6 +261,36 @@ pub const APPS: &[RegisteredApp] = &[
         // agent reaches its notes through its tools.
         permissions: &[Permission::Menu, Permission::Tools, Permission::Settings],
         keeps_running: true,
+        hosts: &[],
+    },
+    // World clocks, alarms, a stopwatch, and a timer, in memory; its
+    // alarms and timer go off only while it runs, which ends with the
+    // connection until user sessions outlive it.
+    RegisteredApp {
+        name: "Clock",
+        face: Face::Glyph("\u{25f7}"),
+        color: 0xa34fc9,
+        program: "clock",
+        kind: Kind::Program,
+        repository: BUILTIN_APPS,
+        folder: None,
+        permissions: &[Permission::Tools, Permission::Settings],
+        keeps_running: true,
+        hosts: &[],
+    },
+    // Forecasts from Open-Meteo, which it fetches through the fetcher,
+    // as an AI-generated app does, from its two hosts alone.
+    RegisteredApp {
+        name: "Weather",
+        face: Face::Glyph("\u{2600}\u{fe0e}"),
+        color: 0x0f9d8a,
+        program: "weather",
+        kind: Kind::Program,
+        repository: BUILTIN_APPS,
+        folder: None,
+        permissions: &[Permission::Tools, Permission::Settings, Permission::Net],
+        keeps_running: true,
+        hosts: &["api.open-meteo.com", "geocoding-api.open-meteo.com"],
     },
     RegisteredApp {
         name: "Calculator",
@@ -262,6 +302,7 @@ pub const APPS: &[RegisteredApp] = &[
         folder: Some(UTILITIES),
         permissions: &[],
         keeps_running: false,
+        hosts: &[],
     },
     // The port of Ghostty's terminal core, libghostty-vt, under a front
     // end of layers, with a shell in its sandbox. The port of st stays
@@ -282,6 +323,7 @@ pub const APPS: &[RegisteredApp] = &[
         // Its shell, and what it printed, are there when it is opened
         // again; `exit` ends it.
         keeps_running: true,
+        hosts: &[],
     },
     RegisteredApp {
         name: "Cards",
@@ -293,6 +335,7 @@ pub const APPS: &[RegisteredApp] = &[
         folder: Some(FOLDER_NAME),
         permissions: &[],
         keeps_running: false,
+        hosts: &[],
     },
     RegisteredApp {
         name: "Controls",
@@ -304,6 +347,7 @@ pub const APPS: &[RegisteredApp] = &[
         folder: Some(FOLDER_NAME),
         permissions: &[],
         keeps_running: false,
+        hosts: &[],
     },
     RegisteredApp {
         name: "List",
@@ -315,6 +359,7 @@ pub const APPS: &[RegisteredApp] = &[
         folder: Some(FOLDER_NAME),
         permissions: &[],
         keeps_running: false,
+        hosts: &[],
     },
     // Every app's settings, and the system's, which it alone may read
     // and set (design decision 31). It is built from this repository, and its icon is
@@ -329,6 +374,7 @@ pub const APPS: &[RegisteredApp] = &[
         folder: None,
         permissions: &[Permission::SettingsEditor],
         keeps_running: false,
+        hosts: &[],
     },
 ];
 
@@ -447,16 +493,46 @@ mod tests {
         assert!(APPS.iter().all(|app| folders.contains(&app.folder)));
         // No app a user opens has a system channel but the Terminal and
         // Notes, which have a system menu, and the apps with tools and
-        // settings, and none may open an app or draw the system menu.
+        // settings, of which Weather fetches; none may open an app or
+        // draw the system menu.
         for app in APPS {
             let expected: &[Permission] = match app.program {
                 "ghostty" => &[Permission::Menu, Permission::Settings],
                 "notes" => &[Permission::Menu, Permission::Tools, Permission::Settings],
-                "calendar" | "reminders" => &[Permission::Tools, Permission::Settings],
+                "calendar" | "reminders" | "clock" => &[Permission::Tools, Permission::Settings],
+                "weather" => &[Permission::Tools, Permission::Settings, Permission::Net],
                 "settings" => &[Permission::SettingsEditor],
                 _ => &[],
             };
             assert_eq!(app.permissions, expected, "{}", app.name);
+        }
+    }
+
+    #[test]
+    fn weather_reaches_the_hosts_its_program_fetches_from() {
+        // Weather names its hosts in weather/src/weather.ts of
+        // builtin-apps, checked out under world/apps.
+        let source = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../world/apps/builtin-apps/weather/src/weather.ts");
+        let Ok(source) = std::fs::read_to_string(&source) else {
+            eprintln!("skipped: {} is not checked out", source.display());
+            return;
+        };
+        let host = |name: &str| -> String {
+            let line = source
+                .lines()
+                .find(|line| line.starts_with(&format!("export const {name} = ")))
+                .unwrap_or_else(|| panic!("{name} is not in weather.ts"));
+            line.split('"').nth(1).unwrap().to_owned()
+        };
+        let weather = registered("weather");
+        assert_eq!(
+            weather.hosts,
+            [host("FORECAST_HOST"), host("GEOCODING_HOST")]
+        );
+        // No other app of the registry names a host.
+        for app in APPS.iter().filter(|app| app.program != "weather") {
+            assert!(app.hosts.is_empty(), "{}", app.name);
         }
     }
 

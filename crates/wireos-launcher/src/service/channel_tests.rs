@@ -23,6 +23,7 @@ static WITHOUT_PERMISSION: RegisteredApp = RegisteredApp {
     folder: None,
     permissions: &[],
     keeps_running: false,
+    hosts: &[],
 };
 
 #[test]

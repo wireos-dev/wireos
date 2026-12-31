@@ -1703,6 +1703,48 @@ earlier, where it worked well.
 | Ask about every host again | A change of color would ask again for the weather API the user allowed |
 | The open app closes, and the user opens the new version | The user asked for a change of what they see |
 
+## 39. A built-in app reaches the internet through the area `net`, from the hosts of its registry entry
+
+**Decided:** 2026-12-31, for v1.1, on the branch `1.1/apps`, for the
+owner to review before it is merged
+
+Weather, a built-in app of v1.1, needs forecasts from the internet.
+Until [step 4 of the sandbox](security.md#later) gives an app a network
+namespace with rules of its own, an app in the sandbox has no network.
+The area `net` already fetches for AI-generated apps
+([decision 35](#35-a-model-writes-an-app-from-a-description-which-is-built-offline-and-runs-as-an-untrusted-app-without-a-jit)),
+from public addresses only, through the fetcher.
+
+- **A built-in app gets the permission `net` in its entry** and names
+  there, in `hosts`, every host it fetches from: Weather names
+  `api.open-meteo.com` and `geocoding-api.open-meteo.com`, which a test
+  compares with what its program fetches. An AI-generated app has no
+  hosts in its entry: those it declared at `finish` are used, as
+  before.
+- **The entry is no grant.** The user is asked about each host once in
+  a session, as for an AI-generated app, while the app is in front;
+  every other rule of the area holds, the limits of rate and number,
+  HTTPS on port 443 only, public addresses only, no cookie or header
+  of the app's, and 48 KiB of text.
+- **Open-Meteo** gives forecasts and geocoding without a key, free for
+  non-commercial use, under CC BY 4.0, at most 600 calls a minute and
+  10,000 a day ([terms](https://open-meteo.com/en/terms)). Weather shows
+  "Weather data by Open-Meteo.com" next to its data, as the
+  [licence](https://open-meteo.com/en/licence) asks, and fetches a
+  place's forecast again after 15 minutes at the soonest.
+
+**Rationale.** One way out for every app that is not trusted with a
+network, with what the service and the fetcher already check, rather
+than a second path for built-in apps. A host in the entry is what step
+4 of the sandbox lists for each app too, so the entry stays right when
+that step comes. Asking the user even for a built-in app keeps one rule
+that a person can learn: nothing reaches a host they did not allow in
+the session.
+
+**What it costs.** Two questions the first time Weather is opened in a
+session, one for each host. A commercial installation of WireOS needs
+Open-Meteo's paid plan, or another source.
+
 ## 40. The Terminal runs under a seccomp denylist after Docker's default profile
 
 **Decided:** 2026-12-31, for v0.9.1

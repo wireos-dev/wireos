@@ -201,6 +201,7 @@ impl AppSpec {
             permissions: PERMISSIONS,
             // Its data is in memory, as Notes' is (design decision 27).
             keeps_running: true,
+            hosts: &[],
         }
     }
 }
@@ -729,6 +730,7 @@ impl Generator {
             folder: None,
             permissions: PERMISSIONS,
             keeps_running: false,
+            hosts: &[],
         };
         debug_assert_eq!(Path::new(self.trial_bundle), bundle);
         let started = start.start(&entry)?;

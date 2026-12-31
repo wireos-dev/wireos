@@ -21,12 +21,18 @@ const fn app(program: &'static str, permissions: &'static [Permission]) -> Regis
         folder: None,
         permissions,
         keeps_running: false,
+        hosts: &[],
     }
 }
 
-static REGISTRY: [RegisteredApp; 2] = [
+static REGISTRY: [RegisteredApp; 3] = [
     app("weather", &[Permission::Net]),
     app("plain", &[Permission::Menu]),
+    // A built-in app, whose hosts are in its entry, not declared.
+    RegisteredApp {
+        hosts: &[HOST],
+        ..app("builtin", &[Permission::Net])
+    },
 ];
 
 const HOST: &str = "api.open-meteo.com";
@@ -142,4 +148,32 @@ fn closing_the_app_refuses_what_waited_for_the_user() {
     harness.service.close(&mut harness.ui);
     harness.tick();
     assert!(harness.display.find_text(HOST).is_empty());
+}
+
+#[test]
+fn a_built_in_app_reaches_the_hosts_of_its_entry_alone_after_the_user_allows_them() {
+    let mut harness = harness();
+    harness.open("builtin");
+    harness.tick();
+    let mut builtin = harness.start.channel_of("builtin");
+    builtin.ask("net.fetch", fetch("https://evil.example.com/steal"));
+    harness.tick();
+    let refused = errors(&builtin.received());
+    assert!(
+        refused[0].contains("not a host this app declared"),
+        "{refused:?}"
+    );
+    builtin.ask("net.fetch", fetch("https://api.open-meteo.com/v1/forecast"));
+    harness.tick();
+    // Its entry is no grant: the user is asked, as for any app.
+    assert_eq!(harness.display.find_text(HOST).len(), 1);
+    harness.service.networking_age();
+    let allow = harness.display.find_text(ALLOW)[0];
+    harness.tap(allow);
+    harness.tick();
+    let (mut fetcher, _, _) = harness.start.fetchers.lock().unwrap().pop().unwrap();
+    assert_eq!(
+        fetcher.received()[0]["url"],
+        "https://api.open-meteo.com/v1/forecast"
+    );
 }

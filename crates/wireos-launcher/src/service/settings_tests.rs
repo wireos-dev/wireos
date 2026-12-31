@@ -22,6 +22,7 @@ static APPS_WITH_SETTINGS: [RegisteredApp; 3] = [
         folder: None,
         permissions: &[Permission::Settings],
         keeps_running: true,
+        hosts: &[],
     },
     RegisteredApp {
         name: "Terminal",
@@ -35,6 +36,7 @@ static APPS_WITH_SETTINGS: [RegisteredApp; 3] = [
         folder: None,
         permissions: &[Permission::Settings],
         keeps_running: false,
+        hosts: &[],
     },
     RegisteredApp {
         name: "Settings",
@@ -46,6 +48,7 @@ static APPS_WITH_SETTINGS: [RegisteredApp; 3] = [
         folder: None,
         permissions: &[Permission::SettingsEditor],
         keeps_running: false,
+        hosts: &[],
     },
 ];
 

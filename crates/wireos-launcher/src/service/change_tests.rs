@@ -23,6 +23,7 @@ static REGISTRY: [RegisteredApp; 1] = [RegisteredApp {
     folder: None,
     permissions: &[Permission::Tools],
     keeps_running: true,
+    hosts: &[],
 }];
 
 struct Changing {

@@ -138,10 +138,12 @@ principle behind both is
   Settings app one, `settingsEditor`; the Terminal two, `menu`,
   which lets it set its system menu and be told what was picked in it,
   and `settings`, which lets it read and set its own font size and
-  theme and be told when they change, and nothing else; Calendar and
-  Reminders `tools`, which makes them MCP servers for the agent, and
-  `settings`; Notes those and `menu`; and an AI-generated app `net`
-  alone. An app with
+  theme and be told when they change, and nothing else; Calendar,
+  Reminders, and Clock `tools`, which makes them MCP servers for the
+  agent, and `settings`; Notes those and `menu`; Weather those and
+  `net`, for the two hosts of Open-Meteo that its registry entry names
+  ([design decision 39](design-decisions.md#39-a-built-in-app-reaches-the-internet-through-the-area-net-from-the-hosts-of-its-registry-entry));
+  and an AI-generated app `net` alone. An app with
   `settings` reaches only its own settings, by its registry entry,
   never by a name it sends.
 - **A port's settings file is written by the service and bound
@@ -570,7 +572,11 @@ under `crates/wireos-launcher/src/` unless they say otherwise.
   ([design decision 38](design-decisions.md#38-a-field-under-an-ai-generated-app-changes-it-from-its-files-as-they-are-through-the-same-tools)).
 - `service::net_tests`: the user is asked by the service; a host not
   allowed or not declared, or an app without `net`, is refused; closing
-  the app refuses what waited.
+  the app refuses what waited; a built-in app reaches only the hosts of
+  its entry, and only after the user allowed them.
+- `registry::tests::weather_reaches_the_hosts_its_program_fetches_from`:
+  Weather's entry names the hosts its program fetches from, and no other
+  app names one.
 - `sandbox::tests::the_fetcher_has_the_network_and_writes_only_the_sessions_pictures`.
 - `wireos-fetcher`'s `address::tests`: private, loopback, link-local,
   CGNAT, and metadata addresses are refused, and so are the rest of

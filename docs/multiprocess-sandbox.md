@@ -120,10 +120,11 @@ opens, closes, and is gone. The Terminal and Notes have `menu`: each sets its sy
 and is told which item the user picked. The system UI has `systemUi`:
 it is sent the system menu to draw, and says what was picked, and the
 prompt fields' conversations, and sends what the user typed. Calendar,
-Reminders, and Notes have `tools`: they are MCP servers, whose tools the
+Reminders, Notes, Clock, and Weather have `tools`: they are MCP servers, whose tools the
 agent calls through the service. Apps with settings have `settings`, and
 the Settings app `settingsEditor`. An AI-generated app has `net` alone:
-it fetches through the system. An app without
+it fetches through the system. Weather has `net` too, for the hosts its
+registry entry names. An app without
 a permission has no file descriptor 3. [The system channel](system-channel.md) has the messages,
 and [design decision 16](design-decisions.md#16-an-app-asks-the-system-through-a-system-channel)
 the reasons.

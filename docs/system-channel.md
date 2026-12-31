@@ -327,8 +327,10 @@ could make, is answered with an error, not sent.
 ## The area `net`
 
 For an app with the permission `net`, which has no network of its own:
-for now, an AI-generated app, which has this permission alone
-([design decision 35](design-decisions.md#35-a-model-writes-an-app-from-a-description-which-is-built-offline-and-runs-as-an-untrusted-app-without-a-jit)).
+an AI-generated app, which has this permission alone
+([design decision 35](design-decisions.md#35-a-model-writes-an-app-from-a-description-which-is-built-offline-and-runs-as-an-untrusted-app-without-a-jit)),
+and a built-in app whose registry entry names its hosts, such as
+Weather ([design decision 39](design-decisions.md#39-a-built-in-app-reaches-the-internet-through-the-area-net-from-the-hosts-of-its-registry-entry)).
 The service decides what may be fetched and the fetcher,
 `wireos-fetcher`, fetches it; [AI-generated apps](generative-apps.md#the-internet)
 has what each checks. `wireos`'s `Net` uses it.
@@ -338,7 +340,7 @@ has what each checks. `wireos`'s `Net` uses it.
 | `net.fetch` | `url`, an `https` URL on port 443 of a host name, with no user name or password, spaces, or control characters, at most 2,048 characters; `as`, `"text"` or `"image"` | For text: `status`, `text`, at most 48 KiB, and `type`, the content type. For a picture: `path`, where the server serves it again as PNG, `/session/TOKEN/N.png`, and `width` and `height` |
 
 Every refusal is error -32000, with why: a URL that breaks the rules
-above, a host the app did not declare, one the user did not allow, or
+above, a host the app did not declare or its entry does not name, one the user did not allow, or
 was not asked about because the app is not in front, more than 4
 fetches at once or 60 a minute, a picture where the server serves
 none, and what the fetcher refused or could not fetch. The first fetch

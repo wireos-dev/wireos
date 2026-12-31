@@ -262,5 +262,6 @@ fn copy_entry(app: &RegisteredApp) -> RegisteredApp {
         folder: app.folder,
         permissions: app.permissions,
         keeps_running: app.keeps_running,
+        hosts: app.hosts,
     }
 }

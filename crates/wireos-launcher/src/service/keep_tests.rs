@@ -21,6 +21,7 @@ const fn app(program: &'static str, keeps_running: bool) -> RegisteredApp {
         folder: None,
         permissions: &[Permission::Menu],
         keeps_running,
+        hosts: &[],
     }
 }
 
