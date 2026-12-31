@@ -49,6 +49,8 @@ one-line summary.
 
 ### Changed
 
+- The server does not start without a cache directory it can use,
+  `--cache-dir` or systemd's `CACHE_DIRECTORY`, and says why.
 - While writing an app, `edit_file` takes several replacements, `edits`,
   at most 32: each made in order on what the ones before it left, and
   none made if one does not apply exactly once. A change of layout had

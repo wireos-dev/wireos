@@ -940,6 +940,8 @@ def server(config, log_path):
         f"127.0.0.1:{port}",
         "--web-dir",
         str(ROOT / "out" / "web"),
+        "--cache-dir",
+        str(ROOT / "out" / "cache"),
     ]
     environment = {key: value for key, value in os.environ.items() if key != "WIREOS_HOME"}
     environment.update({"WIREOS_MODEL_CONFIG": config, "WIREOS_AGENT_TRACE": "1"})

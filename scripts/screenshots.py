@@ -1013,6 +1013,8 @@ def server(tree, home=LAUNCHER, extra=None, clock=None):
         f"127.0.0.1:{port}",
         "--web-dir",
         str(built / "web"),
+        "--cache-dir",
+        str(ROOT / "out" / "cache"),
     ]
     process = subprocess.Popen(delegated(command), env=environment, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     url = f"http://127.0.0.1:{port}"

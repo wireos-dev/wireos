@@ -45,8 +45,8 @@ Usage: wireos-server [--listen ADDRESS] [--web-dir PATH] [--launcher PATH]
                      the directory of this program)
   --cache-dir PATH   Where the background photo is kept between starts,
                      made if it is not there (default $CACHE_DIRECTORY,
-                     which systemd's CacheDirectory= sets; without
-                     either, it is downloaded at every start)
+                     which systemd's CacheDirectory= sets); the server
+                     does not start without a usable one
 
 Open / for the launcher, which opens the apps.
 
@@ -174,7 +174,14 @@ async fn main() {
             None
         }
     };
-    let remote_images = RemoteImages::new(IMAGES, open_cache(config.cache_dir.as_deref()));
+    let cache = match open_cache(config.cache_dir.as_deref()) {
+        Ok(cache) => cache,
+        Err(error) => {
+            eprintln!("cannot start: {error}");
+            std::process::exit(1);
+        }
+    };
+    let remote_images = RemoteImages::new(IMAGES, Some(cache));
     remote_images.prefetch(IMAGES);
     let app = Router::new()
         .route("/ws", get(upgrade))
@@ -222,34 +229,24 @@ async fn main() {
 }
 
 /// The cache of the background photo, with what it no longer needs
-/// removed; or none, which is said in the log, and the photo is then
-/// downloaded at every start.
-fn open_cache(dir: Option<&std::path::Path>) -> Option<disk_cache::DiskCache> {
-    let Some(dir) = dir else {
-        eprintln!(
-            "warning: no cache directory, neither --cache-dir nor CACHE_DIRECTORY: \
-             the background photo is downloaded at every start"
+/// removed. Without one the server does not start: a directory that
+/// cannot be used is a mistake to fix, not a state to run in.
+fn open_cache(dir: Option<&std::path::Path>) -> Result<disk_cache::DiskCache, String> {
+    let dir = dir.ok_or("no cache directory: give --cache-dir, or set CACHE_DIRECTORY")?;
+    let cache = disk_cache::DiskCache::open(dir).map_err(|error| {
+        format!(
+            "the cache directory {} cannot be used: {error}",
+            dir.display()
+        )
+    })?;
+    let pinned: Vec<&str> = IMAGES.iter().map(|image| image.sha256).collect();
+    for name in cache.remove_stale(&pinned) {
+        println!(
+            "Removed {name}, which no image needs, from {}",
+            dir.display()
         );
-        return None;
-    };
-    match disk_cache::DiskCache::open(dir) {
-        Ok(cache) => {
-            let pinned: Vec<&str> = IMAGES.iter().map(|image| image.sha256).collect();
-            for name in cache.remove_stale(&pinned) {
-                println!(
-                    "Removed {name}, which no image needs, from {}",
-                    dir.display()
-                );
-            }
-            Some(cache)
-        }
-        Err(error) => {
-            eprintln!(
-                "warning: no cache for the background photo, which is downloaded at every start: {error}"
-            );
-            None
-        }
     }
+    Ok(cache)
 }
 
 async fn upgrade(
@@ -298,5 +295,24 @@ async fn upgrade(
             eprintln!("cannot start {}: {error}", program.display());
             StatusCode::SERVICE_UNAVAILABLE.into_response()
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_server_needs_a_cache_directory() {
+        assert!(open_cache(None).unwrap_err().contains("--cache-dir"));
+    }
+
+    #[test]
+    fn a_cache_directory_that_cannot_be_used_is_an_error() {
+        let file = std::env::temp_dir().join(format!("wireos-not-a-dir-{}", std::process::id()));
+        std::fs::write(&file, b"").unwrap();
+        let error = open_cache(Some(&file)).unwrap_err();
+        std::fs::remove_file(&file).unwrap();
+        assert!(error.contains("cannot be used"), "{error}");
     }
 }

@@ -752,6 +752,8 @@ def server(faketime, rate, clip, out, clock=None):
         f"127.0.0.1:{port}",
         "--web-dir",
         str(built / "web"),
+        "--cache-dir",
+        str(ROOT / "out" / "cache"),
     ]
     with open(log or os.devnull, "w") as output:
         process = subprocess.Popen(shots.delegated(command), env=environment, stdout=output, stderr=output)

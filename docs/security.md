@@ -400,8 +400,9 @@ directories made for them alone, elsewhere. A launcher service, which is not san
 server then discards it and downloads the photo again: the most it
 achieves is a download, which a launcher service could make anyway.
 The server refuses a cache directory that is not a directory, is a
-symbolic link, is another user's, or that others may write, and
-starts without a cache, saying why. A file is written to a new
+symbolic link, is another user's, or that others may write, and then
+does not start, saying why, as it does without one: such a directory is
+a mistake to fix, not a state to run in. A file is written to a new
 temporary file, with `O_EXCL` and `O_NOFOLLOW`, mode 600, synced, and
 renamed over the old one, so that a crash leaves no part of a file
 under the name that is read; the file is opened with `O_NOFOLLOW` and
@@ -700,6 +701,8 @@ everything `nosuid`. `privilege_tests` tries it from inside each.
   differs from the pinned one is refused and not cached; a corrupted
   cache is discarded and the photo downloaded again; a valid cache is
   used with no download, even while the source is down.
+- `wireos-server`'s `tests`: the server does not start without a
+  cache directory, or with one it cannot use.
 - `scripts/test-scripts.sh`: `systemd-analyze verify` passes on the
   hardened unit, as it is and as a demo; `install-world.sh` and
   `uninstall-world.sh` refuse to run but as root.

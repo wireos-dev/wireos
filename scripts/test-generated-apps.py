@@ -155,6 +155,8 @@ def server(log_path):
         f"127.0.0.1:{port}",
         "--web-dir",
         str(ROOT / "out" / "web"),
+        "--cache-dir",
+        str(ROOT / "out" / "cache"),
     ]
     if os.environ.get("WIREOS_LIMITS") != "none":
         command = ["systemd-run", "--user", "--scope", "--quiet", "--collect", "-p", "Delegate=yes", *command]

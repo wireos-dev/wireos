@@ -298,6 +298,8 @@ def server(web_dir):
         f"127.0.0.1:{port}",
         "--web-dir",
         str(web_dir),
+        "--cache-dir",
+        str(ROOT / "out" / "cache"),
     ]
     if os.environ.get("WIREOS_LIMITS") != "none":
         # The server limits each app in a cgroup delegated to it.

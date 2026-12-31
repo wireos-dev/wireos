@@ -1572,6 +1572,8 @@ def server():
         f"127.0.0.1:{port}",
         "--web-dir",
         str(ROOT / "out" / "web"),
+        "--cache-dir",
+        str(ROOT / "out" / "cache"),
     ]
     environment = {key: value for key, value in os.environ.items() if key != "WIREOS_HOME"}
     process = subprocess.Popen(
