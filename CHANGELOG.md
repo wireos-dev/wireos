@@ -15,6 +15,15 @@ one-line summary.
 
 ### Added
 
+- The server keeps the home screen's background photo on disk, so
+  that a restart does not download its 11 MB again, and starts with it
+  while Wikimedia Commons cannot be reached: in `/var/cache/wireos`,
+  the unit's new `CacheDirectory=`, when installed, and in `out/cache`
+  with `scripts/start-world.sh`, which passes the server's new
+  `--cache-dir`. The photo's SHA-256 is pinned in the code: a download
+  or a cached file with another hash is refused, and a cached one
+  removed and downloaded again
+  ([Security](docs/security.md#the-cache-of-the-background-photo)).
 - The server's log says how many displays are connected each time a
   launcher service starts or ends, such as `2 connections open`.
 - `scripts/make-world.sh --release VERSION` builds a release exactly

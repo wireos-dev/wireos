@@ -352,7 +352,8 @@ child inherits all of it, beneath the sandbox of each app:
 writes only to its private `/tmp`: the settings files of ports, the
 sources and bundles of AI-generated apps, and the pictures fetched for
 a connection, each in a directory of mode 700 that is removed when the
-connection ends. Directives that would break bubblewrap or the
+connection ends; and to its cache, `/var/cache/wireos`, which
+`CacheDirectory=` gives it ([below](#the-cache-of-the-background-photo)). Directives that would break bubblewrap or the
 delegated cgroups are left out, and the unit says what each breaks:
 `ProtectControlGroups`, `ProtectKernelTunables`, `ProtectKernelLogs`,
 `ProcSubset=pid`, `ProtectHostname`, and `RestrictSUIDSGID`.
@@ -371,6 +372,43 @@ into memory and run it; the sandbox, the system call filter, and the
 missing capabilities still bound what that code can do. Turning it on
 for the apps that are not in TypeScript alone would need the sandbox to
 set it for each app, not the unit for all.
+
+### The cache of the background photo
+
+The server downloads the home screen's background photo from Wikimedia
+Commons, and keeps the original, as downloaded, in a directory of the
+service's: `/var/cache/wireos` when installed, the unit's
+`CacheDirectory=`, mode 700, owned by `wireos`; `out/cache` with
+`scripts/start-world.sh`. The server pins the photo's SHA-256 in its
+code, next to its URL (`crates/wireos-server/src/remote_images.rs`). A
+download with another hash is refused and not kept, and a file read
+from the cache is used only if it has that hash; any other is removed,
+said in the log, and the photo downloaded again. So nothing in the
+cache is trusted: the decoder parses only the bytes the hash pins,
+whether they came from the network or the disk, and what is served is
+always what the server scaled and encoded from them, never a file of
+the cache. The cache holds the original, not the scaled image, for
+that reason.
+
+Only the user `wireos`, which the server and the launcher services run
+as, and root can write the directory. No sandbox binds it: nothing
+under `/var` is bound into one, and of `out/` only the programs, the
+generator's kit, and the ports' images, read-only; what a sandbox may
+write, the fetcher's session directory and a build's output, are
+directories made for them alone, elsewhere. A launcher service, which is not sandboxed
+([below](#what-is-not-protected-yet)), can rewrite the file, but the
+server then discards it and downloads the photo again: the most it
+achieves is a download, which a launcher service could make anyway.
+The server refuses a cache directory that is not a directory, is a
+symbolic link, is another user's, or that others may write, and
+starts without a cache, saying why. A file is written to a new
+temporary file, with `O_EXCL` and `O_NOFOLLOW`, mode 600, synced, and
+renamed over the old one, so that a crash leaves no part of a file
+under the name that is read; the file is opened with `O_NOFOLLOW` and
+read only if it is a regular file, at most 64 MiB. Each file is named
+for its hash, so there is one for each pinned photo, and the server
+removes those of hashes it no longer pins, and temporary files a crash
+left, by their names; it touches no other file there.
 
 ## What the tests check
 
@@ -651,13 +689,25 @@ everything `nosuid`. `privilege_tests` tries it from inside each.
 
 - `wireos-server`'s `origin::tests`: a WebSocket from another origin is
   refused.
+- `wireos-server`'s `disk_cache::tests`: a cached file whose SHA-256
+  is not the one asked for, too large, a FIFO, or a symbolic link is
+  discarded, and a link's target is neither read nor written; a write
+  leaves no temporary or partial file, even when it fails, and the file
+  is mode 600; bytes of another hash are not written; a cache directory
+  that is a link or that others may write is refused; only files this
+  code named are removed as stale.
+- `wireos-server`'s `remote_images::tests`: a download whose SHA-256
+  differs from the pinned one is refused and not cached; a corrupted
+  cache is discarded and the photo downloaded again; a valid cache is
+  used with no download, even while the source is down.
 - `scripts/test-scripts.sh`: `systemd-analyze verify` passes on the
   hardened unit, as it is and as a demo; `install-world.sh` and
   `uninstall-world.sh` refuse to run but as root.
 - `scripts/test-install-world.sh`, a real installation in a user
   namespace: the key's directory is root's alone, mode 700, and made so
   again; the key is mode 600 and kept across upgrades and rollbacks;
-  the version's files are read-only to others.
+  the version's files are read-only to others; the unit gives the
+  server a cache directory of mode 700.
 
 ### Elsewhere
 

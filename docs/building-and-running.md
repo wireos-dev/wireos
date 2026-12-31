@@ -8,6 +8,7 @@
 | `world.lock` | The pinned commit of each of those repositories, which the system is built from |
 | `out/` | All build artifacts: the built system in `out/bin`, `out/web`, `out/settings`, the declarations of the apps' settings, `out/generator`, the generator's kit, and `out/images`, the commits it was built from in `out/built.txt`, and Cargo's output for the repositories in Rust in `out/target` |
 | `out/images/linux-ports/` | The container image of each port, exported: `ghostty/rootfs`, the root file system the Terminal runs in, and `ghostty/manifest.toml`; and `base/`, what the ports' images share |
+| `out/cache/` | The background photo as downloaded, kept between starts of a server that `scripts/start-world.sh` started; an installation keeps it in `/var/cache/wireos` ([Security](security.md#the-cache-of-the-background-photo)) |
 | `out/linux-ports/` | The work directory of the ports: `ghostty/source`, upstream's source as a git repository with the port's patches applied, `ghostty/build`, and `ghostty/install` |
 
 Neither `world/` nor `out/` is part of this repository. `world/` holds
@@ -595,6 +596,7 @@ the system's own commands:
 | `/opt/wireos/etc/openrouter.toml` | The model's key, which the administrator writes ([below](#the-models-key)); made empty the first time and never written again, outside the versions, so that upgrades and rollbacks keep it; owned by root, mode 600, in a directory of mode 700, which the service cannot read: the unit loads it with `LoadCredential=` ([LLM integration](llm-integration.md#where-the-settings-are)) |
 | `/opt/wireos/system/wireos.service` | The unit, [`system/wireos.service`](../system/wireos.service), with the address of `--listen`, and with `--demo` the lines that make the launcher app the home screen |
 | The service | `systemctl link` on the unit, then `systemctl enable --now` |
+| `/var/cache/wireos` | Not written by the installation: the unit's `CacheDirectory=`, which systemd makes when the service starts, owned by `wireos`, mode 700. The server keeps the background photo there as downloaded, so that a restart need not download it again. It is the service's data, as the journal is: `uninstall-world.sh` leaves it, and says so, and `sudo rm -rf /var/cache/wireos` removes it |
 
 Run again, it upgrades: it copies the new version beside the others
 while the service runs, moves the link `current` to it in one rename,
@@ -615,7 +617,7 @@ of which the images of the ports are 100 MB and the generator's kit
 200 MB, so 3 kept take about 7 GB. `sudo ./scripts/uninstall-world.sh`
 undoes each command, `systemctl disable --now` and
 `rm -rf /opt/wireos`, and leaves nothing behind but what the service
-wrote to the journal, and the user `wireos`, which is the
+wrote, to the journal and to `/var/cache/wireos`, and the user `wireos`, which is the
 administrator's: `sudo userdel wireos` removes it. A reverse proxy in front of the server is for the
 administrator to configure ([Serving it over HTTPS](#serving-it-over-https)).
 
@@ -632,7 +634,7 @@ The service, with `systemctl`:
 
 The unit confines the server, and with it every launcher service and
 every app, beneath their sandboxes: no capabilities, a user namespace
-of its own, a read-only file system, a private `/dev` and `/tmp`, and a filter of system calls. Each
+of its own, a read-only file system but for its cache, a private `/dev` and `/tmp`, and a filter of system calls. Each
 directive in it says why it is there, and those left out say what they
 would break ([Security](security.md#the-installed-service)).
 
@@ -714,6 +716,9 @@ journalctl -u wireos -b     # since the machine booted
 ```
 
 The server says where it listens, when the background photo is ready,
+and whether it came from the cache or was downloaded, such as
+`Prepared /images/andromeda.jpg from the cache,
+/var/cache/wireos/sha256-898f…`, a cached file it discarded and why,
 and when each launcher service starts and ends, and why, such as
 `launcher 74100 ended: the display went away`, with how many displays
 are connected then, such as `2 connections open`. A launcher service says
