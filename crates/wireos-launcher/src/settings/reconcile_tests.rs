@@ -367,3 +367,89 @@ fn a_string_with_a_newline_or_a_control_character_is_refused_when_set() {
             .is_ok()
     );
 }
+
+/// SplitMix64, for the declarations of the next test, from a fixed seed
+/// so that a failure is the same on every run.
+struct Random(u64);
+
+impl Random {
+    fn below(&mut self, n: u64) -> u64 {
+        self.0 = self.0.wrapping_add(0x9e37_79b9_7f4a_7c15);
+        let mut z = self.0;
+        z = (z ^ (z >> 30)).wrapping_mul(0xbf58_476d_1ce4_e5b9);
+        z = (z ^ (z >> 27)).wrapping_mul(0x94d0_49bb_1331_11eb);
+        (z ^ (z >> 31)) % n
+    }
+
+    /// A number of `scale`, whole or not, negative or not.
+    fn number(&mut self, scale: u64, whole: bool) -> f64 {
+        let number = self.below(2 * scale) as f64 - scale as f64;
+        if whole { number } else { number / 8.0 }
+    }
+}
+
+/// A number setting `fontSize` with random bounds and step, each left out
+/// now and then, and a default that they admit.
+fn random_number(random: &mut Random) -> Value {
+    let integer = random.below(2) == 0;
+    let minimum = (random.below(4) > 0).then(|| random.number(100, integer));
+    let maximum =
+        (random.below(4) > 0).then(|| minimum.unwrap_or(0.0) + random.number(100, integer).abs());
+    let step = (random.below(2) == 0).then(|| {
+        let step = random.number(10, integer).abs();
+        if step == 0.0 { 1.0 } else { step }
+    });
+    // The minimum, or zero, is always a whole number of steps from where
+    // the steps start.
+    let default = minimum.unwrap_or(0.0);
+    // A whole number in JSON is written without a fraction.
+    let written = |number: f64| {
+        if integer {
+            json!(number as i64)
+        } else {
+            json!(number)
+        }
+    };
+    let mut setting = json!({"key": "fontSize", "title": "Size", "default": written(default),
+        "type": if integer { "integer" } else { "number" }});
+    for (name, bound) in [("minimum", minimum), ("maximum", maximum), ("step", step)] {
+        if let Some(bound) = bound {
+            setting[name] = written(bound);
+        }
+    }
+    setting
+}
+
+/// Whatever number was stored, and however the declaration changed since,
+/// the app reads a value that the declaration it has now admits, and
+/// that reads as itself once it is set.
+#[test]
+fn what_is_read_after_any_change_of_bounds_is_admitted_by_them() {
+    /// Picked: many pairs of declarations, in well under a second.
+    const CASES: usize = 2_000;
+    let mut random = Random(0x5e77_1495);
+    let any = json!({"key": "fontSize", "title": "Size", "type": "number", "default": 0});
+    for case in 0..CASES {
+        let then = random_number(&mut random);
+        let text = json!({"app": "notes", "settings": [then]}).to_string();
+        let declaration = Declaration::parse(&text, "notes")
+            .unwrap_or_else(|why| panic!("case {case}: {text}: {why}"));
+        let stored = match random.below(3) {
+            0 => json!(random.number(1_000, true) as i64),
+            1 => json!(random.number(1_000, false)),
+            _ => json!(u64::MAX),
+        };
+        let mut settings = Settings::in_memory(vec![version(json!([any]))]);
+        settings.set("notes", "fontSize", &stored).unwrap();
+        settings.redeclare(vec![declaration]);
+        let seen = read(&settings, "fontSize").unwrap();
+        settings
+            .set("notes", "fontSize", &seen)
+            .unwrap_or_else(|why| panic!("case {case}: {then} read {stored} as {seen}: {why}"));
+        assert_eq!(
+            read(&settings, "fontSize"),
+            Some(seen),
+            "case {case}: {then}"
+        );
+    }
+}
