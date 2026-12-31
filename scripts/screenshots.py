@@ -620,7 +620,7 @@ SCENES = {
         Wait(800),
     ],
     "clock": [Wait(500), *open_app("Clock"), Wait(1500)],
-    "clock-timer": [Wait(500), *open_app("Clock"), Wait(1500), Click(*CLOCK_TIMER), Wait(800)],
+    "clock-timer": [Wait(500), *open_app("Clock"), Wait(1500), Click(*CLOCK_TIMER), Idle(1.0), Wait(1500)],
     # Weather asks for its first host, a question the service draws.
     "weather-asking": [Wait(500), *open_app("Weather"), Wait(1500), Idle(1.0), Wait(700)],
     # Allowed, Weather fetches from Open-Meteo through the fetcher, over
