@@ -3,6 +3,15 @@
 
 import type { SettingInfo, SettingValue } from "wireos";
 
+/** How many steps − and + take across a number's range when it has no
+ * step of its own: picked so that a step is fine enough for a slider and
+ * a hundredth reads plainly, as a percent does. */
+const STEPS_IN_RANGE = 100;
+/** The decimals a stepped value is rounded to: more than any step a
+ * declaration gives needs, and fewer than the 15 that a 64-bit float
+ * holds exactly, so that what is off by the binary rounding goes. */
+const EXACT_DECIMALS = 10;
+
 /** The step a number moves by with − and +: its own, or 1 for an
  * integer, or a hundredth of its range. */
 export function stepOf(setting: SettingInfo): number {
@@ -15,7 +24,7 @@ export function stepOf(setting: SettingInfo): number {
     setting.maximum !== undefined &&
     setting.maximum > setting.minimum
   ) {
-    return (setting.maximum - setting.minimum) / 100;
+    return (setting.maximum - setting.minimum) / STEPS_IN_RANGE;
   }
   return 1;
 }
@@ -33,7 +42,7 @@ export function fit(setting: SettingInfo, value: number): number {
     stepped = setting.minimum;
   }
   // Steps of a tenth are not exact in binary: round off what is not.
-  return Number(stepped.toFixed(10));
+  return Number(stepped.toFixed(EXACT_DECIMALS));
 }
 
 /** The number one step from the setting's value, up or down, or

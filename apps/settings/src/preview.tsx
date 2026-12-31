@@ -25,6 +25,10 @@ import type { Preview, PreviewElement } from "wireos";
 
 const { Label, Stack: StackView } = views<unknown>();
 
+/** A preview's height for its width: 4:3, the frame that WireOS's
+ * design decision 33 gives a preview. */
+const PREVIEW_ASPECT = 3 / 4;
+
 /** `#rrggbb` as a color; the system checked its form. */
 function color(text: string) {
   return hex(Number.parseInt(text.slice(1), 16));
@@ -85,7 +89,7 @@ export function previewView<Msg>(
   width: number,
   radius: number,
 ): View<Msg> {
-  const height = Math.round((width * 3) / 4);
+  const height = Math.round(width * PREVIEW_ASPECT);
   return (
     <StackView
       sizing={{ width, height }}

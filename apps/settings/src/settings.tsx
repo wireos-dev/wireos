@@ -112,6 +112,10 @@ const SEGMENT_SELECTED = {
 const TOGGLE = { off: hex(0xe5e5ea), on: hex(0x34c759), knob: WHITE };
 const SLIDER = { track: hex(0xe5e5ea), fill: ACCENT, knob: WHITE };
 
+// The measures here are in logical pixels, picked near those of iOS's
+// Settings app, which this one looks like; nothing was measured for
+// them unless a comment says so.
+
 const TITLE_FONT = { size: 22, weight: 700 } as const;
 const HEADING_FONT = { size: 20, weight: 700 } as const;
 const ROW_FONT = { size: 15 } as const;
@@ -120,6 +124,35 @@ const SMALL_FONT = { size: 12 } as const;
 const FILL = { width: "fill", height: "fill" } as const;
 const FILL_WIDTH = { width: "fill", height: "fit" } as const;
 const SIDEBAR_WIDTH = 220;
+/** The space around the list of apps, and between its title and the
+ * list. */
+const SIDEBAR_PADDING = 12;
+const SIDEBAR_GAP = 8;
+/** The space between two rows of the list of apps. */
+const APP_ROW_GAP = 2;
+/** The line between the two panes: a hairline. */
+const PANE_SEPARATOR = 1;
+/** The space between the parts of the settings' pane: the Back button,
+ * the heading, an error, and the settings. */
+const PANE_GAP = 10;
+/** The space between two settings. */
+const SETTING_GAP = 14;
+/** The space between the lines of one setting, and under it. */
+const SETTING_LINE_GAP = 6;
+const SETTING_BOTTOM = 10;
+/** The space between a setting's title and the controls beside it, and
+ * between controls side by side. */
+const CONTROL_GAP = 8;
+const BUTTON_GAP = 6;
+/** The width of a number's value between − and +: room for four digits
+ * and a point of `ROW_FONT`. */
+const VALUE_WIDTH = 56;
+/** The corners of a text field. */
+const FIELD_RADIUS = 8;
+/** The space between a choice's title and the reason under it. */
+const TITLE_GAP = 2;
+/** The space between the lines of the chooser of a choice among many. */
+const CHOOSER_GAP = 8;
 /** The height of a row of the list of apps, and the space before its
  * name: a button's, with its padding of 8 above and below and 16 at the
  * sides. */
@@ -147,9 +180,12 @@ const CHECK = "\u2713";
 /** A list of choices: a rounded group of rows, as in iOS's Settings,
  * each this far from the group's edges, with a hairline between two
  * that starts where their text does. */
-const GROUP = { backgroundColor: SIDEBAR, cornerRadius: 10 } as const;
+const GROUP_RADIUS = 10;
+const GROUP = { backgroundColor: SIDEBAR, cornerRadius: GROUP_RADIUS } as const;
 const GROUP_ROW_PADDING = Insets.symmetric(14, 10);
 const GROUP_SEPARATOR = hex(0xd8d8de);
+/** The height of the hairline between two rows of a group. */
+const GROUP_SEPARATOR_HEIGHT = 1;
 const CHECK_FONT = { size: 17, weight: 600 } as const;
 /** The padding of the settings' pane, on each side. */
 const PANE_PADDING = 16;
@@ -158,6 +194,14 @@ const PANE_PADDING = 16;
 const CARD_WIDTH = 150;
 const CARD_GAP = 12;
 const CARD_RING = 3;
+/** The space between a card's preview and its title, and the more space
+ * between two rows of cards than between two cards of a row, for the
+ * title. */
+const CARD_TITLE_GAP = 6;
+const CARD_ROW_EXTRA = 4;
+/** A card's corners: a group's. Its preview's corners are as much less as
+ * the ring is thick, so that the ring is as thick at the corners. */
+const CARD_RADIUS = GROUP_RADIUS;
 
 export interface SettingsOptions {
   /** The app whose settings are shown first, as when the Settings app
@@ -176,6 +220,9 @@ export class SettingsAppView implements App<Msg> {
   private chooser: Chooser | undefined;
   /** The OpenRouter API key being typed. */
   private keyDraft = "";
+  /** The width of the viewport; until the display says it, that of a
+   * small tablet held sideways, picked so that the first frame has both
+   * panes. */
   private width = 800;
   /** Which pane a narrow screen shows. */
   private pane: "apps" | "settings" = "apps";
@@ -390,7 +437,7 @@ export class SettingsAppView implements App<Msg> {
       <Stack sizing={FILL} style={{ backgroundColor: BACKDROP }}>
         <Row
           sizing={{ width: this.panelWidth(), height: "fill" }}
-          gap={1}
+          gap={PANE_SEPARATOR}
           style={{ backgroundColor: SEPARATOR }}
         >
           {panes}
@@ -403,8 +450,8 @@ export class SettingsAppView implements App<Msg> {
     return (
       <Column
         sizing={{ width: narrow ? "fill" : SIDEBAR_WIDTH, height: "fill" }}
-        gap={8}
-        padding={Insets.all(12)}
+        gap={SIDEBAR_GAP}
+        padding={Insets.all(SIDEBAR_PADDING)}
         horizontal="start"
         style={{ backgroundColor: SIDEBAR }}
       >
@@ -412,7 +459,7 @@ export class SettingsAppView implements App<Msg> {
           Settings
         </Label>
         <Scroll sizing={FILL}>
-          <Column sizing={FILL_WIDTH} gap={2}>
+          <Column sizing={FILL_WIDTH} gap={APP_ROW_GAP}>
             {this.apps.map((app) => (
               // A button centers its text, and a list's rows read from
               // the left: the name is a label over a button of no text,
@@ -459,7 +506,7 @@ export class SettingsAppView implements App<Msg> {
     return (
       <Column
         sizing={FILL}
-        gap={10}
+        gap={PANE_GAP}
         padding={Insets.all(PANE_PADDING)}
         horizontal="start"
         style={{ backgroundColor: WHITE }}
@@ -485,7 +532,7 @@ export class SettingsAppView implements App<Msg> {
           </Label>
         ) : (
           <Scroll sizing={FILL}>
-            <Column sizing={FILL_WIDTH} gap={14} horizontal="start">
+            <Column sizing={FILL_WIDTH} gap={SETTING_GAP} horizontal="start">
               {settings.settings.map((setting) => this.settingRow(setting))}
               {settings.apiKey !== undefined &&
                 this.keyRow(settings.apiKey, settings.settings)}
@@ -512,12 +559,12 @@ export class SettingsAppView implements App<Msg> {
     return (
       <Column
         sizing={FILL_WIDTH}
-        gap={6}
+        gap={SETTING_LINE_GAP}
         horizontal="start"
-        padding={{ left: 0, top: 0, right: 0, bottom: 10 }}
+        padding={{ left: 0, top: 0, right: 0, bottom: SETTING_BOTTOM }}
         style={{ backgroundColor: WHITE }}
       >
-        <Row sizing={FILL_WIDTH} gap={8} vertical="center">
+        <Row sizing={FILL_WIDTH} gap={CONTROL_GAP} vertical="center">
           <Label font={ROW_FONT} color={TEXT} sizing={FILL_WIDTH}>
             {setting.title}
           </Label>
@@ -558,7 +605,7 @@ export class SettingsAppView implements App<Msg> {
       const down = stepped(setting, false);
       const up = stepped(setting, true);
       return (
-        <Row gap={6} vertical="center">
+        <Row gap={BUTTON_GAP} vertical="center">
           <Button
             colors={PLAIN}
             onTap={
@@ -571,7 +618,7 @@ export class SettingsAppView implements App<Msg> {
             font={ROW_FONT}
             color={TEXT}
             alignment={HorizontalAlignment.CENTER}
-            sizing={{ width: 56, height: "fit" }}
+            sizing={{ width: VALUE_WIDTH, height: "fit" }}
           >
             {shown(setting, value)}
           </Label>
@@ -634,7 +681,7 @@ export class SettingsAppView implements App<Msg> {
       setting.enum.length <= SEGMENTED_CHOICES
     ) {
       return (
-        <Row sizing={FILL_WIDTH} gap={6}>
+        <Row sizing={FILL_WIDTH} gap={BUTTON_GAP}>
           {setting.enum.map((choice) =>
             setting.unavailable?.includes(choice) === true &&
             setting.value !== choice ? (
@@ -669,7 +716,7 @@ export class SettingsAppView implements App<Msg> {
     const draft = this.drafts.get(key);
     const text = draft ?? String(setting.value);
     return (
-      <Row sizing={FILL_WIDTH} gap={6} vertical="center">
+      <Row sizing={FILL_WIDTH} gap={BUTTON_GAP} vertical="center">
         <TextField
           text={text}
           font={ROW_FONT}
@@ -677,7 +724,7 @@ export class SettingsAppView implements App<Msg> {
           onChange={(typed) => ({ kind: "draft", key, text: typed })}
           onSubmit={(typed) => ({ kind: "set", key, value: typed })}
           sizing={FILL_WIDTH}
-          style={{ backgroundColor: FIELD, cornerRadius: 8 }}
+          style={{ backgroundColor: FIELD, cornerRadius: FIELD_RADIUS }}
         />
         {draft !== undefined && draft !== setting.value && (
           <Button colors={PLAIN} onTap={{ kind: "set", key, value: draft }}>
@@ -691,7 +738,8 @@ export class SettingsAppView implements App<Msg> {
   /** The width the settings' pane has for what it shows. */
   private paneWidth(): number {
     const panel = this.panelWidth();
-    const pane = panel < NARROW ? panel : panel - SIDEBAR_WIDTH - 1;
+    const pane =
+      panel < NARROW ? panel : panel - SIDEBAR_WIDTH - PANE_SEPARATOR;
     return Math.max(pane - 2 * PANE_PADDING, CARD_WIDTH);
   }
 
@@ -722,18 +770,21 @@ export class SettingsAppView implements App<Msg> {
                 }
                 sizing={{ width: card, height: "fit" }}
               >
-                <Column sizing={{ width: card, height: "fit" }} gap={6}>
+                <Column
+                  sizing={{ width: card, height: "fit" }}
+                  gap={CARD_TITLE_GAP}
+                >
                   <Stack
                     padding={Insets.all(CARD_RING)}
                     style={{
                       backgroundColor: chosen ? ACCENT : SEPARATOR,
-                      cornerRadius: 10,
+                      cornerRadius: CARD_RADIUS,
                     }}
                   >
                     {previewView(
                       previews[start + index] ?? [],
                       card - 2 * CARD_RING,
-                      7,
+                      CARD_RADIUS - CARD_RING,
                     )}
                   </Stack>
                   <Label
@@ -752,7 +803,7 @@ export class SettingsAppView implements App<Msg> {
       );
     }
     return (
-      <Column sizing={FILL_WIDTH} gap={CARD_GAP + 4}>
+      <Column sizing={FILL_WIDTH} gap={CARD_GAP + CARD_ROW_EXTRA}>
         {rows}
       </Column>
     );
@@ -784,9 +835,9 @@ export class SettingsAppView implements App<Msg> {
     return (
       <Column
         sizing={FILL_WIDTH}
-        gap={6}
+        gap={SETTING_LINE_GAP}
         horizontal="start"
-        padding={{ left: 0, top: 0, right: 0, bottom: 10 }}
+        padding={{ left: 0, top: 0, right: 0, bottom: SETTING_BOTTOM }}
       >
         <Label font={ROW_FONT} color={TEXT} sizing={FILL_WIDTH}>
           Use My Own OpenRouter API Key
@@ -797,7 +848,7 @@ export class SettingsAppView implements App<Msg> {
           </Label>
         ))}
         {state.own ? (
-          <Row sizing={FILL_WIDTH} gap={6} vertical="center">
+          <Row sizing={FILL_WIDTH} gap={BUTTON_GAP} vertical="center">
             <Label font={ROW_FONT} color={SECONDARY} sizing={FILL_WIDTH}>
               Your own key
             </Label>
@@ -806,7 +857,7 @@ export class SettingsAppView implements App<Msg> {
             </Button>
           </Row>
         ) : (
-          <Row sizing={FILL_WIDTH} gap={6} vertical="center">
+          <Row sizing={FILL_WIDTH} gap={BUTTON_GAP} vertical="center">
             <TextField
               text={draft}
               placeholder="sk-or-v1-…"
@@ -815,7 +866,7 @@ export class SettingsAppView implements App<Msg> {
               onChange={(typed) => ({ kind: "keyDraft", text: typed })}
               onSubmit={() => ({ kind: "useKey" })}
               sizing={FILL_WIDTH}
-              style={{ backgroundColor: FIELD, cornerRadius: 8 }}
+              style={{ backgroundColor: FIELD, cornerRadius: FIELD_RADIUS }}
             />
             {draft.trim() !== "" && (
               <Button colors={PLAIN} onTap={{ kind: "useKey" }}>
@@ -847,7 +898,7 @@ export class SettingsAppView implements App<Msg> {
             }}
           >
             <Stack
-              sizing={{ width: "fill", height: 1 }}
+              sizing={{ width: "fill", height: GROUP_SEPARATOR_HEIGHT }}
               style={{ backgroundColor: GROUP_SEPARATOR }}
             />
           </Row>,
@@ -872,11 +923,11 @@ export class SettingsAppView implements App<Msg> {
     const row = (
       <Row
         sizing={FILL_WIDTH}
-        gap={8}
+        gap={CONTROL_GAP}
         vertical="center"
         padding={GROUP_ROW_PADDING}
       >
-        <Column sizing={FILL_WIDTH} gap={2} horizontal="start">
+        <Column sizing={FILL_WIDTH} gap={TITLE_GAP} horizontal="start">
           <Label font={ROW_FONT} color={unavailable ? SECONDARY : TEXT}>
             {shown(setting, choice)}
           </Label>
@@ -910,11 +961,11 @@ export class SettingsAppView implements App<Msg> {
   private chooserView(setting: SettingInfo, chooser: Chooser): View<Msg> {
     const { choices, total } = chooser.page;
     return (
-      <Column sizing={FILL} gap={8} horizontal="start">
+      <Column sizing={FILL} gap={CHOOSER_GAP} horizontal="start">
         <Label font={ROW_FONT} color={TEXT} sizing={FILL_WIDTH}>
           {`${setting.title}: ${shown(setting, setting.value)}`}
         </Label>
-        <Row sizing={FILL_WIDTH} gap={6} vertical="center">
+        <Row sizing={FILL_WIDTH} gap={BUTTON_GAP} vertical="center">
           <TextField
             text={chooser.query}
             placeholder="Search"
@@ -922,7 +973,7 @@ export class SettingsAppView implements App<Msg> {
             color={TEXT}
             onChange={(typed) => ({ kind: "query", text: typed })}
             sizing={FILL_WIDTH}
-            style={{ backgroundColor: FIELD, cornerRadius: 8 }}
+            style={{ backgroundColor: FIELD, cornerRadius: FIELD_RADIUS }}
           />
           <Button colors={PLAIN} onTap={{ kind: "closeChooser" }}>
             Done
@@ -932,7 +983,7 @@ export class SettingsAppView implements App<Msg> {
           {total === 1 ? "1 choice" : `${total} choices`}
         </Label>
         <Scroll sizing={FILL}>
-          <Column sizing={FILL_WIDTH} gap={8}>
+          <Column sizing={FILL_WIDTH} gap={CHOOSER_GAP}>
             {this.choiceGroup(setting, choices)}
             {choices.length < total && (
               <Button colors={PLAIN} onTap={{ kind: "more" }}>
