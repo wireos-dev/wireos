@@ -8,8 +8,7 @@
 have full control of them.** The agent's prompts, the tools it may
 call, the sandbox it acts in, and the harness that writes apps are all
 in these repositories, under the MIT license. Run them on your own
-server, and choose the model: any model on OpenRouter today, or a
-self-hosted open-weight LLM soon.
+server, and choose the model: any model on OpenRouter.
 
 **Try the demo: <https://demo.wireos.dev>**. An AI agent works in it
 in two ways. Under Calendar, Reminders, and Notes, native WireOS apps,
