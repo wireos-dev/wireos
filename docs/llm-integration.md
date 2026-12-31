@@ -83,9 +83,16 @@ answers in the same field**, with no dialog:
   for later ([TODO](../TODO.md)).
 
 The field says what the agent is doing without words, with animations
-of layers that the display plays on its own clock, and nothing moves
-while it is idle:
+of layers that the display plays on its own clock:
 
+- **While the field waits for a prompt**, empty, with a key, a band of
+  light glints across it every half minute, at the moments when the
+  band crosses the home screen's icons, just after the last, so that
+  the eye finds where to talk to the agent. Every band of ViewWire's
+  sweeps at the same moments, in step with the display's clock
+  ([ViewWire's design decision 35](https://github.com/wireos-dev/viewwire/blob/main/docs/design-decisions.md#35-an-animation-that-repeats-forever-can-play-in-step-with-the-displays-clock)),
+  so the launcher app and the system UI, two processes, need not talk
+  to each other for it. Otherwise nothing moves while the field is idle.
 - **While the model works**, waiting or streaming, a sheen of a few
   colors, the app's among them, moves along the field, again and again.
 - **While the model waits for the user's reply**, the field glows

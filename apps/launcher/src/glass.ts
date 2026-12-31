@@ -4,8 +4,10 @@
 //
 // A lens magnifies the icon's face, a gradient lights the dome and
 // darkens its rim, and every half minute a band of light sweeps across
-// it, from one icon to the next. The display runs all of it; the app
-// sends nothing while it plays.
+// it, from one icon to the next, at the moments when every band of
+// ViewWire's sweeps, the system UI's over its field included, which
+// follows the icons'. The display runs all of it; the app sends nothing
+// while it plays.
 
 import { Gloss, type LayerId, type SceneProxy, hex } from "viewwire";
 import { type Metrics, WIDE } from "./layout.ts";
@@ -14,13 +16,14 @@ import { type Metrics, WIDE } from "./layout.ts";
  * behind it show through a little: picked for that. */
 export const ICON_OPACITY = 0.8;
 /** How much later the band of light crosses each next icon: picked so
- * that the band is seen to travel along a row. */
+ * that the band is seen to travel along a row. The system UI's
+ * FIELD_SHINE_DELAY_MS counts on it. */
 export const SHINE_STAGGER_MS = 80;
 
 /**
  * An icon's tile under glass in `color`, with the layers of `content` on
- * its face, whose band of light sweeps across `delayMs` after the first
- * icon's, sized by `m`.
+ * its face, whose band of light sweeps across `delayMs` after every
+ * band's moment, sized by `m`.
  */
 export function glassTile(
   ui: SceneProxy,

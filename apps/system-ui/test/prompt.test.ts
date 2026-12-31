@@ -1,9 +1,13 @@
 import { expect, test } from "bun:test";
+import { SHINE_PERIOD_MS } from "viewwire";
+import type { Drawn } from "viewwire/testing";
 import type { PromptExchange, PromptView } from "wireos";
 import {
   ASKING_LINES,
   CHANGE_PLACEHOLDER,
   FIELD_HEIGHT,
+  FIELD_SHINE_DELAY_MS,
+  FIELD_SHINE_SWEEP_MS,
   GLOW_MS,
   KEY_HINT,
   KEY_MISSING,
@@ -349,12 +353,28 @@ test("a refusal is said in the line", async () => {
   );
 });
 
-/** The rectangles of the gradients drawn now. */
+/** Whether `drawn` is a band of light, ViewWire's `Shine`: added to
+ * what is beneath, in five stops. */
+function isShine(drawn: Drawn): boolean {
+  return drawn.blend === "add" && drawn.stops === 5;
+}
+
+/** The rectangles of the gradients drawn now, but the band of light's. */
 function gradients(harness: Harness): number[] {
   return harness.bench
     .draw()
-    .filter((drawn) => drawn.kind === "gradient")
+    .filter((drawn) => drawn.kind === "gradient" && !isShine(drawn))
     .map((drawn) => drawn.rect?.[0] ?? Number.NaN);
+}
+
+/** Where the band of light's gradient starts across the field, in
+ * fractions of its width, at `time`, if there is a band. */
+function shine(harness: Harness, time: number): number[] {
+  harness.bench.now = time;
+  return harness.bench
+    .draw()
+    .filter(isShine)
+    .map((drawn) => drawn.shape?.start?.[0] ?? Number.NaN);
 }
 
 /** The colors of the shadows drawn now. */
@@ -369,7 +389,6 @@ test("while the model works, a sheen moves along the field, and stops after", ()
   const harness = new Harness();
   show(harness, view("idle"));
   harness.bench.now += 1000;
-  expect(harness.bench.display.isAnimating(harness.bench.now)).toBe(false);
   expect(gradients(harness)).toEqual([]);
   show(harness, view("working", [exchange("x", "")]));
   harness.bench.now += SHEEN_MS / 4;
@@ -385,7 +404,40 @@ test("while the model works, a sheen moves along the field, and stops after", ()
   show(harness, view("idle", [exchange("x", "Done.")], USAGE));
   harness.bench.now += 1000;
   expect(gradients(harness)).toEqual([]);
-  expect(harness.bench.display.isAnimating(harness.bench.now)).toBe(false);
+});
+
+test("while the field waits for a prompt, a band of light glints across it every half minute", () => {
+  const harness = new Harness();
+  show(harness, view("idle"));
+  // After every band's moment, at a whole multiple of the period, and
+  // the icons' bands; part way across in the middle of its sweep.
+  const middle = SHINE_PERIOD_MS + FIELD_SHINE_DELAY_MS;
+  const [crossing = Number.NaN] = shine(
+    harness,
+    middle + FIELD_SHINE_SWEEP_MS / 2,
+  );
+  expect(crossing).toBeGreaterThan(0);
+  expect(crossing).toBeLessThan(1);
+  // Out of sight the rest of the time.
+  const [after = Number.NaN] = shine(harness, middle + 2000);
+  expect(after).toBeGreaterThan(1);
+  // A field shown again, later, glints at the same moments.
+  show(harness, undefined);
+  harness.bench.now = 12_345;
+  show(harness, view("idle"));
+  const again = shine(harness, middle + FIELD_SHINE_SWEEP_MS / 2);
+  expect(again[0] ?? Number.NaN).toBeCloseTo(crossing, 6);
+  // Not while there is a draft, while the model works or asks, or
+  // without a key.
+  harness.bench.typeInto("Ask Calendar\u2026", "lunch");
+  expect(shine(harness, middle)).toEqual([]);
+  show(harness, view("working", [exchange("x", "")]));
+  expect(shine(harness, middle)).toEqual([]);
+  show(harness, view("asking", [exchange("x", "Which day?")], USAGE));
+  expect(shine(harness, middle)).toEqual([]);
+  const harnessWithoutKey = new Harness();
+  show(harnessWithoutKey, { ...view("idle"), model: "", keyMissing: true });
+  expect(shine(harnessWithoutKey, middle)).toEqual([]);
 });
 
 test("while the model waits for a reply, the field glows slowly in the app's color", () => {

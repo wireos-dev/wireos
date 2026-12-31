@@ -23,6 +23,10 @@
 // sheen of a few colors moves along the field; while the model waits
 // for the user's reply, the field glows slowly in the app's color. Both
 // are animations of layers, which the display plays on its own clock.
+// While it waits for a prompt, empty, a band of light glints across it
+// every half minute, just after the band that crosses the home screen's
+// icons, as ViewWire's every band does at the same moments, so that the
+// eye finds the field.
 //
 // Without an OpenRouter API key the field is still shown, grayed out,
 // with nothing to type in, and says that the key is missing and where to
@@ -39,6 +43,7 @@ import {
   Row,
   ScrollView,
   ScrollId,
+  Shine,
   Stack,
   TextField,
   type Transition,
@@ -174,6 +179,17 @@ const GLOW_BRIGHT_BLUR = 14;
 const GLOW_DIM_ALPHA = 0.15;
 const GLOW_DIM_BLUR = 4;
 const SHEEN: Transition = { durationMs: SHEEN_MS, plays: "forever" };
+/** How long after every band of light's moment the band crosses the
+ * empty field: after the band has crossed the home screen's icons, one
+ * after another, which with the six icons the system comes with is the
+ * launcher's SHINE_STAGGER_MS of 80 ms five times and a sweep of 350
+ * ms, 750 ms, rounded up. Picked for that order; the system UI does not
+ * know how many icons there are. */
+export const FIELD_SHINE_DELAY_MS = 800;
+/** How long the band takes to cross the field: slower than across an
+ * icon, since the field is wider, and far quicker than the sheen, so
+ * that it reads as a glint and not as work. Picked by eye. */
+export const FIELD_SHINE_SWEEP_MS = 600;
 const GLOW: Transition = {
   durationMs: GLOW_MS,
   plays: "forever",
@@ -628,7 +644,9 @@ export class PromptArea {
     });
     // A band of colors that moves along the field, again and again: the
     // app's color, white, and a violet, fading in and out at its ends.
+    // Or, while it waits for a prompt, empty, the glint now and then.
     const band = Math.round(width * SHEEN_SHARE);
+    const waiting = view.state === "idle" && !missing && this.draft === "";
     const sheen =
       view.state === "working"
         ? element<Msg>(new Stack(), {
@@ -648,7 +666,15 @@ export class PromptArea {
             animate: SHEEN,
             enterFrom: { transform: { translate: [-band, 0, 0] } },
           })
-        : element<Msg>(new Stack(), { sizing: { width: 0, height: 0 } });
+        : waiting
+          ? element<Msg>(
+              new Shine({
+                delayMs: FIELD_SHINE_DELAY_MS,
+                sweepMs: FIELD_SHINE_SWEEP_MS,
+              }),
+              { sizing: { width: "fill", height } },
+            )
+          : element<Msg>(new Stack(), { sizing: { width: 0, height: 0 } });
     // The pill has a mark before the text, inside its rounded end.
     const text =
       view.place === "home"
