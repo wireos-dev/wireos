@@ -2,8 +2,10 @@ import { afterEach, expect, test } from "bun:test";
 import {
   Agent,
   CUT_OFF,
+  FINAL_ROUNDS,
   MAX_MESSAGES,
   MAX_ROUNDS,
+  NOT_FINISHED,
   PROMPT_KEY,
   REASONING_CHARS_PER_TOKEN,
   TRIMMED_MESSAGES,
@@ -11,13 +13,18 @@ import {
   WRITE_NOW,
   asks,
   cutOffCalls,
+  roundsLeft,
   type TraceEntry,
   systemPrompt,
   trimmed,
 } from "../src/agent.ts";
-import { GENERATE_MAX_TOKENS } from "../src/generate/prompt.ts";
+import {
+  GENERATE_MAX_TOKENS,
+  MAX_GENERATE_ROUNDS,
+} from "../src/generate/prompt.ts";
 import { type ChatMessage, OpenRouter } from "../src/openrouter.ts";
 import {
+  CALENDAR_TOOLS,
   type FakeOpenRouter,
   type Scripted,
   fakeOpenRouter,
@@ -353,6 +360,63 @@ test("a generation stops at its budget, and says so", async () => {
   const answer = await run.prompt({ ...prompt("a timer"), kind: "generate" });
   expect(answer.requests).toBe(2);
   expect(answer.text).toBe("Stopped: this app reached its budget of $2.00.");
+});
+
+const FINISH = {
+  name: "calendar.finish",
+  title: "Put the app on the home screen",
+  description: "Puts the app on the home screen.",
+  inputSchema: { type: "object", properties: {} },
+  annotations: { readOnlyHint: false },
+};
+const WITH_FINISH = { tools: [...CALENDAR_TOOLS.tools, FINISH] };
+const finishCall = { calls: [{ name: "finish", arguments: "{}" }] };
+
+test("a generation that answers in words before finish succeeded is told so, once", async () => {
+  const refused = (name: string) => ({
+    content: [{ type: "text", text: "the icon is 1 or 2 characters" }],
+    isError: name === "calendar.finish",
+  });
+  const run = agent(
+    [
+      finishCall,
+      { text: ["It is on the home screen."] },
+      { text: ["I cannot make it work."] },
+    ],
+    fakeService(refused, WITH_FINISH),
+  );
+  const answer = await run.prompt({ ...prompt("a timer"), kind: "generate" });
+  expect(answer.requests).toBe(3);
+  expect(answer.text).toBe("I cannot make it work.");
+  const sent = fake?.asked[2]?.body["messages"] as ChatMessage[];
+  expect(sent.at(-1)?.content).toBe(NOT_FINISHED);
+});
+
+test("a generation that answers in words after finish succeeded is not told", async () => {
+  const run = agent(
+    [finishCall, { text: ["It is on the home screen."] }],
+    fakeService(undefined, WITH_FINISH),
+  );
+  const answer = await run.prompt({ ...prompt("a timer"), kind: "generate" });
+  expect(answer.requests).toBe(2);
+  expect(answer.text).toBe("It is on the home screen.");
+});
+
+test("a generation is told once, near its last round, to build and finish", async () => {
+  const loop = { calls: [{ name: "list_events", arguments: "{}" }] };
+  const run = agent(Array.from({ length: MAX_GENERATE_ROUNDS }, () => loop));
+  const answer = await run.prompt({ ...prompt("a timer"), kind: "generate" });
+  expect(answer.requests).toBe(MAX_GENERATE_ROUNDS);
+  const told = (round: number) =>
+    (fake?.asked[round]?.body["messages"] as ChatMessage[]).filter(
+      (message) => message.content === roundsLeft(FINAL_ROUNDS),
+    ).length;
+  const first = MAX_GENERATE_ROUNDS - FINAL_ROUNDS;
+  expect(told(first - 1)).toBe(0);
+  // At the end of what is sent, then kept where it is.
+  const sent = fake?.asked[first]?.body["messages"] as ChatMessage[];
+  expect(sent.at(-1)?.content).toBe(roundsLeft(FINAL_ROUNDS));
+  expect(told(MAX_GENERATE_ROUNDS - 1)).toBe(1);
 });
 
 test("a round cut off while thinking is carried into the next, its reasoning kept, as long as the rounds last", async () => {

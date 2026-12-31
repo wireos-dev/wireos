@@ -81,6 +81,26 @@ export const REASONING_CHARS_PER_TOKEN = 3.5;
 export const WRITE_NOW =
   "You have reasoned long enough for this round. Do not start over and do not reason it all through again: from where your reasoning stopped, write the code now with the tools, then build and try it, and fix what fails.";
 
+/** What the model is told when it ends a prompt that writes an app in
+ * words, without a `finish` that succeeded in it: DeepSeek V4.1 Flash
+ * once said "The app is finished and on the home screen" with no call
+ * of finish, and nothing was put there
+ * (docs/experiments/round-cap.md). Told once; a second answer in words
+ * stands, for an app that cannot be made or a question for the user. */
+export const NOT_FINISHED =
+  "The app is not on the home screen: finish has not succeeded in this conversation since the user's request. If the app builds and works, call finish now. If you cannot make it work, or must ask the user, answer in words again.";
+
+/** How many rounds before the last of writing an app the model is told
+ * that the rounds are running out, and what it is told: picked so that
+ * an app whose last edits were not built yet can still be built,
+ * tried, fixed once, and finished, which takes 3 rounds when each
+ * calls one tool, as DeepSeek V4.1 Flash's do
+ * (docs/experiments/round-cap.md). */
+export const FINAL_ROUNDS = 5;
+export function roundsLeft(rounds: number): string {
+  return `Only ${rounds} rounds are left for this app. Stop improving it: if the files changed since the last build, call build_and_try now; then call finish as soon as the app builds and runs, even if it is not perfect.`;
+}
+
 /** What the model is told of tool calls whose arguments a cut-off
  * completion left unfinished, which are not called. */
 export function cutOffCalls(names: readonly string[], generating: boolean) {
@@ -484,6 +504,10 @@ export class Agent {
     let finished = false;
     let overBudget = false;
     let nudges = 0;
+    // Whether `finish` succeeded in this prompt, and whether the model
+    // was told that it had not (`NOT_FINISHED`).
+    let putOnHome = false;
+    let toldNotFinished = false;
     // Whether the last round was ended at `WRITE_AT`: the round after it
     // has its whole cap, so that a model that reasons on is not ended
     // again and again.
@@ -512,6 +536,11 @@ export class Agent {
         if (generating && cost >= this.generateBudget) {
           overBudget = true;
           break;
+        }
+        // Told once, at the end of what the model is sent, so that the
+        // rest is still read from the cache.
+        if (generating && requests === maxRounds - FINAL_ROUNDS) {
+          history.push({ role: "user", content: roundsLeft(FINAL_ROUNDS) });
         }
         const system = generating ? generatorPrompt() : systemPrompt(prompt);
         const messages: ChatMessage[] = [
@@ -642,6 +671,17 @@ export class Agent {
           history.push({ role: "user", content: GO_ON });
           continue;
         }
+        if (
+          calls.length === 0 &&
+          generating &&
+          !putOnHome &&
+          !toldNotFinished &&
+          tools.some((tool) => tool.function.function.name === "finish")
+        ) {
+          toldNotFinished = true;
+          history.push({ role: "user", content: NOT_FINISHED });
+          continue;
+        }
         if (calls.length === 0) {
           finished = true;
           break;
@@ -650,6 +690,7 @@ export class Agent {
           const result = await this.call(prompt, tools, call, show, text);
           if (result.changed) {
             done.push(result.title);
+            putOnHome ||= call.name === "finish";
           }
           history.push({
             role: "tool",

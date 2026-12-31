@@ -23,6 +23,13 @@ one-line summary.
   in its arguments is not made, and the model is told so. The agent's
   trace says why each response ended and which provider sent it
   ([the experiment](docs/experiments/cut-off-rounds.md)).
+- While writing an app, the model is told it may call several tools
+  in one reply, every edit of a fix and then `build_and_try`; 5 rounds
+  before the last, that the rounds run out and to build and finish;
+  and, once, when it answers in words before a `finish` succeeded,
+  that the app is not on the home screen. DeepSeek V4.1 Flash had said
+  an app was on the home screen without putting it there
+  ([the experiment](docs/experiments/round-cap.md)).
 - Notes' toolbar shows whenever a note is open, not only while the
   note is edited: on an iPad, dismissing the on-screen keyboard took
   every formatting button away and left only Delete. A tool tapped
