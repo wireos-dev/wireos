@@ -77,6 +77,10 @@ depends on how it is called:
   Uncommitted changes are lost; commits stay on their branch, which the
   checkout leaves (`git switch main` returns to it); untracked files
   stay.
+- **`--release VERSION`** builds a release, such as `--release 0.9.0`,
+  as it was tagged, whatever `world.lock` names on main since
+  ([Deploying a release](#deploying-a-release)). Neither `--local` nor
+  `--force` goes with it.
 - **`--without-ports`**, with any of the above, builds no port, for a
   machine without podman. The script says which apps will not start:
   the Terminal's icon is on the home screen all the same, and opening
@@ -631,6 +635,38 @@ every app, beneath their sandboxes: no capabilities, a user namespace
 of its own, a read-only file system, a private `/dev` and `/tmp`, and a filter of system calls. Each
 directive in it says why it is there, and those left out say what they
 would break ([Security](security.md#the-installed-service)).
+
+### Deploying a release
+
+A server that runs a release, such as a public demo, builds it from a
+clone of its own, never from a checkout that is worked in:
+
+```sh
+git clone https://github.com/wireos-dev/wireos ~/Code/wireos-demo
+cd ~/Code/wireos-demo
+./scripts/make-world.sh --release 0.9.0
+sudo ./scripts/install-world.sh --demo
+```
+
+`--release 0.9.0` runs `scripts/checkout-release.sh 0.9.0`, which
+fetches the tags, checks that every tag `v0.9.0` is the commit that the
+`world.lock` of this repository's `v0.9.0` names, and detaches this
+checkout and every one under `world/` at those commits, cloning the
+ones that are missing. It changes nothing if a tag is missing or differs
+from the lock, and refuses a checkout with uncommitted changes, or at
+commits that no branch or tag holds, rather than drop them. Then that
+release's own `make-world.sh` builds it, so the build is the one that
+was released, and the web display and `install-world.sh` name it
+`v0.9.0`. `--without-ports` is passed on.
+
+A release older than the option does not know `--release` itself, so a
+checkout detached at one goes back to main to build the next:
+
+```sh
+git checkout main && git pull
+./scripts/make-world.sh --release 0.9.1
+sudo ./scripts/install-world.sh --demo
+```
 
 ### The model's key
 

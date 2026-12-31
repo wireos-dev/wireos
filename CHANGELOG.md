@@ -13,6 +13,14 @@ one-line summary.
 
 ## [Unreleased]
 
+### Added
+
+- `scripts/make-world.sh --release VERSION` builds a release exactly
+  as it was tagged, such as for a demo, whatever `world.lock` names on
+  main since: `scripts/checkout-release.sh` checks every repository's
+  tag against the release's lock and detaches every checkout at it,
+  refusing uncommitted changes instead of dropping them.
+
 ### Fixed
 
 - On an iPad without a keyboard, the Terminal's cursor line stays above
