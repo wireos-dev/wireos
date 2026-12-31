@@ -21,3 +21,9 @@ tokio = { version = "1.54.2", features = ["io-util", "macros", "net", "rt-multi-
 tower-http = { version = "0.7.1", features = ["fs", "set-header"] }
 viewwire-sdk.workspace = true
 wireos-launcher.workspace = true
+
+[dev-dependencies]
+# A WebSocket client for the tests of /ws, and the traits it is used
+# through: both already built for axum's WebSocket, so they add no crate.
+futures-util = { version = "0.3", default-features = false }
+tokio-tungstenite = { version = "0.29", default-features = false, features = ["handshake"] }

@@ -14,6 +14,8 @@ mod page;
 mod relay;
 mod remote_images;
 mod session_files;
+#[cfg(test)]
+mod upgrade_tests;
 
 use std::net::SocketAddr;
 use std::path::PathBuf;

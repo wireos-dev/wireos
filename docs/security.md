@@ -705,6 +705,10 @@ everything `nosuid`. `privilege_tests` tries it from inside each.
 
 - `wireos-server`'s `origin::tests`: a WebSocket from another origin is
   refused.
+- `wireos-server`'s `upgrade_tests`, over TCP: a page of another site or
+  of `null` is refused before a launcher service starts; closing the
+  WebSocket stops the launcher service and removes the session's
+  pictures, and a launcher service that exits closes the WebSocket.
 - `wireos-server`'s `disk_cache::tests`: a cached file whose SHA-256
   is not the one asked for, too large, a FIFO, or a symbolic link is
   discarded, and a link's target is neither read nor written; a write

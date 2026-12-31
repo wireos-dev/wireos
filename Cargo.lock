@@ -2474,10 +2474,12 @@ version = "0.9.0"
 dependencies = [
  "aws-lc-rs",
  "axum",
+ "futures-util",
  "image",
  "libc",
  "reqwest",
  "tokio",
+ "tokio-tungstenite",
  "tower-http 0.7.1",
  "viewwire-sdk",
  "wireos-launcher",
