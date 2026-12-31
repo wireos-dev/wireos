@@ -785,6 +785,110 @@ Google token and reconciles Calendar's documents with Google's events;
 Calendar hears a change as from any writer. The design is in
 [Accounts and user sessions](accounts-and-sessions.md#an-apps-data).
 
+## 21. How are users kept apart on one server?
+
+**Raised:** 2026-12-31, for v1.0. Narrows
+[question 2](#2-which-linux-user-does-each-process-run-as) to users.
+
+Each user has a launcher service of their own, so no process holds two
+users' state
+([design decision 3](design-decisions.md#3-one-process-per-user-and-one-per-user-and-app)).
+But every launcher service runs as the Linux user `wireos`, unsandboxed:
+one that is compromised, through the JSON it parses from apps or the
+messages it validates, could read every user's directory under the
+state directory, and an app that escaped its sandbox lands there.
+
+| Option | For | Against |
+|---|---|---|
+| One Linux user, and each launcher service opens only its user's directory | Nothing new | The boundary is the service's code, not the kernel |
+| One Linux user, and each launcher service in a sandbox of its own: bubblewrap with its user's directory, `/opt/wireos` read-only, and its cgroup | The kernel keeps a compromised service to one user's data; needs no root, as decision 29 requires | Bubblewrap inside bubblewrap, for each app, must be shown to work under the unit's filters; the service's own binds, such as the generator's kit and the runtime's libraries, must all be listed |
+| A Linux user for each account | The kernel's oldest boundary; file ownership shows whose a file is | Making users and switching to them needs root or a setuid helper, against the unit's `NoNewPrivileges` and empty capability set; an account made on the web becomes an entry in `/etc/passwd` |
+| A virtual machine or container for each user | The strongest boundary, for many tenants | Memory and start time for each user; a different deployment |
+
+**Recommendation.** A sandbox around each launcher service, after an
+experiment shows that nested bubblewrap works in the installed unit;
+until then, the first row, with the account's directory the only one a
+service is given by path. A Linux user or a VM for each user waits for
+a server with many tenants.
+
+## 22. What does the public demo do with users?
+
+**Raised:** 2026-12-31, for v1.0.
+
+demo.wireos.dev lets anyone in, keeps nothing, and says so in a notice
+as the launcher service starts (`WIREOS_DEMO=1`).
+`start-world.sh --demo` and `install-world.sh --demo` already say that
+a demo is to leave out registration and login. With user sessions that
+outlive a connection, a demo visitor's reload could keep their apps,
+and an attacker's thousand connections could keep a thousand sessions.
+
+| Option | For | Against |
+|---|---|---|
+| As today: each connection a new anonymous session, ended with it | Nothing held | A reload loses everything |
+| An anonymous cookie, and the session kept a short time after the connection ends | A reload, or a phone that locks, keeps the visitor's apps | Memory held for that time; a limit for each address and in all is needed |
+| Registration on the demo | A visitor can come back | Data of strangers on the owner's server, to protect and to delete |
+
+**Recommendation.** An anonymous cookie with a random ID and no account,
+a detached session kept for two minutes, nothing written to the state
+directory, and limits on how many sessions run in all and for each
+address. The demo has no sign-in page.
+
+## 23. What do sign-ins add to the attack surface?
+
+**Raised:** 2026-12-31, for v1.0.
+
+Today the WebSocket at `/ws` is refused only from another origin
+(`origin::tests`), and anyone else gets a launcher service. With
+accounts:
+
+- **The cookie is the user.** It is `HttpOnly`, `SameSite=Lax`, and,
+  over HTTPS, `Secure` with the `__Host-` prefix, which requires `Path=/`
+  and no `Domain`
+  ([RFC 6265bis](https://httpwg.org/http-extensions/draft-ietf-httpbis-rfc6265bis.html)).
+  Over plain HTTP it cannot be `Secure`. Its token is random, kept on
+  the server as a hash, made anew at each sign-in, and its lifetime is
+  capped at 400 days, the limit RFC 6265bis lets a browser keep.
+- **Cross-site requests.** The WebSocket keeps its origin check, which
+  is what stops another site from opening a session with the user's
+  cookie. Every form `POST` checks `Origin` the same way; nothing
+  changes on a `GET`.
+- **Guessing.** Attempts are limited for each account and each address;
+  NIST asks that consecutive failures be limited to at most 100
+  ([SP 800-63B-4, 3.2.2](https://pages.nist.gov/800-63-4/sp800-63b.html)).
+  Argon2id at OWASP's minimum takes 19 MiB for each hash, so the
+  number of hashes at once is bounded too, or a flood of sign-ins is a
+  flood of memory. Behind a proxy the address is the proxy's unless the
+  server is told to trust `X-Forwarded-For` from it.
+- **Plain HTTP.** A password over plain HTTP on a network is readable
+  by anyone on it.
+- **The user's own OpenRouter API key**, to be stored for the user,
+  encrypted at rest, as the owner decided on 2026-12-30: with what
+  key, and where that key is.
+- **Being framed.** The sign-in page and the display's page are sent
+  with `Content-Security-Policy: frame-ancestors 'none'`.
+
+What is open:
+
+- **Plain HTTP beyond loopback**: refuse to show the sign-in page, warn
+  on it, or allow it.
+- **The key that encrypts users' secrets**: a file of the state
+  directory, which a backup of it carries; a credential beside the
+  model's key, under `/opt/wireos/etc`, outside the state directory; or
+  a key derived from the user's password, which a passkey does not
+  have and which the server lacks while the user is away, when an
+  agent may need the secret.
+- **Signing out**: whether it ends the user session too, or only the
+  browser's sign-in.
+
+**Recommendation.** Warn on the sign-in page, in words, when it is
+served over plain HTTP to an address that is not loopback, and allow
+it: a LAN at home is how a local run is used, and the failure is said,
+not hidden. Encrypt users' secrets with a key that systemd gives as a
+credential, `/opt/wireos/etc/state.key`, and `.config/state.key` in a
+checkout, so that a copy of the state directory alone reveals no
+secret. Signing out ends the browser's sign-in; "Sign out and close
+all apps" ends the session too.
+
 ## 26. Can an assistant outside WireOS, such as Grok's app, use its apps over MCP?
 
 Raised by the owner on 2026-12-31: if all of WireOS were reached over
