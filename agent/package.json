@@ -1,7 +1,7 @@
 {
   "name": "agent",
   "description": "The agent: holds the model's key, asks the model through OpenRouter, and calls the open app's tools through the launcher service.",
-  "version": "0.9.0",
+  "version": "0.9.1",
   "private": true,
   "type": "module",
   "license": "MIT",
