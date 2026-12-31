@@ -67,6 +67,11 @@ one-line summary.
   the on-screen keyboard: while the keyboard is up for keys, the
   display's drawing area ends above it, and the Terminal has fewer rows
   until it goes away (ViewWire).
+- The question an app asks before an agent's change, such as "Add this
+  event?", is broken into lines that fit its card, which grows with
+  them, instead of cutting a long title at its edge; and the
+  conversation, opened while the app asks, is laid out at the top of
+  the app with three lines, no longer over the dialog's buttons.
 
 ## [0.9.0] - 2026-12-31
 

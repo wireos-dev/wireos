@@ -151,7 +151,7 @@ Priorities: `(P1)` next, `(P2)` later, `(P3)` only if time allows,
   confirmation twice. (P1)
 - [x] Without an OpenRouter API key, show the prompt fields grayed out
   with "Missing OpenRouter API key", not hide them. (P1)
-- [ ] Keep a dialog that confirms an agent's change clear of the
+- [x] Keep a dialog that confirms an agent's change clear of the
   conversation, which now covers its buttons when either is tall: let
   the dialog's height follow its wrapped text, and lay the
   conversation out above it. (P1)
