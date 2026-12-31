@@ -1576,6 +1576,46 @@ def expect_lines(e, lines):
     e.expect_drawn([[line.kind, [[t, sorted(m)] for t, m in line.styled() if t]] for line in lines])
 
 
+# The matrix: every block of the toolbar changed into every other, with
+# a style on part of the line across the change, and back; and the same
+# on one line of two made one block at once, which the browser joins.
+
+
+def matrix_scenario(start, target, style):
+    """A line made `start`, a word of it styled, the line changed to
+    `target`, the style toggled, and the line changed back to `start`;
+    after each step, the Markdown and what is drawn are checked."""
+
+    @scenario(f"matrix: {start} to {target}, with {style}", variants=("mouse", "touch", "mac"))
+    def _(e):
+        lines(e, "x y")
+        line = Line("body", [("x ", frozenset()), ("y", frozenset())])
+        model = [Line("title", [("T", frozenset())]), line]
+        for step in (start, style, target, style, start):
+            if step == style:
+                e.select("y")
+                command(e, step)
+                # A style applies where the line can show it and has it
+                # not already: never in code, and bold not in a heading.
+                heading = line.kind in ("title", "heading", "subheading")
+                if line.kind != "monospaced" and not (heading and style == "bold"):
+                    plain, (text, marks) = line.spans
+                    line.spans = [plain, (text, marks ^ {style})]
+            else:
+                e.caret("y")
+                command(e, step)
+                line.kind = block_after(line.kind, step)
+                line.spans = line.styled()
+            expect_lines(e, model)
+
+
+# The styles take turns, so that each meets every block as the one a
+# line starts in and the one it is changed to.
+for row, block in enumerate(BLOCKS):
+    for column, other in enumerate(BLOCKS):
+        matrix_scenario(block, other, STYLES[(row + column) % len(STYLES)][0])
+
+
 # Races: what is done faster than the app answers. The slow variant
 # delays each message.
 
