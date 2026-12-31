@@ -586,6 +586,13 @@ and run on Bun, each built into one executable
 - [ ] CI: compare screenshots of the whole system
   (`scripts/screenshots.py`). This repository holds the main CI;
   ViewWire keeps only the checks of its own library. (P1)
+- [ ] CI: test the Terminal in its image for real. The ports step
+  builds `linux-ports/st`, which is not registered, but the tests look
+  for `linux-ports/ghostty` and skip themselves without it, so the step
+  is green and tests nothing; and its filter, `image terminal`, leaves
+  out the tests of the seccomp filter on `0.9.1/seccomp`. Build
+  `linux-ports/ghostty` instead, and see how long it takes on the
+  runner. (P2)
 - [x] End-to-end tests of the rich text editor in Chromium and WebKit
   (`scripts/test-rich-text.py`). (P1)
 - [ ] See the step of CI that runs `scripts/test-rich-text.py` pass, and
