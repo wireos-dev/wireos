@@ -571,10 +571,14 @@ under `crates/wireos-launcher/src/` unless they say otherwise.
   the app refuses what waited.
 - `sandbox::tests::the_fetcher_has_the_network_and_writes_only_the_sessions_pictures`.
 - `wireos-fetcher`'s `address::tests`: private, loopback, link-local,
-  CGNAT, and metadata addresses are refused.
+  CGNAT, and metadata addresses are refused, and so are the rest of
+  IPv6's `::/8` and the local-use NAT64 prefix.
 - `wireos-fetcher`'s `fetch::tests`: those hosts and plain HTTP are
-  refused, every redirect is checked, a body over the limit is refused,
-  a picture is re-encoded as PNG, and what is not one is refused.
+  refused, every redirect is checked and at most 5 are followed, a
+  redirect nowhere, to a user name and password, or to another scheme
+  is refused, an error never repeats the URL, a body over the limit is
+  refused, a picture is re-encoded as PNG, and what is not a PNG, JPEG,
+  GIF, or WebP is refused.
 - `wireos-server`'s `session_files::tests`: only a PNG of a running
   session is served, under a long random token.
 

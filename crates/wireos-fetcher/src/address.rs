@@ -34,14 +34,14 @@ fn is_public_v6(address: Ipv6Addr) -> bool {
     if let Some(v4) = embedded_v4(address) {
         return is_public_v4(v4);
     }
-    let first = address.segments()[0];
-    !(address.is_unspecified()
-        || address.is_loopback()
+    let [first, second, third, ..] = address.segments();
+    !(first & 0xff00 == 0x0000       // reserved by the IETF, with :: and ::1
+        || (first == 0x64 && second == 0xff9b && third == 1) // local-use NAT64, RFC 8215
         || first & 0xfe00 == 0xfc00  // unique local
         || first & 0xffc0 == 0xfe80  // link-local
         || first & 0xffc0 == 0xfec0  // site-local, deprecated
         || first & 0xff00 == 0xff00  // multicast
-        || (first == 0x2001 && address.segments()[1] == 0x0db8) // documentation
+        || (first == 0x2001 && second == 0x0db8) // documentation
         || first == 0x0100) // discard-only
 }
 
@@ -53,7 +53,7 @@ fn embedded_v4(address: Ipv6Addr) -> Option<Ipv4Addr> {
     let low = |hi: u16, lo: u16| Ipv4Addr::from(u32::from(hi) << 16 | u32::from(lo));
     match s {
         [0, 0, 0, 0, 0, 0xffff, hi, lo] => Some(low(hi, lo)),
-        [0, 0, 0, 0, 0, 0, hi, lo] if hi != 0 => Some(low(hi, lo)),
+        [0, 0, 0, 0, 0, 0, hi, lo] => Some(low(hi, lo)),
         [0x64, 0xff9b, 0, 0, 0, 0, hi, lo] => Some(low(hi, lo)),
         [0x2002, hi, lo, ..] => Some(low(hi, lo)),
         _ => None,
@@ -111,5 +111,25 @@ mod tests {
         ] {
             assert!(public(text), "{text} is public");
         }
+    }
+
+    /// The rest of `::/8` is reserved, and the NAT64 prefix that a network
+    /// may choose for itself translates to whatever IPv4 address that
+    /// network routes, its own private ones included.
+    #[test]
+    fn reserved_and_local_translation_forms_of_ipv6_are_refused() {
+        for text in [
+            "::2",
+            "::ffff:0:a00:1",
+            "::a00:1",
+            "1::1",
+            "64:ff9b:1::a00:1",
+            "64:ff9b:1:ffff::8.8.8.8",
+        ] {
+            assert!(!public(text), "{text} is not public");
+        }
+        // The NAT64 prefix that is well known carries its address plainly.
+        assert!(public("64:ff9b::808:808"));
+        assert!(!public("64:ff9b::7f00:1"));
     }
 }

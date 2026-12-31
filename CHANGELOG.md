@@ -102,6 +102,10 @@ one-line summary.
 
 ### Fixed
 
+- The fetcher took as public an IPv6 address in the rest of `::/8`,
+  such as `::2` or `::ffff:0:a00:1`, and one under the NAT64 prefix
+  that a network chooses for itself, `64:ff9b:1::/48`, which reaches
+  whatever IPv4 address that network routes. Both are refused now.
 - Calendar's `update_event` with a new time but no time zone kept the
   times but set the event's zone to UTC, and models called it a second
   time to put the zone back, which the user had to confirm twice. What
