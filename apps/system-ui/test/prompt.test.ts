@@ -1,16 +1,19 @@
 import { expect, test } from "bun:test";
 import type { PromptExchange, PromptView } from "wireos";
 import {
+  ASKING_LINES,
   CHANGE_PLACEHOLDER,
   FIELD_HEIGHT,
   GLOW_MS,
   KEY_HINT,
   KEY_MISSING,
+  LINE_HEIGHT,
   PILL_MARGIN,
   PILL_MARK,
   PILL_MAX_WIDTH,
   SHEEN_MS,
   UNDO,
+  VISIBLE_LINES,
   conversationLines,
   costText,
   doneSteps,
@@ -227,6 +230,37 @@ test("a conversation the user closed stays closed after the app asked, and they 
   expect(harness.texts()).toContain("\u2715");
   show(harness, { ...view("working", [asking]), appAsks: true });
   expect(harness.texts()).toContain("\u2715");
+});
+
+test("opened while the app asks, the conversation is at the top, clear of the app's dialog below it", () => {
+  const harness = new Harness();
+  const long =
+    "Which day would you like to have lunch with Amy and the whole design team, and at what time? The new Italian place by the river is open every day.";
+  const asking = exchange("Lunch with Amy", long, {
+    doing: "Add an event: asking you in Calendar",
+  });
+  show(harness, { ...view("working", [asking]), appAsks: true });
+  harness.bench.tapText("Add an event: asking you in Calendar");
+  harness.bench.sync();
+  const [, closeY] = harness.bench.rectOf("\u2715");
+  expect(closeY).toBeLessThan(2 * FIELD_HEIGHT);
+  // It shows fewer lines than above the field, and presses below its
+  // card go through to the app, down to the strip: the card of
+  // ASKING_LINES, with its padding and margin, ends above `below`,
+  // which one of VISIBLE_LINES would reach.
+  expect(conversationLines([asking], 800).length).toBeGreaterThan(ASKING_LINES);
+  const below = (ASKING_LINES + 3) * LINE_HEIGHT;
+  expect(below).toBeLessThanOrEqual(VISIBLE_LINES * LINE_HEIGHT);
+  expect(
+    harness.bench.display.hitTest(400, closeY, harness.bench.now),
+  ).not.toBe(0);
+  for (const y of [below, 300, 400, 500]) {
+    expect(harness.bench.display.hitTest(400, y, harness.bench.now)).toBe(0);
+  }
+  // Answered, it is above the field again.
+  show(harness, view("working", [exchange("Lunch with Amy", "Added")]));
+  const [, belowY] = harness.bench.rectOf("\u2715");
+  expect(belowY).toBeGreaterThan(300);
 });
 
 /** The color of the first text equal to `text`, as `0xrrggbb`. */

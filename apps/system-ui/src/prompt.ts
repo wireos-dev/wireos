@@ -14,7 +14,10 @@
 // a confirmation dialog, the conversation is closed, so that it never
 // covers the question; the line under the field says where the user is
 // asked, "Create a folder: asking you in Notes". Once answered, it
-// opens again if it was open.
+// opens again if it was open. Opened by the user while the app asks, it
+// is laid out at the top of the app instead, with fewer lines, above the
+// dialog, which the app centers, so that the dialog's buttons stay clear
+// of it.
 //
 // The field shows what the agent does without words: while it works, a
 // sheen of a few colors moves along the field; while the model waits
@@ -83,6 +86,11 @@ const MARGIN = 8;
 /** The most lines the conversation shows before it scrolls: picked to
  * leave most of the app in sight. */
 export const VISIBLE_LINES = 6;
+/** The most it shows while the app asks its user, at the top of the
+ * app: picked so that it stays above a dialog of a few lines that the
+ * app centers on a screen as short as a laptop's browser window, 525
+ * high in the screenshots' scene, and still shows the latest exchange. */
+export const ASKING_LINES = 3;
 /** The side of the conversation's close button. */
 const CLOSE_WIDTH = 28;
 /** The close button's corners. */
@@ -470,10 +478,11 @@ export class PromptArea {
     view: PromptView,
     width: number,
     wrapIn: (message: PromptMsg) => Msg,
+    most = VISIBLE_LINES,
   ): View<Msg> {
     const inner = width - 2 * MARGIN - 2 * CARD_PADDING - CLOSE_WIDTH;
     const lines = conversationLines(view.exchanges, inner);
-    const shown = Math.min(Math.max(lines.length, 1), VISIBLE_LINES);
+    const shown = Math.min(Math.max(lines.length, 1), most);
     const label = (line: Line) =>
       element<Msg>(
         new Label(line.text, { font: { size: FONT_SIZE }, color: line.color }),
@@ -826,14 +835,31 @@ export class PromptArea {
     // widgets as the conversation opens and closes above them.
     const children: [string, View<Msg>][] = [["strip", strip]];
     if (this.expanded) {
-      children.unshift([
-        "conversation",
-        element<Msg>(new Stack({ padding: Insets.symmetric(MARGIN, MARGIN) }), {
+      const asks = view.appAsks === true;
+      const conversation = element<Msg>(
+        new Stack({ padding: Insets.symmetric(MARGIN, MARGIN) }),
+        {
           sizing: { width: "fill", height: "fit" },
           style: { pointerTransparent: true },
-          children: this.conversation(view, width, wrapIn),
-        }),
-      ]);
+          children: this.conversation(
+            view,
+            width,
+            wrapIn,
+            asks ? ASKING_LINES : VISIBLE_LINES,
+          ),
+        },
+      );
+      if (asks) {
+        // At the top, over the app's header, and as far from the app's
+        // dialog's buttons, at the foot of the dialog, as it can be.
+        const gap = element<Msg>(new Stack(), {
+          sizing: { width: "fill", height: "fill" },
+          style: { pointerTransparent: true },
+        });
+        children.unshift(["conversation", conversation], ["gap", gap]);
+      } else {
+        children.unshift(["conversation", conversation]);
+      }
     }
     return element<Msg>(new Column({ vertical: "end" }), {
       sizing: { width: "fill", height: "fill" },

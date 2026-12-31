@@ -68,7 +68,11 @@ answers in the same field**, with no dialog:
   asking you in Notes". The launcher service knows, since it relays the
   call, and says so with `appAsks` in `systemUi.promptChanged`. Once
   the app has answered, the area opens again if it was open, or if the
-  user tapped the line meanwhile.
+  user tapped the line meanwhile. Opened by a tap on the line while the
+  app asks, it is laid out at the top of the app, over its header, and
+  not above the field, and shows three lines, not six: the app centers
+  its dialog, whose height follows its text, so that the dialog's
+  buttons, at its foot, stay clear of it.
 - **The model's words appear only in the system UI's conversation area;
   an app's confirmation of a change appears only in the app.** A dialog
   for the model's question was not chosen: it would cover the app that
