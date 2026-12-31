@@ -75,7 +75,8 @@ sequenceDiagram
    libraries, with the settings an app is built with, so it cannot
    drift from them.
 2. **The tools** are the launcher service's, under the name
-   `generator`: `write_file`, `edit_file` (one exact replacement),
+   `generator`: `write_file`, `edit_file` (exact replacements,
+   at most 32 in one call, made in order or not at all),
    `read_file`, `delete_file`, `list_files`, `build_and_try`,
    `finish`, and `start_new_app`. The sources are at most 12 files
    under `src/`, 24 KiB each and 128 KiB in all, named in lowercase,

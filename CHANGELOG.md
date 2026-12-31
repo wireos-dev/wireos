@@ -30,6 +30,14 @@ one-line summary.
   program. Programs of the image work as before, but `setarch -R`
   ([design decision 40](docs/design-decisions.md#40-the-terminal-runs-under-a-seccomp-denylist-after-dockers-default-profile)).
 
+### Changed
+
+- While writing an app, `edit_file` takes several replacements, `edits`,
+  at most 32: each made in order on what the ones before it left, and
+  none made if one does not apply exactly once. A change of layout had
+  taken the model one edit a round
+  ([the experiment](docs/experiments/round-cap.md)).
+
 ### Fixed
 
 - On an iPad without a keyboard, the Terminal's cursor line stays above

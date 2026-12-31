@@ -284,6 +284,61 @@ fn an_app_is_written_built_tried_and_finished() {
 }
 
 #[test]
+fn edit_file_makes_several_replacements_or_none() {
+    let mut start = FakeStart { fail_check: false };
+    let mut generator = Generator::new().unwrap();
+    let mut call = |tool, args: Value| -> Value {
+        match generator.call(&mut start, Field::Home, tool, &args, &[]) {
+            Reply::Now(result) => result,
+            _ => panic!("{tool:?} answers at once"),
+        }
+    };
+    let read = json!({"path": "src/main.ts"});
+    call(
+        Tool::WriteFile,
+        json!({"path": "src/main.ts", "content": "a 1\nb 1\n"}),
+    );
+    let result = call(
+        Tool::EditFile,
+        json!({"path": "src/main.ts", "edits": [
+            {"old_text": "a 1", "new_text": "a 2"},
+            {"old_text": "b 1", "new_text": "b 2"},
+        ]}),
+    );
+    assert_eq!(text_of(&result), "edited src/main.ts: 2 replacements");
+    assert_eq!(text_of(&call(Tool::ReadFile, read.clone())), "a 2\nb 2\n");
+    // The single form still works.
+    let result = call(
+        Tool::EditFile,
+        json!({"path": "src/main.ts", "old_text": "a 2", "new_text": "a 3"}),
+    );
+    assert_eq!(text_of(&result), "edited src/main.ts");
+    // Refused whole: the first replacement, which applies, is not made.
+    let refused = [
+        json!({"path": "src/main.ts", "edits": [
+            {"old_text": "a 3", "new_text": "a 4"},
+            {"old_text": "c", "new_text": "d"},
+        ]}),
+        json!({"path": "src/main.ts", "edits": [{"old_text": "a 3"}]}),
+        json!({"path": "src/main.ts", "edits": "a 3"}),
+        json!({"path": "src/main.ts", "edits": []}),
+        json!({"path": "src/main.ts", "edits": vec![json!({"old_text": "a", "new_text": "a"}); files::MAX_EDITS + 1]}),
+        json!({"path": "src/main.ts", "old_text": "a 3", "new_text": "a 4",
+               "edits": [{"old_text": "b 2", "new_text": "b 3"}]}),
+        json!({"edits": [{"old_text": "a 3", "new_text": "a 4"}]}),
+    ];
+    for args in refused {
+        let result = call(Tool::EditFile, args.clone());
+        assert_eq!(result["isError"], true, "{args}");
+        assert_eq!(
+            text_of(&call(Tool::ReadFile, read.clone())),
+            "a 3\nb 2\n",
+            "{args}"
+        );
+    }
+}
+
+#[test]
 fn the_compilers_errors_are_the_models_to_read() {
     let mut start = FakeStart { fail_check: true };
     let mut generator = Generator::new().unwrap();

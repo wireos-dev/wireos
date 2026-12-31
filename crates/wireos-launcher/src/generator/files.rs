@@ -18,6 +18,12 @@ pub const MAX_FILES: usize = 12;
 pub const MAX_FILE_BYTES: usize = 24 * 1024;
 /// The most bytes of all the files together.
 pub const MAX_TOTAL_BYTES: usize = 128 * 1024;
+/// The most replacements one `edit_file` makes. Picked to hold a change
+/// that runs through a whole file, such as a size used in many places:
+/// in the traces of `docs/experiments/round-cap.md` such a change took up to 8 edits, one a round. Each replacement
+/// searches a file of at most `MAX_FILE_BYTES`, so the bound keeps one
+/// call's work small.
+pub const MAX_EDITS: usize = 32;
 /// The file the build starts from.
 pub const ENTRY: &str = "src/main.ts";
 
@@ -79,23 +85,55 @@ impl Files {
         Ok(())
     }
 
-    /// Replaces the one place in `path` that holds `old` with `new`.
-    pub fn replace(&mut self, path: &str, old: &str, new: &str) -> Result<(), String> {
-        let text = self.read(path)?;
-        if old.is_empty() {
-            return Err("the text to replace is empty".to_owned());
+    /// Makes `edits`, each a text and what replaces it, in order, each
+    /// on what the ones before it left: each text must occur exactly
+    /// once in the file as it stands then. If one does not, or the file
+    /// would be out of its bounds, nothing is written.
+    pub fn edit(&mut self, path: &str, edits: &[(&str, &str)]) -> Result<(), String> {
+        let mut text = self.read(path)?.to_owned();
+        if edits.is_empty() || edits.len() > MAX_EDITS {
+            return Err(format!(
+                "an edit_file makes 1 to {MAX_EDITS} replacements, not {}",
+                edits.len()
+            ));
         }
-        match text.matches(old).count() {
-            1 => {}
-            0 => return Err(format!("{path} does not hold the text to replace")),
-            count => {
+        let count = edits.len();
+        for (at, (old, new)) in edits.iter().enumerate() {
+            // Which replacement failed, when there are several.
+            let which = if count == 1 {
+                String::new()
+            } else {
+                format!("replacement {} of {count}: ", at + 1)
+            };
+            if old.is_empty() {
                 return Err(format!(
-                    "{path} holds the text to replace {count} times: give more of it"
+                    "{which}the text to replace is empty; nothing was changed"
                 ));
             }
+            // Neither can be larger than a file; refused before the search.
+            if old.len() > MAX_FILE_BYTES || new.len() > MAX_FILE_BYTES {
+                return Err(format!(
+                    "{which}a text is longer than a file's {MAX_FILE_BYTES} bytes; nothing was \
+                     changed"
+                ));
+            }
+            match text.matches(old).count() {
+                1 => {}
+                0 => {
+                    return Err(format!(
+                        "{which}{path} does not hold the text to replace; nothing was changed"
+                    ));
+                }
+                times => {
+                    return Err(format!(
+                        "{which}{path} holds the text to replace {times} times: give more of \
+                         it; nothing was changed"
+                    ));
+                }
+            }
+            text = text.replacen(old, new, 1);
         }
-        let replaced = text.replacen(old, new, 1);
-        self.write(path, &replaced)
+        self.write(path, &text)
     }
 
     /// What `path` holds.
@@ -198,21 +236,85 @@ mod tests {
     fn a_replacement_needs_one_place_that_holds_the_text() {
         let mut files = Files::default();
         files.write(ENTRY, "let a = 1;\nlet b = 1;\n").unwrap();
-        assert!(
-            files
-                .replace(ENTRY, "= 1", "= 2")
-                .unwrap_err()
-                .contains("2 times")
-        );
-        assert!(
-            files
-                .replace(ENTRY, "c", "d")
-                .unwrap_err()
-                .contains("does not hold")
-        );
-        files.replace(ENTRY, "a = 1", "a = 3").unwrap();
+        let error = files.edit(ENTRY, &[("= 1", "= 2")]).unwrap_err();
+        assert!(error.contains("2 times"), "{error}");
+        let error = files.edit(ENTRY, &[("c", "d")]).unwrap_err();
+        assert!(error.contains("does not hold"), "{error}");
+        assert!(files.edit(ENTRY, &[("", "d")]).is_err());
+        files.edit(ENTRY, &[("a = 1", "a = 3")]).unwrap();
         assert_eq!(files.read(ENTRY).unwrap(), "let a = 3;\nlet b = 1;\n");
-        assert!(files.replace("src/none.ts", "a", "b").is_err());
+        assert!(files.edit("src/none.ts", &[("a", "b")]).is_err());
+    }
+
+    #[test]
+    fn several_replacements_apply_in_order_or_not_at_all() {
+        let mut files = Files::default();
+        let before = "const W = 360;\nconst H = 640;\nlet a = W;\n";
+        files.write(ENTRY, before).unwrap();
+        // Each applies to what the one before left: the second finds the
+        // text the first wrote.
+        files
+            .edit(
+                ENTRY,
+                &[
+                    ("W = 360", "W = 700"),
+                    ("700", "720"),
+                    ("let a = W;", "let a = H;"),
+                ],
+            )
+            .unwrap();
+        assert_eq!(
+            files.read(ENTRY).unwrap(),
+            "const W = 720;\nconst H = 640;\nlet a = H;\n"
+        );
+        // One that does not apply leaves the file as it was, and says
+        // which it was.
+        let kept = files.read(ENTRY).unwrap().to_owned();
+        let error = files
+            .edit(ENTRY, &[("W = 720", "W = 1"), ("nowhere", "x")])
+            .unwrap_err();
+        assert!(error.starts_with("replacement 2 of 2:"), "{error}");
+        assert!(error.contains("nothing was changed"), "{error}");
+        assert_eq!(files.read(ENTRY).unwrap(), kept);
+        // A text that an earlier replacement made twice is refused.
+        let error = files
+            .edit(ENTRY, &[("640", "720"), ("720", "1")])
+            .unwrap_err();
+        assert!(error.contains("2 times"), "{error}");
+        assert_eq!(files.read(ENTRY).unwrap(), kept);
+    }
+
+    #[test]
+    fn an_edit_stays_within_its_bounds() {
+        let mut files = Files::default();
+        files.write(ENTRY, "x").unwrap();
+        assert!(files.edit(ENTRY, &[]).unwrap_err().contains("1 to"));
+        let many = vec![("x", "x"); MAX_EDITS + 1];
+        let error = files.edit(ENTRY, &many).unwrap_err();
+        assert!(error.contains(&format!("not {}", MAX_EDITS + 1)), "{error}");
+        files.edit(ENTRY, &vec![("x", "x"); MAX_EDITS]).unwrap();
+        // A text longer than a file is refused before it is searched for.
+        let long = "x".repeat(MAX_FILE_BYTES + 1);
+        assert!(
+            files
+                .edit(ENTRY, &[(&long, "y")])
+                .unwrap_err()
+                .contains("longer")
+        );
+        assert!(
+            files
+                .edit(ENTRY, &[("x", &long)])
+                .unwrap_err()
+                .contains("longer")
+        );
+        // Replacements that each fit but together make the file too
+        // large write nothing.
+        let half = "y".repeat(MAX_FILE_BYTES / 2 + 1);
+        let error = files
+            .edit(ENTRY, &[("x", &format!("{half}x")), ("x", &half)])
+            .unwrap_err();
+        assert!(error.contains("at most"), "{error}");
+        assert_eq!(files.read(ENTRY).unwrap(), "x");
     }
 
     #[test]

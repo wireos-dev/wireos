@@ -74,8 +74,11 @@ impl Tool {
                  from src/main.ts. At most 12 files, 24 KiB each, 128 KiB in all."
             }
             Tool::EditFile => {
-                "Replaces the one place in a file that holds old_text with new_text. old_text must \
-                 occur exactly once: give enough of it."
+                "Replaces text in a file: the one place that holds old_text with new_text, or, \
+                 with edits, each old_text with its new_text in the order given, each in the file \
+                 as the ones before it left it. Each old_text must occur exactly once: give enough \
+                 of it. If one does not, nothing is changed. Make every change of a file that a \
+                 fix needs in one call with edits, at most 32."
             }
             Tool::ReadFile => "The text of a source file.",
             Tool::DeleteFile => "Removes a source file.",
@@ -116,10 +119,24 @@ impl Tool {
                 "type": "object",
                 "properties": {
                     "path": path,
-                    "old_text": {"type": "string"},
-                    "new_text": {"type": "string"},
+                    "old_text": {"type": "string", "description": "One replacement: the text to replace"},
+                    "new_text": {"type": "string", "description": "One replacement: what replaces it"},
+                    "edits": {
+                        "type": "array",
+                        "minItems": 1,
+                        "maxItems": super::files::MAX_EDITS,
+                        "description": "Several replacements, made in order, instead of old_text and new_text",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "old_text": {"type": "string"},
+                                "new_text": {"type": "string"},
+                            },
+                            "required": ["old_text", "new_text"],
+                        },
+                    },
                 },
-                "required": ["path", "old_text", "new_text"],
+                "required": ["path"],
             }),
             Tool::ReadFile | Tool::DeleteFile => json!({
                 "type": "object",
@@ -214,5 +231,11 @@ mod tests {
         assert_eq!(Tool::named("write_file"), None);
         assert_eq!(Tool::named("calendar.write_file"), None);
         assert_eq!(Tool::named("generator.nothing"), None);
+    }
+
+    #[test]
+    fn edit_files_description_gives_its_limit() {
+        let limit = format!("at most {}", super::super::files::MAX_EDITS);
+        assert!(Tool::EditFile.description().contains(&limit));
     }
 }

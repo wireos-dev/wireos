@@ -236,6 +236,45 @@ impl Drop for WorkDir {
     }
 }
 
+/// What `edit_file` says when its arguments are not what it takes.
+const EDIT_FILE_ARGS: &str =
+    "edit_file takes a path, and an old_text and a new_text, or edits: a list of them";
+
+/// The replacements of `edit_file`'s arguments: a list `edits` of
+/// objects with an `old_text` and a `new_text`, or one pair given as
+/// `old_text` and `new_text` themselves. Their number is checked by
+/// `Files::edit`; a list longer than it allows is refused here before
+/// it is read.
+fn edits(args: &Value) -> Result<Vec<(&str, &str)>, String> {
+    fn pair(value: &Value) -> Option<(&str, &str)> {
+        Some((
+            value.get("old_text")?.as_str()?,
+            value.get("new_text")?.as_str()?,
+        ))
+    }
+    match (args.get("edits"), args.get("old_text")) {
+        (Some(Value::Array(list)), None) => {
+            if list.len() > files::MAX_EDITS {
+                return Err(format!(
+                    "an edit_file makes 1 to {} replacements, not {}",
+                    files::MAX_EDITS,
+                    list.len()
+                ));
+            }
+            list.iter()
+                .map(|edit| pair(edit).ok_or_else(|| EDIT_FILE_ARGS.to_owned()))
+                .collect()
+        }
+        (None, Some(_)) => pair(args)
+            .map(|pair| vec![pair])
+            .ok_or_else(|| EDIT_FILE_ARGS.to_owned()),
+        (Some(_), Some(_)) => {
+            Err("edit_file takes either old_text and new_text or edits, not both".to_owned())
+        }
+        _ => Err(EDIT_FILE_ARGS.to_owned()),
+    }
+}
+
 /// 16 random bytes, in hexadecimal.
 pub fn random_hex() -> io::Result<String> {
     let mut bytes = [0u8; 16];
@@ -442,12 +481,16 @@ impl Generator {
                 }
                 _ => Err("write_file takes a path and a content".to_owned()),
             }),
-            Tool::EditFile => done(match (text("path"), text("old_text"), text("new_text")) {
-                (Some(path), Some(old), Some(new)) => {
-                    let edited = space.files.replace(path, old, new);
-                    changed(edited, &mut space.revision).map(|()| format!("edited {path}"))
+            Tool::EditFile => done(match (text("path"), edits(args)) {
+                (Some(path), Ok(edits)) => {
+                    let edited = space.files.edit(path, &edits);
+                    changed(edited, &mut space.revision).map(|()| match edits.len() {
+                        1 => format!("edited {path}"),
+                        count => format!("edited {path}: {count} replacements"),
+                    })
                 }
-                _ => Err("edit_file takes a path, an old_text, and a new_text".to_owned()),
+                (None, _) => Err(EDIT_FILE_ARGS.to_owned()),
+                (_, Err(why)) => Err(why),
             }),
             Tool::ReadFile => done(match text("path") {
                 Some(path) => space.files.read(path).map(str::to_owned),

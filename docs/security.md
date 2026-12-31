@@ -503,6 +503,12 @@ under `crates/wireos-launcher/src/` unless they say otherwise.
 - `generator::files::tests::a_path_is_one_name_in_src`,
   `the_sources_stay_within_their_bounds`: what the model writes stays in
   `src`, within its limits.
+- `generator::files::tests::an_edit_stays_within_its_bounds`,
+  `several_replacements_apply_in_order_or_not_at_all`, and
+  `generator::tests::edit_file_makes_several_replacements_or_none`: an
+  `edit_file` makes at most 32 replacements, of texts no longer than a
+  file, and one that does not apply, or arguments that are not what it
+  takes, change nothing.
 
 ### The build of an AI-generated app
 
