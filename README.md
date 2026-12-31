@@ -109,8 +109,8 @@ is small, under 100,000 lines. And because every app runs on a server,
 experiments are not held back by the resource constraints of the
 device.
 
-**AI integration.** Calendar, Reminders, and Notes are also Model
-Context Protocol (MCP) servers. Under each is a prompt field: say what
+**AI integration.** Calendar, Reminders, Notes, Clock, and Weather are
+also Model Context Protocol (MCP) servers. Under each is a prompt field: say what
 to do, such as "Lunch with Amy on Friday at noon", and a model, through
 OpenRouter, does it with that app's tools, and the app asks you before
 each change ([LLM integration](docs/llm-integration.md)). On a phone,
@@ -183,9 +183,10 @@ process of its own; the service starts every one of them in a sandbox and
 validates every message it sends before the display sees it. An app
 makes requests to the system over a second connection, the system
 channel, and only the requests its permissions allow: the launcher app
-may request that an app be opened; Calendar, Reminders, and Notes
-offer their tools, which the agent calls for a prompt; an AI-generated
-app may fetch from the hosts the user allowed; and an app without a
+may request that an app be opened; Calendar, Reminders, Notes, Clock,
+and Weather offer their tools, which the agent calls for a prompt;
+Weather and an AI-generated app may fetch from the hosts the user
+allowed; and an app without a
 permission has no such connection at all. The agent, which holds the
 model's key, and the fetcher, which fetches for AI-generated apps, are
 processes of the system's, each in a sandbox with a network. A native app runs on the server's own `/usr`, read

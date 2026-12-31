@@ -81,7 +81,7 @@ Android 17 有超過 1 億 8 千萬行程式碼，分散在 1,000 多個 Git rep
 WireOS 是一個研究專案，為了能快速嘗試各種做法而做。它的程式碼很少，不到 10 萬行。
 而且因為每個 app 都在伺服器上執行，實驗不受裝置資源的限制。
 
-**AI 整合。** Calendar、Reminders 和 Notes 同時也是 Model Context Protocol（MCP）
+**AI 整合。** Calendar、Reminders、Notes、Clock 和 Weather 同時也是 Model Context Protocol（MCP）
 server。它們底下各有一個提示欄（prompt field）：說出要做什麼，例如「星期五中午和 Amy
 吃午餐」，模型就會透過 OpenRouter，用這個 app 的工具去做，而 app 在每次變更前都會先
 問你（[LLM 整合](../../llm-integration.md)）。在手機上，每個 app 不是得在雲端有自己的
@@ -132,8 +132,9 @@ app，或是 orchestrator（一項實驗，目前還不能開啟任何 app）；
 也各自是一個行程。launcher service 把它們全都啟動在沙箱
 裡，並且在顯示端看到之前，先驗證它們送出的每一則訊息。App 透過第二條連線，也就是
 system channel（系統通道），向系統送出請求，而且只能送出它的權限所允許的請求：
-launcher app 可以請求開啟某個 app；Calendar、Reminders 和 Notes 提供自己的工具，
-讓 agent 為提示呼叫；AI 生成的 app 可以從使用者允許的主機抓取資料；沒有權限的 app
+launcher app 可以請求開啟某個 app；Calendar、Reminders、Notes、Clock 和 Weather
+提供自己的工具，讓 agent 為提示呼叫；Weather 和 AI 生成的 app 可以從使用者允許的
+主機抓取資料；沒有權限的 app
 則根本沒有這條連線。持有模型金鑰的 agent，以及為 AI 生成的 app 抓取資料的
 fetcher，都是系統自己的行程，各自在一個有網路的沙箱裡。原生 app 在伺服器自己的
 `/usr` 上執行，而且是唯讀的；port（例如 Terminal）則在它自己的 container image 上執行，

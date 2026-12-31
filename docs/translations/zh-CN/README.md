@@ -81,7 +81,7 @@ Android 17 有超过 1 亿 8 千万行代码，分布在 1,000 多个 Git 仓库
 WireOS 是一个研究项目，为快速尝试各种想法而做。它的代码量很小，不到 10 万行。
 而且因为每个 app 都运行在服务器上，实验不受设备资源的限制。
 
-**AI 集成。** Calendar、Reminders 和 Notes 同时也是 Model Context Protocol（MCP）
+**AI 集成。** Calendar、Reminders、Notes、Clock 和 Weather 同时也是 Model Context Protocol（MCP）
 server。它们下方各有一个提示栏（prompt field）：说出要做什么，例如“周五中午和 Amy
 吃午饭”，模型就会通过 OpenRouter，用这个 app 的工具去做，而 app 在每次更改前都会先
 问你（[LLM 集成](../../llm-integration.md)）。在手机上，每个 app 要么得在云端有自己的
@@ -131,8 +131,8 @@ MIT 的 Project Athena（X11 的诞生地）当年想为一座校园做到的事
 orchestrator（一个实验，目前还不能打开任何 app）；用户打开的每个 app 也各是一个独立的进程。launcher service 把它们全都启动在沙箱里，并在显示端
 看到之前，先校验它们发出的每一条消息。App 通过第二条连接，也就是 system
 channel（系统通道），向系统发出请求，而且只能发出其权限允许的请求：launcher app
-可以请求打开某个 app；Calendar、Reminders 和 Notes 提供自己的工具，供 agent 为提示
-调用；AI 生成的 app 可以从用户允许的主机抓取数据；没有权限的 app 则根本没有这条
+可以请求打开某个 app；Calendar、Reminders、Notes、Clock 和 Weather 提供自己的工具，
+供 agent 为提示调用；Weather 和 AI 生成的 app 可以从用户允许的主机抓取数据；没有权限的 app 则根本没有这条
 连接。持有模型密钥的 agent，以及为 AI 生成的 app 抓取数据的 fetcher，都是系统自己的
 进程，各自在一个有网络的沙箱里。原生 app 在服务器自己的 `/usr`
 上运行，而且是只读的；port（例如 Terminal）则在它自己的 container image 上运行，也就是
