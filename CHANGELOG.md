@@ -52,6 +52,11 @@ one-line summary.
   moves any other gesture value a tap moves, as a display does: the
   trial had sent the tap to the app alone, so a `Toggle` never flipped
   in a trial, and a model took its toggles out for it.
+- An `edit_file` whose text is not in the file says where the two
+  part: the line where the longest start of the text that the file
+  holds ends, and what each has from there, 120 bytes at most. Models
+  had sent a text from memory again and again, with a blank line
+  missing.
 
 ### Fixed
 

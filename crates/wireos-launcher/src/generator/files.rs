@@ -24,6 +24,15 @@ pub const MAX_TOTAL_BYTES: usize = 128 * 1024;
 /// searches a file of at most `MAX_FILE_BYTES`, so the bound keeps one
 /// call's work small.
 pub const MAX_EDITS: usize = 32;
+/// How much of a text a refused replacement quotes, in bytes, from
+/// where the file and the text to replace part: picked to show a line
+/// or two of code, enough to see a missing blank line or another
+/// spelling, while the refusal stays short.
+const PARTING_QUOTE: usize = 120;
+/// The shortest start of a text to replace, in bytes, that a refusal
+/// says the file holds: picked so that a start that occurs anywhere,
+/// such as a bracket and spaces, is not taken for the place meant.
+const PARTING_LEAST: usize = 16;
 /// The file the build starts from.
 pub const ENTRY: &str = "src/main.ts";
 
@@ -121,7 +130,8 @@ impl Files {
                 1 => {}
                 0 => {
                     return Err(format!(
-                        "{which}{path} does not hold the text to replace; nothing was changed"
+                        "{which}{path} does not hold the text to replace{}; nothing was changed",
+                        parting(&text, old)
                     ));
                 }
                 times => {
@@ -176,6 +186,38 @@ impl Files {
         }
         Ok(())
     }
+}
+
+/// Where `text` and `old`, which it does not hold, part: the line of
+/// `text` where the longest start of `old` that it holds ends, and what
+/// each has from there; or nothing if that start is too short to say.
+fn parting(text: &str, old: &str) -> String {
+    // A longer start is held only if a shorter one is: the longest is
+    // found by halving, over the ends of `old`'s characters.
+    let ends: Vec<usize> = (old.char_indices().map(|(at, _)| at).skip(1))
+        .chain([old.len()])
+        .collect();
+    let held = ends.partition_point(|&end| text.contains(&old[..end]));
+    let Some(&end) = held.checked_sub(1).and_then(|last| ends.get(last)) else {
+        return String::new();
+    };
+    if end < PARTING_LEAST {
+        return String::new();
+    }
+    let at = text.find(&old[..end]).unwrap_or(0) + end;
+    let line = text[..at].matches('\n').count() + 1;
+    let quote = |rest: &str| -> String {
+        let mut cut = rest.len().min(PARTING_QUOTE);
+        while !rest.is_char_boundary(cut) {
+            cut -= 1;
+        }
+        format!("{:?}", &rest[..cut])
+    };
+    format!(
+        ": it holds its first {end} bytes, to line {line}, then {} where old_text has {}",
+        quote(&text[at..]),
+        quote(&old[end..])
+    )
 }
 
 #[cfg(test)]
@@ -282,6 +324,30 @@ mod tests {
             .unwrap_err();
         assert!(error.contains("2 times"), "{error}");
         assert_eq!(files.read(ENTRY).unwrap(), kept);
+    }
+
+    #[test]
+    fn a_text_not_held_is_shown_where_it_parts_from_the_file() {
+        let file = "const ACCENT = hex(1);\n\n\nfunction tapArea() {\n  return 1;\n}\n";
+        let old = "const ACCENT = hex(1);\n\nconst PRIMARY = {";
+        assert_eq!(
+            parting(file, old),
+            ": it holds its first 24 bytes, to line 3, then \"\\nfunction tapArea() {\\n  \
+             return 1;\\n}\\n\" where old_text has \"const PRIMARY = {\""
+        );
+        // A start too short to tell the place says nothing.
+        assert_eq!(parting(file, "const ACCENT = 2"), "");
+        assert_eq!(parting(file, "x"), "");
+        // The quotes are bounded, and cut between characters.
+        let long = format!("{}\n{}", "a".repeat(20), "京".repeat(100));
+        let said = parting(&long, &format!("{}\nb", "a".repeat(20)));
+        assert!(said.len() < 2 * PARTING_QUOTE + 100, "{said}");
+        assert!(said.contains("then \"京"), "{said}");
+        let mut files = Files::default();
+        files.write(ENTRY, file).unwrap();
+        let error = files.edit(ENTRY, &[(old, "")]).unwrap_err();
+        assert!(error.contains("to line 3"), "{error}");
+        assert!(error.ends_with("nothing was changed"), "{error}");
     }
 
     #[test]
