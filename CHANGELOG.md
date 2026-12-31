@@ -13,6 +13,13 @@ one-line summary.
 
 ## [Unreleased]
 
+## [0.9.2] - 2027-01-01
+
+The home screen shows a daytime photo of Mount Fuji, with labels and a
+prompt field that read on it, and embers rise from the field while the
+AI agent works; what an app writes reaches the log marked and limited,
+and an app that cannot start is grayed out and says why.
+
 ### Changed
 
 - The home screen's background is a daytime photo of Mount Fuji over
@@ -1126,7 +1133,8 @@ sandbox.
 - The calculator, in `builtin-apps`, and the 3D cards, the controls,
   and the list, in `demo-apps`, each a binary of its own.
 
-[Unreleased]: https://github.com/wireos-dev/wireos/compare/v0.9.1...HEAD
+[Unreleased]: https://github.com/wireos-dev/wireos/compare/v0.9.2...HEAD
+[0.9.2]: https://github.com/wireos-dev/wireos/compare/v0.9.1...v0.9.2
 [0.9.1]: https://github.com/wireos-dev/wireos/compare/v0.9.0...v0.9.1
 [0.9.0]: https://github.com/wireos-dev/wireos/compare/v0.8.2...v0.9.0
 [0.8.2]: https://github.com/wireos-dev/wireos/compare/v0.8.1...v0.8.2
