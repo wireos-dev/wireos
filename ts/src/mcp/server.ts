@@ -37,11 +37,23 @@ const TOOL_NAME = /^[A-Za-z0-9_.-]{1,128}$/;
  * service then waits 5 minutes for the answer, not 30 seconds. */
 export const ASKS_USER_KEY = "dev.wireos/asksUser";
 
+/** The most characters of a server's instructions: what WireOS's agent
+ * gives the model of them, `MAX_APP_INSTRUCTIONS` in its
+ * `agent/src/agent.ts`, so that an app finds out when it is built that
+ * its text is too long, and not from a model that never saw its end
+ * (design decision 41). */
+export const MAX_INSTRUCTIONS = 2048;
+
 /** What the server says it is. */
 export interface ServerInfo {
   readonly name: string;
   readonly version: string;
-  /** How to use the tools, for the agent. */
+  /** How to use the tools, for the agent: what a user of the app's
+   * tools needs to know beyond each tool's description, such as which
+   * to call before another. MCP's `instructions`, which `server/discover`
+   * returns, and which WireOS's agent puts in the model's system prompt
+   * as the app's, under the system's rules. At most
+   * `MAX_INSTRUCTIONS` characters. */
   readonly instructions?: string;
 }
 
@@ -122,7 +134,13 @@ class Failure extends Error {
 export class McpServer {
   private readonly tools = new Map<string, [Tool, ToolHandler]>();
 
-  constructor(readonly info: ServerInfo) {}
+  constructor(readonly info: ServerInfo) {
+    if ((info.instructions?.length ?? 0) > MAX_INSTRUCTIONS) {
+      throw new Error(
+        `a server's instructions must be at most ${MAX_INSTRUCTIONS} characters`,
+      );
+    }
+  }
 
   /** Adds a tool. Its name must be unique, of 1 to 128 ASCII letters,
    * digits, `_`, `-`, and `.`. */

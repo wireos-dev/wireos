@@ -2,6 +2,7 @@ import { expect, test } from "bun:test";
 import {
   ASKS_USER_KEY,
   ErrorCode,
+  MAX_INSTRUCTIONS,
   McpServer,
   PROTOCOL_VERSION,
   ToolError,
@@ -77,6 +78,18 @@ test("discover says the version, the capabilities, and the server", async () => 
     },
   });
   expect(discovered.ttlMs).toBeGreaterThan(0);
+});
+
+test("instructions longer than an agent reads are refused", () => {
+  const info = (length: number) => ({
+    name: "calc",
+    version: "1",
+    instructions: "x".repeat(length),
+  });
+  expect(() => new McpServer(info(MAX_INSTRUCTIONS))).not.toThrow();
+  expect(() => new McpServer(info(MAX_INSTRUCTIONS + 1))).toThrow(
+    `at most ${MAX_INSTRUCTIONS} characters`,
+  );
 });
 
 test("tools are listed in order, with schemas that refuse the unknown", async () => {
