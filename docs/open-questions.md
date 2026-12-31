@@ -443,6 +443,21 @@ The direction proposed, not decided:
   images is in `linux-ports`. A repository `node-ports` is for when
   several Node programs are made ViewWire apps.
 
+- **The Terminal's seccomp filter, as it is.** An agent's image is
+  a port, and gets the filter of the ports
+  ([design decision 40](design-decisions.md#40-the-terminal-runs-under-a-seccomp-denylist-after-dockers-default-profile))
+  with no change: Python's threads and processes, Bun with its JIT and
+  workers, and `git` were tried under it, and Node's libuv falls back
+  from `io_uring` to threads. Not the filter but the sandbox stops
+  Python 3.14's default pool of processes, whose fork server's
+  resource tracker exits at once in it, as seen on CI's Ubuntu 26.04;
+  a pool that forks works. Why is not known yet. What it refuses, an agent does not need,
+  but for a browser it drives: Chromium's own sandbox needs
+  namespaces, which `--disable-userns` refused already, so Chromium
+  runs with `--no-sandbox`, inside the agent's. A profile of its own
+  is a value of `Profile` in `crates/wireos-launcher/src/seccomp.rs`,
+  if an agent needs one.
+
 What is open:
 
 - **The network.** An agent must reach its model at least. Open to all

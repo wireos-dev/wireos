@@ -562,12 +562,10 @@ and run on Bun, each built into one executable
   loopback, the private network, and the cloud's metadata server
   through `--share-net` today; an allowlist tunnel to OpenRouter over a
   Unix socket is proposed. (P1)
-- [ ] Step 5, for the Terminal first: a seccomp filter of its own, a
+- [x] Step 5, for the Terminal first: a seccomp filter of its own, a
   denylist after Docker's default profile, so that agents that need a
-  shell, such as OpenClaw and Hermes Agent, still run in it; a program
-  that needs a blocked call may break for now. It is the weakest point
-  of security, as the README warns. Asked by the owner on 2026-12-30,
-  worked on in `~/Code/wireos-0.9.1`, branch `0.9.1/seccomp`. (P1)
+  shell, such as OpenClaw and Hermes Agent, still run in it
+  ([design decision 40](docs/design-decisions.md#40-the-terminal-runs-under-a-seccomp-denylist-after-dockers-default-profile)). (P1)
 - [ ] Run agents that need a shell, such as OpenClaw and Hermes Agent,
   each from an image of its own with the Terminal's front end
   ([open question 14](docs/open-questions.md#14-how-do-agents-that-need-a-shell-such-as-openclaw-run)).

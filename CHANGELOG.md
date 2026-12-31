@@ -21,6 +21,15 @@ one-line summary.
   tag against the release's lock and detaches every checkout at it,
   refusing uncommitted changes instead of dropping them.
 
+- The Terminal runs under a seccomp filter, a denylist after Docker's
+  default profile, which bubblewrap installs before its shell starts:
+  loading kernels and modules, `bpf`, `perf_event_open`,
+  `userfaultfd`, the keyrings, mounting, new namespaces, `io_uring`,
+  files by handle, the clock, and other calls of administration fail
+  with `EPERM`, and a system call of another architecture kills the
+  program. Programs of the image work as before, but `setarch -R`
+  ([design decision 40](docs/design-decisions.md#40-the-terminal-runs-under-a-seccomp-denylist-after-dockers-default-profile)).
+
 ### Fixed
 
 - On an iPad without a keyboard, the Terminal's cursor line stays above
