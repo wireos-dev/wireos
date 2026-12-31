@@ -336,6 +336,85 @@ window.__rt = {
     }
     return out;
   },
+  // What `root` draws of its text, as runs of the same look: the text,
+  // and its font, the decorations of it and its ancestors, its color,
+  // and the list and checklist state of its item.
+  drawn: (root) => {
+    root = root instanceof Node ? root : __rt.editor();
+    const runs = [];
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    while (walker.nextNode()) {
+      const node = walker.currentNode;
+      if (!node.data) continue;
+      const element = node.parentElement;
+      const style = getComputedStyle(element);
+      const decorations = new Set();
+      for (let at = element; at && at !== root; at = at.parentElement) {
+        for (const line of getComputedStyle(at).textDecorationLine.split(' ')) {
+          if (line !== 'none') decorations.add(line);
+        }
+      }
+      const item = element.closest('li');
+      const list = item && root.contains(item) ? item.parentElement : null;
+      const look = [
+        'weight ' + style.fontWeight, style.fontStyle, style.fontSize, style.fontFamily,
+        [...decorations].sort().join(' ') || 'undecorated', style.color,
+        list ? `${list.tagName} ${list.dataset.marker || ''} ${item.dataset.checked === 'true' ? 'checked' : ''}` : 'no list',
+      ].join(', ');
+      const last = runs[runs.length - 1];
+      if (last && last[1] === look) last[0] += node.data;
+      else runs.push([node.data, look]);
+    }
+    return runs;
+  },
+  // What the editor would draw of `lines`, as rich.rs's `build` makes
+  // them from Markdown: each line [kind, [[text, [style, ...]], ...]],
+  // in a copy of the editor that nobody sees. The kinds and styles are
+  // the toolbar's names; lists here are never nested.
+  reference: ([lines]) => {
+    const editor = __rt.editor();
+    const copy = editor.cloneNode(false);
+    copy.removeAttribute('contenteditable');
+    copy.style.visibility = 'hidden';
+    editor.parentElement.appendChild(copy);
+    const tags = { title: 'H1', heading: 'H2', subheading: 'H3', monospaced: 'PRE', body: 'DIV' };
+    const markers = { bulleted: 'bulleted', dashed: 'dashed', checklist: 'check' };
+    const styles = { bold: 'B', italic: 'I', strikethrough: 'S', underline: 'U' };
+    let list = null, listKind = null;
+    for (const [kind, spans] of lines) {
+      let line;
+      if (kind in tags) {
+        list = null;
+        line = document.createElement(tags[kind]);
+        copy.appendChild(line);
+      } else {
+        if (listKind !== kind || !list) {
+          list = document.createElement(kind === 'numbered' ? 'OL' : 'UL');
+          if (markers[kind]) list.dataset.marker = markers[kind];
+          copy.appendChild(list);
+          listKind = kind;
+        }
+        line = document.createElement('LI');
+        if (kind === 'checklist') line.dataset.checked = 'false';
+        list.appendChild(line);
+      }
+      if (!spans.length) line.appendChild(document.createElement('BR'));
+      for (const [text, marks] of spans) {
+        let parent = line;
+        for (const name of ['bold', 'italic', 'strikethrough', 'underline']) {
+          if (marks.includes(name)) {
+            const styled = document.createElement(styles[name]);
+            parent.appendChild(styled);
+            parent = styled;
+          }
+        }
+        parent.appendChild(document.createTextNode(text));
+      }
+    }
+    const runs = __rt.drawn(copy);
+    copy.remove();
+    return runs;
+  },
 };
 """
 
@@ -564,6 +643,7 @@ class Editor:
         display built the same from it."""
         if self.expected is None:
             return
+        drawn = self.js("drawn")
         self.tap_at(*BACK)
         self.settle()
         self.tap_at(*FIRST_NOTE)
@@ -578,7 +658,24 @@ class Editor:
                 f"the note opened again holds {got!r}, not {self.expected!r}: {self.html()!r}; "
                 f"what happened last: {self.log()}"
             )
+        again = self.js("drawn")
+        if again != drawn:
+            raise Failure(
+                f"the note opened again is drawn otherwise than before it was closed: {again!r}, "
+                f"not {drawn!r}; it holds {self.html()!r}"
+            )
         self.expect_safe()
+
+    def expect_drawn(self, lines):
+        """Checks that the editor draws what the display builds from
+        `lines`, as `__rt.reference` takes them: what is drawn is what the
+        Markdown says, and a style the Markdown does not hold is not."""
+        got = self.js("drawn")
+        wanted = self.js("reference", lines)
+        if got != wanted:
+            raise Failure(
+                f"the editor draws {got!r}, and its Markdown {wanted!r}; it holds {self.html()!r}"
+            )
 
 
 # -- Scenarios -------------------------------------------------------------
@@ -751,6 +848,37 @@ def _(e):
     e.caret("a")
     e.tool("body")
     e.expect("# T\na\n- b")
+
+
+def plain(*texts):
+    return [(text, frozenset()) for text in texts]
+
+
+@scenario("a checklist on a title line makes it a checklist item", variants=TAPS)
+def _(e):
+    # The reported bug: the browser's list command made the list inside
+    # the title, drawn as large and bold as the title, and the Markdown
+    # an empty title before the item.
+    lines(e, "a")
+    e.tool("title")
+    e.tool("checklist")
+    expect_lines(e, [Line("title", plain("T")), Line("checklist", plain("a"))])
+
+
+@scenario("body on one line of a title of two, then a list, is not bold", variants=TAPS)
+def _(e):
+    # The reported bug: the browser made one title of the two lines, and
+    # body on the second nested a block in it, drawn bold as the title
+    # while its Markdown said body text, and bold could not be taken
+    # away from it.
+    lines(e, "a", "b")
+    e.select("a", "b")
+    e.tool("title")
+    e.caret("b")
+    e.tool("body")
+    expect_lines(e, [Line("title", plain("T")), Line("title", plain("a")), Line("body", plain("b"))])
+    e.tool("bulleted")
+    expect_lines(e, [Line("title", plain("T")), Line("title", plain("a")), Line("bulleted", plain("b"))])
 
 
 @scenario("a heading on a numbered item takes it out of the list")
@@ -1340,6 +1468,112 @@ def _(e):
         e.tool(tool)
         if expected:
             e.expect(expected)
+
+
+# A model of a note's lines, their blocks and styles, from which the
+# scenarios that change blocks expect the Markdown and what is drawn.
+
+# The blocks, as the toolbar names them, and what each line of one
+# starts with in Markdown; a monospaced line is fenced instead.
+BLOCKS = {
+    "title": "# ",
+    "heading": "## ",
+    "subheading": "### ",
+    "body": "",
+    "monospaced": None,
+    "bulleted": "* ",
+    "dashed": "- ",
+    "numbered": "1. ",
+    "checklist": "- [ ] ",
+}
+LIST_BLOCKS = ("bulleted", "dashed", "numbered", "checklist")
+STYLE_OPENERS = {name: (opener, closer) for name, opener, closer in STYLES}
+# The shortcuts of the mac variant, with Command; strikethrough has none.
+SHORTCUT_KEYS = {
+    "title": "Shift+T",
+    "heading": "Shift+H",
+    "subheading": "Shift+J",
+    "body": "Shift+B",
+    "monospaced": "Shift+M",
+    "checklist": "Shift+L",
+    "bulleted": "Shift+Digit7",
+    "dashed": "Shift+Digit8",
+    "numbered": "Shift+Digit9",
+    "bold": "b",
+    "italic": "i",
+    "underline": "u",
+}
+
+
+def block_after(kind, tool):
+    """What a line of `kind` becomes when `tool` is applied to it: a list
+    applied to its own kind takes the line out of it, as in Apple Notes;
+    any other block replaces the one the line has, since a line is one
+    block, so a heading is no list item."""
+    return "body" if tool == kind and tool in LIST_BLOCKS else tool
+
+
+@dataclass
+class Line:
+    """A line of the matrix's note, as the scenario expects it: its
+    block and its runs of text, each with the set of its styles."""
+
+    kind: str
+    spans: list
+
+    def styled(self):
+        """The line, with no style if it is monospaced: Markdown's code
+        holds none, so a monospaced line drops its styles."""
+        if self.kind == "monospaced":
+            return [(text, frozenset()) for text, _ in self.spans]
+        return self.spans
+
+
+def note_markdown(lines):
+    """The Markdown of `lines`, as rich.rs writes it: a fence around each
+    run of monospaced lines, and numbers that restart after another
+    block."""
+    out = []
+    number = 0
+    for index, line in enumerate(lines):
+        code = line.kind == "monospaced"
+        before = index > 0 and lines[index - 1].kind == "monospaced"
+        if before and not code:
+            out.append("```")
+        if code and not before:
+            out.append("```")
+        number = number + 1 if line.kind == "numbered" else 0
+        text = ""
+        for run, marks in line.styled():
+            # The matrix styles a run with one style at a time.
+            opener, closer = ("", "")
+            for name in marks:
+                opener, closer = STYLE_OPENERS[name]
+            text += opener + run + closer
+        if code:
+            out.append(text)
+        elif line.kind == "numbered":
+            out.append(f"{number}. {text}")
+        else:
+            out.append(BLOCKS[line.kind] + text)
+    if lines and lines[-1].kind == "monospaced":
+        out.append("```")
+    return "\n".join(out)
+
+
+def command(e, name):
+    """Gives the editor the command `name`, as the variant does: with the
+    toolbar, by the pointer or a finger, or with the keyboard's
+    shortcut, where there is one."""
+    if e.variant.mac and name in SHORTCUT_KEYS:
+        e.shortcut(SHORTCUT_KEYS[name])
+    else:
+        e.tool(name)
+
+
+def expect_lines(e, lines):
+    e.expect(note_markdown(lines))
+    e.expect_drawn([[line.kind, [[t, sorted(m)] for t, m in line.styled() if t]] for line in lines])
 
 
 # Races: what is done faster than the app answers. The slow variant
