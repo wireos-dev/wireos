@@ -4,12 +4,20 @@
 //!
 //! A display downloads images only from the origin its session came from
 //! (design decision 9), so an image published elsewhere has to come
-//! through this server. Each image is downloaded once, when the server
+//! through this server. Each image is prepared once, when the server
 //! starts, and kept in memory; a request that comes before it is ready
-//! waits for it. If the download fails, requests get 502 Bad Gateway, the
-//! display draws the background color instead, and the first request after
-//! [`RETRY_AFTER`] tries again; requests until then get the failure at once
-//! instead of each waiting for a download of its own.
+//! waits for it. If it cannot be prepared, requests get 502 Bad Gateway,
+//! the display draws the background color instead, and the first request
+//! after [`RETRY_AFTER`] tries again; requests until then get the failure
+//! at once instead of each waiting for a download of its own.
+//!
+//! Each original is pinned by its SHA-256: a download with another hash is
+//! refused. A verified original is kept in the [`DiskCache`], if there is
+//! one, and read from there at the next start, verified again, instead of
+//! downloaded. The original is kept, not the scaled image, so that the
+//! pinned hash covers exactly the bytes the decoder parses, and nothing
+//! the cache holds is served without being decoded and encoded again
+//! here; scaling takes about a second.
 
 use std::collections::HashMap;
 use std::io::Cursor;
@@ -23,29 +31,39 @@ use axum::routing::get;
 use image::codecs::jpeg::JpegEncoder;
 use tokio::sync::Mutex;
 
+use crate::disk_cache::{DiskCache, sha256_hex};
+
 /// An image published on another server.
 pub struct RemoteImage {
     /// Where this server serves it, such as `/images/andromeda.jpg`.
     pub path: &'static str,
     /// Where it is downloaded from.
     pub source: &'static str,
+    /// The SHA-256 of what is downloaded, in lowercase hexadecimal.
+    pub sha256: &'static str,
     /// It is scaled down to at most this many pixels wide.
     pub max_width: u32,
 }
 
 /// "Andromeda galaxy 2023" by Taavi Niittee, released under CC0, from
 /// <https://commons.wikimedia.org/wiki/File:Andromeda_galaxy_2023.jpg>.
-/// The original is 9363 by 6162 pixels; 6016 wide covers a 6K screen.
+/// The original is 9363 by 6162 pixels, 11,589,959 bytes; 6016 wide
+/// covers a 6K screen. Its SHA-256 was computed from a download on
+/// 2026-12-31, whose SHA-1 was the one Wikimedia Commons' API gives for
+/// the file, 4b9fdc22f89b9740c53101c59af40f19129775e8. A new photo, or a
+/// new upload of this one, needs its own hash here.
 pub const ANDROMEDA: RemoteImage = RemoteImage {
     path: wireos_launcher::BACKGROUND_IMAGE,
     source: "https://upload.wikimedia.org/wikipedia/commons/1/10/Andromeda_galaxy_2023.jpg",
+    sha256: "898f9820011ef3d030083df93c0afee37a11e96e1dbd49188ee6457f17ee1328",
     max_width: 6016,
 };
 
 /// Every image the server serves: the launcher's background.
 pub const IMAGES: &[&RemoteImage] = &[&ANDROMEDA];
 
-/// Largest download accepted, in bytes.
+/// Largest download accepted, and largest file read from the cache, in
+/// bytes.
 const MAX_DOWNLOAD: usize = 64 << 20;
 /// Largest image accepted, in pixels on each side, so that decoding stays
 /// within a bounded amount of memory.
@@ -76,10 +94,12 @@ type Ready = HashMap<&'static str, Mutex<Slot>>;
 pub struct RemoteImages {
     client: reqwest::Client,
     ready: Arc<Ready>,
+    /// Where the originals are kept between starts, if anywhere.
+    cache: Option<DiskCache>,
 }
 
 impl RemoteImages {
-    pub fn new(images: &[&'static RemoteImage]) -> RemoteImages {
+    pub fn new(images: &[&'static RemoteImage], cache: Option<DiskCache>) -> RemoteImages {
         let client = reqwest::Client::builder()
             .user_agent(USER_AGENT)
             .timeout(Duration::from_secs(60))
@@ -92,6 +112,7 @@ impl RemoteImages {
         RemoteImages {
             client,
             ready: Arc::new(ready),
+            cache,
         }
     }
 
@@ -153,8 +174,8 @@ impl RemoteImages {
             Slot::Failed { error, at } if at.elapsed() < RETRY_AFTER => return Err(error.clone()),
             _ => {}
         }
-        let scaled = match self.prepare(image).await {
-            Ok(scaled) => scaled,
+        let (scaled, from) = match self.prepare(image).await {
+            Ok(prepared) => prepared,
             Err(error) => {
                 *slot = Slot::Failed {
                     error: error.clone(),
@@ -164,9 +185,8 @@ impl RemoteImages {
             }
         };
         println!(
-            "Prepared {} from {} ({} bytes)",
+            "Prepared {} from {from} ({} bytes)",
             image.path,
-            image.source,
             scaled.len()
         );
         let bytes = Arc::new(scaled);
@@ -174,13 +194,61 @@ impl RemoteImages {
         Ok(bytes)
     }
 
-    /// Downloads and scales the image.
-    async fn prepare(&self, image: &'static RemoteImage) -> Result<Vec<u8>, String> {
-        let downloaded = self.download(image.source).await?;
+    /// The image scaled, and where its original came from.
+    async fn prepare(&self, image: &'static RemoteImage) -> Result<(Vec<u8>, String), String> {
+        let (original, from) = self.original(image).await?;
         let max_width = image.max_width;
-        tokio::task::spawn_blocking(move || scale_down(&downloaded, max_width))
+        let scaled = tokio::task::spawn_blocking(move || scale_down(&original, max_width))
             .await
-            .map_err(|error| format!("scaling failed: {error}"))?
+            .map_err(|error| format!("scaling failed: {error}"))??;
+        Ok((scaled, from))
+    }
+
+    /// The original, with its pinned hash: from the cache if it holds it,
+    /// else downloaded and then kept there.
+    async fn original(&self, image: &'static RemoteImage) -> Result<(Vec<u8>, String), String> {
+        if let Some(cache) = &self.cache {
+            let reading = cache.clone();
+            let read =
+                tokio::task::spawn_blocking(move || reading.read(image.sha256, MAX_DOWNLOAD))
+                    .await
+                    .map_err(|error| format!("reading the cache failed: {error}"))?;
+            match read {
+                Ok(Some(bytes)) => {
+                    let from = format!("the cache, {}", cache.path(image.sha256).display());
+                    return Ok((bytes, from));
+                }
+                Ok(None) => {}
+                Err(why) => eprintln!("{why}; downloading {} again", image.source),
+            }
+        }
+        let downloaded = self.download(image.source).await?;
+        let found = sha256_hex(&downloaded);
+        if found != image.sha256 {
+            return Err(format!(
+                "refused {}: its SHA-256 is {found}, not the pinned {}",
+                image.source, image.sha256
+            ));
+        }
+        let Some(cache) = self.cache.clone() else {
+            return Ok((downloaded, image.source.to_owned()));
+        };
+        let hash = image.sha256;
+        let (downloaded, kept, path) = tokio::task::spawn_blocking(move || {
+            let kept = cache.write(hash, &downloaded);
+            (downloaded, kept, cache.path(hash))
+        })
+        .await
+        .map_err(|error| format!("writing the cache failed: {error}"))?;
+        match kept {
+            Ok(()) => println!("Kept {} in {}", image.source, path.display()),
+            Err(error) => eprintln!(
+                "warning: cannot keep {} in {}, so it is downloaded again at the next start: {error}",
+                image.source,
+                path.display()
+            ),
+        }
+        Ok((downloaded, image.source.to_owned()))
     }
 
     async fn download(&self, url: &str) -> Result<Vec<u8>, String> {
@@ -240,9 +308,11 @@ pub fn scale_down(bytes: &[u8], max_width: u32) -> Result<Vec<u8>, String> {
 
 #[cfg(test)]
 mod tests {
+    use std::fs;
     use std::sync::atomic::{AtomicUsize, Ordering};
 
     use super::*;
+    use crate::disk_cache::tests::TempDir;
 
     fn jpeg(width: u32, height: u32) -> Vec<u8> {
         let pixels = image::RgbImage::from_fn(width, height, |x, y| {
@@ -272,29 +342,57 @@ mod tests {
         assert!(scale_down(b"<html>not found</html>", 120).is_err());
     }
 
-    #[tokio::test]
-    async fn an_image_is_downloaded_once_and_then_served_from_memory() {
-        // A server that publishes one image and counts its downloads.
+    /// A server that publishes `body`, or fails without one, at one
+    /// path, and counts the requests; and the URL of that path.
+    async fn publish(body: Option<Vec<u8>>) -> (&'static str, Arc<AtomicUsize>) {
         let downloads = Arc::new(AtomicUsize::new(0));
         let counter = downloads.clone();
         let published = Router::new().route(
             "/galaxy.jpg",
             get(move || {
                 counter.fetch_add(1, Ordering::SeqCst);
-                async { jpeg(400, 300) }
+                let body = body.clone();
+                async move { body.ok_or(StatusCode::SERVICE_UNAVAILABLE) }
             }),
         );
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
         let address = listener.local_addr().unwrap();
         tokio::spawn(async move { axum::serve(listener, published).await });
+        let source = Box::leak(format!("http://{address}/galaxy.jpg").into_boxed_str());
+        (source, downloads)
+    }
 
-        let source: &'static str = Box::leak(format!("http://{address}/galaxy.jpg").into());
-        let image: &'static RemoteImage = Box::leak(Box::new(RemoteImage {
-            path: "/images/galaxy.jpg",
+    /// An image at `source` pinned to `sha256`, served at a path of its own.
+    fn pinned(source: &'static str, sha256: String) -> &'static RemoteImage {
+        static NEXT: AtomicUsize = AtomicUsize::new(0);
+        let path = format!("/images/{}.jpg", NEXT.fetch_add(1, Ordering::SeqCst));
+        Box::leak(Box::new(RemoteImage {
+            path: Box::leak(path.into_boxed_str()),
             source,
+            sha256: Box::leak(sha256.into_boxed_str()),
             max_width: 200,
-        }));
-        let images = RemoteImages::new(&[image]);
+        }))
+    }
+
+    #[test]
+    fn every_pinned_hash_is_a_sha_256() {
+        for image in IMAGES {
+            assert_eq!(image.sha256.len(), 64, "{}", image.path);
+            assert!(
+                image
+                    .sha256
+                    .bytes()
+                    .all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))
+            );
+        }
+    }
+
+    #[tokio::test]
+    async fn an_image_is_downloaded_once_and_then_served_from_memory() {
+        let original = jpeg(400, 300);
+        let (source, downloads) = publish(Some(original.clone())).await;
+        let image = pinned(source, sha256_hex(&original));
+        let images = RemoteImages::new(&[image], None);
         let first = images.get(image).await.unwrap();
         let second = images.get(image).await.unwrap();
         assert_eq!(size(&first), (200, 150));
@@ -303,28 +401,73 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn a_failed_download_is_tried_again_only_after_a_while() {
-        // A server that fails every download, and counts them.
-        let downloads = Arc::new(AtomicUsize::new(0));
-        let counter = downloads.clone();
-        let failing = Router::new().route(
-            "/galaxy.jpg",
-            get(move || {
-                counter.fetch_add(1, Ordering::SeqCst);
-                async { StatusCode::SERVICE_UNAVAILABLE }
-            }),
-        );
-        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
-        let address = listener.local_addr().unwrap();
-        tokio::spawn(async move { axum::serve(listener, failing).await });
+    async fn a_download_whose_hash_differs_from_the_pinned_one_is_refused() {
+        let temp = TempDir::new();
+        let cache = DiskCache::open(&temp.0).unwrap();
+        // A valid image, but not the one pinned.
+        let (source, _) = publish(Some(jpeg(400, 300))).await;
+        let image = pinned(source, sha256_hex(b"the pinned photo"));
+        let images = RemoteImages::new(&[image], Some(cache.clone()));
+        let error = images.get(image).await.unwrap_err();
+        assert!(error.contains("not the pinned"), "{error}");
+        // Nor is it kept.
+        assert_eq!(fs::read_dir(&temp.0).unwrap().count(), 0);
+    }
 
-        let source: &'static str = Box::leak(format!("http://{address}/galaxy.jpg").into());
-        let image: &'static RemoteImage = Box::leak(Box::new(RemoteImage {
-            path: "/images/failing.jpg",
-            source,
-            max_width: 200,
-        }));
-        let images = RemoteImages::new(&[image]);
+    #[tokio::test]
+    async fn the_next_start_reads_the_cache_and_downloads_nothing() {
+        let temp = TempDir::new();
+        let original = jpeg(400, 300);
+        let (source, downloads) = publish(Some(original.clone())).await;
+        let image = pinned(source, sha256_hex(&original));
+        let first = RemoteImages::new(&[image], Some(DiskCache::open(&temp.0).unwrap()));
+        let served = first.get(image).await.unwrap();
+        assert_eq!(downloads.load(Ordering::SeqCst), 1);
+        let cache = DiskCache::open(&temp.0).unwrap();
+        assert_eq!(fs::read(cache.path(image.sha256)).unwrap(), original);
+
+        // A new server, as after a restart.
+        let second = RemoteImages::new(&[image], Some(cache));
+        assert_eq!(second.get(image).await.unwrap(), served);
+        assert_eq!(downloads.load(Ordering::SeqCst), 1);
+    }
+
+    #[tokio::test]
+    async fn a_cached_photo_serves_while_its_source_is_down() {
+        let temp = TempDir::new();
+        let cache = DiskCache::open(&temp.0).unwrap();
+        let original = jpeg(400, 300);
+        let hash = sha256_hex(&original);
+        cache.write(&hash, &original).unwrap();
+        let (source, downloads) = publish(None).await;
+        let image = pinned(source, hash);
+        let images = RemoteImages::new(&[image], Some(cache));
+        assert_eq!(size(&images.get(image).await.unwrap()), (200, 150));
+        assert_eq!(downloads.load(Ordering::SeqCst), 0);
+    }
+
+    #[tokio::test]
+    async fn a_corrupted_cache_is_discarded_and_the_photo_downloaded_again() {
+        let temp = TempDir::new();
+        let cache = DiskCache::open(&temp.0).unwrap();
+        let original = jpeg(400, 300);
+        let hash = sha256_hex(&original);
+        // Another image under the photo's name: valid, but not the photo.
+        fs::write(cache.path(&hash), jpeg(300, 300)).unwrap();
+        let (source, downloads) = publish(Some(original.clone())).await;
+        let image = pinned(source, hash);
+        let images = RemoteImages::new(&[image], Some(cache.clone()));
+        assert_eq!(size(&images.get(image).await.unwrap()), (200, 150));
+        assert_eq!(downloads.load(Ordering::SeqCst), 1);
+        // And what was downloaded replaced it.
+        assert_eq!(fs::read(cache.path(image.sha256)).unwrap(), original);
+    }
+
+    #[tokio::test]
+    async fn a_failed_download_is_tried_again_only_after_a_while() {
+        let (source, downloads) = publish(None).await;
+        let image = pinned(source, sha256_hex(b"anything"));
+        let images = RemoteImages::new(&[image], None);
         assert!(images.get(image).await.is_err());
         // Right after, the failure is answered without downloading.
         assert!(images.get(image).await.is_err());

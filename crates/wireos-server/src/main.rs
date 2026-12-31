@@ -3,11 +3,12 @@
 //! Serves the web display's files and, on the same port, a WebSocket at
 //! `/ws`. Each WebSocket connection gets a launcher process of its own,
 //! which the server only passes messages to and from; see [`relay`]. The
-//! launcher's background photo is published elsewhere, and is downloaded
-//! and served by [`remote_images`]. The display's page is served with the
-//! system's title by [`page`].
+//! launcher's background photo is published elsewhere, and is downloaded,
+//! kept in the [`disk_cache`], and served by [`remote_images`]. The
+//! display's page is served with the system's title by [`page`].
 
 mod connections;
+mod disk_cache;
 mod origin;
 mod page;
 mod relay;
@@ -35,12 +36,17 @@ use wireos_launcher::{Cgroups, Limits};
 
 const USAGE: &str = "\
 Usage: wireos-server [--listen ADDRESS] [--web-dir PATH] [--launcher PATH]
+                     [--cache-dir PATH]
 
   --listen ADDRESS   Address and port to listen on (default 0.0.0.0:8080)
   --web-dir PATH     Directory with ViewWire's web display: index.html and
                      pkg/ (default web)
   --launcher PATH    The launcher's program (default wireos-launcher in
                      the directory of this program)
+  --cache-dir PATH   Where the background photo is kept between starts,
+                     made if it is not there (default $CACHE_DIRECTORY,
+                     which systemd's CacheDirectory= sets; without
+                     either, it is downloaded at every start)
 
 Open / for the launcher, which opens the apps.
 
@@ -72,6 +78,7 @@ struct Config {
     listen: SocketAddr,
     web_dir: PathBuf,
     launcher: PathBuf,
+    cache_dir: Option<PathBuf>,
 }
 
 impl Config {
@@ -81,6 +88,10 @@ impl Config {
             listen: SocketAddr::from(([0, 0, 0, 0], 8080)),
             web_dir: PathBuf::from("web"),
             launcher: program.with_file_name("wireos-launcher"),
+            // systemd sets it to the CacheDirectory= of the unit.
+            cache_dir: std::env::var_os("CACHE_DIRECTORY")
+                .filter(|dir| !dir.is_empty())
+                .map(PathBuf::from),
         };
         let mut args = std::env::args().skip(1);
         while let Some(arg) = args.next() {
@@ -94,6 +105,7 @@ impl Config {
                 }
                 "--web-dir" => config.web_dir = PathBuf::from(value()?),
                 "--launcher" => config.launcher = PathBuf::from(value()?),
+                "--cache-dir" => config.cache_dir = Some(PathBuf::from(value()?)),
                 "-h" | "--help" => {
                     println!("{USAGE}");
                     std::process::exit(0);
@@ -162,7 +174,7 @@ async fn main() {
             None
         }
     };
-    let remote_images = RemoteImages::new(IMAGES);
+    let remote_images = RemoteImages::new(IMAGES, open_cache(config.cache_dir.as_deref()));
     remote_images.prefetch(IMAGES);
     let app = Router::new()
         .route("/ws", get(upgrade))
@@ -206,6 +218,37 @@ async fn main() {
     if let Err(error) = axum::serve(listener, app).await {
         eprintln!("server error: {error}");
         std::process::exit(1);
+    }
+}
+
+/// The cache of the background photo, with what it no longer needs
+/// removed; or none, which is said in the log, and the photo is then
+/// downloaded at every start.
+fn open_cache(dir: Option<&std::path::Path>) -> Option<disk_cache::DiskCache> {
+    let Some(dir) = dir else {
+        eprintln!(
+            "warning: no cache directory, neither --cache-dir nor CACHE_DIRECTORY: \
+             the background photo is downloaded at every start"
+        );
+        return None;
+    };
+    match disk_cache::DiskCache::open(dir) {
+        Ok(cache) => {
+            let pinned: Vec<&str> = IMAGES.iter().map(|image| image.sha256).collect();
+            for name in cache.remove_stale(&pinned) {
+                println!(
+                    "Removed {name}, which no image needs, from {}",
+                    dir.display()
+                );
+            }
+            Some(cache)
+        }
+        Err(error) => {
+            eprintln!(
+                "warning: no cache for the background photo, which is downloaded at every start: {error}"
+            );
+            None
+        }
     }
 }
 

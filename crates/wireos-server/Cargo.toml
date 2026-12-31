@@ -10,6 +10,9 @@ repository.workspace = true
 workspace = true
 
 [dependencies]
+# For SHA-256 alone: it is already the crypto of rustls, which reqwest
+# uses, so it adds no crate.
+aws-lc-rs = { version = "1.20.0", default-features = false, features = ["aws-lc-sys"] }
 axum = { version = "0.8.9", features = ["query", "ws"] }
 image = { version = "0.25.10", default-features = false, features = ["jpeg"] }
 libc.workspace = true
