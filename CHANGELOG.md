@@ -13,6 +13,14 @@ one-line summary.
 
 ## [Unreleased]
 
+## [0.9.1] - 2027-01-01
+
+The AI agent asks before it books over an event or makes up a list, as
+each app's own instructions now tell it; the Terminal runs under a
+seccomp filter and shows a row of keys above an iPad's or a phone's
+keyboard, which its last line now stays above; Notes draws its
+checklist as Apple Notes does and fits its toolbar on a phone.
+
 ### Added
 
 - An app tells the AI agent how to use its tools in MCP's
@@ -1068,7 +1076,8 @@ sandbox.
 - The calculator, in `builtin-apps`, and the 3D cards, the controls,
   and the list, in `demo-apps`, each a binary of its own.
 
-[Unreleased]: https://github.com/wireos-dev/wireos/compare/v0.9.0...HEAD
+[Unreleased]: https://github.com/wireos-dev/wireos/compare/v0.9.1...HEAD
+[0.9.1]: https://github.com/wireos-dev/wireos/compare/v0.9.0...v0.9.1
 [0.9.0]: https://github.com/wireos-dev/wireos/compare/v0.8.2...v0.9.0
 [0.8.2]: https://github.com/wireos-dev/wireos/compare/v0.8.1...v0.8.2
 [0.8.1]: https://github.com/wireos-dev/wireos/compare/v0.8.0...v0.8.1
