@@ -17,7 +17,7 @@ builds it, and runs it in a sandbox.
 > **WireOS is at an early stage, and it has bugs.** Expect things to
 > break, in the demo and in the code; please report what you find. You
 > are welcome to fix it yourself, too. See [Building and
-> running](docs/building-and-running.md) on how to build and check a
+> running](docs/building-and-running.md) on how to build and test a
 > change.
 >
 > [Report a Bug](https://github.com/wireos-dev/wireos/discussions/new?category=bugs) · [Suggest a Feature](https://github.com/wireos-dev/wireos/discussions/new?category=ideas) · [Give Feedback](https://github.com/wireos-dev/wireos/discussions/new?category=general)

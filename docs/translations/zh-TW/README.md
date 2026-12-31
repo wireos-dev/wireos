@@ -14,7 +14,7 @@ Calendar、Reminders 和 Notes 底下各有一個提示欄：說出要做什麼�
 [![WireOS 導覽：Calendar 的月、週、日檢視，一邊輸入一邊自動變成清單的筆記，以及執行 fastfetch、從系統選單切換 theme 的 Terminal](https://raw.githubusercontent.com/wireos-dev/media/main/tour-small-v0_7_0-dev.webp)](https://demo.wireos.dev)
 
 > [!WARNING]
-> **WireOS 還在早期階段，會有 bug。** demo 和程式碼都可能出問題，發現了請告訴我們。也歡迎自己動手修正，怎麼 build 和檢查改動請見 [建置與執行](../../building-and-running.md)。
+> **WireOS 還在早期階段，會有 bug。** demo 和程式碼都可能出問題，發現了請告訴我們。也歡迎自己動手修正，怎麼 build 和測試改動請見 [建置與執行](../../building-and-running.md)。
 >
 > [回報 Bug](https://github.com/wireos-dev/wireos/discussions/new?category=bugs) · [建議功能](https://github.com/wireos-dev/wireos/discussions/new?category=ideas) · [提供意見](https://github.com/wireos-dev/wireos/discussions/new?category=general)
 
