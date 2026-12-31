@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { type SceneGraphApp, rect } from "viewwire";
+import { type Rect, type SceneGraphApp, rect } from "viewwire";
 import { Bench } from "viewwire/testing";
 import {
   COLUMN_GAP,
@@ -12,6 +12,7 @@ import {
   folderTileRect,
   gridPositions,
   homeTileRect,
+  metrics,
 } from "../src/layout.ts";
 
 test("icons fill rows from the top left, spread to the width", () => {
@@ -120,5 +121,59 @@ test("places are worked out in 32-bit floats, step by step", () => {
   const places = [...gridPositions(1234.5, 9).flat(), LABEL_HEIGHT, MARGIN];
   for (const place of places) {
     expect(Math.fround(place)).toBe(place);
+  }
+});
+
+test("on any viewport, no two icons overlap, and every one is on screen", () => {
+  // Viewports from a phone's to a wide monitor's, and folders of up to
+  // twice FOLDER_COLUMNS rows; the lists are picked to cross every rule
+  // of the layout, the phone's width and the folder's narrow screen.
+  const widths = [120, 200, 320, 375, 390, 499, 500, 768, 1024, 1366, 2560];
+  const heights = [400, 667, 844, 1024, 1440];
+  const overlap = (a: Rect, b: Rect) =>
+    a.x < b.x + b.width &&
+    b.x < a.x + a.width &&
+    a.y < b.y + b.height &&
+    b.y < a.y + a.height;
+  for (const width of widths) {
+    for (const height of heights) {
+      const viewport: [number, number] = [width, height];
+      const m = metrics(viewport);
+      const why = `${width}×${height}`;
+      for (const count of [1, 2, 5, 13]) {
+        const home = Array.from({ length: count }, (_, place) =>
+          homeTileRect(width, count, place, m),
+        );
+        for (const [index, tile] of home.entries()) {
+          expect(tile.x, why).toBeGreaterThanOrEqual(0);
+          // A tile wider than the screen still fits, if nothing else.
+          if (m.tile <= width) {
+            expect(tile.x + tile.width, why).toBeLessThanOrEqual(width);
+          }
+          for (const other of home.slice(index + 1)) {
+            expect(overlap(tile, other), why).toBe(false);
+          }
+        }
+      }
+      for (const count of [1, 2, 3, 4, 6]) {
+        const panel = folderPanel(viewport, count);
+        const tiles = Array.from({ length: count }, (_, at) =>
+          folderTileRect(viewport, count, at),
+        );
+        for (const [index, tile] of tiles.entries()) {
+          expect(tile.x, why).toBeGreaterThanOrEqual(panel.x);
+          expect(tile.y, why).toBeGreaterThanOrEqual(panel.y);
+          expect(tile.x + tile.width, why).toBeLessThanOrEqual(
+            panel.x + panel.width + 1e-3,
+          );
+          expect(tile.y + tile.height, why).toBeLessThanOrEqual(
+            panel.y + panel.height + 1e-3,
+          );
+          for (const other of tiles.slice(index + 1)) {
+            expect(overlap(tile, other), why).toBe(false);
+          }
+        }
+      }
+    }
   }
 });
