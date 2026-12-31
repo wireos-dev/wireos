@@ -677,6 +677,114 @@ unless purged, and says where it is; `uninstall-world.sh --purge`
 removes it too. The layout is in
 [Accounts and user sessions](accounts-and-sessions.md#where-the-data-is).
 
+## 19. What is a user session that outlives the connection?
+
+**Raised:** 2026-12-31, for v1.0
+([principle 5](philosophy.md#5-a-users-session-outlives-a-connection)).
+
+Today the server starts a launcher service for each WebSocket and kills
+it, with its cgroup and every app in it, when the WebSocket closes. A
+reload, a phone that locks, or a train through a tunnel loses every
+app's state. A **user session** is to be the launcher service and its
+apps of one signed-in user, which the server keeps when the connection
+ends and which the next connection of that user is attached to.
+
+Three things are not designed:
+
+- **What a new display is sent.** A display starts each connection from
+  an empty scene graph, and an app builds its scene from scratch
+  ([ViewWire's robustness](https://github.com/wireos-dev/viewwire/blob/main/docs/robustness.md#losing-the-connection)).
+  The launcher service's apps cannot build theirs again: they never
+  learn that the display changed, and nothing tells an app to start
+  over. ViewWire's `SceneProxy` keeps the tree's structure but not the
+  layers' properties.
+- **Who knows that the display is gone.** The server is the launcher
+  service's display. If it stops reading, the service's writes block,
+  and ViewWire's `serve` gives up after 30 s.
+- **How long, how many, and how large.** Each user session holds
+  memory for as long as it runs. Two idle sessions on the owner's
+  server, with the launcher app and the system UI, held 24 and 45 MiB
+  (`memory.current` of their `launcher-N`, read on 2026-12-31). An app
+  may take up to 256 MiB, and the machine has no swap.
+
+| What a new display gets | For | Against |
+|---|---|---|
+| A snapshot: the launcher service's own session in ViewWire keeps a mirror of every layer and property it has sent, and sends a new display one transaction that makes it | Nothing changes in any app; general to ViewWire, where a resumed session is listed as not done | The mirror's memory, about the size of the display's scene graph; a ViewWire change |
+| A mirror in the server's relay | The launcher service is unchanged | The server decodes what it only relays today, and Protocol Buffers decoding is where the security review found memory blown up ~600 times |
+| Each app is told to start over, with a new message | No mirror | Every app, ports in C included, must rebuild without losing its state; the home app's animations restart |
+
+| How long a detached user session runs | For | Against |
+|---|---|---|
+| No limit, until the user signs out of it, the administrator ends it, or the server restarts | What "things run for a long time" needs: an agent that works while the user is away | Memory held by users who never come back |
+| A time, such as a day | Memory comes back | An agent's work stops at an arbitrary hour |
+| No limit while the machine has memory; the session idle longest is ended first under pressure | Uses what there is | Which session ends depends on others; harder to explain |
+
+**Recommendation.**
+
+- **A snapshot from the launcher service.** ViewWire's `Session` gets a
+  mirror of the scene it sent, and a way to be given a new display:
+  it sends the snapshot, then carries on. A layer's animation in flight
+  is sent at its end value. The new display's viewport and capabilities
+  arrive first, as on any connection, and the launcher service lays out
+  again for them, as on a rotation.
+- **The server tells the service**: a control descriptor between the
+  server and its launcher service, as the system channel is between the
+  service and an app, carries `detached` and `attached`. While detached
+  the service sends nothing, so nothing blocks; its apps keep running.
+- **One display at a time** in v1.0. A second connection of the same
+  user takes the session over, and the first display says that it was
+  opened elsewhere, as `tmux attach -d` does. Several displays at once
+  stay [question 4](#4-how-do-several-displays-share-one-launcher-process).
+- **No time limit** for an account's detached session, and a limit of
+  memory for each user's whole session, with the cgroup `launcher-N`
+  that the server already makes: `memory.max`, and `memory.high` below
+  it, so that the kernel reclaims before it kills. The server takes at
+  most a number of user sessions, a flag with a default; past it, a new
+  sign-in is told the server is full.
+- **A restart ends every user session**, an upgrade's included, and the
+  display says so; apps keep what matters in storage
+  ([question 20](#20-where-does-an-app-keep-a-users-data)). Keeping
+  processes across a restart, in a daemon apart from the web server
+  ([TODO](../TODO.md), "A server daemon of its own"), is not for v1.0.
+
+## 20. Where does an app keep a user's data?
+
+**Raised:** 2026-12-31, for v1.0. [Question 9](#9-how-do-apps-share-a-users-home-directory)
+asks how apps share a home directory; this asks what each app gets of
+its own.
+
+Calendar, Reminders, and Notes keep their data in memory, kept alive by
+running until the launcher service ends
+([design decision 27](design-decisions.md#27-an-app-that-keeps-data-in-memory-runs-until-the-launcher-service-ends)),
+which the owner decided as a workaround. The Terminal's home is a tmpfs
+of 32 MiB. An AI-generated app has only memory
+([design decision 38](design-decisions.md#38-a-field-under-an-ai-generated-app-changes-it-from-its-files-as-they-are-through-the-same-tools)).
+Settings are a store in SQLite, in memory, behind a trait made so that
+it can become a file of each user's
+([design decision 31](design-decisions.md#31-every-apps-settings-are-app-key-value-in-one-store-that-the-system-keeps)).
+
+| Form | For | Against |
+|---|---|---|
+| A store that the service keeps, over the system channel: documents of JSON, each `(collection, id)`, in a SQLite file of the user's for each app, with the permission `storage` | The service counts every byte, so a quota is exact; it can be listed, exported, backed up, and synced by the system; an app that is not trusted gets storage without a writable file system; the native apps already key their objects by UUID ([decision 28](design-decisions.md#28-apps-are-mcp-servers-and-an-agent-reaches-them-through-a-system-service)) | A new area of the channel, and a document is at most what one message carries, 64 KiB; no SQL for the app |
+| A writable directory for each app, bound into its sandbox | What a program expects, a port above all: a home, dotfiles, an SQLite file of its own | A quota on a directory needs the kernel's quotas, which take a capability the service does not have, so it would be measured, not enforced; the system cannot read the data |
+| Both: the store for the native and AI-generated apps, a directory for a port that declares one | Each kind gets what it can use | Two mechanisms |
+
+What is open beyond the form: the quota of each app and each user, how
+a user's data is exported and deleted, how it is backed up while the
+server runs, and what happens to an app's data when the app is
+removed from the registry or an AI-generated app is deleted.
+
+**Recommendation.** Both. The area `storage` for the native apps and for
+AI-generated apps, which then keep their data across a new version;
+a directory under the user's for a port whose registry entry asks for
+one, bound at its home, measured and shown; past its share the user is
+told, and an enforced limit waits for the kernel's quotas. Settings move to the
+user's directory unchanged. Google Calendar sync then fits as a
+process of the system's, as the fetcher is, that holds the user's
+Google token and reconciles Calendar's documents with Google's events;
+Calendar hears a change as from any writer. The design is in
+[Accounts and user sessions](accounts-and-sessions.md#an-apps-data).
+
 ## 26. Can an assistant outside WireOS, such as Grok's app, use its apps over MCP?
 
 Raised by the owner on 2026-12-31: if all of WireOS were reached over
