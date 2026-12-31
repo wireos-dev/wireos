@@ -42,6 +42,7 @@
 //! of a text goes to the app whose layer it is, and to no other, as a
 //! gesture does.
 
+use std::cell::Cell;
 use std::time::{Duration, Instant};
 
 use viewwire_sdk::{
@@ -267,7 +268,8 @@ pub struct Service {
     /// Whether the system runs as a public demo, which shows a notice
     /// that nothing is kept as it starts.
     demo: bool,
-    /// The demo's notice, until the user taps OK.
+    /// The notice over everything, the demo's or why an app cannot
+    /// open, until the user taps OK.
     notice: Option<Notice>,
     /// The user's settings, and every app's declaration.
     settings: Settings,
@@ -888,7 +890,9 @@ impl Service {
         let settings = &mut self.settings;
         let apps = &mut self.apps;
         let start = &*self.start;
-        let unavailable = |entry: &RegisteredApp| start.unavailable(entry);
+        // The app the home app asked to open that cannot be started,
+        // and why, which the service shows: the home app is only told.
+        let refused: Cell<Option<(&'static str, String)>> = Cell::new(None);
         let shown = self.menu_shown.is_some();
         let menu = self.open.as_ref().and_then(|open| open.menu.as_ref());
         let menu = menu.filter(|_| shown);
@@ -896,7 +900,16 @@ impl Service {
             permissions,
             request,
             |permission, action, params| match permission {
-                Permission::Apps => apps.handle_with(action, params, &unavailable),
+                Permission::Apps => {
+                    let unavailable = |entry: &RegisteredApp| {
+                        let why = start.unavailable(entry);
+                        if let Some(why) = why.as_ref().filter(|_| action == "open") {
+                            refused.set(Some((entry.name, why.clone())));
+                        }
+                        why
+                    };
+                    apps.handle_with(action, params, &unavailable)
+                }
                 Permission::Menu => menu::handle(action, params),
                 Permission::SystemUi => system_ui::handle(action, params, menu, prompt),
                 Permission::Tools => Err(no_such_method()),
@@ -909,6 +922,9 @@ impl Service {
         );
         if let Some(link) = self.link(asker) {
             link.send(&answer.response);
+        }
+        if let (Asker::Home, Some((name, why))) = (asker, refused.take()) {
+            self.show_cannot_open(ui, name, &why);
         }
         // Only the area `apps` has events that answer a request.
         for event in &answer.events {
@@ -999,7 +1015,17 @@ impl Service {
         self
     }
 
-    /// Removes the demo's notice.
+    /// Shows that the app `name` cannot open, for `why`, over
+    /// everything, unless a notice shows already.
+    fn show_cannot_open(&mut self, ui: &mut SceneProxy, name: &str, why: &str) {
+        if self.notice.is_none() {
+            let size = ui.viewport();
+            self.notice = Some(Notice::cannot_open(ui, size, name, why));
+            self.arrange(ui);
+        }
+    }
+
+    /// Removes the notice.
     fn dismiss_notice(&mut self, ui: &mut SceneProxy) {
         if let Some(notice) = self.notice.take() {
             notice.remove(ui);
@@ -1251,7 +1277,7 @@ impl SceneGraphApp for Service {
         let system_ui = Resident::system_ui(ui, slot_frame((width, height)));
         ui.set_root(root);
         if self.demo {
-            self.notice = Some(Notice::new(ui, (width, height)));
+            self.notice = Some(Notice::demo(ui, (width, height)));
         }
         self.screen = Some(Screen {
             root,
@@ -1327,7 +1353,7 @@ impl SceneGraphApp for Service {
     }
 
     fn pointer(&mut self, ui: &mut SceneProxy, event: &PointerEvent) {
-        // The demo's notice takes every press while it shows.
+        // The notice takes every press while it shows.
         if let Some(notice) = &mut self.notice {
             if notice.pointer(ui, event) {
                 self.dismiss_notice(ui);

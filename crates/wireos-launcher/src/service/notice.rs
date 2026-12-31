@@ -1,7 +1,9 @@
-//! The notice a public demo shows as it starts: that nothing is kept.
-//! The service draws it over everything, the bar included, so no app can
-//! hide it or draw one like it, and it takes every press until the user
-//! taps OK.
+//! The notices of the system: the one a public demo shows as it starts,
+//! that nothing is kept, and the one a tap on an app that cannot be
+//! started shows, why it cannot open and what to do. The service draws
+//! a notice over everything, the bar and the system UI included, so no
+//! app can hide it or draw one like it, and it takes every press until
+//! the user taps OK.
 
 use viewwire_sdk::{
     Font, HorizontalAlignment, LayerId, PointerEvent, PointerPhase, Props, Rect, SceneProxy, Text,
@@ -18,17 +20,23 @@ pub const DEMO_TITLE: &str = "Demo version";
 pub const DEMO_LINES: [&str; 2] = ["All app data will be lost", "once you close the web page."];
 /// The height of a line of the notice: about 1.4 times [`FONT_SIZE`].
 const LINE_HEIGHT: f32 = 24.0;
+/// The width of an average character, as a share of the font size: the
+/// estimate ViewWire's labels make (`AVERAGE_ADVANCE` in its
+/// `widgets/label.ts`), since only the display can measure text.
+const AVERAGE_ADVANCE: f32 = 0.55;
 
 /// An alert of iOS's: white, its label color, and its system blue.
 const PANEL_COLOR: u32 = 0xffffff;
 const TEXT_COLOR: u32 = 0x1c1c1e;
 const BUTTON_COLOR: u32 = 0x007aff;
 const BUTTON_TEXT_COLOR: u32 = 0xffffff;
-/// The panel, in logical pixels: picked to hold the title, the two lines,
-/// and the button with [`MARGIN`] around them. In a viewport too narrow
-/// for it and the margins, it is narrower.
+/// The panel's width, in logical pixels: picked to hold the demo's
+/// lines with [`MARGIN`] around them. In a viewport too narrow for it
+/// and the margins, it is narrower. Its height follows its lines.
 const PANEL_WIDTH: f32 = 360.0;
-const PANEL_HEIGHT: f32 = 168.0;
+/// The space between the last line and the button: what the demo's
+/// panel, picked 168 pixels high for its two lines, left there.
+const BUTTON_GAP: f32 = 12.0;
 /// The space around the panel's contents, and at least between the panel
 /// and the edges of the viewport: picked.
 const MARGIN: f32 = 16.0;
@@ -55,56 +63,124 @@ pub fn demo_from_env() -> bool {
     std::env::var(DEMO_VARIABLE).is_ok_and(|value| value == "1")
 }
 
+/// What a notice says under its title.
+enum Body {
+    /// Lines as they are, as the demo's, written to fit.
+    Lines(Vec<String>),
+    /// A text wrapped to the panel, as it is wide in the viewport.
+    Wrapped(String),
+}
+
+impl Body {
+    /// The lines of the body in a panel `inner` pixels wide inside.
+    fn lines(&self, inner: f32) -> Vec<String> {
+        match self {
+            Body::Lines(lines) => lines.clone(),
+            Body::Wrapped(text) => wrap(text, inner, FONT_SIZE),
+        }
+    }
+}
+
 /// The notice's layers, while it shows.
 pub struct Notice {
     scrim: LayerId,
     panel: LayerId,
-    /// The title, then each line.
-    text: Vec<LayerId>,
+    title: LayerId,
+    body: Body,
+    /// Each line of the body, as it was last laid out.
+    lines: Vec<LayerId>,
     button: LayerId,
     /// The pointer that went down on OK.
     pressed: Option<u32>,
 }
 
-/// The panel's frame in a viewport of `size`: centered, and no wider than
-/// the viewport leaves room for.
-fn panel_frame((width, height): (f32, f32)) -> Rect {
-    let panel_width = PANEL_WIDTH.min(width - 2.0 * MARGIN).max(0.0);
+/// The width of the panel in a viewport `width` wide.
+fn panel_width(width: f32) -> f32 {
+    PANEL_WIDTH.min(width - 2.0 * MARGIN).max(0.0)
+}
+
+/// The height of a panel with `lines` lines under its title.
+fn panel_height(lines: usize) -> f32 {
+    let text = (1 + lines) as f32 * LINE_HEIGHT;
+    2.0 * MARGIN + TITLE_TOP + text + TITLE_GAP + BUTTON_GAP + BUTTON_HEIGHT
+}
+
+/// The panel's frame in a viewport of `size` with `lines` lines:
+/// centered, and no wider than the viewport leaves room for.
+fn panel_frame((width, height): (f32, f32), lines: usize) -> Rect {
+    let panel_width = panel_width(width);
+    let panel_height = panel_height(lines);
     rect(
         (width - panel_width) / 2.0,
-        ((height - PANEL_HEIGHT) / 2.0).max(0.0),
+        ((height - panel_height) / 2.0).max(0.0),
         panel_width,
-        PANEL_HEIGHT,
+        panel_height,
     )
 }
 
+/// `text` in lines of at most `width` logical pixels at `font_size`, as
+/// far as the estimate of a character's width tells, broken between
+/// words; a word longer than a line has a line of its own. A text layer
+/// does not wrap, so the lines are made here.
+pub fn wrap(text: &str, width: f32, font_size: f32) -> Vec<String> {
+    let most = ((width / (AVERAGE_ADVANCE * font_size)).floor() as usize).max(1);
+    let mut lines = Vec::new();
+    let mut line = String::new();
+    for word in text.split_whitespace() {
+        if line.is_empty() {
+            line = word.to_owned();
+        } else if line.chars().count() + 1 + word.chars().count() <= most {
+            line.push(' ');
+            line.push_str(word);
+        } else {
+            lines.push(std::mem::replace(&mut line, word.to_owned()));
+        }
+    }
+    if !line.is_empty() {
+        lines.push(line);
+    }
+    lines
+}
+
+/// A text layer of the notice.
+fn label(ui: &mut SceneProxy, content: &str, font: Font) -> LayerId {
+    ui.create_layer(
+        Props::new()
+            .text(
+                Text::new(content)
+                    .font(font)
+                    .align(HorizontalAlignment::Center),
+            )
+            .text_color(hex(TEXT_COLOR)),
+    )
+}
+
+fn body_font() -> Font {
+    Font::new("sans-serif", FONT_SIZE)
+}
+
 impl Notice {
-    /// The notice for a viewport of `size`, with no parent yet.
-    pub fn new(ui: &mut SceneProxy, size: (f32, f32)) -> Notice {
+    /// The demo's notice for a viewport of `size`, with no parent yet.
+    pub fn demo(ui: &mut SceneProxy, size: (f32, f32)) -> Notice {
+        let lines = DEMO_LINES.map(str::to_owned).to_vec();
+        Notice::new(ui, size, DEMO_TITLE, Body::Lines(lines))
+    }
+
+    /// The notice that the app `name` cannot open, for `why`, the
+    /// sentence of why and what to do, for a viewport of `size`.
+    pub fn cannot_open(ui: &mut SceneProxy, size: (f32, f32), name: &str, why: &str) -> Notice {
+        let title = format!("{name} cannot open");
+        Notice::new(ui, size, &title, Body::Wrapped(why.to_owned()))
+    }
+
+    fn new(ui: &mut SceneProxy, size: (f32, f32), title: &str, body: Body) -> Notice {
         let scrim = ui.create_layer(Props::new());
         let panel = ui.create_layer(
             Props::new()
                 .background_color(hex(PANEL_COLOR))
                 .corner_radius(PANEL_RADIUS),
         );
-        let title = Font::new("sans-serif", FONT_SIZE).weight(600);
-        let body = Font::new("sans-serif", FONT_SIZE);
-        let lines = [(DEMO_TITLE, title)]
-            .into_iter()
-            .chain(DEMO_LINES.map(|line| (line, body.clone())));
-        let text: Vec<LayerId> = lines
-            .map(|(line, font)| {
-                ui.create_layer(
-                    Props::new()
-                        .text(
-                            Text::new(line)
-                                .font(font)
-                                .align(HorizontalAlignment::Center),
-                        )
-                        .text_color(hex(TEXT_COLOR)),
-                )
-            })
-            .collect();
+        let title = label(ui, title, Font::new("sans-serif", FONT_SIZE).weight(600));
         let button = ui.create_layer(
             Props::new()
                 .background_color(hex(BUTTON_COLOR))
@@ -116,13 +192,13 @@ impl Notice {
                 )
                 .text_color(hex(BUTTON_TEXT_COLOR)),
         );
-        let children: Vec<LayerId> = text.iter().copied().chain([button]).collect();
-        ui.set_children(panel, &children);
         ui.set_children(scrim, &[panel]);
         let mut notice = Notice {
             scrim,
             panel,
-            text,
+            title,
+            body,
+            lines: Vec::new(),
             button,
             pressed: None,
         };
@@ -150,15 +226,32 @@ impl Notice {
                 .frame(scrim)
                 .background_color(rgba(0.0, 0.0, 0.0, SCRIM_ALPHA)),
         );
-        let panel = panel_frame((width, height));
+        let inner = (panel_width(width) - 2.0 * MARGIN).max(0.0);
+        let lines = self.body.lines(inner);
+        // The lines are made again, since a narrower panel may break
+        // the text in other places.
+        for line in self.lines.drain(..) {
+            ui.remove(line);
+        }
+        self.lines = lines
+            .iter()
+            .map(|line| label(ui, line, body_font()))
+            .collect();
+        let children: Vec<LayerId> = [self.title]
+            .into_iter()
+            .chain(self.lines.iter().copied())
+            .chain([self.button])
+            .collect();
+        ui.set_children(self.panel, &children);
+        let panel = panel_frame((width, height), self.lines.len());
         ui.set(self.panel, Props::new().frame(panel));
-        let inner = panel.width - 2.0 * MARGIN;
-        for (index, &line) in self.text.iter().enumerate() {
+        let text = [self.title].into_iter().chain(self.lines.iter().copied());
+        for (index, line) in text.enumerate() {
             let gap = if index == 0 { 0.0 } else { TITLE_GAP };
             let y = MARGIN + TITLE_TOP + index as f32 * LINE_HEIGHT + gap;
             ui.set(
                 line,
-                Props::new().frame(rect(MARGIN, y, inner.max(0.0), LINE_HEIGHT)),
+                Props::new().frame(rect(MARGIN, y, inner, LINE_HEIGHT)),
             );
         }
         ui.set(

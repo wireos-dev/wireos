@@ -139,7 +139,7 @@ layers, the size of the app's window. Its screen, from the bottom:
 | The copy of the open app's icon, which grows into the app as it opens and shrinks back as it closes | The service draws it, from the registry's color and face for the app and the icon's rectangle as the launcher app reported it |
 | The open app's slot, below the bar | The app |
 | The system UI's slot, below the bar, hidden while it has no field and no system menu to show | The system UI, which draws the open app's system menu in it, the prompt field under the open app, and the home screen's field |
-| The question whether an app may reach a host, and the demo's notice, while they show | The service |
+| The question whether an app may reach a host, and a notice, the demo's or why an app cannot open, while they show | The service |
 | The bar, with the app's name, the Home button, and the menu button while the open app has a system menu | The service |
 
 - **Layers.** An app numbers its layers itself. The service remaps

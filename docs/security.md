@@ -76,6 +76,11 @@ principle behind both is
   Home button is the service's own layers, above every slot, and a press
   on it is delivered to no app. The launcher app's slot is below every
   other app's.
+- **The system's notices are the service's.** The demo's notice that
+  nothing is kept, and the one that says why an app cannot open, are
+  the service's own layers, above every slot and the bar, and take
+  every press until OK. No app can hide one, and an app's imitation of
+  one stays in its slot, under the bar.
 - **An app that does not read is stopped**, once 4 MiB of messages are
   queued for it.
 - **A process inherits only its own file descriptors.** A child's
