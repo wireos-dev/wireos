@@ -11,9 +11,10 @@ import { Gloss, type LayerId, type SceneProxy, hex } from "viewwire";
 import { type Metrics, WIDE } from "./layout.ts";
 
 /** Opacity of an icon, glass and all, so that the glowing particles
- * behind it show through a little. */
+ * behind it show through a little: picked for that. */
 export const ICON_OPACITY = 0.8;
-/** How much later the band of light crosses each next icon. */
+/** How much later the band of light crosses each next icon: picked so
+ * that the band is seen to travel along a row. */
 export const SHINE_STAGGER_MS = 80;
 
 /**

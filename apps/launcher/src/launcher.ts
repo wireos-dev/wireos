@@ -58,32 +58,43 @@ import {
   Screen,
 } from "./screens.ts";
 
+/** A dark blue gray, near the night sky of the photo. */
 const BACKGROUND_COLOR = 0x161a21;
 /** The Andromeda galaxy behind everything, which the display downloads
  * from the server; until it has, the background color shows. */
 export const BACKGROUND_IMAGE = "/images/andromeda.jpg";
+/** How many particles drift behind the icons: picked to fill a screen
+ * without crowding it. */
 export const PARTICLE_COUNT = 40;
 /** Blue, violet, teal, and amber halos. */
 const PARTICLE_COLORS = [0x7fb2ff, 0x9d7bff, 0x5ee0d0, 0xffc56b].map(hex);
 /** How long the service takes to open and to close an app, which the
- * home screen moves with. */
+ * home screen moves with: the same as `OPEN_MS` and `CLOSE_MS` of the
+ * launcher service's `service/mod.rs`. */
 export const OPEN_MS = 420;
 export const CLOSE_MS = 360;
 /** Fast at first and settling gently, like something thrown into
  * place. */
 const ZOOM_EASING: CubicBezier = { x1: 0.2, y1: 0.9, x2: 0.3, y2: 1.0 };
-/** How much the home screen grows toward the display as an app opens. */
+/** How much the home screen grows toward the display as an app opens:
+ * picked to be seen without the icons leaving the screen. */
 export const HOME_ZOOM = 1.15;
 /** An open folder's panel: frosted white glass over the dimmed home
  * screen, which blurs the icons and the particles behind it. */
 const FOLDER_PANEL_COLOR = rgba(1, 1, 1, 0.16);
+/** The radius of the panel's blur, in logical pixels: picked so that the
+ * icons behind it are shapes of color, as behind iPadOS's folder. */
 export const FOLDER_PANEL_BLUR = 24;
+/** The dimming of the home screen behind an open folder: picked so that
+ * the panel stands out. */
 const FOLDER_SCRIM_COLOR = rgba(0, 0, 0, 0.45);
 /** The radius of a folder panel's corners and the size of its name's
  * font, as fractions of a tile's size: picked to look like iPadOS's
  * open folder. */
 const FOLDER_PANEL_RADIUS = 0.36;
 const FOLDER_TITLE_FONT_SIZE = 0.34;
+/** How long a folder takes to open and to close: picked a little shorter
+ * than opening an app, `OPEN_MS`, since less moves. */
 export const FOLDER_MS = 320;
 
 /** What the launcher app's widgets and the system send it. */
@@ -415,7 +426,8 @@ export class Launcher implements App<Msg> {
         backgroundColor: hex(BACKGROUND_COLOR),
         backgroundImage: BACKGROUND_IMAGE,
         // Darker toward the edges, so that the galaxy stays behind the
-        // icons and the particles.
+        // icons and the particles: centered a little above the middle,
+        // where the icons are, with the darkness picked by eye.
         backgroundGradient: radialGradient(
           [0.5, 0.45],
           [0.8, 0.8],

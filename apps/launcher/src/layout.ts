@@ -32,25 +32,52 @@ function ofTile(fraction: number): number {
   return share(fraction, TILE_SIZE);
 }
 
-/** The size of a tile on a wide screen. */
+/** The size of a tile on a wide screen, in logical pixels: picked near
+ * the app icon of an iPad Pro, 83.5 points. */
 export const TILE_SIZE = 88;
-export const LABEL_HEIGHT = ofTile(0.32);
+
+// The measures below are shares of a tile's size, on every screen. None
+// was measured on iOS; each was picked to keep the proportions described
+// at the top of this file.
+
+/** The height of a label on a wide screen: a line of its font,
+ * `LABEL_FONT_SHARE`, twice its size. */
+const LABEL_SHARE = 0.32;
+/** The radius of a tile's corners: about the 22.5% of iOS's and iPadOS's
+ * app icons. */
+const CORNER_SHARE = 0.225;
+/** The space above the first row. */
+const MARGIN_SHARE = 0.7;
+/** The least gap between two columns and at the edges: about half an
+ * icon, as on iOS. */
+const COLUMN_GAP_SHARE = 0.45;
+/** The gap under a label, which makes a row about 1.6 icons high with
+ * the label. */
+const ROW_GAP_SHARE = 0.3;
+/** The space between the edge of a folder's panel and its icons. */
+const FOLDER_PADDING_SHARE = 0.42;
+/** The height of a folder's name above its panel: one line of its font,
+ * `FOLDER_TITLE_FONT_SIZE` in `launcher.ts`, about twice its size. */
+const FOLDER_TITLE_SHARE = 0.7;
+
+export const LABEL_HEIGHT = ofTile(LABEL_SHARE);
 /** About the proportion of a tablet's app icons. */
-export const TILE_CORNER_RADIUS = ofTile(0.225);
+export const TILE_CORNER_RADIUS = ofTile(CORNER_SHARE);
 /** Space above the first row. */
-export const MARGIN = ofTile(0.7);
+export const MARGIN = ofTile(MARGIN_SHARE);
 /** The least space between two icons in a row, and between an icon and
  * the edge of the screen; the home screen spreads its columns wider to
  * fill its width. */
-export const COLUMN_GAP = ofTile(0.45);
+export const COLUMN_GAP = ofTile(COLUMN_GAP_SHARE);
 /** Space between the bottom of a label and the icon below. */
-export const ROW_GAP = ofTile(0.3);
+export const ROW_GAP = ofTile(ROW_GAP_SHARE);
 /** Space between the edge of a folder's panel and its icons. */
-export const FOLDER_PADDING = ofTile(0.42);
-/** At most this many icons in a row of a folder's panel. */
+export const FOLDER_PADDING = ofTile(FOLDER_PADDING_SHARE);
+/** At most this many icons in a row of a folder's panel, as in iPadOS's
+ * open folder. */
 export const FOLDER_COLUMNS = 3;
 /** The height of a folder's name above its panel. */
-export const FOLDER_TITLE_HEIGHT = ofTile(0.7);
+export const FOLDER_TITLE_HEIGHT = ofTile(FOLDER_TITLE_SHARE);
 
 /** A phone held upright is narrower than this, in logical pixels: the
  * widest iPhone, a Pro Max, is 440 points wide, and Android counts a
@@ -106,12 +133,12 @@ function metricsOf(
     tile,
     labelHeight: share(labelShare, tile),
     labelFontSize: share(labelFontShare, tile),
-    cornerRadius: share(0.225, tile),
-    margin: share(0.7, tile),
-    columnGap: share(0.45, tile),
-    rowGap: share(0.3, tile),
-    folderPadding: share(0.42, tile),
-    folderTitleHeight: share(0.7, tile),
+    cornerRadius: share(CORNER_SHARE, tile),
+    margin: share(MARGIN_SHARE, tile),
+    columnGap: share(COLUMN_GAP_SHARE, tile),
+    rowGap: share(ROW_GAP_SHARE, tile),
+    folderPadding: share(FOLDER_PADDING_SHARE, tile),
+    folderTitleHeight: share(FOLDER_TITLE_SHARE, tile),
     columns,
   };
 }
@@ -120,7 +147,7 @@ function metricsOf(
  * columns of tiles of `TILE_SIZE` as fit. */
 export const WIDE: Metrics = metricsOf(
   TILE_SIZE,
-  0.32,
+  LABEL_SHARE,
   LABEL_FONT_SHARE,
   undefined,
 );
@@ -258,7 +285,7 @@ export function folderTileRect(
 /** The transform that shrinks a layer with frame `from` onto `to`. */
 export function fit(from: Rect, to: Rect): Transform {
   // Displays reject infinite scales, so an empty frame is treated as
-  // tiny.
+  // one logical pixel wide and high.
   const width = Math.max(from.width, 1);
   const height = Math.max(from.height, 1);
   return {

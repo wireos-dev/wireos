@@ -36,18 +36,20 @@ import type { AppInfo } from "wireos";
 import { type Item, itemColor, itemName } from "./items.ts";
 import { type Metrics, WIDE } from "./layout.ts";
 
+/** A light gray, softer than white over the dark background. */
 const LABEL_COLOR = 0xc4cad4;
 /** The measures of a tile's face, as fractions of the tile's size, the
  * same as the launcher service draws the copy of an icon with
  * (`icon_copy.rs`): the size of one glyph, and the size of each of four
- * glyphs and the space around the four. */
+ * glyphs and the space around the four. All three were picked for
+ * the look, so that the glyphs fill the middle of the tile. */
 const GLYPH_FONT_SIZE = 0.42;
 const QUAD_FONT_SIZE = 0.27;
 const QUAD_INSET = 0.21;
 /** The glyphs of a face of three, each as its center and its font's
  * size, in fractions of a tile's size: one large, low on the left, and
- * two small at the right, as of gears that mesh. The launcher service
- * draws the copy of an icon with the same. */
+ * two small at the right, as of gears that mesh, placed by eye. The
+ * launcher service draws the copy of an icon with the same. */
 export const TRIO: readonly (readonly [number, number, number])[] = [
   [0.42, 0.56, 0.6],
   [0.71, 0.33, 0.32],
@@ -55,10 +57,12 @@ export const TRIO: readonly (readonly [number, number, number])[] = [
 ];
 /** The small tiles on a folder's icon: their size and the space between
  * them, as fractions of the tile's size, two to a row, near the middle,
- * where the glass bends them least. */
+ * where the glass bends them least; picked so that four fit with room
+ * around them, as on iOS's folder icon. */
 const SMALL_TILE_SIZE = 0.26;
 const SMALL_TILE_GAP = 0.08;
-/** Opacity of a pressed icon, as a fraction of its usual opacity. */
+/** Opacity of a pressed icon, as a fraction of its usual opacity:
+ * picked to be seen under a finger. */
 export const PRESSED_OPACITY = 0.6;
 /** How long the highlight takes to glide to the pointer's latest
  * position: about the time between two reports, so that it keeps moving
@@ -66,7 +70,8 @@ export const PRESSED_OPACITY = 0.6;
 export const HOVER_FOLLOW_MS = GLOSS_FOLLOW.durationMs;
 /** How long an icon wobbles when the mouse enters it, and the scales it
  * passes through on the way back to its size: twice back and forth,
- * less each time. */
+ * less each time. Picked for the feel: long enough to be seen, short
+ * enough to be over before the pointer leaves. */
 export const JELLY_MS = 700;
 export const JELLY_KEYFRAMES: readonly (readonly [number, number])[] = [
   [0.18, 1.1],
@@ -101,6 +106,8 @@ function glyphLayers(
     });
   if (face.length === 3) {
     return face.map((content, index) => {
+      // `TRIO` has three entries, so the fallback, the middle with no
+      // size, never applies.
       const [x, y, font] = TRIO[index] ?? [0.5, 0.5, 0];
       // A square twice the font's size, centered on the glyph's center,
       // which the text is centered in.
