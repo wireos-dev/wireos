@@ -837,6 +837,10 @@ SCENES = {
     "orchestrator": [Wait(1000)],
     # A minimized card turned toward the user by the pointer over it.
     "orchestrator-hover": [Wait(500), Move(*MINIMIZED_CARDS[1]), Wait(1000)],
+    # The Terminal, whose image is not built, grayed out in its folder,
+    # and the notice that a tap on it shows: why, and what to do.
+    "unbuilt-terminal": [Wait(500), Click(*icon("Utilities")), Wait(800)],
+    "unbuilt-terminal-notice": [Wait(500), *open_app("Terminal"), Wait(800)],
     # A minimized card and the maximized one after they swapped.
     # There is no scene of the two on their way: a rounded fill and a
     # text that are scaled down are not drawn alike by the two renderers.
@@ -852,6 +856,9 @@ LAUNCHER = "launcher"
 # Those of a public demo, WIREOS_DEMO=1, are drawn with it too.
 DEMO = {name for name in SCENES if name.startswith("demo-")}
 WITH_MODEL = {name for name in SCENES if name.startswith(("prompt", "phone-"))} | DEMO
+# The scenes drawn with no image of a port built: the server is given an
+# empty directory of images, and out/images is left as it is.
+UNBUILT = {name for name in SCENES if name.startswith("unbuilt-")}
 
 
 # The app the fake model writes, in the colors of its background and its
@@ -1103,11 +1110,14 @@ def shoot(tree, out, scenes):
     if out.exists():
         shutil.rmtree(out)
     for home in (LAUNCHER, ORCHESTRATOR):
-        for model, demo in ((False, False), (True, False), (True, True)):
+        for model, demo, unbuilt in ((False, False, False), (False, False, True), (True, False, False), (True, True, False)):
             of_home = {
                 name: steps
                 for name, steps in scenes.items()
-                if HOME_APPS.get(name, LAUNCHER) == home and (name in WITH_MODEL) == model and (name in DEMO) == demo
+                if HOME_APPS.get(name, LAUNCHER) == home
+                and (name in WITH_MODEL) == model
+                and (name in DEMO) == demo
+                and (name in UNBUILT) == unbuilt
             }
             # Those with a fixed clock, each on a server of its own.
             groups = [({k: v for k, v in of_home.items() if k not in FIXED_CLOCK}, None)]
@@ -1115,9 +1125,14 @@ def shoot(tree, out, scenes):
             for group, clock in groups:
                 if not group:
                     continue
-                with fake_model() if model else contextlib.nullcontext({"WIREOS_MODEL_CONFIG": ""}) as environment:
+                with (
+                    fake_model() if model else contextlib.nullcontext({"WIREOS_MODEL_CONFIG": ""}) as environment,
+                    tempfile.TemporaryDirectory() as no_images,
+                ):
                     if demo:
                         environment = {**environment, "WIREOS_DEMO": "1"}
+                    if unbuilt:
+                        environment = {**environment, "WIREOS_IMAGES_DIR": no_images}
                     with server(tree, home, environment, clock) as url:
                         asyncio.run(shoot_all(url, out, group, clock))
 
