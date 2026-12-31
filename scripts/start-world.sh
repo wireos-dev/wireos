@@ -39,6 +39,9 @@
 # development: the log then holds the user's prompts and the apps'
 # data. --demo refuses it.
 #
+# The background photo is kept in out/cache between starts, which the
+# server makes, as an installation keeps it in /var/cache/wireos.
+#
 # The cgroup comes from the user's systemd manager, through
 # systemd-run. Where there is none, WIREOS_LIMITS=none in the
 # environment starts the server without one, and its apps without
@@ -107,7 +110,7 @@ if [ -n "$demo" ]; then
     fi
 fi
 
-set -- "$server" --listen "$listen" --web-dir out/web
+set -- "$server" --listen "$listen" --web-dir out/web --cache-dir out/cache
 if [ -n "$home" ]; then
     set -- env "WIREOS_HOME=$home" "$@"
 fi

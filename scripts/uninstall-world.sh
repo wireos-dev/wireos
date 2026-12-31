@@ -6,7 +6,10 @@
 # user of its service: files it owns may outlive the installation, and
 # a UID used again would own them. sudo userdel wireos removes it.
 # What the service wrote to the journal is the service's data, and stays
-# until the journal rotates it away.
+# until the journal rotates it away; so does the cache systemd made for
+# it, /var/cache/wireos, the background photo as downloaded, which the
+# next installation uses again, and sudo rm -rf /var/cache/wireos
+# removes.
 #
 #   sudo scripts/uninstall-world.sh
 #   scripts/uninstall-world.sh --print   print the commands
@@ -32,6 +35,8 @@ done
 prefix=/opt/wireos
 unit=wireos.service
 user=wireos
+# The unit's CacheDirectory=.
+cache=/var/cache/wireos
 
 run() {
     if [ -n "$print" ]; then
@@ -52,6 +57,9 @@ if [ -n "$print" ] || [ -n "$(systemctl list-unit-files --no-legend "$unit")" ];
 fi
 if [ -n "$print" ] || [ -e "$prefix" ]; then
     run rm -rf "$prefix"
+fi
+if [ -z "$print" ] && [ -e "$cache" ]; then
+    echo "The service's cache $cache stays, as its journal does: sudo rm -rf $cache removes it."
 fi
 if [ -z "$print" ] && getent passwd "$user" >/dev/null; then
     echo "The user $user stays, as a package leaves the user of its service: sudo userdel $user removes it."

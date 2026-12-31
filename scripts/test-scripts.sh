@@ -20,25 +20,25 @@ cgroup="systemd-run --user --scope --quiet -p Delegate=yes"
 
 expect "start-world.sh starts the server in a delegated cgroup" \
     "$(env -u WIREOS_HOME -u WIREOS_LIMITS WIREOS_MODEL_CONFIG= scripts/start-world.sh --print)" \
-    "$cgroup $server --listen 127.0.0.1:8080 --web-dir out/web"
+    "$cgroup $server --listen 127.0.0.1:8080 --web-dir out/web --cache-dir out/cache"
 expect "start-world.sh --demo starts the launcher app, as a demo" \
     "$(env -u WIREOS_HOME -u WIREOS_LIMITS WIREOS_MODEL_CONFIG= scripts/start-world.sh --demo --listen 0.0.0.0:80 --print)" \
-    "$cgroup env WIREOS_DEMO=1 env WIREOS_HOME=launcher $server --listen 0.0.0.0:80 --web-dir out/web"
+    "$cgroup env WIREOS_DEMO=1 env WIREOS_HOME=launcher $server --listen 0.0.0.0:80 --web-dir out/web --cache-dir out/cache"
 expect "start-world.sh without limits needs no systemd-run" \
     "$(env -u WIREOS_HOME WIREOS_LIMITS=none WIREOS_MODEL_CONFIG= scripts/start-world.sh --print)" \
-    "$server --listen 127.0.0.1:8080 --web-dir out/web"
+    "$server --listen 127.0.0.1:8080 --web-dir out/web --cache-dir out/cache"
 expect "start-world.sh passes WIREOS_HOME on" \
     "$(env -u WIREOS_LIMITS WIREOS_HOME=orchestrator WIREOS_MODEL_CONFIG= scripts/start-world.sh --print)" \
-    "$cgroup env WIREOS_HOME=orchestrator $server --listen 127.0.0.1:8080 --web-dir out/web"
+    "$cgroup env WIREOS_HOME=orchestrator $server --listen 127.0.0.1:8080 --web-dir out/web --cache-dir out/cache"
 expect "start-world.sh passes the model's settings on" \
     "$(env -u WIREOS_HOME -u WIREOS_LIMITS WIREOS_MODEL_CONFIG=/x/openrouter.toml scripts/start-world.sh --print)" \
-    "$cgroup env WIREOS_MODEL_CONFIG=/x/openrouter.toml $server --listen 127.0.0.1:8080 --web-dir out/web"
+    "$cgroup env WIREOS_MODEL_CONFIG=/x/openrouter.toml $server --listen 127.0.0.1:8080 --web-dir out/web --cache-dir out/cache"
 expect "start-world.sh --demo sets no model" \
     "$(env -u WIREOS_HOME -u WIREOS_LIMITS WIREOS_MODEL_CONFIG=/x/openrouter.toml scripts/start-world.sh --demo --print)" \
-    "$cgroup env WIREOS_DEMO=1 env WIREOS_HOME=launcher $server --listen 127.0.0.1:8080 --web-dir out/web"
+    "$cgroup env WIREOS_DEMO=1 env WIREOS_HOME=launcher $server --listen 127.0.0.1:8080 --web-dir out/web --cache-dir out/cache"
 expect "start-world.sh --demo --with-model sets one" \
     "$(env -u WIREOS_HOME -u WIREOS_LIMITS WIREOS_MODEL_CONFIG=/x/openrouter.toml scripts/start-world.sh --demo --with-model --print)" \
-    "$cgroup env WIREOS_MODEL_CONFIG=/x/openrouter.toml env WIREOS_DEMO=1 env WIREOS_HOME=launcher $server --listen 127.0.0.1:8080 --web-dir out/web"
+    "$cgroup env WIREOS_MODEL_CONFIG=/x/openrouter.toml env WIREOS_DEMO=1 env WIREOS_HOME=launcher $server --listen 127.0.0.1:8080 --web-dir out/web --cache-dir out/cache"
 status=0
 scripts/start-world.sh --with-model --print >/dev/null 2>&1 || status=$?
 expect "start-world.sh refuses --with-model without --demo" "$status" 2

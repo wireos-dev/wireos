@@ -88,6 +88,8 @@ expect "no installed file is setuid or setgid" \
     "$(find $w -perm /6000 | wc -l)" 0
 expect "the unit loads the key from etc" \
     "$(grep -c '^LoadCredential=openrouter.toml:/opt/wireos/etc/openrouter.toml$' $w/system/wireos.service)" 1
+expect "the unit gives the server a cache of its own, mode 700" \
+    "$(grep -c '^CacheDirectory=wireos$\|^CacheDirectoryMode=0700$' $w/system/wireos.service)" 2
 expect "with no key, the installation says so" \
     "$(grep -c "There is no OpenRouter API key: put one in $key" "$work/stdout")" 1
 expect "the service is linked, enabled, and restarted" \

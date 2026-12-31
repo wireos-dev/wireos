@@ -15,7 +15,8 @@
 [Unit]
 Description=WireOS server
 Documentation=https://github.com/wireos-dev/wireos/blob/main/docs/building-and-running.md#installing
-# The server downloads the home screen's background photo as it starts.
+# The server downloads the home screen's background photo as it starts,
+# unless its cache holds it.
 Wants=network-online.target
 After=network-online.target
 
@@ -73,13 +74,23 @@ NoNewPrivileges=yes
 # namespace inside it.
 PrivateUsers=yes
 
-# The file system is read-only, since the server writes nothing: the
-# background photo is kept in memory. The cgroups delegated to it stay
-# writable. /home, /root, and /run/user are hidden, and /tmp and
-# /var/tmp are its own.
+# The file system is read-only, but for the cache below: the server
+# writes nothing else. The cgroups delegated to it stay writable. /home,
+# /root, and /run/user are hidden, and /tmp and /var/tmp are its own.
 ProtectSystem=strict
 ProtectHome=yes
 PrivateTmp=yes
+# The background photo as downloaded, kept so that a restart need not
+# download it again: systemd makes /var/cache/wireos, owned by wireos,
+# writable to it beneath ProtectSystem=strict, and names it in
+# $CACHE_DIRECTORY, which the server reads. The server uses a file there
+# only if its SHA-256 is the one it pins (docs/security.md). The mode is
+# 0755 by default; nobody else needs to read it. The service's data, not
+# the installation's: uninstall-world.sh leaves it, and
+# `systemctl clean --what=cache wireos`, with the service stopped,
+# removes it.
+CacheDirectory=wireos
+CacheDirectoryMode=0700
 # A /dev with the pseudo-devices only, such as /dev/null and /dev/ptmx,
 # which bubblewrap makes each app's /dev from.
 PrivateDevices=yes
