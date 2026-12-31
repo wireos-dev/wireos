@@ -586,10 +586,11 @@ and run on Bun, each built into one executable
   which opens the Settings app at that app: a reserved item id, and a
   way for the service to open an app at a place in it. Not built in
   v0.8.0. (P2)
-- [ ] A string setting's field in the Settings app is inside the
+- [x] A string setting's field in the Settings app is inside the
   page's scroll view, where the web display neither drew nor focused
-  the field of a choice among many. No setting is a free string yet;
-  find out why before one is, in ViewWire or in the app. (P2)
+  the field of a choice among many: a clipped field's transform was not
+  invertible, so it took no tap (ViewWire b449b01); the OpenRouter API
+  key's field now takes a tap and a paste on an iPad. (P2)
 - [ ] Keep the store in a file of each user's once users log in; today
   it is in memory and lasts as long as the connection. (P2)
 - [x] Remove the system's text size from Settings › System: no app

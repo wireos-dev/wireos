@@ -23,10 +23,6 @@ one-line summary.
   in its arguments is not made, and the model is told so. The agent's
   trace says why each response ended and which provider sent it
   ([the experiment](docs/experiments/cut-off-rounds.md)).
-- The agent ends a round of writing an app that has reasoned past two
-  thirds of its cap with nothing written, and tells the model to write
-  the code now: on by default, `WIREOS_AGENT_WRITE_NUDGE=0` turns it
-  off ([the experiment](docs/experiments/write-nudge.md)).
 - Notes' toolbar shows whenever a note is open, not only while the
   note is edited: on an iPad, dismissing the on-screen keyboard took
   every formatting button away and left only Delete. A tool tapped
@@ -42,13 +38,45 @@ one-line summary.
   wide: the modes, Today, and + above, and the title with ‹ and ›
   below. On a phone held upright, › and + were cut off, and where the
   row overflowed changed from one run to the next.
+- On a phone everything is drawn half as large again: ViewWire's web
+  display draws at 3 device pixels per logical pixel there, and at 2
+  elsewhere, chosen once when the page loads from a coarse pointer that
+  cannot hover and a screen under 600 CSS pixels on its shorter side;
+  `?scale=2` or `?scale=3` overrides it. `scripts/screenshots.py` draws
+  two scenes on an emulated iPhone, 390 by 844 at 3 device pixels per
+  CSS pixel: `phone-home` and `phone-reminders`.
+- In the Settings app, a list of choices, such as Settings › System ›
+  Model, is a rounded group of rows as in iOS's Settings: each choice's
+  title at the start, a check at the end of the chosen one, and under
+  the title of one that cannot be chosen now why, grayed out.
+- The launcher app's home screen has the proportions of iOS's: its
+  columns are spread evenly over the screen's width, the icons and the
+  edges at least half an icon apart, and rows closer, so that the icons
+  are no longer small for the space between them. 700 logical pixels
+  wide fit five columns, not four.
+- Notes' system menu leaves the text's format, style, and lists to the
+  toolbar, and keeps the note's commands and undo and redo: one system
+  menu holds what a Mac spreads over the menus of its menu bar, and
+  with them it had 20 items.
+- `install-world.sh` makes the system user `wireos` again the first
+  time, as a distribution's package makes the user of its service, so
+  installing takes two steps; an account already there is used.
+  `uninstall-world.sh` still leaves it.
+- An event the service sends an app before the app listens, as the
+  system UI's first, is kept for the app's first handler instead of
+  being dropped.
+- Reminders and Calendar say the year of a day in another year, in the
+  question asked before an agent's change and in Reminders' list, so
+  that a reminder for "next year" made a year off is seen.
+- The orchestrator's chips are as wide as the display measures their
+  text, no longer widened by hand for bold letters.
 
 ### Added
 
-- `WIREOS_AGENT_WRITE_NUDGE=1`, an experiment: a round of writing an
-  app that has reasoned for two thirds of its cap with nothing written
-  is ended, and the model told to write the code now
-  ([the experiment](docs/experiments/write-nudge.md)). Off by default.
+- The agent ends a round of writing an app that has reasoned past two
+  thirds of its cap with nothing written, and tells the model to write
+  the code now: on by default, `WIREOS_AGENT_WRITE_NUDGE=0` turns it
+  off ([the experiment](docs/experiments/write-nudge.md)).
 - The Terminal can be typed into on an iPad or a phone without a
   physical keyboard: a tap on it brings up the on-screen keyboard, and
   what is typed, dictated, or composed with an IME reaches the shell
@@ -93,7 +121,7 @@ one-line summary.
 - More models in Settings › System › Model, at the owner's request and
   before the experiment that is to try them: Claude Sonnet 5.6, GPT-6.2
   Sol, Claude Opus 5.6, Claude Fable 5.2, and GPT-6.3 Astra, beside
-  GPT-6 Luna, the default, and DeepSeek V4.1 Flash, which costs less
+  GPT-6 Luna, and DeepSeek V4.1 Flash, the default, which costs less
   than Luna. A public demo on the server's key offers GPT-6 Luna and
   DeepSeek V4.1 Flash alone, shows the others grayed out, "(unavailable in demo
   mode)", and the service refuses them
@@ -175,7 +203,9 @@ one-line summary.
   about 200 MB larger.
 - The model, a setting of the system's, Model under System in the
   Settings app, for the field under an app and the one that writes
-  apps alike, GPT-6 Luna by default, among the models listed above
+  apps alike, DeepSeek V4.1 Flash by default, for now: of an app that
+  needs real arithmetic, the moon's phase for the next 7 days, it got 2
+  of 3 right and GPT-6 Luna none; among the models listed above
   ([design decision 36](docs/design-decisions.md#36-the-model-is-a-setting-of-the-system-and-the-file-keeps-only-the-key)). The service names it with each prompt, so
   a change takes effect with the next. A `model` or `generator_model`
   line in `openrouter.toml` is ignored, and the log says so.
@@ -225,46 +255,6 @@ one-line summary.
   look, whose fades are of the light background, to judge how a fade
   looks over a light app; `screenshots.py` draws it as the scene
   `list-light`.
-
-### Changed
-
-- The default model is DeepSeek V4.1 Flash, for now, in place of GPT-6
-  Luna: of an app that needs real arithmetic, the moon's phase for the
-  next 7 days, it got 2 of 3 right and Luna none. Both stay offered on
-  the demo.
-
-- On a phone everything is drawn half as large again: ViewWire's web
-  display draws at 3 device pixels per logical pixel there, and at 2
-  elsewhere, chosen once when the page loads from a coarse pointer that
-  cannot hover and a screen under 600 CSS pixels on its shorter side;
-  `?scale=2` or `?scale=3` overrides it. `scripts/screenshots.py` draws
-  two scenes on an emulated iPhone, 390 by 844 at 3 device pixels per
-  CSS pixel: `phone-home` and `phone-reminders`.
-- In the Settings app, a list of choices, such as Settings › System ›
-  Model, is a rounded group of rows as in iOS's Settings: each choice's
-  title at the start, a check at the end of the chosen one, and under
-  the title of one that cannot be chosen now why, grayed out.
-- The launcher app's home screen has the proportions of iOS's: its
-  columns are spread evenly over the screen's width, the icons and the
-  edges at least half an icon apart, and rows closer, so that the icons
-  are no longer small for the space between them. 700 logical pixels
-  wide fit five columns, not four.
-- Notes' system menu leaves the text's format, style, and lists to the
-  toolbar, and keeps the note's commands and undo and redo: one system
-  menu holds what a Mac spreads over the menus of its menu bar, and
-  with them it had 20 items.
-- `install-world.sh` makes the system user `wireos` again the first
-  time, as a distribution's package makes the user of its service, so
-  installing takes two steps; an account already there is used.
-  `uninstall-world.sh` still leaves it.
-- An event the service sends an app before the app listens, as the
-  system UI's first, is kept for the app's first handler instead of
-  being dropped.
-- Reminders and Calendar say the year of a day in another year, in the
-  question asked before an agent's change and in Reminders' list, so
-  that a reminder for "next year" made a year off is seen.
-- The orchestrator's chips are as wide as the display measures their
-  text, no longer widened by hand for bold letters.
 
 ### Fixed
 
