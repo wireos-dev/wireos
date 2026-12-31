@@ -514,6 +514,66 @@ What is open:
 - **Whether the end-to-end tests here move to it**, in place of
   Playwright.
 
+## 24. What is the user's file system, and how does Files reach it?
+
+**Raised:** 2026-12-31, for v1.1, by the owner's request for a Files
+app. Numbered after v1.0's questions 16 to 23, on the branch
+`1.0/accounts`. [Files and Mail](files-and-mail.md#files) has the
+design.
+
+Nothing of a user's is a file today, and v1.0's draft gives each app
+its own documents and a port its own home, but no home that apps share
+([question 9](#9-how-do-apps-share-a-users-home-directory)).
+
+| Who touches the files | For | Against |
+|---|---|---|
+| Files has the user's `home/` bound read-write in its sandbox | What a program expects; no new area of the channel | Files, which parses names and contents of the user's files, holds every file; no other app can be given one file without a bind of its own |
+| The service answers an area `files` over `home/`; Files has `filesManager`, another app `files` for what the user picked | The service counts bytes, keeps paths inside the home, and gives an app one file, as iOS's document picker does; an AI-generated app could open a file without seeing the rest | A new area; large files go as file descriptors over the socket |
+| Each app's data is shown as files, by providers, as iOS's Files shows apps' folders | The user sees Notes' notes as Markdown | Every app must provide; two names for one thing |
+
+| Between the device and the server | For | Against |
+|---|---|---|
+| ViewWire carries a chosen file, outside the scene's messages, and offers the device a file to save | Works on every display; the web display has `<input type="file">` and downloads | A change to ViewWire's protocol, its own decision |
+| The server has an upload page apart from the display | Nothing in ViewWire | A second page; nothing for a native display |
+
+**Recommendation.** The area `files`, after v1.0's storage, with Files
+as `filesManager`, a picker drawn by the system UI, and the Terminal's
+home bound to the same directory once the user allows it; upload and
+download in ViewWire. The quota is measured, not enforced.
+
+## 25. How does Mail reach a user's mailbox, and what may an agent do with it?
+
+**Raised:** 2026-12-31, for v1.1, by the owner's request for a Mail
+app. [Files and Mail](files-and-mail.md#mail) has the design.
+
+Mail needs a credential of the user's, which v1.0's draft keeps
+encrypted in `secrets.sqlite` (v1.0's question 23); a network beyond
+the fetcher's `https` GET without headers; and a long-lived session to
+be told of new mail (v1.0's question 19).
+
+| Protocol | For | Against |
+|---|---|---|
+| IMAP and SMTP | Every provider; an app password suffices for iCloud, Fastmail, and Gmail with 2-Step Verification | Two protocols of TCP, not HTTPS: the fetcher cannot speak them; Google refuses a plain password since 2025-03-14 |
+| Gmail's API, and Microsoft Graph | HTTPS; OAuth fits v1.0's sign-in with Google | Gmail's restricted scopes need a yearly security assessment, unless the users are a few people the developer knows; one API for each provider |
+| JMAP | HTTPS and one protocol for mail | Few providers: Fastmail, and some self-hosted servers |
+
+| Who holds the credential | For | Against |
+|---|---|---|
+| A process of the system's, `wireos-mail`, in a sandbox with a network to the accounts' hosts alone, answering an area `mail` | The app that parses mail from strangers holds no secret and has no network; as the fetcher and the agent are already | A new program and area |
+| The Mail app, with a network namespace of its own and rules ([step 4](security.md#later)) | One program | The app most attacked holds the password; step 4 is not built |
+
+| What the agent may do | For | Against |
+|---|---|---|
+| Read and draft freely; send only with the user's say, showing every recipient and the body, and never in a conversation that holds a message's text unless the user typed the request | An injected message cannot send mail by itself | A step for the user on every send |
+| Read only, until injection is understood better | Nothing can leak by mail | No "reply to this for me" |
+
+**Recommendation.** `wireos-mail` with IMAP and SMTP and an app password
+first, OAuth for Google once v1.0 signs in with Google; the Mail app
+with the permission `mail`, no network, HTML turned into widgets; the
+agent reads and drafts freely and sends only as above, with a
+message's text marked as untrusted and no tool that reaches the
+internet in the same conversation.
+
 ## 26. Can an assistant outside WireOS, such as Grok's app, use its apps over MCP?
 
 Raised by the owner on 2026-12-31: if all of WireOS were reached over

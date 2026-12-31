@@ -28,6 +28,9 @@
 - [Unified settings](unified-settings.md): every app's settings as (app, key)
   → value in one store that the system keeps, declared by each app and
   adapted to each port's own settings file, and the Settings app (v0.8.0)
+- [Files and Mail](files-and-mail.md): what the Files and Mail apps of
+  v1.1 need of v1.0's storage, secrets, and sessions, and a design for
+  each, with open questions 24 and 25 (a draft, not decided)
 - [Security](security.md): what is protected between the processes on
   the server, and what is not yet
 - [Building and running WireOS](building-and-running.md): the
