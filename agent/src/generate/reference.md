@@ -158,20 +158,20 @@ text that must line up.
 `style` is a plain object; a property a later view leaves out keeps its
 value, so name its default to reset it (`opacity: 1`).
 
-| Property                     | Value                                                                                                                                                  |
-| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `backgroundColor`            | `hex(0x2f6fed)`, `rgba(r, g, b, a)` with 0 to 1 components, `TRANSPARENT`                                                                              |
-| `backgroundGradient`         | `linearGradient([x0, y0], [x1, y1], [0, color], [1, color])`, `radialGradient([cx, cy], radius, ...stops)`, in fractions of the frame, at most 8 stops |
-| `backgroundImage`            | a path, as for `Image`                                                                                                                                 |
-| `cornerRadius`               | a number; add `clipsChildren: true` to clip the children to it                                                                                         |
-| `shadow`                     | `shadow(color, offsetX, offsetY, radius)`                                                                                                              |
-| `opacity`                    | 0 to 1                                                                                                                                                 |
-| `transform`                  | `{ translate: [x, y, z], rotateX, rotateY, rotateZ, scale: [x, y], anchor: [x, y] }`, degrees, anchor in fractions                                     |
-| `childPerspective`           | a distance such as 800, which gives the children's 3D rotations depth                                                                                  |
-| `childLight`                 | `{ direction: [x, y, z], diffuse, ambient, specular, shininess, highlightBrightness }`, light on the children                                          |
-| `backfaceVisible`            | false hides a layer turned away, for cards with two faces                                                                                              |
-| `pointerTransparent`         | presses go through to what is beneath                                                                                                                  |
-| `...frosted({ blur, tint })` | frosted glass over what is behind                                                                                                                      |
+| Property                     | Value                                                                                                                                                    |
+| ---------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `backgroundColor`            | `hex(0x2f6fed)`; with an alpha, `{ ...hex(0x2f6fed), alpha: 0.2 }`; `rgba(r, g, b, a)`, all four 0 to 1; `TRANSPARENT`                                   |
+| `backgroundGradient`         | `linearGradient([x0, y0], [x1, y1], [0, color], [1, color])`, `radialGradient([cx, cy], [rx, ry], ...stops)`, in fractions of the frame, at most 8 stops |
+| `backgroundImage`            | a path, as for `Image`                                                                                                                                   |
+| `cornerRadius`               | a number; add `clipsChildren: true` to clip the children to it                                                                                           |
+| `shadow`                     | `shadow(color, offsetX, offsetY, radius)`                                                                                                                |
+| `opacity`                    | 0 to 1                                                                                                                                                   |
+| `transform`                  | `{ translate: [x, y, z], rotateX, rotateY, rotateZ, scale: [x, y], anchor: [x, y] }`, degrees, anchor in fractions                                       |
+| `childPerspective`           | a distance such as 800, which gives the children's 3D rotations depth                                                                                    |
+| `childLight`                 | `{ direction: [x, y, z], diffuse, ambient, specular, shininess, highlightBrightness }`, light on the children                                            |
+| `backfaceVisible`            | false hides a layer turned away, for cards with two faces                                                                                                |
+| `pointerTransparent`         | presses go through to what is beneath                                                                                                                    |
+| `...frosted({ blur, tint })` | frosted glass over what is behind                                                                                                                        |
 
 Transforms and opacity do not affect layout.
 
