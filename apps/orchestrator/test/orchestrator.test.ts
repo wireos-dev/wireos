@@ -4,6 +4,7 @@
 import { expect, test } from "bun:test";
 import { hex } from "viewwire";
 import { CARDS, cardOf } from "../src/cards.ts";
+import { CAPTION_SIZE } from "../src/face.ts";
 import { minimizedRect } from "../src/layout.ts";
 import { Harness, isAt } from "./harness.ts";
 
@@ -314,14 +315,14 @@ test("a narrow viewport keeps the stage, and shows a strip of each minimized car
 test("a chip is as wide as the display reports its text", () => {
   const harness = new Harness();
   const text = cardOf(harness.app.maximized).status.text;
-  // Letters twice as wide as the estimate, at 11 points: the chip's
+  // Letters twice as wide as the estimate, at `CAPTION_SIZE`: the chip's
   // label takes the width the display reports, and its fill grows with it.
   for (const letter of new Set(text)) {
     harness.bench.advance(letter, 1.1);
   }
   harness.rest();
   const [x, y, width] = harness.bench.rectOf(text);
-  expect(width).toBe(Math.ceil(text.length * 11 * 1.1));
+  expect(width).toBe(Math.ceil(text.length * CAPTION_SIZE * 1.1));
   // The narrowest fill around the text is the chip's.
   const around = harness
     .draw()

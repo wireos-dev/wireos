@@ -24,6 +24,10 @@ import {
  */
 const f = Math.fround;
 
+// The measures here are in logical pixels. Each was picked by eye for
+// the demo, after macOS's Stage Manager, which nothing was measured of,
+// unless a comment says where it comes from.
+
 /** Space between the stage and the edges of the viewport. */
 export const MARGIN = 16;
 /** The height of the input field below a card, and the space between

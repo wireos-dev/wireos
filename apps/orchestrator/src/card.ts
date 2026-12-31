@@ -32,10 +32,12 @@ import {
   size,
 } from "viewwire";
 
-/** How long the display takes to show and to end a look. */
+/** How long the display takes to show and to end a look: picked by eye,
+ * slower than a menu's row, for a card that moves. */
 const LOOK_IN: Transition = { durationMs: 160, easing: easing.EASE_OUT };
 const LOOK_OUT: Transition = { durationMs: 260, easing: easing.EASE_OUT };
-/** Opacity of a pressed card, as a fraction of its own. */
+/** Opacity of a pressed card, as a fraction of its own: picked to be
+ * seen without hiding the card. */
 export const PRESSED_OPACITY = 0.85;
 
 /** What a card sends when it is tapped while minimized. */

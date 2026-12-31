@@ -50,7 +50,13 @@ import { type Desk, desk, minimizedTransform } from "./layout.ts";
 /** What the orchestrator's widgets send it. */
 export type Msg = CardMsg;
 
+// The measures and times here, in logical pixels and milliseconds, were
+// picked by eye for the demo; nothing was measured for them.
+
 export const BACKGROUND_COLOR = 0x0d1017;
+/** The color at the top left of the background, which grows darker
+ * toward `BACKGROUND_COLOR` at the bottom right. */
+const BACKGROUND_TOP_COLOR = 0x1c2233;
 /** The corner radius of the maximized card, and of a minimized one as
  * it shows on the screen. */
 export const STAGE_RADIUS = 20;
@@ -75,6 +81,10 @@ const SHADOW_COLOR = rgba(0, 0, 0, 0.5);
  * background. */
 const FIELD_TINT = 0.3;
 const STAGE_SHADOW = shadow(SHADOW_COLOR, 0, 18, 48);
+/** The shadow of a minimized card as it shows on the screen: its offset
+ * down and its blur, smaller than the stage's for a smaller card. */
+const MINIMIZED_SHADOW_Y = 6;
+const MINIMIZED_SHADOW_BLUR = 16;
 /**
  * How much the summary face is magnified on a minimized card, beyond
  * undoing the card's scale. A text that is rotated about the vertical
@@ -224,7 +234,12 @@ export class Orchestrator implements App<Msg> {
       style: {
         ...surface,
         cornerRadius: MINIMIZED_RADIUS / magnify,
-        shadow: shadow(SHADOW_COLOR, 0, 6 / magnify, 16 / magnify),
+        shadow: shadow(
+          SHADOW_COLOR,
+          0,
+          MINIMIZED_SHADOW_Y / magnify,
+          MINIMIZED_SHADOW_BLUR / magnify,
+        ),
         opacity: small ? 1 : 0,
         transform: {
           scale: [magnify / scale, magnify / scale],
@@ -287,7 +302,7 @@ export class Orchestrator implements App<Msg> {
         backgroundGradient: linearGradient(
           [0, 0],
           [1, 1],
-          [0, hex(0x1c2233)],
+          [0, hex(BACKGROUND_TOP_COLOR)],
           [1, hex(BACKGROUND_COLOR)],
         ),
       },

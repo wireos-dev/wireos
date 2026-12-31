@@ -2,7 +2,7 @@
 
 import { expect, test } from "bun:test";
 import { CARDS, type Section, cardOf } from "../src/cards.ts";
-import { rowsThatFit, sectionHeight } from "../src/face.ts";
+import { GAP, rowsThatFit, sectionHeight } from "../src/face.ts";
 
 /** A section with `count` rows. */
 function section(count: number): Section {
@@ -37,24 +37,24 @@ test("every card has fake content of the same shape", () => {
 
 test("a card shows all the rows of its sections if they fit", () => {
   const sections = [section(4), section(3)];
-  const all = sectionHeight(4) + sectionHeight(3) + 12;
+  const all = sectionHeight(4) + sectionHeight(3) + GAP;
   expect(rowsThatFit(sections, all)).toEqual([4, 3]);
   expect(rowsThatFit(sections, 10_000)).toEqual([4, 3]);
 });
 
 test("rows that do not fit are left out of the section that shows the most", () => {
   const sections = [section(4), section(3)];
-  const all = sectionHeight(4) + sectionHeight(3) + 12;
+  const all = sectionHeight(4) + sectionHeight(3) + GAP;
   expect(rowsThatFit(sections, all - 1)).toEqual([3, 3]);
   // Of two that show as many, the later one loses a row first.
-  expect(rowsThatFit(sections, 2 * sectionHeight(3) + 11)).toEqual([3, 2]);
-  expect(rowsThatFit(sections, 2 * sectionHeight(1) + 12)).toEqual([1, 1]);
+  expect(rowsThatFit(sections, 2 * sectionHeight(3) + GAP - 1)).toEqual([3, 2]);
+  expect(rowsThatFit(sections, 2 * sectionHeight(1) + GAP)).toEqual([1, 1]);
   // What is shown fits.
   for (let height = 0; height < all; height += 7) {
     const rows = rowsThatFit(sections, height).filter((count) => count > 0);
     const needed =
       rows.reduce((sum, count) => sum + sectionHeight(count), 0) +
-      Math.max(rows.length - 1, 0) * 12;
+      Math.max(rows.length - 1, 0) * GAP;
     expect(needed).toBeLessThanOrEqual(height);
   }
 });
