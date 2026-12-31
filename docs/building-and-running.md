@@ -804,7 +804,9 @@ certificate from Let's Encrypt by itself, on Debian or Ubuntu:
    `--demo` makes the launcher app the home screen, so that visitors
    can open the apps.
 
-5. Reload Caddy: `sudo systemctl reload caddy`. Its log
+5. Restart Caddy: `sudo systemctl restart caddy`, this once, since
+   `reload` already looks for the admin socket, which the running Caddy
+   has not made yet; `reload` works after. Its log
    (`journalctl -u caddy`) says `certificate obtained successfully` once
    the certificate is in place, and `https://demo.example.com/` then
    opens the launcher.

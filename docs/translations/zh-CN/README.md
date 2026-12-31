@@ -422,6 +422,12 @@ ssh -N -L 8080:localhost:8080 user@host
 ```sh
 sudo apt install caddy
 sudo tee /etc/caddy/Caddyfile <<'END'
+{
+    # The admin API on a Unix socket only the user caddy reaches, not on
+    # 127.0.0.1:2019, which every process of the machine reaches.
+    admin unix//var/lib/caddy/admin.sock
+}
+
 wireos.example.com {
     encode zstd gzip {
         # Caddy's default types, plus WebAssembly.
@@ -437,14 +443,19 @@ wireos.example.com {
     reverse_proxy 127.0.0.1:8080
 }
 END
-sudo systemctl reload caddy
+sudo systemctl restart caddy
 ```
 
 之后 `https://wireos.example.com/` 就会打开 launcher。目前还没有登录功能：任何能打开
 这个页面的人，都会在这台机器上运行 app，每个 app 各自在沙箱里。
 [Serving it over HTTPS](../../building-and-running.md#serving-it-over-https)
 逐行说明这份配置。`encode` 会压缩传输的内容，包括 display 的
-WebAssembly，大约只剩四分之一。
+WebAssembly，大约只剩四分之一。第一段配置把 Caddy 的 admin API 从本机的 loopback
+移到 Unix socket，因为任何连得到它的人都能换掉整份配置；第一次要用 `restart`，因为
+`reload` 已经会去连那个 socket，之后就能用 `reload`。如果 Caddy 已经在服务其他网站，
+加上这段后用
+`sudo -u caddy caddy reload --config /etc/caddy/Caddyfile --address 127.0.0.1:2019`
+加载一次。
 
 ### macOS（Outdated）
 

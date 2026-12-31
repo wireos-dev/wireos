@@ -518,6 +518,12 @@ firewall, and then:
 ```sh
 sudo apt install caddy
 sudo tee /etc/caddy/Caddyfile <<'END'
+{
+    # The admin API on a Unix socket only the user caddy reaches, not on
+    # 127.0.0.1:2019, which every process of the machine reaches.
+    admin unix//var/lib/caddy/admin.sock
+}
+
 wireos.example.com {
     encode zstd gzip {
         # Caddy's default types, plus WebAssembly.
@@ -533,7 +539,7 @@ wireos.example.com {
     reverse_proxy 127.0.0.1:8080
 }
 END
-sudo systemctl reload caddy
+sudo systemctl restart caddy
 ```
 
 `https://wireos.example.com/` then opens the launcher. There is no login
@@ -541,7 +547,12 @@ yet: anyone who can open the page runs apps on the machine, each in its
 sandbox. `encode` compresses what is served, the display's WebAssembly
 too, to about a quarter of its size;
 [Serving it over HTTPS](docs/building-and-running.md#serving-it-over-https)
-explains each line.
+explains each line. The first block moves Caddy's admin API, which
+takes a new configuration from anyone who reaches it, off the machine's
+loopback; `restart` is needed the first time, since `reload` already
+uses the socket, and `reload` works after. On a Caddy that already
+serves something, add the block and load it once with
+`sudo -u caddy caddy reload --config /etc/caddy/Caddyfile --address 127.0.0.1:2019`.
 
 ### macOS (Outdated)
 
