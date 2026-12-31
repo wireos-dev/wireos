@@ -826,7 +826,7 @@ export class SettingsAppView implements App<Msg> {
         ? "Your key is in use for this connection."
         : state.server
           ? "The server's key is in use."
-          : "There is no key: the prompt fields are off until you give one.",
+          : "There is no key: the AI agent is off until you give one.",
       "Yours is kept in memory for this connection only:",
       "never saved, and gone when the page is reloaded.",
       ...(locked && !state.own ? ["With it, every model can be chosen."] : []),
