@@ -28,6 +28,11 @@
 - [Unified settings](unified-settings.md): every app's settings as (app, key)
   → value in one store that the system keeps, declared by each app and
   adapted to each port's own settings file, and the Settings app (v0.8.0)
+- [Accounts and user sessions](accounts-and-sessions.md): a draft for
+  v1.0, pending the owner's decisions: registering and signing in, a
+  user's session that outlives the connection, and where each user's
+  settings and apps' data are kept, for a local run and the installed
+  service
 - [Security](security.md): what is protected between the processes on
   the server, and what is not yet
 - [Building and running WireOS](building-and-running.md): the
