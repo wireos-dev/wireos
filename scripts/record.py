@@ -61,8 +61,8 @@ Its pictures are not a clip: the page's clock and the apps' do not
 agree.
 
 A clip goes to out/recordings/NAME/: the frames, NAME.webp, a NAME-small
-.webp at half the size, and NAME.mp4 if imageio-ffmpeg is there. Nothing
-of it belongs in this repository.
+.webp at half the size, and NAME.mp4, which ffmpeg from imageio-ffmpeg
+writes. Nothing of it belongs in this repository.
 
 Requires what scripts/screenshots.py requires, a system built into out/
 (scripts/make-world.sh), and libfaketime (`sudo apt install libfaketime`,
@@ -153,6 +153,18 @@ GENERATED_ICON = (
 CARD_OVERLAY = 0.62
 CARD_FONT = Path("/usr/share/fonts/truetype/noto/NotoSans-Regular.ttf")
 CARD_TEXT_PX = 34
+# What the clip is encoded with: picked by eye for the size of the files,
+# the WebP's as Pillow had them (quality 70, method 4), and x264's
+# default range of "visually lossless" for CRF 20.
+WEBP_QUALITY = 70
+WEBP_METHOD = 4
+MP4_CRF = 20
+# The most memory an encoder may take. ffmpeg holds a few frames, not the
+# clip: for the 1730 frames of ai-tour (1400 by 1050) its peaks were 154 MB
+# for the WebP, 38 MB for the small one, and 568 MB for the MP4
+# (2026-12-31). Picked at more than three times the largest, and far under
+# a machine's memory.
+ENCODER_MEMORY = "2G"
 
 
 @dataclass
@@ -1006,42 +1018,51 @@ async def record_clip(url, steps, frames, args, log=None, clock=None):
 
 
 def encode(out, name, fps):
+    """Writes the clip from the frames, a frame at a time, through ffmpeg
+    in a cgroup of its own with ENCODER_MEMORY: Pillow's animated WebP
+    takes every frame into memory at once, 11 GB for the 1730 frames of
+    ai-tour, which took down a machine of 32 GB without swap
+    (2026-12-31)."""
+    import imageio_ffmpeg
+
     pointer = [line.split() for line in (out / "pointer.txt").read_text().splitlines()]
     paths = sorted((out / "frames").glob("*.png"))
     if len(paths) != len(pointer):
         raise SystemExit(f"{len(paths)} frames and {len(pointer)} places of the pointer")
+    width, height = Image.open(paths[0]).size
 
     def frames(scale):
-        """The frames, one at a time: all of them at once do not fit in
-        memory."""
         for path, (x, y, down) in zip(paths, pointer):
             image = with_pointer(Image.open(path).convert("RGB"), float(x), float(y), down == "1")
             if scale != 1:
                 image = image.resize((image.width // scale, image.height // scale), Image.LANCZOS)
             yield image
 
-    for label, scale in ((name, 1), (f"{name}-small", 2)):
-        path = out / f"{label}.webp"
-        sequence = frames(scale)
-        next(sequence).save(
-            path, save_all=True, append_images=sequence, duration=round(1000 / fps), loop=0, quality=70, method=4
-        )
-        print(f"{path}: {path.stat().st_size / 1e6:.1f} MB", flush=True)
-    with contextlib.suppress(ImportError):
-        import imageio_ffmpeg
-
-        path = out / f"{name}.mp4"
-        width, height = Image.open(paths[0]).size
+    webp = ["-c:v", "libwebp_anim", "-lossless", "0", "-quality", str(WEBP_QUALITY)]
+    webp += ["-compression_level", str(WEBP_METHOD), "-loop", "0"]
+    mp4 = ["-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", str(MP4_CRF), "-movflags", "+faststart"]
+    for label, scale, codec in ((name, 1, webp), (f"{name}-small", 2, webp), (name, 1, mp4)):
+        path = out / f"{label}.{'mp4' if codec is mp4 else 'webp'}"
         command = [imageio_ffmpeg.get_ffmpeg_exe(), "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgb24"]
-        command += ["-s", f"{width}x{height}", "-r", str(fps), "-i", "-", "-c:v", "libx264", "-pix_fmt", "yuv420p"]
-        command += ["-crf", "20", "-movflags", "+faststart", str(path)]
-        with subprocess.Popen(command, stdin=subprocess.PIPE) as ffmpeg:
-            for image in frames(1):
+        command += ["-s", f"{width // scale}x{height // scale}", "-r", str(fps), "-i", "-", *codec, str(path)]
+        with subprocess.Popen(limited(command), stdin=subprocess.PIPE) as ffmpeg:
+            for image in frames(scale):
                 ffmpeg.stdin.write(image.tobytes())
             ffmpeg.stdin.close()
             if ffmpeg.wait() != 0:
-                raise SystemExit(f"ffmpeg could not write {path}")
+                raise SystemExit(f"ffmpeg could not write {path}; see the user's journal for an oom-kill")
         print(f"{path}: {path.stat().st_size / 1e6:.1f} MB", flush=True)
+
+
+def limited(command):
+    """`command` in a transient scope of the user's systemd manager whose
+    memory is ENCODER_MEMORY and which may not swap, so that it is killed
+    alone and does not take the machine down; or as it is, where
+    WIREOS_LIMITS=none says there is no such manager."""
+    if os.environ.get("WIREOS_LIMITS") == "none":
+        return command
+    scope = ["systemd-run", "--user", "--scope", "--quiet", "--collect"]
+    return [*scope, "-p", f"MemoryMax={ENCODER_MEMORY}", "-p", "MemorySwapMax=0", *command]
 
 
 def with_pointer(image, x, y, down):
