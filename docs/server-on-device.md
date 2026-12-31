@@ -20,8 +20,8 @@ confines it ([Processes and sandboxes](multiprocess-sandbox.md),
   its own, no other process, and no network.
 - **cgroups v2**, for each app's limits of memory, tasks, and CPU time,
   and to kill an app and everything it started at once.
-- **seccomp** and `no_new_privs`, which Bubblewrap sets, and the
-  seccomp filter that is planned.
+- **seccomp** and `no_new_privs`, which Bubblewrap sets, the
+  Terminal's seccomp filter, and the one planned for the other apps.
 - **A Linux userland** for the ports: the Terminal is Ghostty in a
   container image of Linux executables, which run on nothing else.
 

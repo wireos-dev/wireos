@@ -52,6 +52,10 @@ principle behind both is
 - **An app from a container image sees the image and not the machine.**
   The Terminal is one; [its section](#an-app-from-a-container-image)
   says what its sandbox does and what it does not.
+- **The Terminal runs under a seccomp filter**, a denylist after
+  Docker's default profile, that refuses the system calls of the
+  kernel's administration and those most often used to attack it
+  ([design decision 40](design-decisions.md#40-the-terminal-runs-under-a-seccomp-denylist-after-dockers-default-profile)).
 - **Keys go to the app in front only.** The launcher service gives the
   keyboard focus to the open app, or to the home app when none is
   open, and passes a key to no other app. An app that is closing, or
@@ -198,6 +202,14 @@ these differences:
 - **It has no network**, no capabilities, no user namespaces of its
   own, and none of the service's environment, like every app. A setuid
   bit means nothing in it, and the image is exported without any.
+- **It runs under a seccomp filter**, a denylist after Docker's
+  default profile, which bubblewrap installs just before the program
+  starts and which every process it starts inherits
+  ([design decision 40](design-decisions.md#40-the-terminal-runs-under-a-seccomp-denylist-after-dockers-default-profile)).
+  The calls in the table below fail with `EPERM`; `clone3` fails with
+  `ENOSYS`, so that the C library falls back to `clone`, whose flags
+  the filter can read; and a call of another architecture, i386's,
+  32-bit Arm's, or x32's, kills the process.
 - **It cannot be started without the sandbox**: with
   `WIREOS_SANDBOX=none` the launcher service refuses, and says why.
 - **The manifest is read strictly.** It is written by the build, on the
@@ -207,6 +219,23 @@ these differences:
   with `..` is still refused, and so is one that is a symbolic link, so
   that a mistake in the build stops the app and does not start
   something else.
+
+| Denied | Why |
+|---|---|
+| `kexec_load`, `kexec_file_load`, `init_module`, `finit_module`, `delete_module` | Loading and replacing the kernel and its modules |
+| `bpf`, `perf_event_open` | Programs that run in the kernel, and its counters: both have been the way to many exploits of the kernel |
+| `userfaultfd` | A page fault that user space answers, which makes races in the kernel easy to win |
+| `add_key`, `request_key`, `keyctl` | The kernel's keyrings, which are not in a namespace |
+| `mount`, `umount2`, `pivot_root`, `open_tree`, `move_mount`, `fsopen`, `fsconfig`, `fsmount`, `fspick`, `mount_setattr` | Mounting, by the old interface and the new |
+| `unshare`, `setns`, `clone` with a flag of a new namespace | Namespaces, in which a process holds capabilities and so reaches more of the kernel; `--disable-userns` already refuses a user namespace |
+| `io_uring_setup`, `io_uring_enter`, `io_uring_register` | An interface of its own to most of the kernel, which bypasses what the other calls are checked by, and the source of many of its bugs |
+| `open_by_handle_at`, `name_to_handle_at` | Files by handle, which escaped Docker's containers in 2014 |
+| `settimeofday`, `clock_settime`, `clock_adjtime`, `adjtimex`, `swapon`, `swapoff`, `acct`, `quotactl`, `quotactl_fd`, `reboot` | The machine's clock, swap, accounting, quotas, and power |
+| `syslog`, `fanotify_init` | The kernel's log, and watching every file of a mount |
+| `mbind`, `set_mempolicy`, `set_mempolicy_home_node`, `migrate_pages`, `move_pages` | Where memory is placed among NUMA nodes, which Docker allows only with `CAP_SYS_NICE` |
+| `lookup_dcookie`, `vhangup`, `uselib`, `ustat`, `sysfs`, `_sysctl`, `nfsservctl` | Old interfaces that nothing current uses |
+| `iopl`, `ioperm` | The hardware's I/O ports |
+| `personality` but with 0, 8, 0x20000, 0x20008, or 0xffffffff | Turning off address space randomization, or making data executable; Linux's own personality, 32-bit, `UNAME26`, and asking for the current one stay, for `setarch` and `uname` |
 
 The Terminal runs a shell, so its user can run any program of the
 image, and so can whoever reaches the server, since there is no
@@ -232,7 +261,11 @@ every app and matter more for a shell:
    which are the server's: what an app, or a program run in the shell
    that finds those descriptors, writes there is in the server's log,
    without limit and without a mark of which app wrote it.
-5. **No seccomp filter.** Every system call can be made; step 5 below.
+5. **The seccomp filter is a denylist.** Every system call it does not
+   name can be made, so a vulnerability of the kernel in a call that
+   ordinary programs make, such as in its network stack, its file
+   systems, or its memory management, is within a shell's reach; an
+   allowlist for the native and AI-generated apps is step 5 below.
 
 **The Terminal should not be offered to users who are not trusted until
 users authenticate and the first of these is fixed.** A public demo
@@ -679,11 +712,13 @@ everything `nosuid`. `privilege_tests` tries it from inside each.
   fetches through the area `net`, from hosts it declared and the user
   allowed; no other app has that permission, and a port or an app that
   needs a network of its own cannot have one. Step 4 below.
-- **An app can make any syscall** that a service can. The installed
+- **An app but the Terminal can make any syscall** that a service can. The installed
   service's filter ([above](#the-installed-service)) leaves out the
   calls of debuggers, of modules, of the clock, and the like, and
-  applies to every app, but there is no filter for each app. The
-  sandbox restricts what an app can name, not the kernel's attack
+  applies to every app. The Terminal has a filter of its own, a
+  denylist ([above](#an-app-from-a-container-image)), which leaves
+  every call ordinary programs make; the other apps have none. The
+  sandbox restricts what an app can name more than the kernel's attack
   surface, so a kernel vulnerability is within its reach. Step 5
   below.
 - **An app owns its slot's pixels.** It can spoof the home screen or
@@ -733,7 +768,7 @@ Each step is added around the apps, without changing them
 | 2. Limits | Memory, process count, and CPU time of each app and of each user, with cgroups. Needs a delegated cgroup, as systemd gives a service | In place for each app ([above](#resource-limits)). Planned (P2) for each user |
 | 3. An image for each app | The app's rootfs comes from an image of its own, built from source, instead of the host's `/usr`: every app brings its libraries and its runtime, and sees no binary it did not bring ([design decision 7](design-decisions.md#7-containers-are-the-preferred-isolation), [open question 3](open-questions.md#3-how-are-apps-put-in-containers)) | In place for a port, the Terminal, whose image is Debian's packages and not built from source ([above](#an-app-from-a-container-image)). In part for AI-generated apps, which see Bun, the libraries it loads, and their bundle, and nothing else of `/usr` ([design decision 37](design-decisions.md#37-an-ai-generated-app-sees-its-runtimes-libraries-and-nothing-else-of-usr)). Planned (P2) for the other apps |
 | 4. Rules for the network | An app reaches the hosts listed in its registry entry, and no others; needs a proxy or a firewall for each app's network namespace. With it, per-user storage that an app may write | In place, differently, for AI-generated apps: no network namespace of their own with a route out, and fetches that the service allows and the fetcher makes, through the area `net` ([design decision 35](design-decisions.md#35-a-model-writes-an-app-from-a-description-which-is-built-offline-and-runs-as-an-untrusted-app-without-a-jit)). Planned (P2) for the other apps, and per-user storage |
-| 5. A filter for system calls | With seccomp, an app can make only the syscalls an app needs | Planned: for the Terminal first (P1), a denylist after Docker's default profile; for the native and AI-generated apps (P2), an allowlist |
+| 5. A filter for system calls | With seccomp, an app can make only the syscalls an app needs | In place for a port, the Terminal: a denylist after Docker's default profile ([design decision 40](design-decisions.md#40-the-terminal-runs-under-a-seccomp-denylist-after-dockers-default-profile)). Planned (P2) for the native and AI-generated apps: an allowlist |
 
 Steps 1 and 2 are what an app in TypeScript with third-party
 dependencies needs before it runs

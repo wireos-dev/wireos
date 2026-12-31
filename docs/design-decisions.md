@@ -1700,3 +1700,91 @@ earlier, where it worked well.
 | Keep every grant of the old version | A change could add a host and send the app's data there without the user being asked |
 | Ask about every host again | A change of color would ask again for the weather API the user allowed |
 | The open app closes, and the user opens the new version | The user asked for a change of what they see |
+
+## 40. The Terminal runs under a seccomp denylist after Docker's default profile
+
+**Decided:** 2026-12-31, for v0.9.1
+
+The Terminal runs a shell, and so any program of its image, with every
+system call open to it but those the installed service's filter takes
+away, which is the weakest point of security that the README warns
+of. The owner asked on 2026-12-30 for a seccomp filter on it first,
+one that still lets agents that need a shell, such as OpenClaw and
+Hermes Agent, run.
+
+- **A denylist, modeled on Docker's default profile.** What an
+  ordinary program uses is allowed; what reaches parts of the kernel
+  that only an administrator needs, or that have been the way into the
+  kernel for exploits, fails with `EPERM`: loading kernels and modules,
+  `bpf`, `perf_event_open`, `userfaultfd`, the keyrings, mounting by
+  the old interface and the new, `unshare`, `setns`, and `clone` with a
+  namespace's flag, `io_uring`, files by handle, the clock, swap,
+  accounting, quotas, `reboot`, the kernel's log, `fanotify`, NUMA
+  placement, I/O ports, and old calls that nothing current makes.
+  `personality` takes the five values Docker allows, so that `setarch`
+  and `uname` work and address space randomization cannot be turned
+  off. [Security](security.md#an-app-from-a-container-image) lists
+  each.
+- **`clone3` fails with `ENOSYS`**, as if the kernel had none: its flags
+  are in memory, which a filter cannot read, and glibc, musl, Go, and
+  Rust's standard library then fall back to `clone`, whose flags it
+  can.
+- **A call of another architecture kills the process**: i386's, through
+  `int 0x80` on x86_64, 32-bit Arm's on aarch64, and x32's. Their
+  numbers differ, so the rules would read them wrong.
+- **Written by hand as classic BPF**, in
+  `crates/wireos-launcher/src/seccomp.rs`, some 70 instructions, each
+  readable there; its tests run the program as the kernel would. The
+  launcher service writes it into its private directory of mode 700,
+  once a connection, and a shell opens it as descriptor 9 and `exec`s
+  `bwrap --seccomp 9`, which installs it as the last step before the
+  port's program starts, with `no_new_privs` set. Every process the
+  shell starts inherits it, and none can take it off. Beneath it, an
+  installed service's own filter still applies: a call passes only if
+  both allow it.
+- **For the ports alone, for now.** A port's image is a Linux system
+  with a shell, so what it runs is not known in advance. The apps
+  written for WireOS and AI-generated apps make few and known calls,
+  and get an allowlist of their own later
+  ([TODO](../TODO.md), "Step 5").
+
+**What it breaks.** Checked in the Terminal's image, with and without
+the filter: `bash`, pipes, jobs, `timeout`, `ps`, `top`, `htop`,
+`btop`, `fastfetch`, `vim.tiny`, `less`, `watch`, `free`, `vmstat`,
+`pmap`, `lsns`, `flock`, `mkfifo`, `nice`, `ionice`, `chrt`,
+`taskset`, `prlimit`, `linux32`, `perl`, `tar` and `gzip`, `apt-cache`,
+and `dpkg -l` behave the same; `dmesg`, `slabtop`, `lsblk`, `lscpu`,
+`unshare`, `nsenter`, and `mount` fail either way, for want of a
+privilege or of `/sys`. Only `setarch -R` fails that worked before.
+Outside the image, Python's threads and processes, Bun with its JIT,
+workers, and child processes, and `git` work under the same filter.
+What a program outside the image loses, by what each is known to do
+under Docker's profile, which denies the same calls; none of these is
+in the image, and none was run:
+
+| Program | What it does under the filter |
+|---|---|
+| `gdb` | Debugs; cannot turn off address space randomization, and says so |
+| `perf`, `bpftrace`, BCC | Fail: no `perf_event_open`, no `bpf` |
+| Node and others on libuv, liburing | `io_uring_setup` fails, and libuv falls back to threads; a program that needs `io_uring` fails |
+| `bwrap`, `podman`, `unshare`, Chromium's sandbox, Flatpak | Fail, as they did already with `--disable-userns`; Chromium runs with `--no-sandbox` |
+| CRIU, live migration of a process | Fails: no `userfaultfd` |
+| `keyctl`, Kerberos with a kernel keyring, `pam_keyinit` | Fail, or fall back to files |
+| `numactl`, a JVM with `-XX:+UseNUMA` | Fail to place memory |
+
+| Alternative | Why not |
+|---|---|
+| An allowlist for the Terminal | A shell runs any program; a call left out breaks programs one at a time, as they are found, and agents that need a shell are what the Terminal is kept for |
+| Docker's profile itself, read as JSON | It is written for `runc`, with rules by capability and kernel version; this one has the part that applies to a process with no capability, in 70 instructions |
+| `libseccomp` or a crate that compiles rules | A dependency, and in C, for a program short enough to read whole; the kernel's own samples are written by hand |
+| Installing the filter in the launcher service, before `exec` | Code between `fork` and `exec`, which is unsafe in Rust, to do what bubblewrap does already |
+| Only the installed service's filter | It must allow what bubblewrap needs, mounting and namespaces among them, so every app may call them too |
+| gVisor | A kernel in user space, against the same attack surface: a runtime to install and to keep up, for one app |
+
+**Consequences.** A program in the Terminal that needs a denied call
+fails with `EPERM`, as it would without the privilege, and most say
+so. An agent that needs a shell runs under the same filter from an
+image of its own
+([open question 14](open-questions.md#14-how-do-agents-that-need-a-shell-such-as-openclaw-run)).
+`tests/run-image.sh` of `linux-ports` starts an image without it, so
+the image tests there do not check it; the launcher service's tests do.

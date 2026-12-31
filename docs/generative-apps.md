@@ -291,6 +291,10 @@ turns off its baseline, DFG, FTL, and regular-expression JITs with it.
   filter with `--seccomp FD`. It cannot go on the whole unit, whose
   other apps, on Bun, use the JIT. Not done yet: it needs the filter
   built and tested against Bun's own start-up, which maps its code.
+  The Terminal's filter
+  ([design decision 40](design-decisions.md#40-the-terminal-runs-under-a-seccomp-denylist-after-dockers-default-profile))
+  is passed that way already: another profile in
+  `crates/wireos-launcher/src/seccomp.rs` would be.
 
 ### Threat model (proposal)
 
