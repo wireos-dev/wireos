@@ -569,3 +569,31 @@ A first experiment, once v1.0's sign-in and sessions are there: an
 endpoint at `/mcp` that offers Reminders' tools only, refuses a write
 while no display is connected, and is tried from Grok on the web and
 on Android.
+
+## 27. Should the launcher service hold back links from apps it trusts less?
+
+Raised on 2027-01-01 with
+[decision 42](design-decisions.md#42-an-app-may-link-to-a-web-page-which-opens-in-a-new-window-of-the-browser):
+any app may give a layer an `https:` link, which the display opens in
+a new window of the browser when the user taps it. The browser's
+window shows the real address and warns of unsafe sites, so a link is
+no worse than one on a web page; but a page that an AI-generated app
+links to may be one a model chose, or one a prompt injected into what
+the app fetched with `net`, and a port could link anywhere.
+
+What could be done, none of it decided:
+
+- **Nothing more**, as now: the user sees the address in the browser
+  before doing anything there.
+- **A permission**, such as `links`, in the registry, which the service
+  checks before it passes on a layer with a link, refusing it, or taking
+  the link off, for an app without it. The built-in apps and the
+  launcher app would have it; an AI-generated app would not, unless the
+  user grants it.
+- **Only the hosts an app was given**, such as those of its `net`
+  permission, which an AI-generated app declares already.
+- **A confirmation the system draws**, over the app, with the address,
+  before the display opens it: the display would have to ask the
+  service first, which is too late for the browser's user activation,
+  unless the confirmation's own button opens it.
+

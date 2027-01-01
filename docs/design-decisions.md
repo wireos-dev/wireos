@@ -1859,3 +1859,46 @@ every app gives the merged form above, as an MCP gateway does.
 | Only in the tools' descriptions | A description is cut to 1024 characters, and says what one tool does, not which to call before another |
 | The instructions as a user's message | They would move with the conversation and be trimmed with it, and read as the user's words |
 | Instructions in the system prompt without a frame | An app's text could pose as the system's rules |
+
+## 42. An app may link to a web page, which opens in a new window of the browser
+
+**Decided:** 2027-01-01 by the owner, for v0.9.3
+
+The owner asked for a link to WireOS's source on GitHub, at the bottom
+right of the home screen over the photo, and, where a phone has no room
+for it, in the Settings app under About; a tap opens it in a new window
+of the browser. No app could open an address: an app draws only
+layers, from a sandbox with no network, and the system channel has no
+request for it. Of a request over the system channel, a layer of
+ViewWire, or an element of the web display's page, the owner chose the
+layer.
+
+- **ViewWire's `link`.** A layer may have an `https:` address, as
+  HTML's `<a>`, which the display opens in a new window or tab of the
+  browser, with no opener and no referrer, when the layer is tapped
+  ([ViewWire's design decision 41](https://github.com/wireos-dev/viewwire/blob/main/docs/design-decisions.md#41-a-layer-may-be-a-link-which-the-display-opens-in-the-browser)).
+  It is opened in the handler of the press, which a browser requires of
+  a page that opens a window, so the launcher service, which sees the
+  press only after the display, cannot be asked in time: the link is
+  the app's layer's, and the service passes it on with the rest.
+- **Any app may set one.** The service checks each app's messages
+  against a scene as the display would, so an app that sets any other
+  address is stopped; an `https:` address passes, whoever sets it, an
+  AI-generated app and a port included. Whether less trusted apps
+  should be held back is
+  [open question 27](open-questions.md#27-should-the-launcher-service-hold-back-links-from-apps-it-trusts-less).
+- **What protects the user is the browser.** The new window is the
+  browser's own, with its address bar and its warnings about unsafe
+  sites, which no app can draw over, and none of the session's state:
+  an app can make a label say one thing and link elsewhere, as any web
+  page can, but the address shown is where the window went. An app
+  learns nothing of whether the window opened.
+- **The home screen's link** says GitHub, in a dark capsule at the
+  bottom right: beside the system UI's field where there is room for
+  it, as on a computer's screen, and else right above the field's
+  strip. Narrower than `SOURCE_LINK_LEAST_WIDTH` of the launcher app's
+  `layout.ts`, a phone's `PHONE_WIDTH` of 500, it is not drawn, and
+  About has it. It fades with the home screen under an app.
+- **About** is a page of the Settings app below the list of apps, on
+  every screen: a sentence of what WireOS is, and a row, Source Code,
+  whose whole area is the link.

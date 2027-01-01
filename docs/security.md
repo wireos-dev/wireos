@@ -626,6 +626,21 @@ under `crates/wireos-launcher/src/` unless they say otherwise.
   and `the_note_of_what_was_dropped_comes_when_the_next_period_begins`:
   at most `LINES_PER_PERIOD` lines of an app in a `PERIOD`.
 
+### Links to the web
+
+- `process::tests::a_child_may_link_to_an_https_address_and_to_nothing_else`:
+  an app's layer may link to an `https:` address, and an app that sets a
+  `javascript:`, `file:`, or `http:` link, or one with a user name before
+  its host, is stopped, as for any value the display would reject
+  ([design decision 42](design-decisions.md#42-an-app-may-link-to-a-web-page-which-opens-in-a-new-window-of-the-browser)).
+- ViewWire's `link::tests` (`crates/viewwire-protocol/src/link.rs`),
+  `scene::tests::pointer::a_link_that_is_no_https_address_is_rejected`,
+  and `ts/test/checks-agree.test.ts`: what a link may be, that the
+  display rejects any other, and that the SDK's check agrees.
+- ViewWire's `links::tests` (`crates/viewwire-web/src/links.rs`): the
+  web display opens a link only for a press that went down and up on it
+  within a tap's slop, never for a drag or another pointer.
+
 ### The system channel and permissions
 
 - `service::channel_tests::an_app_without_the_permission_is_refused_as_if_there_were_no_such_method`

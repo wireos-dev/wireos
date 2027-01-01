@@ -19,6 +19,12 @@ one-line summary.
   reference shows ViewWire's new `Draggable` with a card that remembers
   where it was dropped, and `build_and_try` can drag, from a text or a
   point to another point, so that the model checks that it works.
+- A link to WireOS's source on GitHub: at the bottom right of the home
+  screen, over the photo, and in About, new in the Settings app, on
+  every screen; a phone has it only in About. A tap opens it in a new
+  window of the browser, with a layer's new `link`, which any app may
+  set to an `https:` address
+  ([design decision 42](docs/design-decisions.md#42-an-app-may-link-to-a-web-page-which-opens-in-a-new-window-of-the-browser)).
 
 ### Fixed
 
