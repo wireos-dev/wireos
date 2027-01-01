@@ -625,6 +625,92 @@ export function tapArea<Msg>(message: Msg): View<Msg> {
 }
 ```
 
+## Dragging
+
+`Draggable` lets the user drag its content anywhere in an area, such as
+cards on a board. Give it `Sizing.FILL` in a `Stack` that is the area,
+the content a size of its own, and keep where each item is in the
+state: the display moves the content under the finger by itself, and
+the app hears only the drop, from `onDrop`, with the new top left
+corner. Several draggables share one Stack; the one last is drawn on
+top, so put a dropped item last, with `Keyed`. Buttons and text fields
+inside the content still work.
+
+```ts
+import {
+  type App,
+  Draggable,
+  Keyed,
+  Label,
+  Sizing,
+  Stack,
+  type View,
+  element,
+  hex,
+} from "viewwire";
+
+interface Card {
+  readonly id: number;
+  readonly title: string;
+  readonly x: number;
+  readonly y: number;
+}
+
+type Msg = {
+  readonly kind: "moved";
+  readonly id: number;
+  readonly x: number;
+  readonly y: number;
+};
+
+class Board implements App<Msg> {
+  private cards: readonly Card[] = [
+    { id: 1, title: "First", x: 24, y: 24 },
+    { id: 2, title: "Second", x: 220, y: 120 },
+  ];
+
+  update(message: Msg): void {
+    const { id, x, y } = message;
+    const moved = this.cards.find((card) => card.id === id);
+    if (moved) {
+      // Remembered where it was dropped, and put last: on top.
+      const others = this.cards.filter((card) => card.id !== id);
+      this.cards = [...others, { ...moved, x, y }];
+    }
+  }
+
+  view(): View<Msg> {
+    const items = this.cards.map((card) => {
+      const face = element<Msg>(new Stack(), {
+        sizing: Sizing.fixed(160, 110),
+        style: { backgroundColor: hex(0xffcf4d), cornerRadius: 14 },
+        children: new Label(card.title, { font: { size: 18 } }),
+      });
+      const draggable = element<Msg>(
+        new Draggable({
+          x: card.x,
+          y: card.y,
+          onDrop: (x, y) => ({ kind: "moved", id: card.id, x, y }),
+        }),
+        { sizing: Sizing.FILL, children: face },
+      );
+      return [card.id, draggable] as const;
+    });
+    return element<Msg>(new Stack(), {
+      sizing: Sizing.FILL,
+      style: { backgroundColor: hex(0x1f3b73) },
+      children: new Keyed(items),
+    });
+  }
+}
+
+export const board = new Board();
+```
+
+Try it with a `drag` action of build_and_try, from the card's text to a
+point, such as `{"kind": "drag", "text": "First", "to_x": 400, "to_y":
+300}`: the screen after it shows where the card went.
+
 ## 3D and motion
 
 A Stack with `childPerspective` gives depth to its children's 3D

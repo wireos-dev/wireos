@@ -13,6 +13,13 @@ one-line summary.
 
 ## [Unreleased]
 
+### Added
+
+- AI-generated apps can let the user drag things: the generator's
+  reference shows ViewWire's new `Draggable` with a card that remembers
+  where it was dropped, and `build_and_try` can drag, from a text or a
+  point to another point, so that the model checks that it works.
+
 ### Fixed
 
 - In Notes, the checklist on a title line makes it a checklist item,
