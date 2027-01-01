@@ -888,6 +888,34 @@ def _(e):
     expect_lines(e, [Line("title", plain("T")), Line("title", plain("a")), Line("bulleted", plain("b"))])
 
 
+@scenario("a title on body text and an item takes the item out of its list", variants=TAPS)
+def _(e):
+    # Found by the scenarios of four kinds of lines: the lines were
+    # taken out of the list the selection started in, and one that
+    # started in body text left the list in the title.
+    lines(e, "a", "b")
+    e.caret("b")
+    e.tool("bulleted")
+    e.select("a", "b")
+    e.tool("title")
+    expect_lines(e, [Line("title", plain("T")), Line("title", plain("a")), Line("title", plain("b"))])
+
+
+@scenario("body on a title, body text, and code keeps their order", variants=TAPS)
+def _(e):
+    # Found by the scenarios of four kinds of lines: the browser's
+    # formatBlock skipped the line of body text and gathered the others
+    # into one block where the first was, the code before the body text.
+    lines(e, "a", "b", "c")
+    e.caret("a")
+    e.tool("title")
+    e.caret("c")
+    e.tool("monospaced")
+    e.select("a", "c")
+    e.tool("body")
+    expect_lines(e, [Line("title", plain("T"))] + [Line("body", plain(text)) for text in "abc"])
+
+
 @scenario("a heading on a numbered item takes it out of the list")
 def _(e):
     lines(e, "1. a")
@@ -1656,6 +1684,48 @@ def two_lines_scenario(start, target):
 for block in BLOCKS:
     for other in BLOCKS:
         two_lines_scenario(block, other)
+
+
+def mixed_lines_scenario(tool):
+    """Four lines of four kinds, a title, body text with a bold word, a
+    bulleted item, and code, selected together and given `tool` twice;
+    after each step, the Markdown and what is drawn are checked. Unlike
+    the matrix, these run without --matrix: a selection across blocks of
+    several kinds is the one case the matrix leaves out."""
+
+    @scenario(f"lines of four kinds, then {tool} on all")
+    def _(e):
+        lines(e, "aa", "bb cc", "dd", "ee")
+        model = [
+            Line("title", plain("T")),
+            Line("body", plain("aa")),
+            Line("body", [("bb ", frozenset()), ("cc", frozenset({"bold"}))]),
+            Line("body", plain("dd")),
+            Line("body", plain("ee")),
+        ]
+        e.select("cc")
+        command(e, "bold")
+        for text, kind in (("aa", "title"), ("dd", "bulleted"), ("ee", "monospaced")):
+            e.caret(text)
+            command(e, kind)
+            line = next(line for line in model if line.spans[0][0] == text)
+            line.kind = kind
+        expect_lines(e, model)
+        for _ in range(2):
+            e.select("aa", "ee")
+            command(e, tool)
+            # A list on lines all of it takes them out of it; anything
+            # else makes them all what it says.
+            changed = model[1:]
+            same = all(line.kind == tool for line in changed)
+            for line in changed:
+                line.kind = block_after(line.kind, tool) if same else tool
+                line.spans = line.styled()
+            expect_lines(e, model)
+
+
+for block in BLOCKS:
+    mixed_lines_scenario(block)
 
 
 # Races: what is done faster than the app answers. The slow variant
