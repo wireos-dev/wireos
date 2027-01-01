@@ -17,6 +17,8 @@ Calendar、Reminders 和 Notes 下方各有一个提示栏：说出要做什么�
 
 [![WireOS 的演示：Calendar 里的 agent 发现会议和看牙医冲突，先问过再把会议排到晚一小时，在 Settings 选一个 Terminal 主题，在 Terminal 用 vi 写一个文件，以及在首页用一句话写出一个倒计时器](https://raw.githubusercontent.com/wireos-dev/media/main/demo-small-v0_9_2.webp)](https://demo.wireos.dev)
 
+![Stackfall：agent 在首页按一段描述写出的方块下落游戏，井旁有一组方向键](https://raw.githubusercontent.com/wireos-dev/media/main/stackfall-v0_9_2.png)
+
 > [!WARNING]
 > **WireOS 还处于早期阶段，会有 bug。** 演示和代码都可能出问题，发现了请告诉我们。也欢迎自己动手修复，如何构建和测试改动请见 [构建与运行](../../building-and-running.md)。
 >

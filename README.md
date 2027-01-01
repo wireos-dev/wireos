@@ -19,6 +19,8 @@ builds it, and runs it in a sandbox.
 
 [![A demo of WireOS: the agent in Calendar asks before booking a meeting over a dentist appointment and books it an hour later, a Terminal theme picked in Settings, a file written with vi in the Terminal, and a countdown timer written from one line on the home screen](https://raw.githubusercontent.com/wireos-dev/media/main/demo-small-v0_9_2.webp)](https://demo.wireos.dev)
 
+![Stackfall, a falling-block game that the agent wrote from one description on the home screen, with a pad of arrow buttons beside its well](https://raw.githubusercontent.com/wireos-dev/media/main/stackfall-v0_9_2.png)
+
 > [!WARNING]
 > **WireOS is at an early stage, and it has bugs.** Expect things to
 > break, in the demo and in the code; please report what you find. You
