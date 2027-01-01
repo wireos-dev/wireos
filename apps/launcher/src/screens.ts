@@ -1,5 +1,6 @@
 // The widgets that lay out the home screen their own way: the screen,
-// the grid of icons, and a folder's screen and panel.
+// the grid of icons, the corner with the link to WireOS's source, and a
+// folder's screen and panel.
 
 import {
   Constraints,
@@ -17,6 +18,7 @@ import {
   folderTileRect,
   gridPositions,
   metrics,
+  sourceLinkPosition,
 } from "./layout.ts";
 
 /** Fills the viewport, and lays every child over all of it. */
@@ -63,6 +65,34 @@ export class HomeScreen implements WidgetView<never> {
 
   makeWidget(): HomeScreen {
     return new HomeScreen();
+  }
+
+  reconcileWidget(): void {}
+}
+
+/** Fills the screen and lets presses through, and places its one child,
+ * the link to WireOS's source, where `sourceLinkPosition` says. */
+export class SourceLinkCorner implements WidgetView<never> {
+  measure(cx: LayoutCx, constraints: Constraints): Size {
+    for (const child of cx.children) {
+      cx.measure(child, Constraints.loose(constraints.max));
+    }
+    return constraints.max;
+  }
+
+  place(cx: LayoutCx, { width, height }: Size): void {
+    for (const child of cx.children) {
+      const measured = cx.size(child);
+      const [x, y] = sourceLinkPosition(
+        [width, height],
+        [measured.width, measured.height],
+      );
+      cx.place(child, x, y);
+    }
+  }
+
+  makeWidget(): SourceLinkCorner {
+    return new SourceLinkCorner();
   }
 
   reconcileWidget(): void {}

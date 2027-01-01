@@ -19,16 +19,22 @@
 // glowing particles that drifted over the night sky of the photo before
 // it are shown by the system UI now, and only while the AI agent works,
 // rising out of its field.
+//
+// At the bottom right, over the photo, is a link to WireOS's source on
+// GitHub, which the display opens in a new window of the browser. On a
+// phone there is no room for it, and the Settings app's About has it.
 
 import {
   type App,
   type CubicBezier,
   HorizontalAlignment,
   IDENTITY,
+  Insets,
   Keyed,
   Label,
   type Rect,
   Sizing,
+  Stack,
   type Style,
   type Transition,
   type View,
@@ -55,6 +61,7 @@ import {
   folderPanel,
   homeTransform,
   metrics,
+  showsSourceLink,
 } from "./layout.ts";
 import {
   type CloseFolder,
@@ -62,6 +69,7 @@ import {
   FolderScreen,
   HomeScreen,
   Screen,
+  SourceLinkCorner,
 } from "./screens.ts";
 
 /** The deep blue of the photo's sky, sampled at its top, so that the
@@ -106,6 +114,28 @@ export const FOLDER_MS = 320;
  * which made the corners of a daytime sky look dull. Picked by eye. */
 const SCRIM_TOP_OPACITY = 0.22;
 const SCRIM_END = 0.55;
+
+/** Where WireOS's source is, which the link at the bottom right opens:
+ * the same address as `SOURCE_URL` of the Settings app's About. */
+export const SOURCE_URL = "https://github.com/wireos-dev/wireos";
+/** What the link says. */
+export const SOURCE_LINK_TEXT = "GitHub";
+/** The link's text: white, a little smaller than an icon's label on a
+ * wide screen, 14, so that it does not compete with the icons. Picked
+ * by eye. */
+const SOURCE_LINK_FONT_SIZE = 12;
+/** A dark, translucent capsule behind the link's text, so that it reads
+ * on the reeds and the sky alike, and shows where to tap. Not frosted:
+ * a blur costs the display an image of what is beneath, for a few
+ * letters. Picked by eye. */
+const SOURCE_LINK_BACKGROUND = rgba(0, 0, 0, 0.45);
+/** The space around the link's text inside its capsule. Picked so that
+ * the capsule is about 28 high, a target that a finger can still hit. */
+const SOURCE_LINK_PADDING = Insets.symmetric(12, 6);
+/** A radius larger than half the capsule's height, which the display
+ * draws as half of it, so that the ends are round whatever the height
+ * (protocol.md, "Corner radius"). */
+const CAPSULE_RADIUS = 1000;
 
 /** What the launcher app's widgets and the system send it. */
 export type Msg =
@@ -442,7 +472,36 @@ export class Launcher implements App<Msg> {
     });
   }
 
-  /** The photo, shaded at the top, the icons, and the open folder. */
+  /** The link to WireOS's source at the bottom right, which fades with
+   * the home screen while an app runs; none on a phone, and none until
+   * the icons are drawn. */
+  private sourceLink(): View<Msg> | false {
+    if (!showsSourceLink(this.viewport) || this.items.length === 0) {
+      return false;
+    }
+    const running = this.running !== undefined;
+    const label = new Label(SOURCE_LINK_TEXT, {
+      font: { family: "sans-serif", size: SOURCE_LINK_FONT_SIZE, weight: 500 },
+      color: hex(0xffffff),
+    });
+    const capsule = element<Msg>(new Stack({ padding: SOURCE_LINK_PADDING }), {
+      style: {
+        backgroundColor: SOURCE_LINK_BACKGROUND,
+        cornerRadius: CAPSULE_RADIUS,
+        link: SOURCE_URL,
+      },
+      children: label,
+    });
+    return element(new SourceLinkCorner(), {
+      sizing: Sizing.FILL,
+      style: { pointerTransparent: true, opacity: running ? 0 : 1 },
+      animate: zoom(running ? OPEN_MS : CLOSE_MS),
+      children: capsule,
+    });
+  }
+
+  /** The photo, shaded at the top, the icons, the link to WireOS's
+   * source, and the open folder. */
   view(): View<Msg> {
     const folders = this.items.map(
       (item) =>
@@ -459,7 +518,7 @@ export class Launcher implements App<Msg> {
           [1, rgba(0, 0, 0, 0)],
         ),
       },
-      children: [this.home(), folders],
+      children: [this.home(), this.sourceLink(), folders],
     });
   }
 }

@@ -313,3 +313,44 @@ export function homeTransform(
     ],
   };
 }
+
+/** The height of the home screen's field and the space under it, at the
+ * bottom of the screen, which the system UI draws over the home screen:
+ * `HOME_PROMPT_HEIGHT` of the launcher service's `service/mod.rs`. */
+export const HOME_FIELD_STRIP = 96;
+/** The widest the field's pill is, and the least space at its sides:
+ * `PILL_MAX_WIDTH` and `PILL_MARGIN` of the system UI's `prompt.ts`. */
+const PILL_MAX_WIDTH = 640;
+const PILL_MARGIN = 24;
+/** The space between the link to WireOS's source and the edges of the
+ * screen, and the field's strip: picked to sit in the corner as the
+ * icons' column gap sits at the edge, a little less. */
+export const SOURCE_LINK_MARGIN = 16;
+/** Narrower than this, the home screen shows no link to WireOS's source,
+ * and the Settings app's About has it: a phone's width, `PHONE_WIDTH`,
+ * where the field's pill spans the screen and the owner asked for the
+ * link to move to About rather than crowd the corner. */
+export const SOURCE_LINK_LEAST_WIDTH = PHONE_WIDTH;
+
+/** Whether the home screen shows the link to WireOS's source on
+ * `viewport`. */
+export function showsSourceLink([width]: ViewportSize): boolean {
+  return width >= SOURCE_LINK_LEAST_WIDTH;
+}
+
+/** The top-left corner of the link to WireOS's source, `size` large, on
+ * `viewport`: at the bottom right, beside the system UI's field where
+ * there is room for it there, as on a computer's wide screen, and else
+ * right above the field's strip. */
+export function sourceLinkPosition(
+  [width, height]: ViewportSize,
+  [linkWidth, linkHeight]: readonly [number, number],
+): [number, number] {
+  const pill = Math.min(width - 2 * PILL_MARGIN, PILL_MAX_WIDTH);
+  const beside = (width - pill) / 2;
+  const x = f(width - SOURCE_LINK_MARGIN - linkWidth);
+  if (beside >= linkWidth + 2 * SOURCE_LINK_MARGIN) {
+    return [x, f(height - SOURCE_LINK_MARGIN - linkHeight)];
+  }
+  return [x, f(height - HOME_FIELD_STRIP - linkHeight)];
+}
