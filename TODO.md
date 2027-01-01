@@ -57,6 +57,14 @@ Priorities: `(P1)` next, `(P2)` later, `(P3)` only if time allows,
 
 ## Apps
 
+- [ ] A right click in a browser, or a long press on a touch screen, opens the
+  browser's own context menu over every layer that does not suppress it,
+  with commands such as saving the canvas as an image, which mean nothing
+  in WireOS. Decide what a secondary click does across the system: the
+  browser's menu kept only in text fields, where it cuts, copies, and
+  pastes, and elsewhere suppressed, with the secondary button reported to
+  the app for a menu of its own; then make the launcher, the system UI,
+  the built-in apps, and AI-generated apps agree. (P1)
 - [ ] Run OpenClaw as an app in a container. (P1)
 - [x] A prompt under an app is a conversation of several rounds: the
   model asks when it lacks what it needs, and the user's reply, and the
