@@ -11,6 +11,11 @@
 // back; a choice that cannot be chosen now, as a model a public demo
 // does not offer on the server's key, is shown grayed out with why.
 //
+// Below the apps is About: what WireOS is, and a link to its source on
+// GitHub, which the display opens in a new window of the browser. The
+// home screen shows the same link in its corner where the screen is wide
+// enough; here it is on every screen.
+//
 // The app holds nothing of its own: it asks the system for each page,
 // over the system channel with the permission settingsEditor, and asks
 // again when it hears that a setting changed, whoever changed it.
@@ -53,6 +58,7 @@ export type Msg =
   | { readonly kind: "more" }
   | { readonly kind: "closeChooser" }
   | { readonly kind: "back" }
+  | { readonly kind: "about" }
   | { readonly kind: "keyDraft"; readonly text: string }
   | { readonly kind: "useKey" }
   | { readonly kind: "clearKey" };
@@ -133,6 +139,9 @@ const SIDEBAR_PADDING = 12;
 const SIDEBAR_GAP = 8;
 /** The space between two rows of the list of apps. */
 const APP_ROW_GAP = 2;
+/** The more space between the apps and About below them: picked to set
+ * About apart, as iOS's Settings groups its rows. */
+const ABOUT_GAP = 12;
 /** The line between the two panes: a hairline. */
 const PANE_SEPARATOR = 1;
 /** The space between the parts of the settings' pane: the Back button,
@@ -173,6 +182,19 @@ export const NARROW = 640;
  * a list with a search field. */
 const SEGMENTED_CHOICES = 4;
 const LISTED_CHOICES = 8;
+
+/** Where WireOS's source is, which About links to: the same address as
+ * `SOURCE_URL` of the launcher app's `launcher.ts`. */
+export const SOURCE_URL = "https://github.com/wireos-dev/wireos";
+/** The address as About shows it, without the scheme, as a browser's
+ * address bar does. */
+const SOURCE_TEXT = "github.com/wireos-dev/wireos";
+/** What About says WireOS is, after the README's first sentence, in
+ * lines that fit a phone's width: a label does not wrap. */
+const ABOUT_LINES = [
+  "WireOS runs apps in the cloud",
+  "and shows them on your device.",
+];
 
 /** Whether `setting` is a choice of one, which has nothing to pick: it
  * shows its value, as the system's model does until others are tried. */
@@ -230,6 +252,8 @@ export class SettingsAppView implements App<Msg> {
   private width = 800;
   /** Which pane a narrow screen shows. */
   private pane: "apps" | "settings" = "apps";
+  /** Whether About is shown in place of an app's settings. */
+  private about = false;
   private send: (message: Msg) => void = () => {};
 
   constructor(
@@ -317,6 +341,7 @@ export class SettingsAppView implements App<Msg> {
         }
         break;
       case "select":
+        this.about = false;
         this.selected = message.app;
         this.settings = undefined;
         this.chooser = undefined;
@@ -389,6 +414,11 @@ export class SettingsAppView implements App<Msg> {
         break;
       case "back":
         this.pane = "apps";
+        break;
+      case "about":
+        this.about = true;
+        this.chooser = undefined;
+        this.pane = "settings";
         break;
       case "keyDraft":
         this.keyDraft = message.text;
@@ -464,40 +494,100 @@ export class SettingsAppView implements App<Msg> {
         </Label>
         <Scroll sizing={FILL}>
           <Column sizing={FILL_WIDTH} gap={APP_ROW_GAP}>
-            {this.apps.map((app) => (
-              // A button centers its text, and a list's rows read from
-              // the left: the name is a label over a button of no text,
-              // which the label lets presses through to.
-              <Stack sizing={FILL_WIDTH} horizontal="start" vertical="center">
-                <Button
-                  colors={
-                    app.app === this.selected && !narrow ? ROW_SELECTED : ROW
-                  }
-                  onTap={{ kind: "select", app: app.app }}
-                  sizing={{ width: "fill", height: APP_ROW_HEIGHT }}
-                  text=""
-                />
-                <Row
-                  padding={Insets.symmetric(APP_ROW_INSET, 0)}
-                  style={{ pointerTransparent: true }}
-                >
-                  <Label
-                    font={ROW_FONT}
-                    color={TEXT}
-                    style={{ pointerTransparent: true }}
-                  >
-                    {app.name}
-                  </Label>
-                </Row>
-              </Stack>
-            ))}
+            {this.apps.map((app) =>
+              this.sidebarRow(
+                app.name,
+                app.app === this.selected && !this.about && !narrow,
+                { kind: "select", app: app.app },
+              ),
+            )}
+            <Stack sizing={{ width: "fill", height: ABOUT_GAP }} />
+            {this.sidebarRow("About", this.about && !narrow, {
+              kind: "about",
+            })}
           </Column>
         </Scroll>
       </Column>
     );
   }
 
+  /** A row of the list at the left, which sends `onTap`. A button
+   * centers its text, and a list's rows read from the left: the name is
+   * a label over a button of no text, which the label lets presses
+   * through to. */
+  private sidebarRow(name: string, selected: boolean, onTap: Msg): View<Msg> {
+    return (
+      <Stack sizing={FILL_WIDTH} horizontal="start" vertical="center">
+        <Button
+          colors={selected ? ROW_SELECTED : ROW}
+          onTap={onTap}
+          sizing={{ width: "fill", height: APP_ROW_HEIGHT }}
+          text=""
+        />
+        <Row
+          padding={Insets.symmetric(APP_ROW_INSET, 0)}
+          style={{ pointerTransparent: true }}
+        >
+          <Label
+            font={ROW_FONT}
+            color={TEXT}
+            style={{ pointerTransparent: true }}
+          >
+            {name}
+          </Label>
+        </Row>
+      </Stack>
+    );
+  }
+
+  /** About: what WireOS is, and a row that links to its source, which
+   * the display opens in a new window of the browser. */
+  private aboutPane(narrow: boolean): View<Msg> {
+    return (
+      <Column
+        sizing={FILL}
+        gap={PANE_GAP}
+        padding={Insets.all(PANE_PADDING)}
+        horizontal="start"
+        style={{ backgroundColor: WHITE }}
+      >
+        {narrow && (
+          <Button colors={PLAIN} onTap={{ kind: "back" }}>
+            ‹ Settings
+          </Button>
+        )}
+        <Label font={HEADING_FONT} color={TEXT} sizing={FILL_WIDTH}>
+          About
+        </Label>
+        <Column sizing={FILL_WIDTH} horizontal="start">
+          {ABOUT_LINES.map((line) => (
+            <Label font={ROW_FONT} color={SECONDARY} sizing={FILL_WIDTH}>
+              {line}
+            </Label>
+          ))}
+        </Column>
+        <Row
+          sizing={FILL_WIDTH}
+          gap={CONTROL_GAP}
+          padding={GROUP_ROW_PADDING}
+          vertical="center"
+          style={{ ...GROUP, link: SOURCE_URL }}
+        >
+          <Label font={ROW_FONT} color={TEXT} sizing={FILL_WIDTH}>
+            Source Code
+          </Label>
+          <Label font={ROW_FONT} color={ACCENT}>
+            {SOURCE_TEXT}
+          </Label>
+        </Row>
+      </Column>
+    );
+  }
+
   private settingsPane(narrow: boolean): View<Msg> {
+    if (this.about) {
+      return this.aboutPane(narrow);
+    }
     const settings = this.settings;
     const anySet = settings?.settings.some((setting) => setting.isSet) ?? false;
     const chosen = settings?.settings.find(

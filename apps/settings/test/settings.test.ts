@@ -3,6 +3,7 @@ import { Bench } from "viewwire/testing";
 import {
   APP_ROW_INSET,
   PANEL_WIDTH,
+  SOURCE_URL,
   SettingsAppView,
 } from "../src/settings.tsx";
 import { FakeEditor } from "./fake.ts";
@@ -348,4 +349,34 @@ test("the apps' names start at the left of their rows, which are tapped whole", 
   await settle(bench);
   expect(bench.texts()).toContain("Text Size");
   expect(editor.asked).toEqual([]);
+});
+
+test("About says what WireOS is and links to its source", async () => {
+  const { bench } = await open();
+  expect(bench.texts()).toContain("About");
+  bench.tapText("About");
+  await settle(bench);
+  const texts = bench.texts();
+  expect(texts).toContain("Source Code");
+  expect(texts).toContain("github.com/wireos-dev/wireos");
+  // The whole row is the link, which the display opens in the browser.
+  for (const text of ["Source Code", "github.com/wireos-dev/wireos"]) {
+    const [x, y, width, height] = bench.rectOf(text);
+    expect(bench.linkAt(x + width / 2, y + height / 2)).toBe(SOURCE_URL);
+  }
+  // An app's settings are shown again when it is selected.
+  bench.tapText("Terminal");
+  await settle(bench);
+  expect(bench.texts()).not.toContain("Source Code");
+});
+
+test("on a phone, About is a page of its own with Back", async () => {
+  const { bench } = await open(390);
+  bench.tapText("About");
+  await settle(bench);
+  expect(bench.texts()).toContain("Source Code");
+  expect(bench.texts()).not.toContain("Terminal");
+  bench.tapText("‹ Settings");
+  await settle(bench);
+  expect(bench.texts()).toContain("Terminal");
 });
