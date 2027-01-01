@@ -443,6 +443,49 @@ mod tests {
         assert!(link.is_closed());
     }
 
+    /// A transaction that gives layer 1 the link `link`.
+    fn linked(link: &str) -> Vec<u8> {
+        use viewwire_protocol::v1::{
+            LayerProperties, Operation, SetLayer, Transaction, operation::Kind,
+        };
+        let set = Operation {
+            kind: Some(Kind::SetLayer(SetLayer {
+                id: 1,
+                properties: Some(LayerProperties {
+                    link: Some(link.to_owned()),
+                    ..LayerProperties::default()
+                }),
+                children: None,
+            })),
+        };
+        let body = app_to_display::Body::Transaction(Transaction {
+            operations: vec![set],
+        });
+        AppToDisplay { body: Some(body) }.encode_to_vec()
+    }
+
+    /// Any app may set an https: link, which the display opens in the
+    /// browser on a tap, and no other: one that would run in the
+    /// display's page or reach the device stops the app.
+    #[test]
+    fn a_child_may_link_to_an_https_address_and_to_nothing_else() {
+        let mut link = echo();
+        link.send(linked("https://github.com/wireos-dev/wireos"));
+        assert!(wait(&mut link).is_some());
+        assert!(!link.is_closed());
+        for bad in [
+            "javascript:alert(document.cookie)",
+            "file:///etc/passwd",
+            "http://example.com/",
+            "https://github.com@evil.example/",
+        ] {
+            let mut link = echo();
+            link.send(linked(bad));
+            assert_eq!(wait(&mut link), None, "{bad}");
+            assert!(link.is_closed(), "{bad}");
+        }
+    }
+
     #[test]
     fn a_child_that_keeps_sending_is_not_listened_to_without_end() {
         let mut link = echo();
