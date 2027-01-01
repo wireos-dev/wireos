@@ -634,7 +634,9 @@ state: the display moves the content under the finger by itself, and
 the app hears only the drop, from `onDrop`, with the new top left
 corner. Several draggables share one Stack; the one last is drawn on
 top, so put a dropped item last, with `Keyed`. Buttons and text fields
-inside the content still work.
+inside the content still work, but a text field takes the presses on it:
+leave part of the content outside any field, such as a header strip, to
+drag it by.
 
 ```ts
 import {
