@@ -460,6 +460,10 @@ under `crates/wireos-launcher/src/` unless they say otherwise.
 - `sandbox::inside_image::it_can_write_its_home_directory_and_nothing_else`
   and `its_home_directory_holds_no_more_than_its_limit`.
 - `sandbox::inside_image::it_has_no_network_no_environment_and_no_other_process`.
+- `sandbox::inside_image::it_reaches_neither_the_hosts_loopback_nor_its_abstract_sockets_nor_the_metadata_server`:
+  tried from the Terminal's image with `bash`'s `/dev/tcp`, against a
+  listener on the host's loopback and an abstract socket that the same
+  script reaches from outside.
 - `sandbox::tests::an_image_is_started_with_its_root_its_user_and_a_home_in_memory`,
   `a_settings_file_is_bound_read_only_into_the_home_directory_and_nowhere_else`,
   `an_image_cannot_be_started_without_a_sandbox`: the exact arguments,

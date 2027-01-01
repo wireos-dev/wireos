@@ -1022,4 +1022,61 @@ mod inside_image {
         assert!(!run(&format!("kill -0 {launcher} 2>/dev/null")).unwrap().1);
         assert!(!run("unshare --user true 2>/dev/null").unwrap().1);
     }
+
+    /// How long an attempt to connect may take before it counts as
+    /// failed: a connection to a listener on the same machine takes well
+    /// under a millisecond, and one with no route fails at once. Picked
+    /// so that an attempt that hangs cannot hang the test.
+    const CONNECT_SECONDS: u32 = 2;
+
+    /// A `bash` script that tries to connect over TCP to the host's
+    /// loopback at `port` and to the metadata server of a cloud machine,
+    /// and looks for the abstract Unix socket `name`, and prints a line
+    /// for each it reached. `bash`'s `/dev/tcp`, since the image has no
+    /// `curl`; an abstract socket is looked for in `/proc/net/unix`, which
+    /// lists those of the network namespace, since `bash` cannot connect
+    /// to one. A tool missing says so, so that it cannot pass for a
+    /// connection refused.
+    fn reach_script(port: u16, name: &str) -> String {
+        let s = CONNECT_SECONDS;
+        format!(
+            "command -v bash timeout grep >/dev/null || echo missing-tools; \
+             timeout {s} bash -c 'exec 3<>/dev/tcp/127.0.0.1/{port}' 2>/dev/null && echo loopback; \
+             timeout {s} bash -c 'exec 3<>/dev/tcp/169.254.169.254/80' 2>/dev/null && echo metadata; \
+             grep -q '@{name}' /proc/net/unix && echo abstract; \
+             echo tried"
+        )
+    }
+
+    #[test]
+    fn it_reaches_neither_the_hosts_loopback_nor_its_abstract_sockets_nor_the_metadata_server() {
+        use std::os::linux::net::SocketAddrExt;
+        use std::os::unix::net::{SocketAddr, UnixListener};
+
+        // Listeners on the host, kept open for the test.
+        let tcp = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = tcp.local_addr().unwrap().port();
+        let name = format!("wireos-image-network-test-{}", std::process::id());
+        let address = SocketAddr::from_abstract_name(name.as_bytes()).unwrap();
+        let _abstract = UnixListener::bind_addr(&address).unwrap();
+        let script = reach_script(port, &name);
+
+        // The control: outside the sandbox, the same script reaches both,
+        // so a script that could reach nothing does not pass.
+        let outside = std::process::Command::new("bash")
+            .args(["-c", &script])
+            .output()
+            .unwrap();
+        let outside = String::from_utf8(outside.stdout).unwrap();
+        assert!(
+            outside.contains("loopback") && outside.contains("abstract"),
+            "{outside}"
+        );
+
+        let Some((inside, _)) = run(&script) else {
+            return;
+        };
+        assert_eq!(inside, "tried", "the Terminal's sandbox reached these");
+        drop(tcp);
+    }
 }
