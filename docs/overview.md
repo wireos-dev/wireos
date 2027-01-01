@@ -72,6 +72,11 @@ each experiment, in [`experiments/`](experiments):
   "黃社長的美食地圖" made no app, one tool call a round and an answer
   without `finish`; the model told to batch its edits, when its rounds
   run out, and when it has not finished; and the cap itself
+- [Dragging in AI-generated apps](experiments/drag-in-ai-generated-apps.md):
+  sticky notes that can be dragged, generated three times before and
+  after `Draggable`, the reference's example, and the trial's `drag`,
+  each app dragged in Chromium; and why a card is dragged by what lies
+  outside its text fields
 
 ## Elsewhere
 

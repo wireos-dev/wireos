@@ -297,6 +297,10 @@ Apps a model writes from a description typed on the home screen
   the field that changes the app. (P1)
 - [ ] Decide the security proposals for AI-generated apps
   ([open question 13](docs/open-questions.md#13-what-of-ai-generated-apps-is-not-decided)). (P1)
+- [x] Let AI-generated apps be dragged: ViewWire's `Draggable`, an
+  example in the reference, and a `drag` action in the trial; 3 of 3
+  sticky-notes apps dragged
+  ([the experiment](docs/experiments/drag-in-ai-generated-apps.md)). (P1)
 - [ ] Refuse writable and executable memory to an AI-generated app with a
   seccomp filter, on top of the JIT being off. (P2)
 - [ ] The user's real location for AI-generated apps, instead of SFO. (P2)
