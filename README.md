@@ -6,7 +6,7 @@
 
 **The whole OS and its integrated AI agent are open source, and you
 have full control of them.** The agent's prompts, the tools it may
-call, the sandbox it acts in, and the harness that writes apps are all
+call, the sandbox it acts in, and the harness loop that writes apps are all
 in these repositories, under the MIT license. Run them on your own
 server, and choose the model: any model on OpenRouter.
 
