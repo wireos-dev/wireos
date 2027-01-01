@@ -15,7 +15,7 @@ Calendar、Reminders 和 Notes 下方各有一个提示栏：说出要做什么�
 吃午饭”，agent 就会用这个 app 的工具去做。在主屏幕上用一行字描述你想要的 app，agent 就会
 写出它、构建它，并在沙箱里运行。
 
-[![WireOS 的 agent 导览：在首页用一句话写出一个 app，在 Calendar 把明天的会议推迟一小时，在 Reminders 先问清楚要做什么再加上旅行前的提醒，以及在 Notes 写一则笔记](https://raw.githubusercontent.com/wireos-dev/media/main/ai-tour-small-v0_9_0.webp)](https://demo.wireos.dev)
+[![WireOS 的演示：Calendar 里的 agent 发现会议和看牙医冲突，先问过再把会议排到晚一小时，在 Settings 选一个 Terminal 主题，在 Terminal 用 vi 写一个文件，以及在首页用一句话写出一个倒计时器](https://raw.githubusercontent.com/wireos-dev/media/main/demo-small-v0_9_2.webp)](https://demo.wireos.dev)
 
 > [!WARNING]
 > **WireOS 还处于早期阶段，会有 bug。** 演示和代码都可能出问题，发现了请告诉我们。也欢迎自己动手修复，如何构建和测试改动请见 [构建与运行](../../building-and-running.md)。

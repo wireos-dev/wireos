@@ -17,7 +17,7 @@ at noon", and the agent does it with that app's tools. On the home
 screen, describe an app you want in one line, and the agent writes it,
 builds it, and runs it in a sandbox.
 
-[![A tour of the agent in WireOS: an app written from one line on the home screen, tomorrow's meetings moved an hour later in Calendar, reminders for a trip after the agent asks what is needed, and a note typed in Notes](https://raw.githubusercontent.com/wireos-dev/media/main/ai-tour-small-v0_9_0.webp)](https://demo.wireos.dev)
+[![A demo of WireOS: the agent in Calendar asks before booking a meeting over a dentist appointment and books it an hour later, a Terminal theme picked in Settings, a file written with vi in the Terminal, and a countdown timer written from one line on the home screen](https://raw.githubusercontent.com/wireos-dev/media/main/demo-small-v0_9_2.webp)](https://demo.wireos.dev)
 
 > [!WARNING]
 > **WireOS is at an early stage, and it has bugs.** Expect things to
