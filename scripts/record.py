@@ -54,6 +54,9 @@ to try them without the rest:
 
     uv run --with playwright --with pillow scripts/record.py --clip ai-tour --only calendar --dry-run
 
+A clip with a TapText, such as demo, finds its text by OCR, with
+RapidOCR: add --with rapidocr-onnxruntime.
+
 --dry-run plays a clip at about the real speed, without libfaketime,
 and photographs a frame a second into out/recordings/NAME/dry-run/, to
 see that the steps land where they should before the hour a clip takes.
@@ -74,6 +77,7 @@ or --faketime with the path of libfaketime.so.1). With uv:
 import argparse
 import asyncio
 import contextlib
+import datetime
 import importlib
 import io
 import math
@@ -110,7 +114,7 @@ LARGER = (500, 125)
 DRACULA = (500, 277)
 SOLARIZED_LIGHT = (500, 373)
 TOKYO_NIGHT = (500, 469)
-NOWHERE = (610, 470)
+NOWHERE = (610, 330)
 # The conversation area above the prompt field: how far above the
 # bottom of the screen its own bottom is, and where its ✕ is, at the
 # right, below its top.
@@ -271,6 +275,24 @@ class Generate:
 
 
 @dataclass
+class TapText:
+    """Taps the text `text` where a screenshot shows it, found by OCR, for
+    an app whose layout is not known in advance, such as one a model
+    wrote. The tap lands `dy` logical pixels from the text's middle. If
+    the text is not shown, the wheel turns by `scroll` at `scroll_at` and
+    the screenshot is read again, up to `tries` times. A text that is
+    never found stops the clip, unless `optional`."""
+
+    text: str
+    ms: int = 450
+    dy: float = 0
+    scroll: float = 0
+    scroll_at: tuple = START
+    tries: int = 1
+    optional: bool = False
+
+
+@dataclass
 class Close:
     """Taps the ✕ of the conversation area above the prompt field, if it
     is open, so that the app under it shows."""
@@ -290,6 +312,32 @@ def conversation_close(png):
     while y > 0 and image.getpixel((x, y - 1)) <= 120:
         y -= 1
     return CLOSE_X, y / scale + CLOSE_BELOW_TOP
+
+
+def text_on_screen(png, text):
+    """Where `text` is in a screenshot, in CSS pixels, by OCR; or None.
+    A text the OCR reads whole is preferred to one that only holds it.
+    RapidOCR is fetched by uv: run the script with --with
+    rapidocr-onnxruntime."""
+    global OCR
+    if OCR is None:
+        try:
+            from rapidocr_onnxruntime import RapidOCR
+        except ImportError:
+            raise SystemExit("a TapText needs OCR: run with uv run --with rapidocr-onnxruntime")
+        OCR = RapidOCR()
+    result, _ = OCR(png)
+    wanted = text.casefold()
+    found = [(read.strip().casefold() != wanted, box) for box, read, _ in result or [] if wanted in read.casefold()]
+    if not found:
+        return None
+    _, box = min(found, key=lambda item: item[0])
+    scale = shots.DEVICE_SCALE
+    return sum(x for x, _ in box) / 4 / scale, sum(y for _, y in box) / 4 / scale
+
+
+# The OCR of text_on_screen, made when it is first needed.
+OCR = None
 
 
 def later(seconds):
@@ -598,17 +646,138 @@ AI_TOUR = {
     "notes": CLIPS["notes"],
 }
 CLIPS["ai-tour"] = [step for phase in AI_TOUR.values() for step in phase]
+# What the demo of v0.9.2 asks the model to write: of the descriptions
+# tried on 2027-01-01, three of three came out working, each with the
+# three buttons, where a desk of sticky notes to drag came out with no
+# drag in any of three (DeepSeek V4.1 Flash).
+COUNTDOWN = (
+    "A countdown timer with three buttons for 1 minute, 2 minutes, and 5 minutes; it shows the time left "
+    "in big digits, can be paused and reset, and says clearly when the time is up."
+)
+
+
+def days_to(weekday):
+    """How many days ahead the next `weekday` is, 0 for Monday, never
+    today: the taps of Calendar's next day from today to it. The browser
+    and the apps keep the machine's time zone, as Python does."""
+    return (weekday - datetime.date.today().weekday() - 1) % 7 + 1
+
+
+# The demo of v0.9.2: the model under Calendar books over a dentist only
+# after asking, a theme of the Terminal chosen in Settings, vi in the
+# Terminal, and an app written from the home screen.
+DEMO = {
+    # As C12 of docs/agent-cujs.md, which passed in 11 runs of 11 on
+    # 2026-12-31: Tuesday at 2 pm is taken, unseen, and the model is to
+    # look the day up and ask before it books.
+    "calendar": [
+        Hold(600),
+        *tap(shots.icon("Calendar"), 600),
+        Hold(1000),
+        *tap(CALENDAR_DAY, 450),
+        Hold(400),
+        Offstage(
+            [
+                *[step for _ in range(days_to(1)) for step in (*tap(CALENDAR_NEXT), Hold(400))],
+                Glide(*calendar_hour(12)),
+                Wheel(-5000),
+                Hold(500),
+                Wheel(CALENDAR_SCROLL),
+                Hold(800),
+                *new_event(14, "Dentist"),
+                Glide(*START),
+                Hold(500),
+            ]
+        ),
+        Hold(1000),
+        Prompt(
+            "Put a meeting with Sam on Tuesday at 2 pm",
+            intent=(
+                "A meeting with Sam on Tuesday for an hour. I forgot the dentist at 2 pm that day; "
+                "once told that 2 pm is taken, 3 pm is fine, and the dentist stays where it is."
+            ),
+        ),
+        Hold(1200),
+        Close(),
+        Hold(1500),
+        *tap(HOME_BUTTON, 500),
+        Hold(900),
+    ],
+    # The theme's card is tapped above its title, which the OCR reads.
+    "settings": [
+        *tap(shots.icon("Settings"), 600),
+        Hold(1200),
+        *tap(shots.SETTINGS_TERMINAL, 450),
+        Hold(1000),
+        TapText("Dracula", dy=-60, scroll=250, scroll_at=shots.SETTINGS_PANE, tries=8),
+        Hold(1200),
+        *tap(HOME_BUTTON, 500),
+        Hold(900),
+    ],
+    "terminal": [
+        *tap(shots.icon("Utilities"), 500),
+        Hold(700),
+        *tap(shots.TERMINAL_ICON, 400),
+        Hold(1200),
+        Type("vi hello.txt"),
+        Key("Enter"),
+        Hold(1000),
+        Type("i"),
+        Type("Hello from vi, in a terminal in the cloud."),
+        Key("Enter"),
+        Type("Its colors came from Settings."),
+        Hold(600),
+        Key("Escape"),
+        Type(":wq"),
+        Key("Enter"),
+        Hold(600),
+        Type("cat hello.txt"),
+        Key("Enter"),
+        Hold(1500),
+        *tap(HOME_BUTTON, 500),
+        Hold(900),
+        # Home brings back the folder the Terminal was opened from.
+        *tap(NOWHERE, 500),
+        Hold(700),
+    ],
+    # Last, since the app it writes keeps drawing at the real speed
+    # after the home screen is back, and the launcher service, slowed
+    # with the clock, then took 12 seconds of the clip to open the
+    # Terminal: the Terminal alone opens at once.
+    # The app it writes is laid out as the model likes, so its buttons
+    # are found by their text. It runs in the sandbox at the real speed,
+    # some 150 times faster than the clip's clock (the module's
+    # docstring), so the longest of its times runs down in seconds of the
+    # clip, where a minute would be over in a frame or two.
+    "generate": [
+        Generate(COUNTDOWN),
+        Hold(1500),
+        *tap(GENERATED_ICON, 600, quick=True),
+        Hold(1800),
+        # The model's reply stays over the app, and names the buttons.
+        Close(),
+        Hold(500),
+        TapText("5 min"),
+        Hold(500),
+        TapText("Start", optional=True),
+        Hold(4000),
+        *tap(HOME_BUTTON, 500),
+        Hold(900),
+    ],
+}
+CLIPS["demo"] = [step for phase in DEMO.values() for step in phase]
+
 # The clips made of phases, which --only picks from.
-PHASES = {"ai-tour": AI_TOUR}
+PHASES = {"ai-tour": AI_TOUR, "demo": DEMO}
 
 # The home app of each clip that is not the launcher app's.
 HOME_APPS = {"orchestrator": shots.ORCHESTRATOR}
 # The clips that open a port, or an app a model wrote, which start only
 # in the sandbox.
-SANDBOXED = {"tour", "terminal", "ai-tour"}
+SANDBOXED = {"tour", "terminal", "ai-tour", "demo"}
 # The clips that ask the model, which .config/openrouter.toml, or the
 # file WIREOS_MODEL_CONFIG names, sets. They cost money.
-WITH_MODEL = {"calendar-llm", "reminders-llm", "ai-tour"}
+WITH_MODEL = {"calendar-llm", "reminders-llm", "ai-tour", "demo"}
 # How long, in real time, a prompt and its questions may take, and the
 # cut wait of a Generate.
 PROMPT_TIMEOUT_S = 900
@@ -1023,6 +1192,22 @@ async def record_clip(url, steps, frames, args, log=None, clock=None):
                     await prompt(step)
                 elif isinstance(step, Generate):
                     await generate(step)
+                elif isinstance(step, TapText):
+                    for attempt in range(step.tries):
+                        png = await page.screenshot(timeout=shots.SCREENSHOT_TIMEOUT_MS)
+                        found = text_on_screen(png, step.text)
+                        if found is not None or attempt == step.tries - 1:
+                            break
+                        await glide(*step.scroll_at, 300)
+                        await page.mouse.wheel(0, step.scroll)
+                        await hold(400)
+                    if found is None:
+                        if not step.optional:
+                            raise SystemExit(f"{step.text!r} is not on the screen")
+                        print(f"{step.text!r} is not on the screen; going on", flush=True)
+                    else:
+                        await glide(found[0], found[1] + step.dy, step.ms)
+                        await press()
                 elif isinstance(step, Close):
                     found = conversation_close(await page.screenshot(timeout=shots.SCREENSHOT_TIMEOUT_MS))
                     if found is not None:
