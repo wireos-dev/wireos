@@ -60,9 +60,26 @@ pub enum Action {
         text: String,
         submit: bool,
     },
+    /// Press at a point, or the middle of the text drawn that is
+    /// `from`, move to another point, and release there, as a finger
+    /// drags.
+    Drag { from: Start, to: (f32, f32) },
     /// Let the time pass.
     Wait(u64),
 }
+
+/// Where a drag starts.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Start {
+    /// The middle of the text drawn that is this, or else that holds it.
+    Text(String),
+    At(f32, f32),
+}
+
+/// How many moves a drag of the trial makes on the way, evenly spaced:
+/// enough that a widget which follows each move, or counts a slop
+/// before it drags, sees a path rather than a jump. Picked.
+const DRAG_STEPS: u16 = 12;
 
 impl Action {
     /// The actions of `value`, the model's list, or why it cannot be
@@ -104,7 +121,20 @@ impl Action {
                         .ok_or("wait needs ms")?;
                     Ok(Action::Wait(ms.min(MAX_WAIT_MS)))
                 }
-                _ => Err("an action's kind is tap, type, or wait".to_owned()),
+                Some("drag") => {
+                    let number = |key: &str| item.get(key).and_then(Value::as_f64);
+                    let to = match (number("to_x"), number("to_y")) {
+                        (Some(x), Some(y)) => (x as f32, y as f32),
+                        _ => return Err("a drag needs to_x and to_y".to_owned()),
+                    };
+                    let from = match (text(item, "text"), number("x"), number("y")) {
+                        (Some(text), _, _) if !text.is_empty() => Start::Text(text),
+                        (_, Some(x), Some(y)) => Start::At(x as f32, y as f32),
+                        _ => return Err("a drag starts at a text, or x and y".to_owned()),
+                    };
+                    Ok(Action::Drag { from, to })
+                }
+                _ => Err("an action's kind is tap, type, drag, or wait".to_owned()),
             })
             .collect()
     }
@@ -115,6 +145,13 @@ impl Action {
             Action::TapAt(x, y) => format!("tapping at {x:.0},{y:.0}"),
             Action::Type { text, submit, .. } => {
                 format!("typing {text:?}{}", if *submit { " and Enter" } else { "" })
+            }
+            Action::Drag { from, to } => {
+                let start = match from {
+                    Start::Text(text) => format!("{text:?}"),
+                    Start::At(x, y) => format!("{x:.0},{y:.0}"),
+                };
+                format!("dragging from {start} to {:.0},{:.0}", to.0, to.1)
             }
             Action::Wait(ms) => format!("waiting {ms} ms"),
         }
@@ -266,7 +303,7 @@ impl Trial {
     fn tap(&mut self, x: f32, y: f32) {
         let now = self.now_ms();
         let hit = self.scene.hit_test(x, y, now);
-        let missed = self.what_took(x, y, hit);
+        let missed = self.what_took(&format!("the tap at {x:.0},{y:.0}"), x, y, hit);
         self.tapped = Some((std::mem::take(&mut self.before), missed));
         let layer = hit.and_then(LayerId::from_wire);
         self.pointer += 1;
@@ -293,7 +330,56 @@ impl Trial {
         );
     }
 
-    /// Tells the app of the gesture values that taps moved.
+    /// Drags from `from` to `to`: presses, moves there in
+    /// [`DRAG_STEPS`] steps, and releases, as a display passes a finger's
+    /// events, the scene first.
+    fn drag(&mut self, from: (f32, f32), to: (f32, f32)) {
+        let now = self.now_ms();
+        let hit = self.scene.hit_test(from.0, from.1, now);
+        let what = format!(
+            "the drag from {:.0},{:.0} to {:.0},{:.0}",
+            from.0, from.1, to.0, to.1
+        );
+        let missed = self.what_took(&what, from.0, from.1, hit);
+        self.tapped = Some((std::mem::take(&mut self.before), missed));
+        self.pointer += 1;
+        let steps = f32::from(DRAG_STEPS);
+        let path = (1..=DRAG_STEPS).map(|step| {
+            let along = f32::from(step) / steps;
+            (
+                from.0 + (to.0 - from.0) * along,
+                from.1 + (to.1 - from.1) * along,
+            )
+        });
+        let events = std::iter::once((PointerPhase::Down, from))
+            .chain(path.map(|at| (PointerPhase::Move, at)))
+            .chain(std::iter::once((PointerPhase::Up, to)));
+        for (phase, (x, y)) in events {
+            let now = self.now_ms();
+            let over = self.scene.hit_test(x, y, now);
+            let on_display = match phase {
+                PointerPhase::Down => viewwire_display::PointerPhase::Down,
+                PointerPhase::Move => viewwire_display::PointerPhase::Move,
+                _ => viewwire_display::PointerPhase::Up,
+            };
+            self.scene
+                .pointer(on_display, self.pointer, over, (x, y), now);
+            let layer = over.and_then(LayerId::from_wire);
+            let event = PointerEvent::new(phase, self.pointer, x, y, layer);
+            self.app.pointer(&mut self.ui, &event);
+            self.send_gestures();
+            self.apply();
+        }
+        self.scene.pointer(
+            viewwire_display::PointerPhase::Leave,
+            self.pointer,
+            None,
+            to,
+            self.now_ms(),
+        );
+    }
+
+    /// Tells the app of the gesture values that taps and drags moved.
     fn send_gestures(&mut self) {
         for moved in self.scene.take_gesture_events() {
             let Some(layer) = LayerId::from_wire(moved.layer) else {
@@ -358,17 +444,34 @@ impl Trial {
                     self.app.text_field(&mut self.ui, &event);
                 }
             }
+            Action::Drag { from, to } => {
+                let start = match from {
+                    Start::At(x, y) => Some((x, y)),
+                    Start::Text(text) => {
+                        let found = self.find_text(&text);
+                        if found.is_none() {
+                            self.problems
+                                .push(format!("no text {text:?} was drawn to drag"));
+                        }
+                        found
+                    }
+                };
+                if let Some(start) = start {
+                    self.drag(start, to);
+                }
+            }
             Action::Wait(_) => {}
         }
     }
 
-    /// What to say of a tap at `x`, `y`, which went to the layer `hit`,
+    /// What to say of `what`, a tap or a drag that pressed at `x`, `y`,
+    /// which went to the layer `hit`,
     /// if it changes nothing on the screen: which layer took it, as far
     /// as it takes presses along the tap's row and column, and the texts
     /// whose presses it takes, so that a layer drawn over others, which
     /// takes their presses, is found at once.
-    fn what_took(&self, x: f32, y: f32, hit: Option<u32>) -> String {
-        let tap = format!("the tap at {x:.0},{y:.0} changed nothing on the screen");
+    fn what_took(&self, what: &str, x: f32, y: f32, hit: Option<u32>) -> String {
+        let tap = format!("{what} changed nothing on the screen");
         let (width, height) = self.ui.viewport();
         if !(0.0..width).contains(&x) || !(0.0..height).contains(&y) {
             return format!("{tap}: it is outside the {width:.0}x{height:.0} screen");
@@ -609,7 +712,7 @@ impl Trial {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use viewwire_sdk::{GestureValue, Props, Text, hex, rect};
+    use viewwire_sdk::{GestureValue, Props, Text, Transform, hex, rect};
 
     /// An app with a button, "Add", that counts its taps in "Count N",
     /// and, if `covered`, a clear layer over the whole screen that takes
@@ -687,6 +790,133 @@ mod tests {
                 ui.set(self.label.expect("started"), Props::new().text(text));
             }
         }
+    }
+
+    /// An app with a card, "Card", that two paired gesture values move
+    /// on the screen, as ViewWire's Draggable makes it, and that says
+    /// "Dropped" once a drag ends.
+    struct Dragging {
+        label: Option<LayerId>,
+    }
+
+    impl SceneGraphApp for Dragging {
+        fn start(&mut self, ui: &mut SceneProxy) {
+            let (width, height) = ui.viewport();
+            let whole = || Props::new().frame(rect(0.0, 0.0, width, height));
+            let board = ui.create_layer(whole());
+            let across_x = ui.create_layer(whole().pointer_transparent(true));
+            let across_y = ui.create_layer(whole().pointer_transparent(true));
+            let card = ui.create_layer(
+                Props::new()
+                    .frame(rect(0.0, 0.0, 100.0, 60.0))
+                    .text(Text::new("Card")),
+            );
+            let label = ui.create_layer(
+                Props::new()
+                    .frame(rect(0.0, 300.0, 100.0, 40.0))
+                    .text(Text::new("Resting")),
+            );
+            ui.set_children(board, &[across_x, label]);
+            ui.set_children(across_x, &[across_y]);
+            ui.set_children(across_y, &[card]);
+            ui.set_root(board);
+            let moved =
+                |x: f32, y: f32| Props::new().transform(Transform::new().translate(x, y, 0.0));
+            let (range_x, range_y) = (width - 100.0, height - 60.0);
+            let along_x = GestureValue::horizontal(0.0, range_x, 0.0)
+                .relative()
+                .paired()
+                .bind(across_x, moved(0.0, 0.0), moved(range_x, 0.0));
+            let along_y = GestureValue::vertical(0.0, range_y, 0.0)
+                .relative()
+                .paired()
+                .bind(across_y, moved(0.0, 0.0), moved(0.0, range_y));
+            ui.set_gesture_value(board, along_x);
+            ui.set_gesture_value(across_x, along_y);
+            self.label = Some(label);
+        }
+
+        fn gesture(&mut self, ui: &mut SceneProxy, event: &GestureEvent) {
+            if event.phase == GesturePhase::Ended {
+                let text = Text::new("Dropped");
+                ui.set(self.label.expect("started"), Props::new().text(text));
+            }
+        }
+    }
+
+    #[test]
+    fn a_drag_moves_paired_gesture_values_as_on_a_display() {
+        let report = run(
+            Box::new(Dragging { label: None }),
+            vec![Action::Drag {
+                from: Start::Text("Card".into()),
+                to: (250.0, 130.0),
+            }],
+        );
+        let screens: Vec<&str> = report.text.split("The screen ").skip(1).collect();
+        assert_eq!(screens.len(), 2, "{}", report.text);
+        assert!(
+            screens[0].contains("text \"Card\" 0,0 100x60"),
+            "{}",
+            screens[0]
+        );
+        assert!(
+            screens[1].starts_with("after dragging from \"Card\" to 250,130"),
+            "{}",
+            screens[1]
+        );
+        // The card's middle went from 50,30 to 250,130.
+        assert!(
+            screens[1].contains("text \"Card\" 200,100 100x60"),
+            "{}",
+            screens[1]
+        );
+        assert!(screens[1].contains("text \"Dropped\""), "{}", screens[1]);
+        assert!(!report.text.contains("Problem"), "{}", report.text);
+    }
+
+    #[test]
+    fn a_drag_that_changes_nothing_is_said_so() {
+        let report = tried(
+            false,
+            vec![Action::Drag {
+                from: Start::At(400.0, 300.0),
+                to: (500.0, 350.0),
+            }],
+        );
+        assert!(
+            report.text.contains(
+                "Problem: the drag from 400,300 to 500,350 changed nothing on the screen"
+            ),
+            "{}",
+            report.text
+        );
+    }
+
+    #[test]
+    fn a_drag_is_read_from_a_start_and_an_end() {
+        let list = json!([
+            {"kind": "drag", "text": "Card", "to_x": 10, "to_y": 20},
+            {"kind": "drag", "x": 1, "y": 2, "to_x": 3, "to_y": 4},
+        ]);
+        assert_eq!(
+            Action::list(Some(&list)),
+            Ok(vec![
+                Action::Drag {
+                    from: Start::Text("Card".into()),
+                    to: (10.0, 20.0)
+                },
+                Action::Drag {
+                    from: Start::At(1.0, 2.0),
+                    to: (3.0, 4.0)
+                },
+            ])
+        );
+        let endless = json!([{"kind": "drag", "x": 1, "y": 2}]);
+        assert_eq!(
+            Action::list(Some(&endless)),
+            Err("a drag needs to_x and to_y".to_owned())
+        );
     }
 
     fn run(app: Box<dyn SceneGraphApp>, actions: Vec<Action>) -> Report {

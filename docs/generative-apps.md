@@ -90,13 +90,17 @@ sequenceDiagram
 4. **The trial** starts the bundle as the app will run, in its sandbox,
    in a scene of its own that nobody sees, at the size of the screen,
    and performs the actions the model asked for: tap a text, tap a
-   point, type into a field, wait. A tap goes to the scene first, as on
+   point, type into a field, drag from a text or a point to another
+   point, wait. A drag presses, moves in 12 steps, and releases, so that
+   the model can check that what it made draggable is dragged. A tap or
+   a drag goes to the scene first, as on
    a display, so that it flips a toggle and moves the other gesture
-   values that a display moves by itself, and then to the app. It answers the model with what is
+   values that a display moves by itself, such as those of a
+   `Draggable`, and then to the app. It answers the model with what is
    drawn, as text: each box, gradient, picture, and text with its
    frame and color, and each text field, 160 lines at most; and with
-   what the app wrote to its standard error. A tap after which the
-   screen is described the same says which layer took it, how far
+   what the app wrote to its standard error. A tap or a drag after
+   which the screen is described the same says which layer took it, how far
    along the tap's row and column that layer takes presses, and up to
    3 texts whose presses it takes too, so that a layer drawn over
    others is found at once, or that the tap was outside the screen; an app whose screen changes by itself,

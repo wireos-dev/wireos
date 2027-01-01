@@ -87,9 +87,10 @@ impl Tool {
                 "Type-checks the sources with TypeScript, bundles them with Bun, then starts the \
                  app on a screen no one sees and describes what it drew, after it starts and after \
                  each action: tap a text, tap at x and y, type into a text field by its \
-                 placeholder (and press Enter with submit), or wait. Returns the compiler's \
-                 errors, or what the app wrote to its standard error and the screen; for a tap \
-                 that changed nothing, the layer that took it. The app has \
+                 placeholder (and press Enter with submit), drag from a text or from x and y to \
+                 to_x and to_y as a finger does, or wait. Returns the compiler's errors, or what \
+                 the app wrote to its standard error and the screen; for a tap or a drag that \
+                 changed nothing, the layer that took it. The app has \
                  no network while it is tried. Call it after every change, before finish."
             }
             Tool::Finish => {
@@ -155,10 +156,12 @@ impl Tool {
                         "items": {
                             "type": "object",
                             "properties": {
-                                "kind": {"type": "string", "enum": ["tap", "type", "wait"]},
-                                "text": {"type": "string", "description": "tap: the text drawn to tap; type: what to type"},
-                                "x": {"type": "number"},
+                                "kind": {"type": "string", "enum": ["tap", "type", "drag", "wait"]},
+                                "text": {"type": "string", "description": "tap: the text drawn to tap; type: what to type; drag: the text drawn to start at"},
+                                "x": {"type": "number", "description": "tap: where; drag: where to start, without text"},
                                 "y": {"type": "number"},
+                                "to_x": {"type": "number", "description": "drag: where to release"},
+                                "to_y": {"type": "number"},
                                 "field": {"type": "string", "description": "type: the field's placeholder; empty for the first field"},
                                 "submit": {"type": "boolean", "description": "type: press Enter after"},
                                 "ms": {"type": "integer", "description": "wait: how long, at most 10000"},
@@ -232,6 +235,14 @@ mod tests {
         assert_eq!(Tool::named("write_file"), None);
         assert_eq!(Tool::named("calendar.write_file"), None);
         assert_eq!(Tool::named("generator.nothing"), None);
+    }
+
+    #[test]
+    fn build_and_try_offers_every_action_the_trial_takes() {
+        let schema = Tool::BuildAndTry.input_schema();
+        let kinds = &schema["properties"]["actions"]["items"]["properties"]["kind"]["enum"];
+        assert_eq!(kinds, &json!(["tap", "type", "drag", "wait"]));
+        assert!(Tool::BuildAndTry.description().contains("drag from a text"));
     }
 
     #[test]
