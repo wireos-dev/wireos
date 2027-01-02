@@ -28,6 +28,10 @@ one-line summary.
 
 ### Fixed
 
+- With `WIREOS_BROWSER_GPU=1`, the scripts' Chromium draws small and
+  tilted text alike with both renderers, now that ViewWire's WebGL 2
+  renderer makes its mipmaps as its WebGPU renderer does
+  ([the experiment](docs/experiments/gpu-in-headless-chromium.md)).
 - In Notes, the checklist on a title line makes it a checklist item,
   not a list inside the title drawn as large and bold as it; body on one
   line of a title of several, and a list then, no longer draws it bold

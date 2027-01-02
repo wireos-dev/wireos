@@ -192,9 +192,8 @@ With `WIREOS_BROWSER_GPU=1` it draws with the machine's GPU instead,
 through Vulkan, which takes the drawing off the CPU on a machine that
 has one; `scripts/browser.py` holds both sets of flags. On an NVIDIA
 L4 it drew every scene of `scripts/screenshots.py` over four times as
-fast, but its two renderers do not yet draw small text alike, so leave
-it unset for `scripts/screenshots.py`; on Linux it needs a kernel with
-DRM
+fast, but a shot may still race the app, so leave it unset for
+`scripts/screenshots.py`; on Linux it needs a kernel with DRM
 ([the experiment](experiments/gpu-in-headless-chromium.md)).
 
 `scripts/test-onscreen-keyboard.py` tests that the Terminal can be

@@ -79,8 +79,9 @@ each experiment, in [`experiments/`](experiments):
   outside its text fields
 - [The scripts' Chromium on a GPU](experiments/gpu-in-headless-chromium.md):
   what headless Chromium needs to draw on an NVIDIA L4, how much faster
-  `scripts/screenshots.py` runs there, and why its two renderers differ:
-  WebGL's mipmaps made by the driver, and screenshots that race the app
+  `scripts/screenshots.py` runs there, and why its two renderers
+  differed: WebGL's mipmaps made by the driver, since drawn by the 2D
+  canvas, and screenshots that race the app
 
 ## Elsewhere
 

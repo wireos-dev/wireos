@@ -87,13 +87,17 @@ particular filter algorithm is required." A page that compared
 A text texture is rarely a power of two. Where a level has an odd side,
 SwiftShader resamples, as the 2D canvas does too, and the two renderers
 agree in software; the L4 takes a plain 2×2 box and drops the odd row.
-That is most likely why WebGL differs from WebGPU by up to 85 there,
-its small text a little shifted; it is not yet proven by drawing
-WebGL's mipmaps another way and running the scenes again.
+That is why WebGL differed from WebGPU by up to 85 there, its small
+text a little shifted.
 Ruled out on the way: the texture sampler (the same in both renderers,
 and sampling inside a branch or outside it gave the same pixels), and
 the 2D canvas's GPU rasterization (`--disable-accelerated-2d-canvas`
 changed nothing).
+
+**Fixed.** ViewWire's WebGL renderer now draws its mipmaps with the 2D
+canvas as WebGPU's does (ViewWire's `7d6165a`). Run again on the L4,
+the nine scenes above and `calendar` and `orchestrator` all compare
+equal, within 2; in SwiftShader, `home`, `cards`, and `folder` within 1.
 
 **The screenshot races the app.** In one run, `calendar` on the L4 had
 its Day, Week, Month, and Today buttons narrower with WebGPU than in the
@@ -123,9 +127,8 @@ race. Not looked into further.
   fast as SwiftShader. It suits `scripts/record.py`, whose clips are slow
   because software frames are, and the tests that only look at what is
   drawn.
-- Its screenshots do not yet compare equal across the renderers, for
-  the two causes above. Drawing WebGL's mipmaps with the 2D canvas, as
-  WebGPU's are, should make them the same on any GPU; waiting for the
-  app to settle before a shot, instead of a fixed real time, should end
-  the race in software as well. Until then, leave it unset for
-  `scripts/screenshots.py`.
+- With WebGL's mipmaps drawn by the 2D canvas, its two renderers
+  compare equal on the L4, but for `calendar-week`, and the race above.
+  Waiting for the app to settle before a shot, instead of a fixed real
+  time, should end the race in software as well. Until then, leave it
+  unset for `scripts/screenshots.py`.
