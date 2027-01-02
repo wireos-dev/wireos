@@ -6,8 +6,8 @@ draw the same. With `WIREOS_BROWSER_GPU=1` in the environment, Chromium
 draws with the machine's GPU instead, through ANGLE on Vulkan for WebGL
 and Dawn on Vulkan for WebGPU, which takes the drawing off the CPU on a
 machine that has a GPU. It needs the headless shell, which the scripts
-launch, and on Linux a kernel with DRM; a shot may still race the app,
-so screenshots that are compared stay in software. See
+launch, and on Linux a kernel with DRM; its two renderers compare equal
+in all but one scene of screenshots.py. See
 docs/experiments/gpu-in-headless-chromium.md.
 """
 

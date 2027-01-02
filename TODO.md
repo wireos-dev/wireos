@@ -639,11 +639,20 @@ and run on Bun, each built into one executable
   are now drawn by the 2D canvas, as WebGPU's are, and compare within 2
   ([the experiment](docs/experiments/gpu-in-headless-chromium.md)).
   (P2)
-- [ ] `scripts/screenshots.py` races the apps: after a click it waits a
-  fixed `ROUND_TRIP_S` of real time, and a `Wait` moves only the page's
-  clock, so a shot may catch Calendar before it opens or before its
-  buttons are laid out to their text. Wait for the app to settle, such
-  as no message from the server for some frames, instead. (P2)
+- [x] `scripts/screenshots.py` raced the apps: after a click it waited a
+  fixed `ROUND_TRIP_S` of real time, so a shot could catch Calendar
+  before it opened or before its buttons were laid out to their text.
+  It now waits for the scene to settle, no message or picture in flight
+  for a while and a few frames (`settle`). (P2)
+- [ ] `scripts/record.py` still waits a fixed `ROUND_TRIP_S` after each
+  step; wait with `screenshots.py`'s `settle` too. (P3)
+- [ ] The apps' clocks move between the two renderers' shots of a
+  scene: libfaketime starts Calendar's clock at a fixed time and lets it
+  run, so in software, where the shots are minutes apart, the line of
+  the current time in `calendar-week` moves; and the agent's seconds of
+  work under the prompt field change every second, so `prompt-confirm`
+  never settles and differs. Stop the clocks for these scenes, or leave
+  the seconds out of the shot. (P3)
 - [ ] CI: compare screenshots of the whole system
   (`scripts/screenshots.py`). This repository holds the main CI;
   ViewWire keeps only the checks of its own library. (P1)

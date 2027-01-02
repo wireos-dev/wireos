@@ -108,13 +108,78 @@ MANUAL_CLOCK = """
 })();
 """
 
+# Counts, in the page, what passes between the display and the server:
+# the messages on its WebSockets, either way, and the requests and
+# pictures not yet answered. A scene is settled when the count stops
+# changing and nothing is in flight; see `settle`.
+TRAFFIC = """
+(() => {
+  const traffic = { messages: 0, inFlight: 0 };
+  window.__traffic = () => [traffic.messages, traffic.inFlight];
+  const NativeWebSocket = window.WebSocket;
+  window.WebSocket = class extends NativeWebSocket {
+    constructor(...args) {
+      super(...args);
+      this.addEventListener("message", () => traffic.messages++);
+    }
+    send(data) {
+      traffic.messages++;
+      return super.send(data);
+    }
+  };
+  const track = (promise) => {
+    traffic.inFlight++;
+    return promise.finally(() => traffic.inFlight--);
+  };
+  const nativeFetch = window.fetch;
+  window.fetch = (...args) => track(nativeFetch(...args));
+  const NativeImage = window.Image;
+  window.Image = class extends NativeImage {
+    set src(value) {
+      track(new Promise((done) => {
+        this.addEventListener("load", done, { once: true });
+        this.addEventListener("error", done, { once: true });
+      }));
+      super.src = value;
+    }
+    get src() {
+      return super.src;
+    }
+  };
+})();
+"""
+
 # The time between two frames, in milliseconds.
 FRAME_MS = 16
-# How long, in real time, the app has to answer a press or a movement.
+# How long, in real time, the app has to answer a press or a movement,
+# in `record.py`; this script waits for the scene to settle instead.
 ROUND_TRIP_S = 0.25
 # How long, in real time, the page has to connect, receive its first
-# scene, and download its pictures.
+# scene, and download its pictures, in `record.py`.
 LOAD_S = 3.0
+# How long, in real time and in frames, the traffic must stay unchanged
+# and nothing be in flight for a scene to count as settled after a step.
+# On the L4 of docs/experiments/gpu-in-headless-chromium.md the longest
+# pause within the answer to a click was 0.13 s; picked at about four
+# times that. The frames count for software drawing, where one frame can
+# take seconds and the answer arrives while it is drawn.
+SETTLE_QUIET_S = 0.5
+SETTLE_QUIET_FRAMES = 3
+# The same after loading, when the server starts the home app and the
+# system UI: the longest pause measured there was 0.73 s; picked at about
+# twice that.
+LOAD_QUIET_S = 1.5
+# How long, in real time and in frames, a scene may take to settle before
+# the shot is taken anyway, with a note; both must pass. The real time is
+# picked well over the 6 s that loading took with software drawing on the
+# same machine. The frames are for software drawing too, where one frame
+# of an app opening took over 10 s and the app's answer came within 3
+# frames: picked at ten times that.
+SETTLE_TIMEOUT_S = 60.0
+SETTLE_TIMEOUT_FRAMES = 30
+# How often, in real time, the traffic is looked at while settling: picked
+# well under SETTLE_QUIET_S.
+SETTLE_POLL_S = 0.02
 
 # Software rendering is slow, and a screenshot waits for a frame.
 SCREENSHOT_TIMEOUT_MS = 180_000
@@ -1281,12 +1346,12 @@ async def shoot_scene(browser, url, steps, path, time_zone=None, device=None, sa
 
     page.on("console", on_console)
     try:
-        await page.add_init_script(MANUAL_CLOCK)
+        await page.add_init_script(MANUAL_CLOCK + TRAFFIC)
         await page.goto(url)
         # The page's Content Security Policy forbids inline styles, but not
         # setting one through the DOM.
         await page.evaluate("document.getElementById('viewwire-debug').style.display = 'none'")
-        await run_frames(page, LOAD_S)
+        await settle(page, f"{path.name}: loading", LOAD_QUIET_S)
         for step in steps:
             if isinstance(step, Wait):
                 await advance(page, step.ms, step=step.ms)
@@ -1298,37 +1363,37 @@ async def shoot_scene(browser, url, steps, path, time_zone=None, device=None, sa
                 await page.mouse.move(step.x, step.y)
                 # Movement is reported with the next frame.
                 await advance(page, FRAME_MS)
-                await asyncio.sleep(ROUND_TRIP_S)
+                await settle(page, f"{path.name}: {step}")
             elif isinstance(step, Click):
                 await page.mouse.click(step.x, step.y)
-                await asyncio.sleep(ROUND_TRIP_S)
+                await settle(page, f"{path.name}: {step}")
                 await advance(page, FRAME_MS)
             elif isinstance(step, Press):
                 await page.mouse.move(step.x, step.y)
                 await page.mouse.down()
-                await asyncio.sleep(ROUND_TRIP_S)
+                await settle(page, f"{path.name}: {step}")
                 await advance(page, FRAME_MS)
             elif isinstance(step, Release):
                 await page.mouse.up()
-                await asyncio.sleep(ROUND_TRIP_S)
+                await settle(page, f"{path.name}: {step}")
                 await advance(page, FRAME_MS)
             elif isinstance(step, Wheel):
                 await page.mouse.wheel(step.dx, step.dy)
-                await asyncio.sleep(ROUND_TRIP_S)
+                await settle(page, f"{path.name}: {step}")
                 await advance(page, FRAME_MS)
             elif isinstance(step, Idle):
                 await run_frames(page, step.seconds)
             elif isinstance(step, Resize):
                 await page.set_viewport_size({"width": step.width, "height": step.height})
-                await asyncio.sleep(ROUND_TRIP_S)
+                await settle(page, f"{path.name}: {step}")
                 await advance(page, FRAME_MS)
             elif isinstance(step, Type):
                 await page.keyboard.type(step.text)
-                await asyncio.sleep(ROUND_TRIP_S)
+                await settle(page, f"{path.name}: {step}")
                 await advance(page, FRAME_MS)
             elif isinstance(step, Key):
                 await page.keyboard.press(step.name)
-                await asyncio.sleep(ROUND_TRIP_S)
+                await settle(page, f"{path.name}: {step}")
                 await advance(page, FRAME_MS)
             elif isinstance(step, CrashGpu):
                 gpu_lost = True
@@ -1369,6 +1434,35 @@ async def run_frames(page, seconds):
     while time.monotonic() < deadline:
         await page.evaluate("__frame()")
         await asyncio.sleep(0.1)
+
+
+async def settle(page, what, quiet_s=SETTLE_QUIET_S):
+    """Runs the page's animation frames, without the page's time passing,
+    until the scene has settled: no message has passed between the display
+    and the server, and no request or picture has been in flight, for
+    `quiet_s` of real time and SETTLE_QUIET_FRAMES frames. A fixed wait
+    raced the apps: a shot could catch an app before it opened, or laid
+    out before the display reported its text sizes. If it has not settled
+    within SETTLE_TIMEOUT_S and SETTLE_TIMEOUT_FRAMES, says so on standard
+    error, naming `what`, and goes on."""
+    start = time.monotonic()
+    last = None
+    since, frames, drawn = start, 0, 0
+    while True:
+        await page.evaluate("__frame()")
+        drawn += 1
+        traffic = await page.evaluate("__traffic()")
+        now = time.monotonic()
+        if traffic != last or traffic[1] > 0:
+            last, since, frames = traffic, now, 0
+        else:
+            frames += 1
+            if now - since >= quiet_s and frames >= SETTLE_QUIET_FRAMES:
+                return
+        if now - start > SETTLE_TIMEOUT_S and drawn >= SETTLE_TIMEOUT_FRAMES:
+            print(f"{what}: not settled after {now - start:.0f} s and {drawn} frames; shot anyway", file=sys.stderr)
+            return
+        await asyncio.sleep(SETTLE_POLL_S)
 
 
 async def advance(page, ms, step=FRAME_MS):

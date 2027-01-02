@@ -116,9 +116,32 @@ app can be slow to start at all. Scenes that SwiftShader alone failed,
 such as `prompt` and `key-missing`, with the whole picture different,
 are the same race.
 
+**Fixed: the shot waits for the scene to settle.** `screenshots.py`
+now counts, in the page, the messages on the display's WebSockets and
+the requests and pictures in flight, and after loading and after each
+step runs frames, without the page's time passing, until the count has
+not changed for a while of real time and a few frames (`settle`).
+Measured before choosing the thresholds, opening Calendar on the L4 had
+no pause over 0.13 s within the app's answer, and loading none over
+0.73 s; with SwiftShader, a fixed 0.25 s after the click had let 26 of
+the 84 messages of that answer through, and a frame of the opening took
+over 10 s. Run again on the L4, 53 of the 54 scenes compare equal, in
+14 min 22 s against 13 min 53 s before; `calendar-week` is within 2.
+The one left, `phone-calendar-week`, differs by 6 at the rim of the red
+dot of the current time, an edge at a fraction of a pixel, not a race.
+
+With SwiftShader, `calendar`, `prompt`, `key-missing`, and `home` now
+compare equal. `calendar-week` and `prompt-confirm` still differ, by
+the apps' own clocks: libfaketime starts Calendar's clock at a fixed
+time but lets it run, so the line of the current time moves on between
+the two renderers' shots, minutes apart in software; and the seconds
+the agent has been working, under the prompt field, change every
+second, so that scene never settles in software and is shot when
+`settle` gives up.
+
 **A small, steady difference.** `calendar-week` differed by 3 at about
 2,400 pixels, the same in two more runs: one over the tolerance, not a
-race. Not looked into further.
+race. With `settle`, it is within 2.
 
 ## What this means
 
@@ -127,8 +150,9 @@ race. Not looked into further.
   fast as SwiftShader. It suits `scripts/record.py`, whose clips are slow
   because software frames are, and the tests that only look at what is
   drawn.
-- With WebGL's mipmaps drawn by the 2D canvas, its two renderers
-  compare equal on the L4, but for `calendar-week`, and the race above.
-  Waiting for the app to settle before a shot, instead of a fixed real
-  time, should end the race in software as well. Until then, leave it
-  unset for `scripts/screenshots.py`.
+- With WebGL's mipmaps drawn by the 2D canvas and the shots waiting for
+  the scene to settle, its two renderers compare equal on the L4 in 53
+  of the 54 scenes, in about a quarter of an hour: the way to run
+  `scripts/screenshots.py` on a machine with a GPU. In software, a scene
+  is now slower, since it waits for the app to finish drawing, and the
+  apps' clocks still move between the two renderers' shots.
