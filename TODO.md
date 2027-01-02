@@ -632,6 +632,20 @@ and run on Bun, each built into one executable
   its scenes `calendar`, `calendar-week`, and the four `prompt` scenes,
   which show the month under the field; the fix belongs in ViewWire's
   renderers. (P2)
+- [ ] On a GPU, WebGL 2 draws small and tilted text differently from
+  WebGPU, by up to 85 at the labels in a folder's preview and at the 3D
+  cards: its text mipmaps are made by the driver's `generateMipmap`,
+  which on an NVIDIA L4 drops the odd row of an odd-sized level, while
+  WebGPU's are drawn by the 2D canvas. Draw WebGL's mipmaps with the 2D
+  canvas too, in ViewWire's `webgl.rs`, and check with
+  `WIREOS_BROWSER_GPU=1 scripts/screenshots.py`
+  ([the experiment](docs/experiments/gpu-in-headless-chromium.md)).
+  (P2)
+- [ ] `scripts/screenshots.py` races the apps: after a click it waits a
+  fixed `ROUND_TRIP_S` of real time, and a `Wait` moves only the page's
+  clock, so a shot may catch Calendar before it opens or before its
+  buttons are laid out to their text. Wait for the app to settle, such
+  as no message from the server for some frames, instead. (P2)
 - [ ] CI: compare screenshots of the whole system
   (`scripts/screenshots.py`). This repository holds the main CI;
   ViewWire keeps only the checks of its own library. (P1)

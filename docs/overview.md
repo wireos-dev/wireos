@@ -77,6 +77,10 @@ each experiment, in [`experiments/`](experiments):
   after `Draggable`, the reference's example, and the trial's `drag`,
   each app dragged in Chromium; and why a card is dragged by what lies
   outside its text fields
+- [The scripts' Chromium on a GPU](experiments/gpu-in-headless-chromium.md):
+  what headless Chromium needs to draw on an NVIDIA L4, how much faster
+  `scripts/screenshots.py` runs there, and why its two renderers differ:
+  WebGL's mipmaps made by the driver, and screenshots that race the app
 
 ## Elsewhere
 

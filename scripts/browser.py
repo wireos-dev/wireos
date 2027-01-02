@@ -5,8 +5,10 @@ pixels do not depend on the machine's GPU, and CI and every machine
 draw the same. With `WIREOS_BROWSER_GPU=1` in the environment, Chromium
 draws with the machine's GPU instead, through ANGLE on Vulkan for WebGL
 and Dawn on Vulkan for WebGPU, which takes the drawing off the CPU on a
-machine that has a GPU. See the experiment that measures it before
-relying on it for screenshots that are compared.
+machine that has a GPU. It needs the headless shell, which the scripts
+launch, and on Linux a kernel with DRM; its two renderers do not yet
+draw alike, so screenshots that are compared stay in software. See
+docs/experiments/gpu-in-headless-chromium.md.
 """
 
 import os

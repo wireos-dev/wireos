@@ -190,10 +190,12 @@ Every script here that starts Chromium has it draw in software, with
 SwiftShader, so that its pixels do not depend on the machine's GPU.
 With `WIREOS_BROWSER_GPU=1` it draws with the machine's GPU instead,
 through Vulkan, which takes the drawing off the CPU on a machine that
-has one; `scripts/browser.py` holds both sets of flags. It is not yet
-known whether the two renderers' screenshots still compare equal on a
-GPU, so leave it unset for `scripts/screenshots.py` until that is
-checked.
+has one; `scripts/browser.py` holds both sets of flags. On an NVIDIA
+L4 it drew every scene of `scripts/screenshots.py` over four times as
+fast, but its two renderers do not yet draw small text alike, so leave
+it unset for `scripts/screenshots.py`; on Linux it needs a kernel with
+DRM
+([the experiment](experiments/gpu-in-headless-chromium.md)).
 
 `scripts/test-onscreen-keyboard.py` tests that the Terminal can be
 typed into without a physical keyboard: it taps the Terminal in
